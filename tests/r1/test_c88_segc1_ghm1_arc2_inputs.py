@@ -629,7 +629,7 @@ def test_ghm1_staging_separates_prokaryote_and_virus_and_records_arc2_later_over
         [
             ["Genomic characteristics and taxonomic information of MAGs in the GHM catalog.", "", "", ""],
             ["GenomeID\n(ANI0.95 of OTU representative sequences are marked with*)", "GTDB_classification", "Completeness", "Contamination"],
-            ["GHM_0001*", "d__Archaea;p__Thermoproteota;g__Sulfolobus;s__", "96.5", "0.8"],
+            ["*GHM_0001", "d__Archaea;p__Thermoproteota;g__Sulfolobus;s__", "96.5", "0.8"],
             ["GHM_0002", "d__Bacteria;p__Aquificota;g__Hydrogenobacter;s__", "78.0", "2.1"],
         ],
     )
@@ -698,6 +698,70 @@ def test_ghm1_staging_separates_prokaryote_and_virus_and_records_arc2_later_over
     )
     assert chk.returncode == 0, chk.stdout + chk.stderr
     assert json.loads(chk.stdout)["problems"] == []
+
+
+def test_transitive_shared_contig_code_bridge_resolves_via_union_find(tmp_path):
+    """When genome C shares contig X with genome A (code 11) and contig Y with genome B (code 25),
+    a single-pass per-contig tiebreaker can leave B at code 25 and C at code 11, which `inputs._rows`
+    rejects on contig Y. Union-Find unifies the connected component `{A, B, C}` to one genetic code."""
+    mod = _mod()
+    sx = seq_of(250, 5_000)
+    sy = seq_of(251, 5_000)
+    sa = synthetic_coding_genome(252, n_genes=115, codons_per_gene=280, uga_every=0)
+    sb = synthetic_coding_genome(253, n_genes=115, codons_per_gene=280, uga_every=28)
+
+    ghm_dir = tmp_path / "dl" / "GHM1_VHM1"
+    ghm_dir.mkdir(parents=True)
+    write_tar(
+        ghm_dir / "ALL-MAGs.tar.gz",
+        [
+            ("ALL-MAGs/G_A.fa", _fa([("x", sx), ("a0", sa)])),
+            ("ALL-MAGs/G_B.fa", _fa([("y", sy), ("b0", sb)])),
+            ("ALL-MAGs/G_C.fa", _fa([("x", sx), ("y", sy)])),
+        ],
+        outer="gz",
+        dirs=("ALL-MAGs/",),
+    )
+    write_minimal_xlsx(
+        ghm_dir / "ALL-MAG-summary.xlsx",
+        "MAGs",
+        [
+            ["GenomeID\n(ANI0.95 of OTU representative sequences are marked with*)", "GTDB_classification", "Completeness", "Contamination"],
+            ["*G_A", "d__Bacteria;p__Aquificota;g__Hydrogenobacter;s__", "95.0", "0.5"],
+            ["*G_B", "d__Bacteria;p__Patescibacteria;g__Absconditabacteria;s__", "91.0", "1.0"],
+            ["G_C", "d__Bacteria;p__Aquificota;g__Hydrogenobacter;s__", "60.0", "2.0"],
+        ],
+    )
+    wus_dir = tmp_path / "dl" / "WUS_HS1"
+    wus_dir.mkdir(parents=True)
+    write_tar(wus_dir / "Data_06_-_MAGs.tar", [], outer="none", dirs=("./",))
+    (wus_dir / "Data_07_-_MAG_metadata.tsv").write_text("MAG\traw_gtdb_taxonomy\tCompleteness\tContamination\tGenBank_accession\tBioSample\n")
+
+    mod.stage_ghm1(
+        ghm_tar=ghm_dir / "ALL-MAGs.tar.gz",
+        ghm_xlsx=ghm_dir / "ALL-MAG-summary.xlsx",
+        vhm_paths=[],
+        wus_tar=wus_dir / "Data_06_-_MAGs.tar",
+        wus_meta_tsv=wus_dir / "Data_07_-_MAG_metadata.tsv",
+        index_dir=None,
+        meta_out=tmp_path / "meta",
+        fasta_out=tmp_path / "stor",
+        owners_parquet=None,
+        later_inputs={},
+        inputs_home=Path("/tmp/if2453/s2/inputs"),
+        work=tmp_path / "work",
+        min_stor_bytes=1 << 26,
+        workers=1,
+    )
+    meta = tmp_path / "meta" / "GHM1"
+    genomes = json.loads((meta / "genomes.json").read_text())
+    assert len({g["genetic_code"] for g in genomes}) == 1
+
+    # Simulate an un-unified genomes.json and verify `reconcile_stage_codes` restores full `s2_check_inputs.py` pass
+    rec_rep = mod.reconcile_stage_codes("GHM1", meta)
+    assert rec_rep["code_conflicts"] >= 1
+    assert rec_rep["s2_check"]["exit"] == 0
+    assert rec_rep["s2_check"]["problems"] == []
 
 
 # ==================================================================================================================
@@ -849,6 +913,7 @@ def test_ani_wrapper_with_skani_when_available(tmp_path):
     r_fa = tmp_path / "r.fna"
     r_fa.write_bytes(_fa([("r0_1", s0)]))
 
+    cache_dir = tmp_path / "ref_cache"
     res = mod.ani(
         q_meta,
         [q_fa],
@@ -856,11 +921,29 @@ def test_ani_wrapper_with_skani_when_available(tmp_path):
         refs={"REF": (r_meta, [r_fa], ("kind", ("prokaryote",)))},
         archaea=None,
         threads=1,
+        ref_cache=cache_dir,
+        max_batch_bytes=50_000,  # force two 60 kb query genomes into separate sketch batches + immediate .fna cleanup
     )
     assert res["meet"] == 1
+    assert res["query_sketch_parts"] == 2
+    assert not (tmp_path / "ani_out" / "work").exists()
+    assert res["groups"]["REF"]["from_cache"] is False
     assert [(r["genome"], r["stage"], r["ref_genome"]) for r in _rows(tmp_path / "ani_out" / "ani_hits.tsv")] == [
         ("g0", "REF", "r0")
     ]
+    res_cached = mod.ani(
+        q_meta,
+        [q_fa],
+        tmp_path / "ani_out_cached",
+        refs={"REF": (r_meta, [r_fa], ("kind", ("prokaryote",)))},
+        archaea=None,
+        threads=1,
+        ref_cache=cache_dir,
+        max_batch_bytes=50_000,
+    )
+    assert res_cached["groups"]["REF"]["from_cache"] is True
+    assert not (tmp_path / "ani_out_cached" / "work").exists()
+    assert (tmp_path / "ani_out" / "ani_hits.tsv").read_text() == (tmp_path / "ani_out_cached" / "ani_hits.tsv").read_text()
 
 
 def test_committed_c88_templates_pass_stage_est():

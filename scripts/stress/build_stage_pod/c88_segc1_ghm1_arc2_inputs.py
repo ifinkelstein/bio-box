@@ -748,8 +748,8 @@ def read_mag_xlsx(xlsx_path: Path | None) -> dict[str, dict]:
             raw_gid = c81._cell(r, i_id)
             if not raw_gid:
                 continue
-            is_rep = raw_gid.endswith("*")
-            gid = raw_gid.rstrip("*").strip()
+            is_rep = raw_gid.startswith("*") or raw_gid.endswith("*")
+            gid = raw_gid.strip("*").strip()
             if not gid:
                 continue
             key = stem_of(gid)
@@ -920,6 +920,183 @@ class ParallelBgzfWriter:
 # 4. Shared multi-object stage writer with `64 MiB` `/stor` rule & realm conflict guard
 # ==================================================================================================================
 
+def resolve_within_stage_code_conflicts(
+    ordered_gids: list[str],
+    genome_contigs: dict[str, tuple[bytes, list[int]]],
+    gc_results: dict[str, dict],
+) -> tuple[dict[str, int], dict[str, bytes], list[dict]]:
+    """Unify `genetic_code` across transitive connected components of genomes sharing any `contig_uid` via Union-Find,
+    assigning each component the initial code of its smallest `(genome_uid, gid)` member (DEC-27)."""
+    genome_uids: dict[str, bytes] = {}
+    raw_code: dict[str, int] = {}
+    for gid in ordered_gids:
+        cu_raw, _ = genome_contigs[gid]
+        uids = [cu_raw[i : i + 16] for i in range(0, len(cu_raw), 16)]
+        genome_uids[gid] = ids.genome_uid(list(dict.fromkeys(uids)))
+        raw_code[gid] = int(gc_results[gid]["genetic_code"])
+
+    parent = {gid: gid for gid in ordered_gids}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a: str, b: str) -> None:
+        ra, rb = find(a), find(b)
+        if ra == rb:
+            return
+        if (genome_uids[ra], ra) <= (genome_uids[rb], rb):
+            parent[rb] = ra
+        else:
+            parent[ra] = rb
+
+    first_for_cu: dict[bytes, str] = {}
+    for gid in sorted(ordered_gids, key=lambda x: (genome_uids[x], x)):
+        cu_raw, _ = genome_contigs[gid]
+        for i in range(0, len(cu_raw), 16):
+            cu = cu_raw[i : i + 16]
+            prev = first_for_cu.get(cu)
+            if prev is None:
+                first_for_cu[cu] = gid
+            else:
+                union(prev, gid)
+
+    resolved: dict[str, int] = {}
+    conflicts: list[dict] = []
+    for gid in ordered_gids:
+        root_g = find(gid)
+        c = raw_code[root_g]
+        resolved[gid] = c
+        if c != raw_code[gid]:
+            conflicts.append(
+                {
+                    "component_root": root_g,
+                    "root_code": c,
+                    "genome": gid,
+                    "raw_code": raw_code[gid],
+                }
+            )
+    return resolved, genome_uids, conflicts
+
+
+def _raw_code_from_gc_row(row: dict[str, str]) -> int:
+    reason = row.get("reason", "")
+    if reason == "uga_recoded_code25":
+        return 25
+    if reason == "uga_recoded_code4":
+        return 4
+    if reason == "lt20kb_tax_or_default":
+        return int(row["genetic_code"])
+    return 11
+
+
+def reconcile_stage_codes(stage: str, meta_dir: Path, stage_report_json: Path | None = None) -> dict:
+    """Reconcile `genomes.json`, `repeated_records.tsv`, and `genetic_codes.tsv` in `meta_dir` using transitive
+    Union-Find over `records.tsv` without rewriting `/stor` FASTA objects."""
+    meta_dir = Path(meta_dir)
+    rec_path = c81._records_tsv(meta_dir)
+    contigs_parts: dict[str, list[bytes]] = {}
+    lens_parts: dict[str, list[int]] = {}
+    first_ord: dict[str, int] = {}
+    kind_of_g: dict[str, str] = {}
+    qual_of_g: dict[str, str] = {}
+    kept_order: list[str] = []
+
+    with open(rec_path, newline="", encoding="utf-8") as fh:
+        rd = csv.DictReader(fh, delimiter="\t")
+        for r in rd:
+            g = r["genome"]
+            if g not in contigs_parts:
+                contigs_parts[g] = []
+                lens_parts[g] = []
+                first_ord[g] = int(r["ordinal"])
+                kind_of_g[g] = r["kind"]
+                qual_of_g[g] = r["assembly_quality"]
+                kept_order.append(g)
+            contigs_parts[g].append(bytes.fromhex(r["contig_uid"]))
+            lens_parts[g].append(int(r["length"]))
+
+    contigs = {g: (b"".join(contigs_parts[g]), lens_parts[g]) for g in kept_order}
+    gc_path = meta_dir / "genetic_codes.tsv"
+    gc_rows: list[dict[str, str]] = []
+    gc_results: dict[str, dict] = {}
+    with open(gc_path, newline="", encoding="utf-8") as fh:
+        for r in csv.DictReader(fh, delimiter="\t"):
+            gc_rows.append(r)
+            gc_results[r["genome"]] = {"genetic_code": _raw_code_from_gc_row(r)}
+
+    prok_sorted = sorted(g for g in kept_order if kind_of_g[g] == "prokaryote")
+    resolved_prok, prok_guids, conflicts = resolve_within_stage_code_conflicts(
+        prok_sorted, {g: contigs[g] for g in prok_sorted}, gc_results
+    )
+
+    tmp_gc = gc_path.with_name(f".genetic_codes.tsv.tmp.{os.getpid()}")
+    with open(tmp_gc, "w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh, delimiter="\t", lineterminator="\n")
+        w.writerow(c58.GC_HEAD)
+        for r in gc_rows:
+            g = r["genome"]
+            r["genetic_code"] = str(resolved_prok[g])
+            w.writerow([r[c] for c in c58.GC_HEAD])
+    os.replace(tmp_gc, gc_path)
+
+    listing = make_inputs.Listing()
+    genomes = []
+    repeated = []
+    first_of: dict[bytes, str] = {}
+    for g in kept_order:
+        uids = contigs_parts[g]
+        code = resolved_prok[g] if g in resolved_prok else 11
+        guid = prok_guids[g] if g in prok_guids else ids.genome_uid(uids)
+        e = listing.add(uids, code, kind_of_g[g], qual_of_g[g])
+        if e is None:
+            repeated.append((first_ord[g], g, guid.hex(), first_of[guid]))
+            continue
+        genomes.append(e)
+        first_of[guid] = g
+
+    tmp_rep = meta_dir / f".repeated_records.tsv.tmp.{os.getpid()}"
+    c81._write_tsv(tmp_rep, ["ordinal", "genome", "genome_uid", "first_genome"], repeated)
+    os.replace(tmp_rep, meta_dir / "repeated_records.tsv")
+
+    tmp_gj = meta_dir / f".genomes.json.tmp.{os.getpid()}"
+    tmp_gj.write_text(json.dumps(genomes), encoding="utf-8")
+    os.replace(tmp_gj, meta_dir / "genomes.json")
+
+    chk = c81._check(stage, meta_dir)
+    out = {
+        "stage": stage,
+        "code_conflicts": len(conflicts),
+        "genetic_codes": dict(sorted(Counter(str(resolved_prok[g]) for g in prok_sorted).items())),
+        "genomes": len(genomes),
+        "genomes_repeated": len(repeated),
+        "sha256_updated": {
+            fn: ids.sha256_file(meta_dir / fn).hex()
+            for fn in ("genomes.json", "genetic_codes.tsv", "repeated_records.tsv")
+        },
+        "bytes_updated": {
+            fn: (meta_dir / fn).stat().st_size
+            for fn in ("genomes.json", "genetic_codes.tsv", "repeated_records.tsv")
+        },
+        "s2_check": chk,
+    }
+    if stage_report_json is not None and Path(stage_report_json).is_file():
+        doc = json.loads(Path(stage_report_json).read_text(encoding="utf-8"))
+        doc["code_conflicts"] = out["code_conflicts"]
+        doc["genetic_codes"] = out["genetic_codes"]
+        doc["genomes"] = out["genomes"]
+        doc["genomes_repeated"] = out["genomes_repeated"]
+        doc["sha256"].update(out["sha256_updated"])
+        doc["bytes"].update(out["bytes_updated"])
+        doc["s2_check"] = chk
+        tmp_doc = Path(stage_report_json).with_name(f".{Path(stage_report_json).name}.tmp.{os.getpid()}")
+        tmp_doc.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp_doc, stage_report_json)
+    return out
+
+
 def _place_output_file(src: Path, fname: str, meta_dir: Path, stor_dir: Path, min_stor_bytes: int) -> Path:
     size = src.stat().st_size
     dst = (stor_dir / fname) if size >= min_stor_bytes else (meta_dir / fname)
@@ -963,7 +1140,7 @@ def _finalize_stage(
 
     prok_sorted = sorted(prok_order)
     resolved_prok, prok_guids, code_conflicts = (
-        c58._resolve_within_stage_code_conflicts(prok_sorted, {g: contigs[g] for g in prok_sorted}, gc_results)
+        resolve_within_stage_code_conflicts(prok_sorted, {g: contigs[g] for g in prok_sorted}, gc_results)
         if prok_sorted
         else ({}, {}, [])
     )
@@ -2065,6 +2242,180 @@ def stage_segc1(
 # 8. `skani` `>= 96%` ANI wrapper (`<= 4` threads) and `.conf` template renderer
 # ==================================================================================================================
 
+MAX_SKETCH_BATCH_BYTES = 2_500_000_000
+
+
+def _sketch_grouped_records(
+    records_iter,
+    out_sketch_root: Path,
+    work_fna_dir: Path,
+    *,
+    threads: int,
+    max_batch_bytes: int = MAX_SKETCH_BATCH_BYTES,
+) -> tuple[list[Path], dict[str, str], float]:
+    """Stream `(genome_id, acc_bytes, seq_bytes, is_genome_complete)` items, writing temporary `.fna` files under
+    `work_fna_dir`, running `skani sketch` whenever completed `.fna` files reach `max_batch_bytes`, and unlinking
+    every `.fna` file immediately so `/tmp` usage stays bounded at `~max_batch_bytes`."""
+    work_fna_dir.mkdir(parents=True, exist_ok=True)
+    out_sketch_root.mkdir(parents=True, exist_ok=True)
+    files: dict[str, Path] = {}
+    sizes: dict[str, int] = {}
+    used_names: set[str] = set()
+    handles: dict[str, io.BufferedWriter] = {}
+    ready: list[Path] = []
+    ready_bytes = 0
+    part_dirs: list[Path] = []
+    path_to_genome: dict[str, str] = {}
+    sketch_cpu = 0.0
+
+    def flush_ready() -> None:
+        nonlocal ready_bytes, sketch_cpu
+        if not ready:
+            return
+        for p in ready:
+            for g_k, f_v in list(handles.items()):
+                if files.get(g_k) == p:
+                    f_v.close()
+                    handles.pop(g_k, None)
+        part = out_sketch_root / f"part_{len(part_dirs):03d}"
+        lst = work_fna_dir / "batch.txt"
+        lst.write_text("".join(f"{p}\n" for p in sorted(map(str, ready))), encoding="utf-8")
+        t0 = c39_ani.child_cpu()
+        subprocess.run(
+            ["skani", "sketch", "--separate-sketches", "-t", str(threads), "-l", str(lst), "-o", str(part)],
+            check=True,
+        )
+        sketch_cpu += c39_ani.child_cpu() - t0
+        lst.unlink(missing_ok=True)
+        for p in ready:
+            p.unlink(missing_ok=True)
+        ready.clear()
+        ready_bytes = 0
+        part_dirs.append(part)
+
+    try:
+        for g, acc_b, seq_b, done in records_iter:
+            p = files.get(g)
+            if p is None:
+                fname = re.sub(r"[^A-Za-z0-9_.-]", "_", g) + ".fna"
+                if fname in used_names:
+                    raise Refused(f"two genomes would share sketch filename {fname}")
+                used_names.add(fname)
+                p = work_fna_dir / fname
+                files[g] = p
+                sizes[g] = 0
+                path_to_genome[str(p)] = g
+            fh = handles.get(g)
+            if fh is None:
+                fh = open(p, "ab")
+                handles[g] = fh
+                if len(handles) > 64:
+                    k0 = next(iter(handles))
+                    handles.pop(k0).close()
+            fh.write(b">" + acc_b + b"\n" + seq_b + b"\n")
+            sizes[g] += len(seq_b)
+            if done:
+                h_done = handles.pop(g, None)
+                if h_done is not None:
+                    h_done.close()
+                ready.append(p)
+                ready_bytes += sizes[g]
+                if ready_bytes >= max_batch_bytes:
+                    flush_ready()
+        # Flush any genomes whose expected record count was not exhausted (e.g., partial FASTA)
+        ready_set = set(ready)
+        for g, p in files.items():
+            if p.is_file() and p not in ready_set:
+                h_rem = handles.pop(g, None)
+                if h_rem is not None:
+                    h_rem.close()
+                ready.append(p)
+                ready_bytes += sizes[g]
+        flush_ready()
+    finally:
+        for fh in handles.values():
+            fh.close()
+        shutil.rmtree(work_fna_dir, ignore_errors=True)
+    return part_dirs, path_to_genome, round(sketch_cpu, 1)
+
+
+def _sketch_stage_genomes(
+    meta: Path,
+    fasta_paths: list[Path],
+    out_sketch_root: Path,
+    work_fna_dir: Path,
+    *,
+    keep: set[str] | None,
+    unlisted: list[str] | None,
+    threads: int,
+    max_batch_bytes: int = MAX_SKETCH_BATCH_BYTES,
+) -> tuple[list[Path], dict[str, str], float]:
+    first: dict[str, str] = {}
+    rem: Counter = Counter()
+    with open(c81._records_tsv(Path(meta)), newline="", encoding="utf-8") as fh:
+        rd = csv.DictReader(fh, delimiter="\t")
+        col = "genome" if "genome" in (rd.fieldnames or []) else "genome_id"
+        for r in rd:
+            cu = r["contig_uid"]
+            if cu not in first:
+                g = r[col]
+                first[cu] = g
+                if keep is None or g in keep:
+                    rem[g] += 1
+
+    seen_uids: set[str] = set()
+
+    def gen():
+        for p in fasta_paths:
+            for r in fasta.iter_records(Path(p)):
+                cu = ids.contig_uid(r.seq).hex()
+                g = first.get(cu)
+                if g is None:
+                    if unlisted is None:
+                        raise Refused(f"{fasta_paths[0]}: record {r.accession} is in no genome of {meta}/records.tsv")
+                    unlisted.append(r.accession)
+                    continue
+                if keep is not None and g not in keep:
+                    continue
+                if cu in seen_uids:
+                    continue
+                seen_uids.add(cu)
+                rem[g] -= 1
+                yield g, r.accession.encode("utf-8"), r.seq, (rem[g] <= 0)
+
+    return _sketch_grouped_records(
+        gen(), out_sketch_root, work_fna_dir, threads=threads, max_batch_bytes=max_batch_bytes
+    )
+
+
+def _sketch_archaea_refs(
+    fna: Path,
+    list_tsv: Path,
+    out_sketch_root: Path,
+    work_fna_dir: Path,
+    *,
+    threads: int,
+    max_batch_bytes: int = MAX_SKETCH_BATCH_BYTES,
+) -> tuple[list[Path], dict[str, str], float]:
+    want: dict[int, tuple[str, bool]] = {}
+    with open(list_tsv, newline="", encoding="utf-8") as fh:
+        for r in csv.DictReader(fh, delimiter="\t"):
+            start = int(r["first_record"])
+            cnt = int(r["records"])
+            for i in range(start, start + cnt):
+                want[i] = (r["genome"], i == start + cnt - 1)
+
+    def gen():
+        for i, r in enumerate(fasta.iter_records(Path(fna))):
+            item = want.get(i)
+            if item is not None:
+                yield item[0], r.accession.encode("utf-8"), r.seq, item[1]
+
+    return _sketch_grouped_records(
+        gen(), out_sketch_root, work_fna_dir, threads=threads, max_batch_bytes=max_batch_bytes
+    )
+
+
 def ani(
     meta: Path,
     fasta_paths: list[Path],
@@ -2075,76 +2426,148 @@ def ani(
     threads: int = 4,
     label: str = "Q",
     query_pick: tuple[str, tuple[str, ...]] | None = None,
+    ref_cache: Path | None = None,
+    max_batch_bytes: int = MAX_SKETCH_BATCH_BYTES,
 ) -> dict:
-    """Run `skani dist` (`<= 4` threads, `--min-af 50`, `ANI >= 96%` over larger AF `>= 50%`) per reference group."""
+    """Run `skani dist` (`<= 4` threads, `--min-af 50`, `ANI >= 96%` over larger AF `>= 50%`) per reference group,
+    sketching query and reference FASTAs in bounded `<= max_batch_bytes` chunks and deleting `<out>/work` on exit."""
     threads = max(1, min(int(threads), 4))
     out = Path(out)
     work = out / "work"
     shutil.rmtree(work, ignore_errors=True)
-    q_keep = c83.genomes_where(Path(meta), query_pick[0], set(query_pick[1])) if query_pick else None
-    q_files = c81.split_genomes(Path(meta), list(fasta_paths), work / label, keep=q_keep, unlisted=[])
     out.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
-    (work / "q.txt").write_text("".join(f"{p}\n" for p in sorted(map(str, q_files.values()))), encoding="utf-8")
-    query_of = {str(p): g for g, p in q_files.items()}
+    try:
+        q_keep = c83.genomes_where(Path(meta), query_pick[0], set(query_pick[1])) if query_pick else None
+        q_parts, query_of, q_sketch_cpu = _sketch_stage_genomes(
+            Path(meta),
+            list(fasta_paths),
+            work / "q_sketch",
+            work / label,
+            keep=q_keep,
+            unlisted=[],
+            threads=threads,
+            max_batch_bytes=max_batch_bytes,
+        )
 
-    groups: list[tuple[str, object]] = [(n, v) for n, v in refs.items()]
-    if archaea is not None:
-        groups.append(("r226_archaea", None))
-    res: dict = {
-        "queries": len(q_files),
-        "threads": threads,
-        "groups": {},
-        "threshold": {"ani_min": c81.ANI_SAG, "af_min_larger_of_two": c81.AF_SAG},
-    }
-    hits_all = []
-    for name, v in groups:
-        d = work / f"ref_{name}"
-        unlisted: list[str] = []
-        if v is None:
-            assert archaea is not None
-            files = c83.all_archaea_refs(archaea[0], archaea[1], d)
-        else:
-            m, fas, pick = v
-            keep = c83.genomes_where(m, pick[0], set(pick[1])) if pick else None
-            files = c81.split_genomes(m, fas, d, keep=keep, unlisted=unlisted)
-        ref_of = {str(p): (name, g) for g, p in files.items()}
-        entry: dict = {
-            "references": len(files),
-            "records_in_no_genome": len(unlisted),
-            "picked_by": list(v[2]) if v is not None and v[2] else None,
+        q_sketches = [str(sp) for part in q_parts for sp in sorted(part.glob("*.sketch"))]
+        q_list_txt = work / "q_sketches.txt"
+        if q_sketches:
+            q_list_txt.write_text("".join(f"{s}\n" for s in q_sketches), encoding="utf-8")
+
+        groups: list[tuple[str, object]] = [(n, v) for n, v in refs.items()]
+        if archaea is not None:
+            groups.append(("r226_archaea", None))
+        res: dict = {
+            "queries": len(query_of),
+            "query_sketch_parts": len(q_parts),
+            "query_sketch_cpu_s": q_sketch_cpu,
+            "threads": threads,
+            "groups": {},
+            "threshold": {"ani_min": c81.ANI_SAG, "af_min_larger_of_two": c81.AF_SAG},
         }
-        if files and q_files:
-            (work / f"r_{name}.txt").write_text("".join(f"{p}\n" for p in sorted(ref_of)), encoding="utf-8")
-            table = out / f"vs_{name}.tsv"
-            t0 = c39_ani.child_cpu()
-            subprocess.run(
-                [
-                    "skani", "dist", "-t", str(threads), "--min-af", str(c81.AF_SAG),
-                    "--ql", str(work / "q.txt"), "--rl", str(work / f"r_{name}.txt"), "-o", str(table),
-                ],
-                check=True,
-            )
-            entry["cpu_s"] = round(c39_ani.child_cpu() - t0, 1)
-            h = c81.best_hits(table, query_of, ref_of)
-            entry["meet"] = len(h)
-            hits_all.append(h)
-        else:
-            entry["meet"] = 0
-        shutil.rmtree(d, ignore_errors=True)
-        res["groups"][name] = entry
+        hits_all = []
+        for name, v in groups:
+            cached_dir = (Path(ref_cache) / name) if ref_cache is not None else None
+            cached_meta = (cached_dir / "cache_meta.json") if cached_dir is not None else None
+            if cached_meta is not None and cached_meta.is_file():
+                cmeta = json.loads(cached_meta.read_text(encoding="utf-8"))
+                ref_of = {k: (val[0], val[1]) for k, val in cmeta["ref_of"].items()}
+                r_parts = [cached_dir / "sketch" / p_name for p_name in cmeta["parts"]]
+                entry = {
+                    "references": cmeta["references"],
+                    "records_in_no_genome": cmeta["records_in_no_genome"],
+                    "picked_by": cmeta["picked_by"],
+                    "from_cache": True,
+                }
+            else:
+                unlisted: list[str] = []
+                tmp_cdir = (
+                    cached_dir.with_name(f".{name}.tmp.{os.getpid()}")
+                    if cached_dir is not None
+                    else (work / f"r_sketch_{name}")
+                )
+                shutil.rmtree(tmp_cdir, ignore_errors=True)
+                sketch_sub = tmp_cdir / "sketch"
+                if v is None:
+                    assert archaea is not None
+                    r_parts_raw, r_map, r_s_cpu = _sketch_archaea_refs(
+                        archaea[0], archaea[1], sketch_sub, work / f"ref_{name}",
+                        threads=threads, max_batch_bytes=max_batch_bytes,
+                    )
+                else:
+                    m, fas, pick = v
+                    keep = c83.genomes_where(m, pick[0], set(pick[1])) if pick else None
+                    r_parts_raw, r_map, r_s_cpu = _sketch_stage_genomes(
+                        m, fas, sketch_sub, work / f"ref_{name}",
+                        keep=keep, unlisted=unlisted, threads=threads, max_batch_bytes=max_batch_bytes,
+                    )
+                ref_of = {p_str: (name, g) for p_str, g in r_map.items()}
+                entry = {
+                    "references": len(ref_of),
+                    "records_in_no_genome": len(unlisted),
+                    "picked_by": list(v[2]) if v is not None and v[2] else None,
+                    "ref_sketch_cpu_s": r_s_cpu,
+                    "from_cache": False,
+                }
+                if cached_dir is not None and r_parts_raw:
+                    (tmp_cdir / "cache_meta.json").write_text(
+                        json.dumps(
+                            {
+                                "ref_of": {k: [val[0], val[1]] for k, val in ref_of.items()},
+                                "parts": [p.name for p in r_parts_raw],
+                                "references": len(ref_of),
+                                "records_in_no_genome": len(unlisted),
+                                "picked_by": entry["picked_by"],
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    cached_dir.parent.mkdir(parents=True, exist_ok=True)
+                    if cached_dir.exists():
+                        shutil.rmtree(tmp_cdir, ignore_errors=True)
+                    else:
+                        os.replace(tmp_cdir, cached_dir)
+                    r_parts = [cached_dir / "sketch" / p.name for p in r_parts_raw]
+                else:
+                    r_parts = r_parts_raw
 
-    best = c81.merge_best(hits_all)
-    c81._write_tsv(
-        out / "ani_hits.tsv",
-        ["genome", "stage", "ref_genome", "ani", "af"],
-        [(g, h["stage"], h["genome"], h["ani"], h["af"]) for g, h in sorted(best.items())],
-    )
-    res["meet"] = len(best)
-    res["meet_by_stage"] = dict(sorted(Counter(h["stage"] for h in best.values()).items()))
-    (out / "summary.json").write_text(json.dumps(res, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    shutil.rmtree(work, ignore_errors=True)
-    return res
+            if r_parts and q_sketches:
+                r_sketches = [str(sp) for part in r_parts for sp in sorted(part.glob("*.sketch"))]
+                r_list_txt = work / f"r_sketches_{name}.txt"
+                r_list_txt.write_text("".join(f"{s}\n" for s in r_sketches), encoding="utf-8")
+                table = out / f"vs_{name}.tsv"
+                t0 = c39_ani.child_cpu()
+                subprocess.run(
+                    [
+                        "skani", "dist", "-t", str(threads), "--min-af", str(c81.AF_SAG),
+                        "--ql", str(q_list_txt), "--rl", str(r_list_txt), "-o", str(table),
+                    ],
+                    check=True,
+                )
+                r_list_txt.unlink(missing_ok=True)
+                entry["cpu_s"] = round(c39_ani.child_cpu() - t0, 1)
+                h = c81.best_hits(table, query_of, ref_of)
+                entry["meet"] = len(h)
+                hits_all.append(h)
+            else:
+                entry["meet"] = 0
+            if cached_dir is None:
+                shutil.rmtree(work / f"r_sketch_{name}", ignore_errors=True)
+            res["groups"][name] = entry
+
+        best = c81.merge_best(hits_all)
+        c81._write_tsv(
+            out / "ani_hits.tsv",
+            ["genome", "stage", "ref_genome", "ani", "af"],
+            [(g, h["stage"], h["genome"], h["ani"], h["af"]) for g, h in sorted(best.items())],
+        )
+        res["meet"] = len(best)
+        res["meet_by_stage"] = dict(sorted(Counter(h["stage"] for h in best.values()).items()))
+        (out / "summary.json").write_text(json.dumps(res, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        return res
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def render_conf_template(
@@ -2275,6 +2698,12 @@ def main(argv: list[str] | None = None) -> int:
     ss.add_argument("--memory-limit", default="6GB")
     ss.add_argument("--report-out", type=Path, default=None)
 
+    rc = sub.add_parser("reconcile-codes")
+    rc.add_argument("--stage", required=True)
+    rc.add_argument("--meta-dir", type=Path, required=True)
+    rc.add_argument("--stage-report-json", type=Path, default=None)
+    rc.add_argument("--report-out", type=Path, default=None)
+
     an = sub.add_parser("ani")
     an.add_argument("meta", type=Path)
     an.add_argument("fasta", help="FASTA[,FASTA]")
@@ -2282,6 +2711,7 @@ def main(argv: list[str] | None = None) -> int:
     an.add_argument("--ref", action="append", default=[], metavar="NAME=META_DIR:FASTA[,FASTA][@COLUMN=V1|V2]")
     an.add_argument("--archaea", default="", metavar="FASTA:LIST_TSV")
     an.add_argument("--query-pick", default="", metavar="COLUMN=V1|V2")
+    an.add_argument("--ref-cache", type=Path, default=None)
     an.add_argument("--threads", type=int, default=4)
     an.add_argument("--label", default="Q")
     an.add_argument("--report-out", type=Path, default=None)
@@ -2304,6 +2734,10 @@ def main(argv: list[str] | None = None) -> int:
             rep = census(a.path, a.out_tsv, records_parquet=a.records_parquet)
             _emit(rep, a.report_out)
             return 0
+        if a.cmd == "reconcile-codes":
+            rep = reconcile_stage_codes(a.stage, a.meta_dir, a.stage_report_json)
+            _emit(rep, a.report_out)
+            return 0 if rep["s2_check"]["exit"] == 0 and rep["s2_check"]["problems"] == [] else 1
         if a.cmd == "ani":
             refs = {}
             for k, v in c81._pairs(a.ref, "--ref").items():
@@ -2338,6 +2772,7 @@ def main(argv: list[str] | None = None) -> int:
                 threads=min(a.threads, 4),
                 label=a.label,
                 query_pick=qpick,
+                ref_cache=a.ref_cache,
             )
             _emit(rep, a.report_out)
             return 0
