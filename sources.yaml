@@ -6144,57 +6144,79 @@ sources:
   # confirms an explicit open licence on each project.
   - name: biosino_node_meer_oep004067
     what: >-
-      MEER — Mariana Trench environmental microbial genome catalogue (`OEP004067` on Biosino National Omics Data
-      Encyclopedia, ~26,162 hadal trench MAGs); Portal 2 under DEC-89 (2)
+      MEER — Mariana Trench environmental microbial genome catalogue (`OEP004067` raw sequencing, `OEP00004578`
+      `MEER-VD` viral species, and `eLMSG` `7,564` prokaryotic SRGs on Biosino National Omics Data Encyclopedia);
+      Portal 2 under DEC-89 (2)
     url: https://www.biosino.org/node/project/detail/OEP004067
+    url_viral: https://www.biosino.org/node/project/detail/OEP00004578
+    url_portal: https://www.biosino.org/mash/meer/home
+    url_api: https://www.biosino.org/node/api/download/node/data/public/{datNo}
+    url_export: https://www.biosino.org/node/api/download/node/exportPublicDownloadLink
+    url_sftp: sftp://fms.biosino.org:44398/{path}
     url_download: https://download.node.ac.cn/{path}
     url_ftps: ftps://fms.biosino.org:2122/{path}
     checksum: provider checksum where listed on NODE, else archive test (`gzip -t` / `tar -tf`) and our sha256 on tower at fetch
     limits: gentle authenticated session on tower (`<= 2` concurrent streams); credentials/cookies never stored in git or logs
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (awaiting Portal 2 Biosino NODE login)"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_MEER/
+    fetched: >-
+      probed 2026-11-28 with PI Biosino session (0 assembled files accessible): OEP00004067 holds only 5,566 raw .fq.gz
+      sequencing files (67.92 TB, not taken); MEER-VD viral assembly OEP00004578 (DOSVG_vOTU_contigs_sequence.fna.gz,
+      OED00850222/OED00850223, 3,037,238,685 B) is security=Restricted / accessible=false under author embargo until
+      publicDate 2027-11-13; and the 7,564 prokaryotic SRGs (LMSG_G000037053.1..LMSG_G000044616.1 on eLMSG) are
+      restricted behind email application per https://www.biosino.org/mash/meer/home
+    stored: "none (assembled MEER-VD and eLMSG SRGs restricted/embargoed on Biosino as of 2026-11-28; raw 67.92 TB FASTQs not taken)"
     approved: "by the PI, 2026-11-28 10:11 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" (DEC-89 (2))"
   - name: biosino_node_cpr1_oez00021651
     what: >-
-      CPR1 — Global Patescibacteria / Candidate Phyla Radiation genome catalogue (`OEZ00021651` / analysis `OED842740`
-      on Biosino NODE, ~4,598 global CPR MAGs); Portal 2 under DEC-89 (2)
+      CPR1 — Global Patescibacteria (`PBGD.tar.gz`, `OED01327656`, 5,561,765,896 B) and Patesciphage (`PPGD.tar.gz`,
+      `OED01357887`, 105,026,821 B) genome datasets (`OEZ00021651` on Biosino NODE); Portal 2 under DEC-89 (2)
     url: https://www.biosino.org/node/project/detail/OEZ00021651
     url_analysis: https://www.biosino.org/node/analysis/detail/OED842740
+    url_analysis_2: https://www.biosino.org/node/analysis/detail/OEZ00021651
+    url_api: https://www.biosino.org/node/api/download/node/data/public/{datNo}
+    url_export: https://www.biosino.org/node/api/download/node/exportPublicDownloadLink
+    url_sftp: sftp://fms.biosino.org:44398/Public/byAnalysis/OEZ00/OEZ0002/OEZ000216/OEZ00021651/{file}
     url_download: https://download.node.ac.cn/{path}
     url_ftps: ftps://fms.biosino.org:2122/{path}
-    checksum: provider checksum where listed on NODE, else archive test (`gzip -t` / `tar -tf`) and our sha256 on tower at fetch
+    checksum: provider MD5 on NODE (`PPGD.tar.gz` b8675a2210e3676a48e5295cedc090ba; `PBGD.tar.gz` e6ee4216038ec76215e27c5d56b1615d), archive test (`gzip -t` / `tar -tzf`), and our sha256 on tower at fetch
     limits: gentle authenticated session on tower (`<= 2` concurrent streams); credentials/cookies never stored in git or logs
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (awaiting Portal 2 Biosino NODE login)"
+    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (PPGD.tar.gz via NODE HTTPS API; PBGD.tar.gz > 200 MiB requires SFTP fms.biosino.org:44398)"
     stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_CPR1/
     approved: "by the PI, 2026-11-28 10:11 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" (DEC-89 (2))"
   - name: biosino_node_gdsv2_oep003844
     what: >-
-      GDSV 2.0 — Global Deep-Sea Virome v2.0 (`OEP003844` on Biosino NODE, deep-sea viral contigs and vOTUs); Portal 2
-      under DEC-89 (2)
+      GDSV 2.0 — Global Deep-Sea Sediment Viromes 2.0 (`OEP003844` / `OEP00003844` on Biosino NODE, 159 public viral
+      contig FASTA files, 1,186,404,224 B); Portal 2 under DEC-89 (2)
     url: https://www.biosino.org/node/project/detail/OEP003844
+    url_api: https://www.biosino.org/node/api/download/node/data/public/{datNo}
+    url_export: https://www.biosino.org/node/api/download/node/exportPublicDownloadLink
+    url_sftp: sftp://fms.biosino.org:44398/Public/byRun/{run_shard}/{file}
     url_download: https://download.node.ac.cn/{path}
     url_ftps: ftps://fms.biosino.org:2122/{path}
-    checksum: provider checksum where listed on NODE, else archive test (`gzip -t` / `tar -tf`) and our sha256 on tower at fetch
+    checksum: provider MD5 per OED record on NODE (`159` files), FASTA header check, and our sha256 on tower at fetch
     limits: gentle authenticated session on tower (`<= 2` concurrent streams); credentials/cookies never stored in git or logs
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (awaiting Portal 2 Biosino NODE login)"
+    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (159 Public FASTA files, 1,186,404,224 B)"
     stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_GDSV2/
     approved: "by the PI, 2026-11-28 10:11 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" (DEC-89 (2))"
   - name: biosino_node_dsrrna_oep002537
     what: >-
-      DSR-RNA — Deep-sea sediment RNA virome (`OEP002537` on Biosino NODE); Portal 2 under DEC-89 (2)
+      DSR-RNA — Deep-sea sediment RNA virome (`OEP002537` / `OEP00002537` on Biosino NODE, 133 public viral contig FASTA
+      files, 192,358,580 B); Portal 2 under DEC-89 (2)
     url: https://www.biosino.org/node/project/detail/OEP002537
+    url_api: https://www.biosino.org/node/api/download/node/data/public/{datNo}
+    url_export: https://www.biosino.org/node/api/download/node/exportPublicDownloadLink
+    url_sftp: sftp://fms.biosino.org:44398/Public/byRun/{run_shard}/{file}
     url_download: https://download.node.ac.cn/{path}
     url_ftps: ftps://fms.biosino.org:2122/{path}
-    checksum: provider checksum where listed on NODE, else archive test (`gzip -t` / `tar -tf`) and our sha256 on tower at fetch
+    checksum: provider MD5 per OED record on NODE (`133` files), FASTA header check, and our sha256 on tower at fetch
     limits: gentle authenticated session on tower (`<= 2` concurrent streams); credentials/cookies never stored in git or logs
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (awaiting Portal 2 Biosino NODE login)"
+    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (133 Public FASTA files, 192,358,580 B)"
     stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_DSRRNA/
     approved: "by the PI, 2026-11-28 10:11 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" (DEC-89 (2))"
