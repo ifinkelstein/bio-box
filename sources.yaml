@@ -6299,3 +6299,26 @@ sources:
     fetched: "nothing yet: listed before the fetch on 2026-11-28 and queued gently on tower behind BIOSINO_BONUS (DEC-92)"
     stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_BONUS_POST2024/
     approved: "by the PI, 2026-11-28 17:00 CST: \"also anything esle useful from jgi? same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
+  - name: biosino_node_bucket_b_sftp
+    what: >-
+      Biosino NODE Bucket B — eleven `> 200 MiB` public genome, MAG, and viral/transposable-phage archives served via
+      NODE SFTP (`sftp://fms.biosino.org:44398`, `20,187,827,836` B = `20.19 GB` *derived* sum of *measured* NODE sizes),
+      deferred to card C-93 until the PI grabs them (`DEC-93`): `PBGD.tar.gz` (`OEZ00021651`/`OED01327656`, 5,561,765,896 B),
+      `VentProkGenome.tar.gz` (`OEZ00021644`/`OED01357886`, 4,026,980,856 B), `VentVirGenome.tar.gz`
+      (`OEZ00021625`/`OED01357885`, 899,429,756 B), `combined_OVPIN_viral_contigs_20260828_gscore0.95.fna.gz`
+      (`OEZ00023141`/`OED01391023`, 372,945,370 B), `TBPGD.fna` Transposable Phages Database (`OEP00003495`/`OED00803654`,
+      660,323,121 B), `vOTU_5000bp.fna.gz` AMD virome (`OEZ00008166`/`OED00652594`, 412,582,108 B), `all_MAGs.fa` Three
+      Estuaries MAGs (`OEZ00021752`/`OED01148792`, 4,259,894,651 B), `PRE_viral_contigs_95-80.fna` +
+      `PRE_viral_contigs.fasta` (`OEZ00007907`/`OED00628430`,`OED00628492`, 1,683,996,161 B), `GGV_vOTUs_10840.fna`
+      (`OEZ00009593`/`OED00768801`, 242,024,369 B), and `De_novo_Vibrio_assemblies.tar.gz` (`OEZ00021878`/`OED01313255`,
+      2,067,885,548 B); details in `planning/measurements/2026-11-28_biosino_bucket_b_sftp.md`
+    url: https://www.biosino.org/node/analysis/detail/{analysis_id}
+    url_project: https://www.biosino.org/node/project/detail/{project_id}
+    url_sftp: sftp://fms.biosino.org:44398/{path}
+    checksum: provider MD5 on NODE verified before keeping (listed in `planning/measurements/2026-11-28_biosino_bucket_b_sftp.md`), plus archive/FASTA check and SHA256SUMS on tower
+    limits: 1 SFTP stream (`ionice -c 3 nice -n 19`); SFTP credentials never stored in git or logs
+    license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
+    redistributable: false
+    fetched: "nothing yet: deferred to card C-93 until the PI pulls Bucket B via SFTP fms.biosino.org:44398 (DEC-93)"
+    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BUCKET_B/
+    approved: "by the PI, 2026-11-28 17:25 CST: \"and rmake a card/memory about biosino bucket b. i will grab it later\" (DEC-93)"
