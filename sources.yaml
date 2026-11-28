@@ -33,9 +33,10 @@ sources:
     license: CC BY-SA 4.0   # as globdb.org states it (card C-72 survey, 2026-11-26); underlying resources carry mixed terms
     redistributable: false   # DEC-80 (3): underlying composite MAG resources include unconfirmed per-study terms
     fetched: >-
-      nothing yet: 1 archive named in `scripts/orchestrator/tower_jobs/26_r26_11_6_globdb_r232.tsv`, listed here before
-      the fetch (card C-85, DEC-88 (1), (2))
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/GLOBDB_R232/
+      in progress as of 2026-11-28T21:28:30Z (streaming 26_r26_11_6_globdb_r232.tsv into
+      sources_incoming_s2/GLOBDB_R232/.globdb_r232_genome_fasta.tar.gz.partial, ~92 GiB of 272.01 GiB landed 2026-11-28,
+      *measured* ls -lh on tower; active streaming under DEC-88 (1) / DEC-89 (1))
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming_s2/GLOBDB_R232/
     approved: "by the PI, 2026-11-27 15:18 CST: \"return to card c-84 outputs, start preparing everything you can via  aworker\" and \"mostly stick these downloads on tower, but don't hammer it too much\" (DEC-88 (1), (2))"
   - name: tower_mgnify_nonhuman_reps
     what: >-
@@ -52,7 +53,9 @@ sources:
       our sha256 recorded on fetch
     license: "not stated in the EBI MGnify catalogue READMEs (EMBL-EBI terms of use; batch-5 job list wrote CC BY 4.0)"
     redistributable: false   # DEC-80 (3): no explicit per-catalogue licence statement in the saved READMEs
-    fetched: in progress as of 2026-11-28T18:06:34Z (7,011 of 22,858 files, 6,128,979,288 B landed 2026-11-28, *measured* SOURCE_URLS.tsv on tower; active streaming under DEC-81 (5) / DEC-89)
+    fetched: >-
+      2026-11-28 (22,858 of 22,858 files, 21,032,297,788 B landed 2026-11-28, DONE ok=22858 skip=0 fail=0 exit 0,
+      *measured* 2026-11-28_stream2_c85_chain.log + per-subdir SOURCE_URLS.tsv and SHA256SUMS on tower; DEC-88 / DEC-89)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming_s2/MGNIFY_REPS/
     approved: "by the PI, 2026-11-27 15:18 CST: \"return to card c-84 outputs, start preparing everything you can via  aworker\" and \"mostly stick these downloads on tower, but don't hammer it too much\" (DEC-88 (1), (2); DEC-80 (5))"
   - name: tower_r26_11_6_ncbi_fna
@@ -6127,7 +6130,12 @@ sources:
     limits: gentle authenticated session on tower (<= 2 concurrent downloads, 1-2 req/s search); session cookies kept only in chmod 600 /root/.jgi_cookies on tower, never in git or logs
     license: JGI Data Utilization Policy (Unrestricted datasets only; accepted by the PI in JGI Portal on 2026-11-18 and 2026-11-28)
     redistributable: false
-    fetched: in progress as of 2026-11-28T18:06:34Z (4 of 532 files, 761,883,993 B landed 2026-11-28, *measured* SOURCE_URLS.tsv on tower; active streaming under DEC-81 (5) / DEC-89)
+    fetched: >-
+      2026-11-28 (172 of 172 disk-resident RESTORED long-read metagenome assembly `.zip` archives across the 532
+      unrestricted OIDs of LR_jgi_batch.tsv.gz: 47,747,598,014 B `.zip` = 157,706,076,202 B raw FASTA, failed=0,
+      SHA256SUMS sha256 683a7d2e5a6d7586a2b7ca254f129fc1e15ed2bc4ab387d6d67436efffaf5f9b, *measured* SOURCE_URLS.tsv +
+      SHA256SUMS on tower at 2026-11-28T21:44:42Z; remaining 240 matched OIDs + Proposal 505025 + Custom_MPI-SMC_2025 are
+      PURGED on JGI tape and 120 older OIDs carry 0 JDP assembly files; DEC-89 (2))
     approved: "by the PI, 2026-11-28 10:11 and 10:54 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" / \"open chrome via browser-tools. i will login to portal 1, then u take over\" (DEC-89 (2))"
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_LR532/
 
