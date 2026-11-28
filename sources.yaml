@@ -1937,8 +1937,11 @@ sources:
     limits: one connection; at most 2 requests per second; requires ORCID-authenticated Dryad API v2 Bearer Token
     license: CC0-1.0 (https://spdx.org/licenses/CC0-1.0.html, Dryad API v2)
     redistributable: true
-    fetched: "nothing yet: queued 2026-11-28 on tower under DEC-89 (2) via PI ORCID-authenticated Dryad API v2 Bearer Token"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/PEONY_PIGEON3/
+    fetched: >-
+      2026-11-28 (4 of 4 files, 17,172,576,083 B, SHA256SUMS sha256
+      c7e3def752db46da5cfdd189115c6eacdf45e9da8254d3ae538d81c30c3237e8, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower
+      as of 2026-11-28T23:56:18Z; all 4 Dryad SHA-256 digests and gzip -t checks passed)
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/PEONY_PIGEON3/
     approved: "under DEC-50 (entry written by card C-67 on 2026-11-24 before any fetch) and by the PI, 2026-11-28 10:11 & 16:37 CST (DEC-89 (2))"
   - name: emerge_stordalen_2019_hifi
     what: >-
