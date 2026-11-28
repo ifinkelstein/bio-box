@@ -6183,8 +6183,13 @@ sources:
     limits: gentle authenticated session on tower (`<= 2` concurrent streams); credentials/cookies never stored in git or logs
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (PPGD.tar.gz via NODE HTTPS API; PBGD.tar.gz > 200 MiB requires SFTP fms.biosino.org:44398)"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_CPR1/
+    fetched: >-
+      2026-11-28 (1 file PPGD.tar.gz, 105,026,821 B, file sha256
+      ab643f3ccbadfe0fb3ad886f99d73a3b19ded8a03d79fa9aca8168f5943cef4f, SHA256SUMS sha256
+      473f7e2504dc2c2cb0030a49cc1414da062b36dbc235c984aa84e62a904344a0, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower
+      as of 2026-11-28T22:46:23Z; PBGD.tar.gz 5,561,765,896 B exceeds NODE 200 MiB HTTPS limit and requires SFTP
+      fms.biosino.org:44398)
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_CPR1/
     approved: "by the PI, 2026-11-28 10:11 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" (DEC-89 (2))"
   - name: biosino_node_gdsv2_oep003844
     what: >-
@@ -6200,8 +6205,11 @@ sources:
     limits: gentle authenticated session on tower (`<= 2` concurrent streams); credentials/cookies never stored in git or logs
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (159 Public FASTA files, 1,186,404,224 B)"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_GDSV2/
+    fetched: >-
+      2026-11-28 (156 files, 1,182,559,360 B, SHA256SUMS sha256
+      874ed0213a9311f19d363696821e4922d854b6eedc95ed799a3dc68c268d2514, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower
+      as of 2026-11-28T22:46:23Z; 3 of 159 OED records failed provider MD5/FASTA check and were not kept)
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_GDSV2/
     approved: "by the PI, 2026-11-28 10:11 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" (DEC-89 (2))"
   - name: biosino_node_dsrrna_oep002537
     what: >-
@@ -6217,6 +6225,77 @@ sources:
     limits: gentle authenticated session on tower (`<= 2` concurrent streams); credentials/cookies never stored in git or logs
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: listed before the fetch under DEC-89 (2) (133 Public FASTA files, 192,358,580 B)"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_DSRRNA/
+    fetched: >-
+      2026-11-28 (132 files, 192,293,092 B, SHA256SUMS sha256
+      9790a48562513d62eb635bd0be29ada0490c2c3c82c6b56fbd5b38976489d882, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower
+      as of 2026-11-28T22:46:23Z; 1 of 133 OED records failed provider MD5/FASTA check and was not kept)
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_DSRRNA/
     approved: "by the PI, 2026-11-28 10:11 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" (DEC-89 (2))"
+
+  # DEC-92 (2026-11-28): gentle single-stream portal bonus queues across Dryad, Biosino NODE, and JGI IMG/M.
+  # Listed before the fetch per AGENTS.md §8; queued serially on tower behind `peony_pigeon3_dryad` under `ionice -c 3 nice -n 19`.
+  - name: dryad_bonus_cc0_r26_12
+    what: >-
+      Ten CC0-1.0 Dryad prokaryotic MAG, metagenome co-assembly, soil virome, symbiont, and prophage catalogs discovered
+      during Portal 3 harvest (`139` files, `12,268,728,832` B = `12.27 GB` *measured*, `dryad_bonus_manifest.tsv` sha256
+      `483d27eb99651f1a095e6eb4baeb6357077a0bec221ca6c13b44be85be1cf845`): `WESTERN_ARCTIC_MAGS` (`doi:10.5061/dryad.g4f4qrfxk`,
+      608.27 MB), `LAKEPULSE_MAGS` (`doi:10.5061/dryad.zkh1893fs`, 643.07 MB), `STM_HG_MAGS` (`doi:10.5061/dryad.9zw3r22mz`,
+      835.27 MB), `METAHIPMER_98TB` (`doi:10.5061/dryad.547d7wmhd`, 6.87 GB), `PROPHAGE_DB` (`doi:10.5061/dryad.3n5tb2rs5`,
+      1.49 GB), `DRINKING_WATER_MAGS` (`doi:10.5061/dryad.qnk98sfhr`, 1.39 GB), `KAMCHATKA_THERMAL_MAGS`
+      (`doi:10.25338/B8N01R`, 52.84 MB), `NM_SOIL_VIROMES` (`doi:10.5061/dryad.h1893200p`, 158.86 MB),
+      `SHIPWORM_SYMBIONTS` (`doi:10.5061/dryad.ksn02v7jd`, 120.26 MB), and `DUNG_BEETLE_MAGS`
+      (`doi:10.5061/dryad.4qrfj6qn8`, 97.04 MB); DEC-92
+    url: https://datadryad.org/api/v2/files/{file_id}/download
+    url_s3: https://dryad-assetstore-merritt-west.s3.us-west-2.amazonaws.com/{path}
+    url_dataset: https://datadryad.org/dataset/{doi}
+    checksum: Dryad API v2 published sha-256 digest verified on every file before keeping (`139` files), plus archive/FASTA check and SHA256SUMS on tower
+    limits: 1 connection (`ionice -c 3 nice -n 19`), 1.5 s pause between files, queued serially behind PEONY_PIGEON3; Bearer token kept only in chmod 600 /root/.dryad_token on tower
+    license: CC0-1.0 (https://spdx.org/licenses/CC0-1.0.html, verified per dataset via Dryad API v2 on 2026-11-28)
+    redistributable: true
+    fetched: "nothing yet: listed before the fetch on 2026-11-28 and queued gently behind PEONY_PIGEON3 on tower (DEC-92)"
+    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/DRYAD_BONUS/
+    approved: "by the PI, 2026-11-28 16:49 and 17:00 CST: \"anything else useful from biosino node that u can grab? same from dryad while ur there?\" / \"same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
+  - name: biosino_node_bonus_http_r26_12
+    what: >-
+      Twelve public `<= 200 MiB` Biosino NODE marine, glacier, cold-seep, hydrothermal-vent, and deep-sea sediment MAG and
+      phage datasets (`369` files, `2,319,671,101` B = `2.32 GB` *measured*, `biosino_bonus_manifest.tsv` sha256
+      `56afdd935f0caa5293da571614926f8c36dd95db467a6f937b2b8b9145603a9b`): `CYANOPHAGE_VOTU` (`OEZ00023104`, 89.20 MB),
+      `PIRAB_VIBRIO_PHAGE` (`OEZ00021877`, 122.08 MB), `GLACIER_CYANO` (`OEZ00023103`, 14.46 MB), `ALOHA_ARCOBACTER`
+      (`OEZ00014275`, 250 files, 872.37 MB), `WOODFALL_ARCOBACTER` (`OEZ00014276`, 5 files, 15.70 MB),
+      `OCEAN_LYSOGENY_VIR` (`OEP00003431`, 70.81 MB), `SEEP_ANME_MAGS` (`OEP00002857`, 63 files, 124.02 MB),
+      `VENT_KSB1_MAGS` (`OEP00002159`, 11 files, 14.14 MB), `DEEPSEA_SED_CONTIGS` (`OEP00005068`, 13 files, 941.63 MB),
+      `MANGROVE_PLAST_MAGS` (`OEP00004489`, 6 files, 19.54 MB), `SEEP_DIAZO_MAGS` (`OEP00005056`, 3 files, 8.76 MB), and
+      `SEEP_HP_BIOREACTOR` (`OEP00001382`, 14 files, 26.96 MB); 7 larger `> 200 MiB` public NODE tarballs (`16.2 GB`)
+      recorded for SFTP `fms.biosino.org:44398`; DEC-92
+    url: https://www.biosino.org/node/api/download/node/data/public/{datNo}
+    url_project: https://www.biosino.org/node/project/detail/{project_id}
+    url_analysis: https://www.biosino.org/node/analysis/detail/{analysis_id}
+    url_sftp: sftp://fms.biosino.org:44398/{path}
+    checksum: provider MD5 per OED record on NODE (`369` files), archive/FASTA check, and SHA256SUMS on tower at fetch
+    limits: 1 connection (`ionice -c 3 nice -n 19`), 1.5 s pause between files, queued serially behind DRYAD_BONUS; JWT kept only in chmod 600 /root/.biosino_cookies on tower
+    license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
+    redistributable: false
+    fetched: "nothing yet: listed before the fetch on 2026-11-28 and queued gently on tower behind DRYAD_BONUS (DEC-92)"
+    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BONUS/
+    approved: "by the PI, 2026-11-28 16:49 and 17:00 CST: \"anything else useful from biosino node that u can grab? same from dryad while ur there?\" / \"same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
+  - name: jgi_portal_post2024_bonus_r26_12
+    what: >-
+      Post-2023-11-10 Unrestricted, JGI-only IMG/M archaeal isolates, FACS Single-Particle Sorts, Cell Enrichments,
+      Low-Complexity mini-metagenomes (`>= 500 kb`), and post-2024-02-06 extremophile/virome/symbiont metagenomes (`1 Mbp..10 Gbp`)
+      absent from `IUIG` (`143,796` OIDs), `IMG-UMAG` (`18,912` OIDs), `LR_jgi_batch` (`532` OIDs), and INSDC: `4,859`
+      candidate OIDs (`334.244 Gbp` assembled bases *measured*, `jgi_bonus_post2024.tsv.gz` sha256
+      `dff8179b0e14d123f715dc9e04ad58e92c8167b5b75d14222818d2160ce72dbf`: `2` May-2026 *Aciduliprofundum* vent archaea
+      `0.003 Gbp`, `2,322` `sps_sort` `8.711 Gbp`, `1,855` `cell_enrichment` `24.770 Gbp`, `49` `low_complexity`
+      `0.523 Gbp`, and `631` `extreme_virome_post2024` `300.236 Gbp`), fetching disk-resident (`RESTORED`) nucleotide
+      assemblies and `*bins*.tar.gz` MAG archives; DEC-92
+    url: https://files-download.jgi.doe.gov/filedownload/
+    url_search: https://files.jgi.doe.gov/search/?api_version=2&q={query}
+    url_portal: https://data.jgi.doe.gov/
+    url_img_m: https://img.jgi.doe.gov/cgi-bin/m/main.cgi
+    checksum: JGI Data Portal v2 md5sum recorded in jgi_bonus_portal_files.tsv; `unzip -tq` and `.zip` sha256 verified on tower at fetch
+    limits: 1 connection (`ionice -c 3 nice -n 19`), 1.2 s pause per search query and 1.5 s pause per download, queued serially behind BIOSINO_BONUS; cookies kept only in chmod 600 /root/.jgi_cookies on tower
+    license: JGI Data Utilization Policy (Unrestricted datasets only; accepted by the PI in JGI Portal on 2026-11-18 and 2026-11-28)
+    redistributable: false
+    fetched: "nothing yet: listed before the fetch on 2026-11-28 and queued gently on tower behind BIOSINO_BONUS (DEC-92)"
+    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_BONUS_POST2024/
+    approved: "by the PI, 2026-11-28 17:00 CST: \"also anything esle useful from jgi? same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
