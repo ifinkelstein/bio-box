@@ -36,6 +36,7 @@ This directory holds the **live governance, catalog roadmap, active architecture
 | [`design/0-08_ncrna_models.md`](design/0-08_ncrna_models.md) | Curated Rfam 15.1 `prok-2` (`770` models) intergenic ncRNA scanning with clan competition (`DEC-28`, `DEC-30`) |
 | [`design/W-25_flanks.md`](design/W-25_flanks.md), [`design/W-25_flank_tools_review.md`](design/W-25_flank_tools_review.md) | `bio-box nbr flanks` locus context grouping, UPGMA trees, and synteny figures |
 | [`design/pLM_remote_system_search.md`](design/pLM_remote_system_search.md) | Design plan for protein language model (pLM) remote homology and multi-gene defense-system search |
+| [`design/pLM_literature_and_citations.md`](design/pLM_literature_and_citations.md) | Verified bibliography, `PMCID`/`PMID`/`DOI`/`OpenAlex` registry (`pLM_literature_and_citations.json`), pipeline mechanics, and OpenAlex forward-citation map for pLM/gLM/`3Di`/residue-alignment discovery (`W-38f`, `DEC-90`) |
 | [`design/storage_decisions_draft.md`](design/storage_decisions_draft.md) | Working draft that led to `DEC-65`..`DEC-67` |
 
 *(Queued tier-`H` design notes in [`tasks/TASKS.md`](tasks/TASKS.md): `planning/design/C-50_rna_viruses.md` for RNA viruses, Obelisks, and viroid-like circular RNAs; `planning/design/C-60_microbial_eukaryotes.md` for microbial eukaryotes and giant-virus hosts.)*
