@@ -1922,6 +1922,8 @@ sources:
       (Goemann, Stern, Perry, Gogul, Hillary, and Emerson 2026, doi:10.1128/mra.00751-26, Dryad
       doi:10.5061/dryad.prr4xgz35, version 7 / id 473018, published 2026-11-06); card C-67 (DEC-69), stage V4
     url: https://datadryad.org/api/v2/files/{file_id}/download
+    url_oauth: https://datadryad.org/oauth/token
+    url_s3: https://dryad-assetstore-merritt-west.s3.us-west-2.amazonaws.com/{path}
     record: https://datadryad.org/dataset/doi:10.5061/dryad.prr4xgz35 (Dryad API v2 version 473018, read 2026-11-24)
     files:
       - {file: PEONY_PIGEON3_metadata_Nov2026.csv, file_id: 5041229, bytes: 69471, sha256: fb474db3a2feb9a0f83fcd760aef2e7bcc3396fc9eab8809e46abb0d687eaf05}
@@ -1935,11 +1937,9 @@ sources:
     limits: one connection; at most 2 requests per second; requires ORCID-authenticated Dryad API v2 Bearer Token
     license: CC0-1.0 (https://spdx.org/licenses/CC0-1.0.html, Dryad API v2)
     redistributable: true
-    fetched: >-
-      blocked on anonymous pod fetch (2026-11-24): Dryad API v2 /download returns HTTP 401 ("Unauthorized, must have
-      current bearer token") and /downloads/file_stream/ returns HTTP 403 (AWS WAF). Requires PI Dryad API Bearer Token
-      or manual download to /stor/scratch/Wilke/if2453/bio-box-staging/V4/dl/
-    approved: under DEC-50 (entry written by card C-67 on 2026-11-24 before any fetch)
+    fetched: "nothing yet: queued 2026-11-28 on tower under DEC-89 (2) via PI ORCID-authenticated Dryad API v2 Bearer Token"
+    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/PEONY_PIGEON3/
+    approved: "under DEC-50 (entry written by card C-67 on 2026-11-24 before any fetch) and by the PI, 2026-11-28 10:11 & 16:37 CST (DEC-89 (2))"
   - name: emerge_stordalen_2019_hifi
     what: >-
       EMERGE Stordalen Mire, Sweden (2019) long-read, short-read, and hybrid MAGs (733 MAGs) and metadata table;
