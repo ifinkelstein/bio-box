@@ -1,0 +1,2359 @@
+{
+  "schema_version": 1,
+  "card": "W-38f",
+  "decision": "DEC-90",
+  "measured_date": "2026-11-28",
+  "sources_queried": [
+    "https://api.openalex.org/works",
+    "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/",
+    "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
+    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
+  ],
+  "openalex_harvest_totals": {
+    "total_unique_nonseed_citing_works_across_12_harvested_seeds": 977,
+    "per_seed_openalex_citing_counts": {
+      "defense_predictor_2026": 60,
+      "esm_df_geneclr_df_2026": 52,
+      "glm_2024": 125,
+      "omg_glm2_2024": 79,
+      "plm_blast_2023": 93,
+      "eba_2024": 67,
+      "dedal_2023": 70,
+      "prostt5_2024": 453,
+      "domainator_esm2_3di_2025": 8,
+      "tm_vec_2023": 194,
+      "plmsearch_2024": 127,
+      "bfvd_2025": 119
+    },
+    "label": "*measured* (2026-11-28, anonymous HTTPS GET against https://api.openalex.org/works?filter=cites:<W_ID>)"
+  },
+  "summary_counts": {
+    "primary_works_count": 22,
+    "notable_citing_works_count": 67,
+    "mechanism_counts": {
+      "mechanism_1_operon_pLM_tape": 7,
+      "mechanism_2_genomic_contig_LM": 2,
+      "mechanism_3_residue_matrix_alignment": 3,
+      "mechanism_4_3di_and_pooled_remote_homology": 10
+    },
+    "theme_counts": {
+      "operon_and_genomic_lm": 13,
+      "remote_homology_and_3di_alignment": 15,
+      "viral_mge_bgc_discovery": 14,
+      "defense_system_discovery_and_validation": 15,
+      "benchmarks_critiques_and_failure_modes": 10
+    },
+    "primary_with_pmcid_count": 15,
+    "citing_with_pmcid_count": 42,
+    "label": "*derived* from verified W-38f registry entries (*measured* 2026-11-28 via OpenAlex + Europe PMC + NCBI PMC ID Converter)"
+  },
+  "primary_works": [
+    {
+      "seed_key": "defense_predictor_2026",
+      "title": "DefensePredictor: A machine learning model to discover prokaryotic immune systems",
+      "authors": "Peter C. DeWeirdt, Emily M. Mahoney, Michael T. Laub",
+      "year": 2026,
+      "venue": "Science 392(6793):eadv7924",
+      "doi": "10.1126/science.adv7924",
+      "pmid": "41926577",
+      "pmcid": "PMC13092281",
+      "openalex_id": "W7148346046",
+      "code_or_weights_url": "https://github.com/PeterDeWeirdt/defense_predictor",
+      "mechanism_category": "mechanism_1_operon_pLM_tape",
+      "model_and_architecture": {
+        "backbone": "Frozen esm2_t30_150M_UR50D (30 layers, 150M params; no pLM weight fine-tuning) (*published*, core.py:98-102)",
+        "embedding_dim_or_alphabet": "640-dim final-layer token states mean-pooled per CDS -> 3,200 pLM features + 119 nt/strand/distance features = 3,319 features (*published* / *derived*)",
+        "pooling_or_alignment": "Sequence-level mean pooling over aa 1..min(1022, L) fed into a 5-fold LightGBM ensemble averaging per-fold log-odds (*published*, core.py:125-128, 485-491)",
+        "context_window": "+/-2 same-contig CDSs (5-gene window, strand-flipped when center_strand == '-'); hard 1,022-aa per-protein truncation (*published*, core.py:62-77, 101)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "~17,000 taxonomically representative RefSeq prokaryotic genomes (*published*, PMC13092281)",
+        "positives_and_negatives": "~15,000 30%-ID/80%-cov cluster reps from ~244,000 complete DefenseFinder homologs vs ~186,000 non-defensive GO/COG/secreted RefSeq cluster reps (*published*)",
+        "holdout_stringency": "3-iter MMseqs2 profile search (-s 7.5) filtered at qcov > 0.8 AND fident > 0.3 + Louvain communities across 5 CV folds (*published*, 05_04_02_split_data.ipynb)",
+        "meets_biobox_lt20pct_id_and_egt10": false
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Validates 42/94 (45%) E. coli TUs vs 1/24 (4.2%) HHblits low-score controls; separates defensive from housekeeping paralogs inside PD-(D/E)XK and P-loop NTPase superfamilies outside defense islands (*published*)",
+        "multi_domain_fusion_behavior": "Poor: whole-ORF mean pooling dilutes small effector domains and hard 1,022-aa truncation drops C-terminal domains in giant defense proteins (>1,022 aa)",
+        "fragmented_contig_behavior": "Degrades severely on 1.5-5 kb metagenomic contigs: missing neighbors imputed as sentinels (0 / 1.1 / 2 / -200) and 1-CDS contigs trigger std(ddof=1)=NaN -> fillna(1.1) across all 105 nt features (*published*, core.py:158-166, 440-473)",
+        "circular_replicon_behavior": "Broken at origin: linear iloc[max(i-2,0):(i+3)] slicing lacks modulo wraparound across index 0 and N-1 on circular plasmids/phages (*published*, core.py:70, 314-320)",
+        "blind_spots": "18-32% prospective FNR on new DefenseFinder systems; 100% blind to non-coding RNAs (CRISPR arrays, retron msDNA/ncRNAs); Gammaproteobacteria training skew; passenger FP inflation next to MGEs (*published*)"
+      },
+      "cited_by_count": 61,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "brenes_2025",
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "foldseek_2024",
+        "omg_glm2_2024",
+        "prostt5_2024",
+        "vassallo_2022"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2025.01.08.631726",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W7148346046",
+        "cited_by_count": 61,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "esm_df_geneclr_df_2026",
+      "title": "Protein and genomic language models uncover the unexplored diversity of bacterial immunity",
+      "authors": "Ernest Mordret, Alexandre Hervé, Florian Tesson, Hugo Vaysset, Tyler Clabby, ... Aude G. Bernheim (11 authors)",
+      "year": 2026,
+      "venue": "Science 392(6793):eadv8275",
+      "doi": "10.1126/science.adv8275",
+      "pmid": "41926572",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "openalex_id": "W7148607753",
+      "code_or_weights_url": "https://github.com/mdmparis/defense-finder",
+      "mechanism_category": "mechanism_1_operon_pLM_tape",
+      "model_and_architecture": {
+        "backbone": "ESM_DF: rsLoRA fine-tuned ESM2 (35M/650M, r=16, alpha=32 on Q/K/V/O); GeneCLR_DF: 12-layer, 8-head Double-Stranded Attention Transformer over frozen ESM2-35M (*published*, model.py:33-141, finetuning_config_minimal.yaml:5-28)",
+        "embedding_dim_or_alphabet": "ESM_DF: 480-dim (ESM2-35M) or 1,280-dim (ESM2-650M); GeneCLR_DF: 480-dim contextual gene states (*published*)",
+        "pooling_or_alignment": "ESM_DF uses SwiGLU residual mean-pooling classification head; GeneCLR_DF uses Double-Stranded Attention (attention_type='ds') with 6 continuous inter-gene distance/strand bias features via asinh(0.03 * d) (*published*)",
+        "context_window": "Multi-gene genomic neighborhood tape with continuous bp distance bias asinh(0.03 * d) (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "Tens of thousands of prokaryotic genomes annotated with DefenseFinder HMM profiles (*published*)",
+        "positives_and_negatives": "Curated DefenseFinder defense system components vs non-defensive prokaryotic background genes (*published*)",
+        "holdout_stringency": "Sequence/cluster-grouped holdouts (exact <20% AA ID + hmmsearch E > 10 dual gate not enforced in public config; tested directly by bio-box W-38a Gate 3)",
+        "meets_biobox_lt20pct_id_and_egt10": false
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Validates novel antiphage systems in both Escherichia and Streptomyces (cross-phylum Actinomycetota generalization); proves compact 480-dim ESM2-35M suffices as a tape-transformer input (*published*)",
+        "multi_domain_fusion_behavior": "Moderate: SwiGLU residual mean-pooling per ORF still compresses multi-domain fusions into one 480-dim slot vector",
+        "fragmented_contig_behavior": "More resilient than DefensePredictor because continuous asinh(0.03 * d) attention avoids per-genome GC z-scoring, though short 1-2 gene contigs still lose multi-gene context",
+        "circular_replicon_behavior": "Requires explicit circular tape wrapping (provided natively by bio-box contig_tapes is_circular) to span origin",
+        "blind_spots": "Supervised strictly on anti-phage defense labels (does not generalize to metabolic operons, BGCs, or secretion systems without retraining); CDS-only input misses ncRNAs"
+      },
+      "cited_by_count": 41,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "defense_predictor_2026",
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "foldseek_2024",
+        "glm_2024",
+        "omg_glm2_2024",
+        "vassallo_2022",
+        "vassallo_2024"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2025.01.08.631966",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4406195348",
+        "cited_by_count": 15,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "vassallo_2022",
+      "title": "A functional selection reveals previously undetected anti-phage defence systems in the E. coli pangenome",
+      "authors": "Christopher N. Vassallo, Christopher R. Doering, Megan L. Littlehale, Gabriella I. C. Teodoro, Michael T. Laub",
+      "year": 2022,
+      "venue": "Nature Microbiology 7(10):1568-1579",
+      "doi": "10.1038/s41564-022-01219-4",
+      "pmid": "36123438",
+      "pmcid": "PMC9519451",
+      "openalex_id": "W4296381497",
+      "code_or_weights_url": "none (wet-lab / no software artifact)",
+      "mechanism_category": "mechanism_1_operon_pLM_tape",
+      "model_and_architecture": {
+        "backbone": "Experimental functional selection benchmark (fosmid/plasmid genomic fragment library of 71 E. coli strains challenged with diverse coliphages; contrast baseline for DefensePredictor) (*published*, PMC9519451)",
+        "embedding_dim_or_alphabet": "Wet-lab plaque/enrichment readout + HMMER/HHpred domain curation (no pLM)",
+        "pooling_or_alignment": "Phenotypic phage-resistance selection over cloned multi-gene E. coli genomic inserts (*published*)",
+        "context_window": "Cloned multi-kb genomic DNA inserts preserving native promoters, ncRNAs, and operon partners (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "Pangenomic library spanning 71 diverse E. coli strains expressed in E. coli lab host (*published*, PMC9519451)",
+        "positives_and_negatives": "21 experimentally validated novel anti-phage systems (e.g., CmdTAC, PD-T4,menshen/darTG-like/prophage systems) (*published*)",
+        "holdout_stringency": "Unbiased experimental functional screen independent of sequence or structural homology (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Discovered 21 novel systems mostly outside canonical defense islands (inside prophages and MGEs), motivating DefensePredictor's non-island classifier (*published*, PMC9519451, PMC13092281)",
+        "multi_domain_fusion_behavior": "Handles intact multi-domain proteins up to insert size limit without pooling dilution",
+        "fragmented_contig_behavior": "Requires intact expressible operon inside cloned insert",
+        "circular_replicon_behavior": "Randomly sheared/cloned fragments cover circular chromosomes uniformly",
+        "blind_spots": "Host-expression compatibility barrier, toxicity in surrogate E. coli host, and phage-panel specificity"
+      },
+      "cited_by_count": 335,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": []
+    },
+    {
+      "seed_key": "zhong_2023",
+      "title": "Toxic antiphage defense proteins inhibited by intragenic antitoxin proteins",
+      "authors": "Aoshu Zhong, Xiaofang Jiang, Alison Burgess Hickman, Katherine Klier, Gabriella I. C. Teodoro, ... Gisela Storz (8 authors)",
+      "year": 2023,
+      "venue": "Proceedings of the National Academy of Sciences 120(31):e2307382120",
+      "doi": "10.1073/pnas.2307382120",
+      "pmid": "37487082",
+      "pmcid": "PMC10400941",
+      "openalex_id": "W4385191665",
+      "code_or_weights_url": "none (wet-lab / no software artifact)",
+      "mechanism_category": "mechanism_1_operon_pLM_tape",
+      "model_and_architecture": {
+        "backbone": "Comparative genomics + experimental genetics of intragenic/overlapping toxin-antitoxin antiphage loci (Laub & Storz contrast study) (*published*, PMC10400941)",
+        "embedding_dim_or_alphabet": "Nested/overlapping reading-frame analysis + ribosome profiling / mutational validation (no pLM)",
+        "pooling_or_alignment": "Sequence conservation and alternative-start / out-of-frame ORF mapping (*published*)",
+        "context_window": "Single toxic antiphage gene containing an internal/overlapping antitoxin ORF (*published*, PMC10400941)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "Enterobacterial and prokaryotic homologs of intragenically regulated toxic defense genes (*published*)",
+        "positives_and_negatives": "Experimentally validated intragenic antitoxin-toxin pairs (e.g., RosmerTA / overlapping ORFs) (*published*)",
+        "holdout_stringency": "Experimental genetic & biochemical validation (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Exposes a fundamental blind spot of standard Prodigal CDS-only gene tapes and DefensePredictor's non-overlapping CDS/pseudogene filter (core.py:36-37) (*published*, PMC10400941)",
+        "multi_domain_fusion_behavior": "Identifies nested dual-coding architectures rather than collinear fusions",
+        "fragmented_contig_behavior": "Compact (<2 kb) self-contained loci survive short contigs if internal start sites are called",
+        "circular_replicon_behavior": "Origin-agnostic when locus does not straddle coordinate 0",
+        "blind_spots": "Invisible to pLM pipelines unless alternative/internal ORFs or Ribo-seq-informed smORFs are explicitly translated"
+      },
+      "cited_by_count": 14,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "vassallo_2022"
+      ]
+    },
+    {
+      "seed_key": "vassallo_2024",
+      "title": "Anti-viral defence by an mRNA ADP-ribosyltransferase that blocks translation",
+      "authors": "Christopher N. Vassallo, Christopher R. Doering, Michael T. Laub",
+      "year": 2024,
+      "venue": "Nature 636(8041):190-197",
+      "doi": "10.1038/s41586-024-08102-8",
+      "pmid": "39443800",
+      "pmcid": "PMC11618068",
+      "openalex_id": "W4403680383",
+      "code_or_weights_url": "none (wet-lab / no software artifact)",
+      "mechanism_category": "mechanism_1_operon_pLM_tape",
+      "model_and_architecture": {
+        "backbone": "Mechanistic biochemistry + Foldseek/AlphaFold structural modeling of the 3-gene CmdTAC chaperone-messenger-toxin antiphage operon (*published*, PMC11618068)",
+        "embedding_dim_or_alphabet": "AlphaFold-Multimer + Foldseek structural search + mass spectrometry (no sequence pLM classifier)",
+        "pooling_or_alignment": "3D structural homology alignment identifying divergent ADP-ribosyltransferase catalytic fold (*published*)",
+        "context_window": "3-gene operon (CmdT ADP-ribosyltransferase + CmdA antitoxin + CmdC SecB-like chaperone sensing viral capsid) (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "E. coli ECOR strain cryptic prophage operon discovered in Vassallo et al. 2022 (*published*)",
+        "positives_and_negatives": "Validated mRNA N6-adenosine ADP-ribosylation halting T4 phage translation (*published*)",
+        "holdout_stringency": "Direct cryo-EM / biochemical / phage infection validation (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Demonstrates how extremely sequence-divergent toxins (CmdT) disguised inside cryptic prophages pair with conserved chaperone sensors (CmdC, SecB-like) — an archetype for bio-box 3Di + nbr flank co-conservation (*published*, PMC11618068)",
+        "multi_domain_fusion_behavior": "Resolves multi-subunit split vs fused toxin-chaperone architectures via structural alignment",
+        "fragmented_contig_behavior": "3-gene ~2.5 kb operon fits most >=3 kb contigs",
+        "circular_replicon_behavior": "Prophage-integrated linear locus",
+        "blind_spots": "Pure wet-lab + structural study; requires high-throughput 3Di/pLM search to generalize corpus-wide"
+      },
+      "cited_by_count": 40,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "foldseek_2024",
+        "vassallo_2022"
+      ]
+    },
+    {
+      "seed_key": "brenes_2025",
+      "title": "E. coli prophages encode an arsenal of defense systems to protect against temperate phages",
+      "authors": "Lucas R. Brenes, Michael T. Laub",
+      "year": 2025,
+      "venue": "Cell Host & Microbe 33(6):1004-1018",
+      "doi": "10.1016/j.chom.2025.04.021",
+      "pmid": "40409266",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "openalex_id": "W4410597247",
+      "code_or_weights_url": "none (wet-lab / no software artifact)",
+      "mechanism_category": "mechanism_1_operon_pLM_tape",
+      "model_and_architecture": {
+        "backbone": "Systematic genomic hotspot mining of prophage accessory regions in E. coli + experimental temperate-phage screening (*published*)",
+        "embedding_dim_or_alphabet": "Syntenic hotspot / prophage integration boundary localization + HHpred/AlphaFold curation",
+        "pooling_or_alignment": "Guilt-by-location inside prophage variable hotspots (Pattern B contrast to DefensePredictor)",
+        "context_window": "Prophage accessory / morons / integration-proximal defense hotspots (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "Diverse E. coli prophages screened against temperate and lytic coliphages (*published*)",
+        "positives_and_negatives": "Validated prophage-encoded defense arsenal targeting temperate phages (*published*)",
+        "holdout_stringency": "Experimental plaque reduction across temperate phage panel (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Proves prophages encode dense, rapidly exchanging anti-phage hotspots — directly validating bio-box's MGE/prophage-anchored dark_orf filtering (Option D) while explaining passenger FP leakage in DefensePredictor (*published*)",
+        "multi_domain_fusion_behavior": "Captures intact prophage accessory proteins regardless of length",
+        "fragmented_contig_behavior": "Requires intact prophage conserved flanking genes (integrase/lysis/terminase) to call hotspot boundaries",
+        "circular_replicon_behavior": "Applicable to circularized excised phages and integrated prophages",
+        "blind_spots": "Misses chromosomal non-prophage solitary defense genes"
+      },
+      "cited_by_count": 47,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "vassallo_2022",
+        "vassallo_2024"
+      ]
+    },
+    {
+      "seed_key": "frumkin_2025",
+      "title": "Emergence of antiphage functions from random sequence libraries reveals mechanisms of gene birth",
+      "authors": "Idan Frumkin, Christopher N. Vassallo, Yi Hua Chen, Michael T. Laub",
+      "year": 2025,
+      "venue": "Proceedings of the National Academy of Sciences 122(42):e2513255122",
+      "doi": "10.1073/pnas.2513255122",
+      "pmid": "41091762",
+      "pmcid": "PMC12557735",
+      "openalex_id": "W4415223239",
+      "code_or_weights_url": "none (wet-lab / no software artifact)",
+      "mechanism_category": "mechanism_1_operon_pLM_tape",
+      "model_and_architecture": {
+        "backbone": "Experimental selection of antiphage genes from synthetic random nucleotide sequence libraries (*published*, PMC12557735)",
+        "embedding_dim_or_alphabet": "Synthetic 50-100 aa random open reading frames (zero evolutionary MSA / pLM pretraining history)",
+        "pooling_or_alignment": "High-throughput phage challenge + deep sequencing enrichment + transcriptomics (*published*)",
+        "context_window": "Single short synthetic ORF expressed in E. coli (*published*, PMC12557735)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "Random synthetic ORF libraries (~10^8 variants) screened against coliphages (*published*)",
+        "positives_and_negatives": "Experimentally validated de novo transmembrane/hydrophobic antiphage peptides activating host envelope stress / blocking phage infection (*published*)",
+        "holdout_stringency": "Zero homology to any natural protein (<20% ID and E > 10 by construction) (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Establishes a hard theoretical ceiling for ALL evolutionary pLMs and structure predictors: tiny lineage-specific de novo ORFs (<100 aa, transmembrane) can confer potent phage defense without any evolutionary conservation (*published*, PMC12557735)",
+        "multi_domain_fusion_behavior": "Single short peptide domain (<100 aa)",
+        "fragmented_contig_behavior": "Short ORFs fit any contig but are indistinguishable from spurious dark_orfs without synteny/Ribo-seq",
+        "circular_replicon_behavior": "Plasmid-expressed",
+        "blind_spots": "Demonstrates why bio-box must never bulk-embed 123.44M raw dark_orfs and instead require recurrence across >=3 taxonomic orders or MGE/CRISPR proximity"
+      },
+      "cited_by_count": 12,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "vassallo_2022"
+      ]
+    },
+    {
+      "seed_key": "glm_2024",
+      "title": "Genomic language model predicts protein co-regulation and function",
+      "authors": "Yunha Hwang, Andre Cornman, Elizabeth H. Kellogg, Sergey Ovchinnikov, Peter R. Girguis",
+      "year": 2024,
+      "venue": "Nature Communications 15:2880",
+      "doi": "10.1038/s41467-024-46947-9",
+      "pmid": "38570504",
+      "pmcid": "PMC10991518",
+      "openalex_id": "W4393870943",
+      "code_or_weights_url": "https://github.com/y-hwang/gLM",
+      "mechanism_category": "mechanism_2_genomic_contig_LM",
+      "model_and_architecture": {
+        "backbone": "19-layer, 190-head bidirectional RoBERTa-style Transformer trained with masked-gene prediction over precomputed frozen esm2_t33_650M_UR50D protein vectors (*published*, PMC10991518)",
+        "embedding_dim_or_alphabet": "1,280-dim frozen ESM2-650M input + 1 strand bit = 1,281-dim input -> 1,280-dim contextualized gene embedding; predicts 4 likelihood-weighted Gaussian mixture vectors per masked slot (*published*)",
+        "pooling_or_alignment": "Mean-pooled frozen ESM2-650M per CDS contextualized across neighboring CDSs via multi-head self-attention (operon boundary prediction via attention matrices) (*published*)",
+        "context_window": "15-30 contiguous genes per metagenomic contig (*published*, PMC10991518)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "7.3 million MGnify metagenomic contigs (>=15 genes) trained for 560 epochs on 4x A100 GPUs (*published*, PMC10991518)",
+        "positives_and_negatives": "Self-supervised 15% masked-gene prediction; downstream probes on E. coli K-12 operons, EC enzyme commission numbers, and horizontal transfer / defense polysemy (*published*)",
+        "holdout_stringency": "Contig-level clustering + >70% AA identity holdout for E. coli benchmark (NOT <20% AA ID / hmmsearch E > 10) (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": false
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Unsupervised (not restricted to known DefenseFinder families): resolves functional polysemy (e.g., methanogenic vs methanotrophic MCR, defense vs housekeeping Cas/RM homologs) and predicts operon co-regulation (*published*, PMC10991518)",
+        "multi_domain_fusion_behavior": "Poor: inherits frozen ESM2-650M whole-ORF mean pooling and 1,022-aa truncation",
+        "fragmented_contig_behavior": "Fails on short contigs: requires >=15 genes/contig, making it unusable on CAMI/SPIRE fragmented assemblies (median 1.33 genes/contig in C-38 N9)",
+        "circular_replicon_behavior": "Linear 30-gene chunking breaks origin-spanning operons unless circular contigs are unwrapped",
+        "blind_spots": "Heavy ESM2-650M prerequisite (2,560 B/ORF fp16); blind to intergenic non-coding RNAs and promoters"
+      },
+      "cited_by_count": 128,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2023.04.07.536042",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4393870943",
+        "cited_by_count": 128,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "omg_glm2_2024",
+      "title": "The OMG dataset: An Open MetaGenomic corpus for mixed-modality genomic language modeling",
+      "authors": "Andre Cornman, Jacob A. West-Roberts, Antônio Pedro Camargo, Simon Roux, Martín Beracochea, ... Yunha Hwang (8 authors)",
+      "year": 2024,
+      "venue": "bioRxiv preprint (TattaBio)",
+      "doi": "10.1101/2024.08.14.607850",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "openalex_id": "W4401662181",
+      "code_or_weights_url": "https://huggingface.co/tattabio/gLM2_650M",
+      "mechanism_category": "mechanism_2_genomic_contig_LM",
+      "model_and_architecture": {
+        "backbone": "gLM2 (150M and 650M parameter mixed-modality Transformer encoders with RoPE + FlashAttention, trained with 30% masked language modeling on OMG) (*published*, 10.1101/2024.08.14.607850)",
+        "embedding_dim_or_alphabet": "Mixed vocabulary: 20 standard amino-acid tokens for CDSs + 4 nucleotide tokens (a,t,c,g) for intergenic sequences (IGS) + <+>/<-> strand orientation tokens; 640-dim (150M) / 1,280-dim (650M) (*published*)",
+        "pooling_or_alignment": "Per-residue AA and per-base IGS token representations contextualized jointly within one genomic window (*published*)",
+        "context_window": "4,096 mixed AA + nucleotide tokens (~3-4 average genes + IGRs, or ~8-12 short viral/defense genes, *derived*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "OMG (Open MetaGenomic corpus): 3.1 Tbp, 3.3B CDSs + intergenic DNA from JGI IMG and EMBL-EBI MGnify, deduplicated at contig/minhash level (*published*)",
+        "positives_and_negatives": "Unsupervised 30% MLM across mixed coding-AA + intergenic-nt tokens (*published*)",
+        "holdout_stringency": "Pretraining MLM corpus overlaps IMG/M and MGnify (substantial overlap with bio-box C-48a/b; must enforce strict sequence holdout in downstream probes)",
+        "meets_biobox_lt20pct_id_and_egt10": false
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Uniquely models coding proteins AND flanking non-coding RNA/regulatory elements (retron msr-msd ncRNAs, CRISPR repeats, attC sites, riboswitches, promoters) in a single sequence window (*published*)",
+        "multi_domain_fusion_behavior": "Good within window: per-residue AA tokens preserve sub-protein domain boundaries without whole-ORF pooling",
+        "fragmented_contig_behavior": "Strong on 1.5-5 kb contigs, which fit inside a single 4,096-token mixed AA+nt context window",
+        "circular_replicon_behavior": "Requires explicit origin-unwrapping slice when windowing circular plasmids/viruses",
+        "blind_spots": "4,096-token window (~4-8 kb) is too narrow to span full +/-10-gene (~20-30 kb) defense islands or Type I CRISPR/BGC loci; corpus-wide token inference is computationally prohibitive (Option D probe only)"
+      },
+      "cited_by_count": 82,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "glm_2024"
+      ]
+    },
+    {
+      "seed_key": "plm_blast_2023",
+      "title": "pLM-BLAST: distant homology detection based on direct comparison of sequence representations from protein language models",
+      "authors": "Kamil Kaminski, Jan Ludwiczak, Kamil Pawlicki, Vikram Alva, Stanisław Dunin-Horkawicz",
+      "year": 2023,
+      "venue": "Bioinformatics 39(10):btad579",
+      "doi": "10.1093/bioinformatics/btad579",
+      "pmid": "37725369",
+      "pmcid": "PMC10576641",
+      "openalex_id": "W4386860638",
+      "code_or_weights_url": "https://github.com/labstructbioinf/pLM-BLAST",
+      "mechanism_category": "mechanism_3_residue_matrix_alignment",
+      "model_and_architecture": {
+        "backbone": "Frozen ProtT5-XL-UniRef50 encoder (1.2B params, 24 layers) per-residue embeddings (*published*, PMC10576641)",
+        "embedding_dim_or_alphabet": "L x 1,024 per-residue float matrix (cosine similarity matrix convolved with 30-aa diagonal filter) (*published*)",
+        "pooling_or_alignment": "Unsupervised local Smith-Waterman-like dynamic programming trace extraction over smoothed residue-residue cosine similarity matrix (zero gap penalty + sigma-thresholded paths) (*published*, PMC10576641)",
+        "context_window": "Single protein sequence (local sub-domain alignment across arbitrary multi-domain proteins) (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "Zero supervised alignment training (parameter-free DP over frozen ProtT5-XL-UniRef50 representations) (*published*, PMC10576641)",
+        "positives_and_negatives": "Benchmarked on ECOD (<30% ID 'hard' set: 1,500 domains across 300 H-groups; homologous H-group vs non-homologous X-group pairs) (*published*)",
+        "holdout_stringency": "Strict <30% sequence identity ECOD H-group vs X-group structural homology benchmark without MSAs (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Matches HHsearch remote-homology sensitivity on ECOD hard (<30% ID) without building MSAs, and natively aligns single conserved domains embedded inside divergent multi-domain fusions (*published*, PMC10576641)",
+        "multi_domain_fusion_behavior": "Excellent: local sub-matrix Smith-Waterman alignment isolates fused catalytic domains without pooling dilution",
+        "fragmented_contig_behavior": "Excellent: clipped partial ORFs at contig ends align locally over their surviving residues",
+        "circular_replicon_behavior": "Single-protein tool (depends on upstream circular-aware gene calling in bio-box l1/genecall.py)",
+        "blind_spots": "Fatal corpus-scale storage & O(L1*L2*D) compute: storing L x 1,024 fp16 embeddings costs ~663 KB/ORF (6.16 TB for 9.29M NR50 reps, *derived*); viable strictly as an Option D candidate-refinement tool (10^2-10^4 proteins)"
+      },
+      "cited_by_count": 94,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "dedal_2023",
+        "eba_2024",
+        "esm2_atlas_2023",
+        "tm_vec_2023"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2022.11.24.517862",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4386860638",
+        "cited_by_count": 94,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "eba_2024",
+      "title": "Embedding-based alignment: combining protein language models with dynamic programming alignment to detect structural similarities in the twilight-zone",
+      "authors": "Lorenzo Pantolini, Gabriel Studer, Joana Pereira, Janani Durairaj, Gerardo Tauriello, Torsten F. Schwede",
+      "year": 2024,
+      "venue": "Bioinformatics 40(1):btad786",
+      "doi": "10.1093/bioinformatics/btad786",
+      "pmid": "38175775",
+      "pmcid": "PMC10792726",
+      "openalex_id": "W4390590489",
+      "code_or_weights_url": "https://git.scicore.unibas.ch/schwede/EBA",
+      "mechanism_category": "mechanism_3_residue_matrix_alignment",
+      "model_and_architecture": {
+        "backbone": "Frozen ProtT5-XL-UniRef50 (1,024-dim) or ProstT5 / ESM-1b (1,280-dim) per-residue representations (*published*, PMC10792726)",
+        "embedding_dim_or_alphabet": "L x 1,024 per-residue matrix with row/column z-score signal enhancement (whitening anisotropic background similarity) (*published*)",
+        "pooling_or_alignment": "Signal-enhanced pairwise residue similarity matrix + Needleman-Wunsch / Smith-Waterman dynamic programming (~0.02 s/pair on CPU once embedded) (*published*, PMC10792726)",
+        "context_window": "Single protein sequence (global or local alignment mode) (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "Unsupervised parameter-free signal enhancement + DP over pretrained ProtT5/ESM-1b (*published*, PMC10792726)",
+        "positives_and_negatives": "Evaluated on CATH twilight-zone (<20% sequence identity) structural homolog pairs and Swiss-Prot dark-proteome transfer (*published*)",
+        "holdout_stringency": "Strict twilight-zone (<20% AA identity) structural topology/homologous superfamily benchmarks (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Z-score signal enhancement mitigates pLM embedding anisotropy and outperforms raw cosine matrices in <20% ID twilight-zone superfamily detection (*published*, PMC10792726)",
+        "multi_domain_fusion_behavior": "Strong in local mode, though Vazzana et al. 2024 (PMC11478096) showed large length disparities (>2x) can degrade global EBA z-normalization unless domain-windowed",
+        "fragmented_contig_behavior": "Local mode aligns partial ORFs cleanly when length-ratio guardrails are applied",
+        "circular_replicon_behavior": "Single-protein tool",
+        "blind_spots": "Same ~660 KB/ORF per-residue storage wall as pLM-BLAST + raw score lacks analytical Karlin-Altschul E-value without empirical shuffling/clustering calibration (Spicer et al. 2025, PMC12612178)"
+      },
+      "cited_by_count": 68,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "plm_blast_2023",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2022.12.13.520313",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4390590489",
+        "cited_by_count": 68,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "dedal_2023",
+      "title": "Deep embedding and alignment of protein sequences",
+      "authors": "Felipe Llinares-López, Quentin Berthet, Mathieu Blondel, Olivier Teboul, Jean‐Philippe Vert",
+      "year": 2023,
+      "venue": "Nature Methods 20(1):104-111",
+      "doi": "10.1038/s41592-022-01700-2",
+      "pmid": "36522501",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "openalex_id": "W4311661986",
+      "code_or_weights_url": "https://github.com/google-research/google-research/tree/master/dedal",
+      "mechanism_category": "mechanism_3_residue_matrix_alignment",
+      "model_and_architecture": {
+        "backbone": "6-layer Transformer encoder trained end-to-end with a differentiable Smith-Waterman alignment layer (*published*, PMID 36522501)",
+        "embedding_dim_or_alphabet": "768-dim contextual residue embeddings parameterizing position-specific substitution scores, gap-open, and gap-extend matrices (*published*)",
+        "pooling_or_alignment": "Differentiable soft local Smith-Waterman alignment trained jointly on homology detection and residue-level structural alignments (*published*)",
+        "context_window": "Single protein / domain sequence up to 512 aa (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "UniRef50 MLM pretraining + Pfam-A seed alignments and structural alignments (*published*)",
+        "positives_and_negatives": "Held-out Pfam clans/families stratified by sequence identity down to <20% AA ID (*published*)",
+        "holdout_stringency": "Strict Pfam family/clan holdout stratified into <20% AA identity bins (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Learns position-dependent gap penalties and substitution matrices end-to-end, doubling remote-homology recall vs classic substitution matrices below 20% ID (*published*)",
+        "multi_domain_fusion_behavior": "Constrained by its 512-aa sequence length limit unless multi-domain proteins are pre-segmented (bio-box segments.faa)",
+        "fragmented_contig_behavior": "Handles <512-aa truncated ORFs natively via local Smith-Waterman",
+        "circular_replicon_behavior": "Single-protein tool",
+        "blind_spots": "512-aa hard sequence cap and quadratic all-vs-all pairwise cost restrict it to domain-segmented candidate sets"
+      },
+      "cited_by_count": 74,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": []
+    },
+    {
+      "seed_key": "prostt5_2024",
+      "title": "Bilingual language model for protein sequence and structure",
+      "authors": "Michael Heinzinger, Konstantin Weißenow, Joaquín Gómez Sánchez, Adrian Henkel, Milot Mirdita, ... Burkhard Rost (7 authors)",
+      "year": 2024,
+      "venue": "NAR Genomics and Bioinformatics 6(4):lqae150",
+      "doi": "10.1093/nargab/lqae150",
+      "pmid": "39633723",
+      "pmcid": "PMC11616678",
+      "openalex_id": "W4404447386",
+      "code_or_weights_url": "https://github.com/mheinzinger/ProstT5",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "Bilingual T5 encoder-decoder (3B full, 1.2B encoder fine-tuned from ProtT5-XL-UniRef50 on AlphaFold DB 3Di strings) + lightweight 2-layer CNN head for fast AA -> 3Di translation (*published*, PMC11616678)",
+        "embedding_dim_or_alphabet": "1,024-dim encoder hidden states -> discrete 20-letter Foldseek 3Di structural alphabet (1 B/aa raw, ~0.4 B/aa zstd, ~120 B/ORF) (*published* / *derived*)",
+        "pooling_or_alignment": "Per-residue 1D 3Di string aligned locally with Gotoh-Smith-Waterman + prefilter inside Foldseek v10+ (--prostt5-model, zero PyTorch dependency at search time) (*published*)",
+        "context_window": "Single protein sequence (tested up to ~2,500+ aa via T5 relative positional bias) (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "17M high-pLDDT clustered AlphaFold DB (AFDB) protein sequence-3Di pairs (*published*, PMC11616678)",
+        "positives_and_negatives": "Evaluated on SCOPe40 fold/superfamily/family retrieval (non-redundant <40% ID, homolog-depleted from AFDB training) (*published*)",
+        "holdout_stringency": "Strict SCOPe40 superfamily & fold holdout (<20% ID twilight zone included) (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "SCOPe40 superfamily ROC-AUC 0.47 vs 0.49 experimental 3Di vs 0.06 MMseqs2 at 41 prot/s on RTX A5000 (~131 prot/s derived on RTX 6000 Ada); 10-20x smaller storage (~120 B/ORF zstd) than dense fp16 vectors; native C++/CUDA integration in Foldseek v10 (*published*, PMC11616678)",
+        "multi_domain_fusion_behavior": "Excellent: per-residue 3Di + Foldseek local alignment finds small fused domains inside >1,500-aa proteins with zero pooling dilution",
+        "fragmented_contig_behavior": "Excellent: partial ORFs clipped at contig ends align locally over conserved structural cores",
+        "circular_replicon_behavior": "Single-protein encoder (combines seamlessly with bio-box circular contig_tapes in bio-box nbr)",
+        "blind_spots": "~10% lower Foldseek bitscore than full 3D AlphaFold/ESMFold coordinates; degraded 3Di confidence on intrinsically disordered regions, coiled-coils/repeats, and very short (<50 aa) peptides"
+      },
+      "cited_by_count": 460,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "dedal_2023",
+        "eba_2024",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2023.07.23.550085",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4404447386",
+        "cited_by_count": 460,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "domainator_esm2_3di_2025",
+      "title": "Domainator, a flexible software suite for domain-based annotation and neighborhood analysis, identifies proteins involved in antiviral systems",
+      "authors": "Sean R. Johnson, Peter Weigele, Alexey I. Fomenkov, Andrew Ge, Anna Vincze, ... Zhiyi Sun (8 authors)",
+      "year": 2025,
+      "venue": "Nucleic Acids Research 53(1):gkae1175",
+      "doi": "10.1093/nar/gkae1175",
+      "pmid": "39657740",
+      "pmcid": "PMC11754643",
+      "openalex_id": "W4405221537",
+      "code_or_weights_url": "https://github.com/nebiolabs/domainator",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "esm2_t36_3B_UR50D (3B params, 36 layers, 2,560-dim) + 2-layer CNN head (esmologs, Zenodo 8174960) translating AA -> Foldseek 3Di + Domainator genomic neighborhood suite (*published*, PMC11754643)",
+        "embedding_dim_or_alphabet": "2,560-dim ESM2-3B hidden states -> discrete 20-letter 3Di alphabet (~120 B/ORF zstd) (*published*)",
+        "pooling_or_alignment": "Local Foldseek 3Di alignment coupled with HMMER domain excision, +/-4-ORF neighborhood extraction, and SSN/tree clustering (*published*, PMC11754643)",
+        "context_window": "Single protein up to 2,500 aa for 3Di prediction + configurable multi-ORF GenBank neighborhood slicing (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "CNN head trained on AlphaFold DB 3Di labels atop frozen ESM2-3B (*published*, PMC11754643)",
+        "positives_and_negatives": "Mined 124,853 orphan DNA methyltransferase +/-4-ORF neighborhoods across 366 GB of GenBank genomes -> 2,628 cryptic RM contigs; validated novel Type II REase Gba686I (*published*)",
+        "holdout_stringency": "Discovered cryptic REases lacking any Pfam/REBASE HMM hit (<20% sequence ID, hmmsearch E > 10) and validated endonuclease activity in vitro (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "~1,000x faster than AlphaFold2 and ~10% higher Foldseek bitscores than ProstT5 on FeSOD_20 while recovering the exact same 400/400 true positives; end-to-end proof of 3Di + synteny discovering cryptic defense enzymes (*published*, PMC11754643)",
+        "multi_domain_fusion_behavior": "Excellent: combines domain-envelope excision (analogous to bio-box segments.faa SD-06) with local 3Di alignment up to 2,500 aa",
+        "fragmented_contig_behavior": "Handles partial neighborhoods via Domainator contig-end filtering",
+        "circular_replicon_behavior": "Supports circular GenBank topology during neighborhood extraction",
+        "blind_spots": "2.5x larger model than ProstT5 (~3x slower GPU throughput, 26 GB VRAM vs 14 GB) and requires Python/PyTorch esmologs runtime"
+      },
+      "cited_by_count": 8,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "prostt5_2024"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2024.04.23.590562",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4405221537",
+        "cited_by_count": 8,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "foldseek_2024",
+      "title": "Fast and accurate protein structure search with Foldseek",
+      "authors": "Michel van Kempen, Stephanie S. Kim, Charlotte Tumescheit, Milot Mirdita, Jeong-Jae Lee, ... Martin Steinegger (8 authors)",
+      "year": 2024,
+      "venue": "Nature Biotechnology 42(2):243-246",
+      "doi": "10.1038/s41587-023-01773-0",
+      "pmid": "37156916",
+      "pmcid": "PMC10869269",
+      "openalex_id": "W4375858802",
+      "code_or_weights_url": "https://github.com/steineggerlab/foldseek",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "VQ-VAE learned 20-state 3Di tertiary interaction alphabet + MMseqs2 k-mer prefilter + SIMD Gotoh-Smith-Waterman + optional TM-align/C-alpha reranking (*published*, PMC10869269)",
+        "embedding_dim_or_alphabet": "20-letter 1D 3Di structural alphabet + 20-letter AA alphabet (~0.65 KB/entry query RAM without C-alpha when --sort-by-structure-bits 0) (*published*)",
+        "pooling_or_alignment": "Ungapped k-mer prefilter + local 3Di+AA Smith-Waterman alignment with calibrated Karlin-Altschul E-values (*published*, PMC10869269)",
+        "context_window": "Arbitrary single-chain protein length (local sub-sequence/sub-structure alignment) (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "3Di VQ-VAE trained on tertiary residue-residue geometric descriptors from experimental PDB structures (*published*, PMC10869269)",
+        "positives_and_negatives": "SCOPe40 family, superfamily, and fold retrieval benchmark vs TM-align, DALI, and MMseqs2 (*published*)",
+        "holdout_stringency": "Strict SCOPe40 (<40% ID, superfamily/fold <20% ID) (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "4-5 orders of magnitude faster than TM-align/DALI with calibrated E-values, CPU SIMD execution fitting wilkcomp02's 200 GB RAM cap (~3.1e8 NR50 reps without C-alpha), and built-in ProstT5 translation in v10+ (*published*, PMC10869269)",
+        "multi_domain_fusion_behavior": "Excellent: local alignment reports exact start/end coordinates on multi-domain queries and targets",
+        "fragmented_contig_behavior": "Excellent: local alignment scores partial structural cores without global length penalties",
+        "circular_replicon_behavior": "Single-protein search engine",
+        "blind_spots": "Linear 1D alignment misses non-sequential topological rearrangements / circular permutations unless paired with CIRPIN/TM-align (Kolodziej et al. 2026, PMC13552848)"
+      },
+      "cited_by_count": 3185,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "esm2_atlas_2023"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2022.02.07.479398",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4375858802",
+        "cited_by_count": 3185,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "foldseek_cluster_2023",
+      "title": "Clustering predicted structures at the scale of the known protein universe",
+      "authors": "Inigo Barrio‐Hernandez, Jingi Yeo, Jürgen Jänes, Milot Mirdita, Cameron L. M. Gilchrist, ... Martin Steinegger (10 authors)",
+      "year": 2023,
+      "venue": "Nature 622(7983):637-645",
+      "doi": "10.1038/s41586-023-06510-w",
+      "pmid": "37704730",
+      "pmcid": "PMC10584675",
+      "openalex_id": "W4386708656",
+      "code_or_weights_url": "https://github.com/steineggerlab/foldseek",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "Linear-time MMseqs2 sequence clustering (50% ID / 90% cov -> AFDB50) cascaded into Foldseek structural clustering (E <= 0.01, >=90% bidirectional coverage) (*published*, PMC10584675)",
+        "embedding_dim_or_alphabet": "3Di + C-alpha coordinates across 214.7M AlphaFold DB UniProt structures -> 52.3M AFDB50 -> 2.30M non-singleton clusters (18.7M total clusters incl. singletons) (*published*)",
+        "pooling_or_alignment": "Bidirectional >=90% coverage local structural alignment + greedy set-cover / connected-component clustering (*published*, PMC10584675)",
+        "context_window": "Whole-chain (>=90% bidirectional coverage requirement for cluster membership) (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "214,684,311 AlphaFold DB v4 UniProt predicted structures (*published*, PMC10584675)",
+        "positives_and_negatives": "Identified deep evolutionary links between human and prokaryotic innate immune proteins (gasdermins, TIR, viperins, cGAS-like nucleotidyltransferases) (*published*)",
+        "holdout_stringency": "Cross-kingdom structural homology far below 20% AA identity (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Compresses 214.7M structures into a compact reference (35 GB RAM without C-alpha) and proves prokaryote-eukaryote immune fold conservation (*published*, PMC10584675)",
+        "multi_domain_fusion_behavior": "90% bidirectional coverage clustering splits multi-domain architectures from single-domain homologs (search requires local Foldseek without 90% cov filter)",
+        "fragmented_contig_behavior": "Truncated metagenomic ORFs fail 90% coverage clustering against full-length reps unless searched locally",
+        "circular_replicon_behavior": "UniProt protein-level database (no replicon/operon coordinates)",
+        "blind_spots": "Contains zero viral proteins (UniProt AFDB exclusion; addressed by BFVD PMC11701548) and lacks metagenomic dark matter"
+      },
+      "cited_by_count": 428,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024"
+      ]
+    },
+    {
+      "seed_key": "tm_vec_2023",
+      "title": "Protein remote homology detection and structural alignment using deep learning",
+      "authors": "Tymor Hamamsy, James T. Morton, Robert Blackwell, Daniel Berenberg, Nicholas John Carriero, ... Richard Bonneau (10 authors)",
+      "year": 2024,
+      "venue": "Nature Biotechnology 42(6):975-985 (epub 2023)",
+      "doi": "10.1038/s41587-023-01917-2",
+      "pmid": "37679542",
+      "pmcid": "PMC11180608",
+      "openalex_id": "W4386496033",
+      "code_or_weights_url": "https://github.com/tymor22/tm-vec",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "Twin Transformer/MLP projection network atop frozen ProtT5-XL-UniRef50 (1,024-dim) paired with DeepBLAST differentiable Needleman-Wunsch aligner (*published*, PMC11180608)",
+        "embedding_dim_or_alphabet": "512-dim L2-normalized global protein vector whose cosine similarity predicts structural TM-score, indexed in FAISS IVF (*published*)",
+        "pooling_or_alignment": "Learned attention/averaging pool -> 512-dim FAISS ANN k-NN retrieval + optional DeepBLAST residue alignment on top hits (*published*, PMC11180608)",
+        "context_window": "Single protein / domain sequence (up to 1,024 aa in standard training) (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "Pairs of CATH domains and SWISS-MODEL structures labeled with ground-truth TM-align TM-scores (*published*, PMC11180608)",
+        "positives_and_negatives": "Benchmarked on CATH S20/S40 and SCOPe fold/superfamily holdouts (*published*)",
+        "holdout_stringency": "Strict topology/fold holdout and <20% sequence identity CATH S20 evaluation (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Sub-second GPU ANN retrieval once encoded (50k queries vs 5M targets in 20 s on 1 GPU) and high single-domain fold/superfamily recall (*published*, PMC11180608)",
+        "multi_domain_fusion_behavior": "Poor without pre-segmentation: global 512-dim vector averages across all domains, diluting a 150-aa effector fused to an 800-aa helicase/NACHT domain",
+        "fragmented_contig_behavior": "Moderate: TM-score is length-normalized, so severe 5'/3' contig-end truncations depress predicted TM-score relative to full-length targets",
+        "circular_replicon_behavior": "Single-protein tool",
+        "blind_spots": "ProtT5 encoding bottleneck (~21 prot/s GPU) and dense vector footprint (1,024 B/ORF fp16 raw; 1.2 TB at 1.2B NR50 reps before PQ quantization)"
+      },
+      "cited_by_count": 182,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "dedal_2023",
+        "esm2_atlas_2023",
+        "foldseek_2024"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2022.07.25.501437",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4288077714",
+        "cited_by_count": 19,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "plmsearch_2024",
+      "title": "PLMSearch: Protein language model powers accurate and fast sequence search for remote homology",
+      "authors": "Wei Liu, Ziye Wang, Ronghui You, Chenghan Xie, Hong Wei, ... Shanfeng Zhu (8 authors)",
+      "year": 2024,
+      "venue": "Nature Communications 15:2775",
+      "doi": "10.1038/s41467-024-46808-5",
+      "pmid": "38555371",
+      "pmcid": "PMC10981738",
+      "openalex_id": "W4393342758",
+      "code_or_weights_url": "https://github.com/maovshao/PLMSearch",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "Frozen ESM-1b (650M params, 33 layers, 1,280-dim) + PfamClan HMM prefilter + SS-predictor bilinear/MLP TM-score head + PLMAlign local/global alignment (*published*, PMC10981738)",
+        "embedding_dim_or_alphabet": "1,280-dim mean-pooled ESM-1b protein representation (*published*)",
+        "pooling_or_alignment": "Two-stage: PfamClan HMM family/clan candidate filter -> SS-predictor pairwise structural similarity score (with cosine fallback) (*published*, PMC10981738)",
+        "context_window": "Single protein capped at ESM-1b's 1,022-aa positional limit (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "SS-predictor trained on SCOPe40 protein pairs with TM-align supervision (*published*, PMC10981738)",
+        "positives_and_negatives": "SCOPe40-test remote superfamily/fold retrieval (AUROC 0.826 vs MMseqs2 0.050) and Swiss-Prot remote homolog pairs (1,087/1,105 vs Foldseek 934) (*published*)",
+        "holdout_stringency": "Homolog-filtered SCOPe40 split separating train and test superfamilies/folds (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "High remote superfamily recall on Pfam-annotated proteins and fast CPU search (~1.1 min/query vs 53.6M UniRef50) when PfamClan prefilter applies (*published*, PMC10981738)",
+        "multi_domain_fusion_behavior": "Poor-to-Moderate: PfamClan detects shared known clans, but 1,280-dim whole-protein mean pool dilutes unannotated dark partner domains and truncates >1,022 aa",
+        "fragmented_contig_behavior": "Moderate: partial ORFs that lose Pfam domain coverage drop out of the PfamClan prefilter",
+        "circular_replicon_behavior": "Single-protein tool",
+        "blind_spots": "Crucial circularity for dark-matter discovery: relies on PfamClan HMM prefiltering for speed, so wholly Pfam-dark viral/defense families require brute-force all-vs-all SS-predictor scoring"
+      },
+      "cited_by_count": 127,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "dedal_2023",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "plm_blast_2023",
+        "tm_vec_2023"
+      ]
+    },
+    {
+      "seed_key": "esm2_atlas_2023",
+      "title": "Evolutionary-scale prediction of atomic-level protein structure with a language model",
+      "authors": "Zeming Lin, Halil Akin, Roshan Rao, Brian Hie, Zhongkai Zhu, ... Alexander W. Rives (15 authors)",
+      "year": 2023,
+      "venue": "Science 379(6637):1123-1130",
+      "doi": "10.1126/science.ade2574",
+      "pmid": "36927031",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "openalex_id": "W4327550249",
+      "code_or_weights_url": "https://github.com/facebookresearch/esm",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "ESM-2 encoder family (8M / 320d, 35M / 480d, 150M / 640d, 650M / 1280d, 3B / 2560d, 15B / 5120d with RoPE) + ESMFold single-sequence folding head -> ESM Metagenomic Atlas (*published*, PMID 36927031)",
+        "embedding_dim_or_alphabet": "320-dim to 5,120-dim residue representations + 617M (v0) -> 772M predicted 3D metagenomic structures (*published*)",
+        "pooling_or_alignment": "Masked language modeling representations powering DefensePredictor (150M), GeneCLR_DF (35M), gLM (650M), and Domainator 3Di (3B) (*published*)",
+        "context_window": "Single protein trained with 1,022-aa crop (RoPE extrapolates moderately beyond 1,022 aa in ESMFold/3B, though fair-esm scripts default to 1,022 truncation) (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "UniRef50/UniRef90 (~65M cluster reps sampled uniformly across clusters); ESM Metagenomic Atlas folded MGnify proteins (*published*)",
+        "positives_and_negatives": "Unsupervised 15% MLM; structure benchmarked on CASP14 and CAMEO temporally held-out targets (*published*)",
+        "holdout_stringency": "Temporal PDB cutoff holdout on CASP14/CAMEO (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Foundational pLM backbone across the field; compact 35M/150M checkpoints provide fast embeddings on 48 GB Ada GPUs; ESMGatlas HQ Clu30 provides 3D metagenomic structures (*published*)",
+        "multi_domain_fusion_behavior": "Per-residue states preserve domain boundaries, but naive mean-pooling and default 1,022-aa cropping lose multi-domain fusions",
+        "fragmented_contig_behavior": "ESMGatlas excluded/degraded on partial ORFs and carries zero contig/operon coordinate tables",
+        "circular_replicon_behavior": "Protein-only corpus without genomic replicon topology",
+        "blind_spots": "Legacy PyTorch implementation lacks native FlashAttention2 (2-4x slower per parameter than ESM-C); viral orphans with shallow UniRef50 coverage have lower pLDDT than MSA-backed ColabFold (BFVD PMC11701548)"
+      },
+      "cited_by_count": 7670,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "foldseek_2024"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2022.07.20.500902",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4327550249",
+        "cited_by_count": 7670,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "esm3_esmc_2025",
+      "title": "Simulating 500 million years of evolution with a language model",
+      "authors": "Thomas Hayes, Roshan Rao, Halil Akin, Nicholas Sofroniew, Deniz Oktay, ... Alexander W. Rives (25 authors)",
+      "year": 2025,
+      "venue": "Science 387(6736):850-858",
+      "doi": "10.1126/science.ads0018",
+      "pmid": "39818825",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "openalex_id": "W4406440058",
+      "code_or_weights_url": "https://github.com/evolutionaryscale/esm",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "ESM3 (1.4B, 7B, 98B multimodal sequence+structure+function generative MLM) and companion encoder-only ESM-C (300M / 960d, 600M / 1,152d, 6B / 2,560d with RoPE, SwiGLU, QK-norm, and native bf16 FlashAttention2) (*published*, PMID 39818825)",
+        "embedding_dim_or_alphabet": "ESM-C: 960-dim (300M) / 1,152-dim (600M) continuous embeddings; ESM3: discrete 4,096-token VQ-VAE 3D structure + AA + InterPro function tracks (*published*)",
+        "pooling_or_alignment": "High-throughput bf16 encoder representations (tested in bio-box W-38a Gate 2 full-ORF vs segments.faa IVF-PQ) (*published*)",
+        "context_window": "Single protein up to 2,048 aa native context (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "~2.78B–3.15B natural proteins across UniRef, MGnify, JGI IMG, OAS, PDB, AlphaFold DB, and ESMGatlas (*published*, PMID 39818825)",
+        "positives_and_negatives": "Multimodal masked token prediction; experimentally validated generative esmGFP at 58% sequence identity to closest natural fluorescent protein (*published*)",
+        "holdout_stringency": "Pretraining spans JGI + MGnify metagenomes (high sequence overlap with bio-box C-48a/b; downstream classifiers must enforce strict <20% ID + E > 10 holdouts)",
+        "meets_biobox_lt20pct_id_and_egt10": false
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Trained on metagenomic + viral diversity ~40x broader than ESM-2's UniRef50, 2,048-aa context (fixing 1,022-aa truncation for most fusions), and native FlashAttention2 throughput (*published*)",
+        "multi_domain_fusion_behavior": "2,048-aa context retains C-terminal domains, but whole-ORF mean pooling STILL suffers multi-domain vector dilution unless run on excised segments.faa (W-38a Gate 2)",
+        "fragmented_contig_behavior": "Single-protein encoder",
+        "circular_replicon_behavior": "Single-protein encoder",
+        "blind_spots": "Anisotropic cosine space (Bouras & Edwards 2026, W7234265661) and 2.3 TB fp16 storage at 1.2B NR50 reps make corpus-wide dense ANN inferior to 120 B/ORF 3Di unless Gate 2 proves >=+10% unique TPs"
+      },
+      "cited_by_count": 1493,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "prostt5_2024"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2024.07.01.600583",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4406440058",
+        "cited_by_count": 1493,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "bfvd_2025",
+      "title": "BFVD—a large repository of predicted viral protein structures",
+      "authors": "Rachel Seongeun Kim, Eli Levy Karin, Milot Mirdita, Rayan Chikhi, Martin Steinegger",
+      "year": 2025,
+      "venue": "Nucleic Acids Research 53(D1):D340-D347 (epub 2024)",
+      "doi": "10.1093/nar/gkae1119",
+      "pmid": "39574394",
+      "pmcid": "PMC11701548",
+      "openalex_id": "W4404642782",
+      "code_or_weights_url": "https://bfvd.steineggerlab.workers.dev",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "ColabFold (AlphaFold2) structure prediction over viral UniRef30 cluster representatives using deep MSAs enriched with planetary-scale Logan assemblies, packaged as a Foldseek 3Di+C-alpha database (*published*, PMC11701548)",
+        "embedding_dim_or_alphabet": "351,242 predicted viral 3D structures & Foldseek 3Di strings representing >3M viral proteins (*published*, PMC11701548)",
+        "pooling_or_alignment": "Local Foldseek 3Di + C-alpha structural search & Foldseek clustering (*published*)",
+        "context_window": "Single viral UniRef30 representative protein (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "UniRef30 viral cluster representatives enriched with environmental viral MSAs (*published*, PMC11701548)",
+        "positives_and_negatives": "Closes AlphaFold DB's complete viral exclusion, assigning structural/functional hits to >50% previously unannotated viral dark-matter clusters (*published*)",
+        "holdout_stringency": "Detects viral capsid, polymerase, nuclease, and counter-defense folds well below 20% sequence identity (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Compact (~few GB) MSA-enhanced viral Foldseek reference ideal for registering in refdb.yaml to annotate bio-box H1/V1/V2/PHG2 viral dark matter (*published*, PMC11701548)",
+        "multi_domain_fusion_behavior": "Local Foldseek search over BFVD handles multi-domain viral polyproteins and giant-phage fusions cleanly",
+        "fragmented_contig_behavior": "Matches partial metagenomic viral ORFs via local 3Di alignment",
+        "circular_replicon_behavior": "Protein-only reference DB (no viral genome tapes or operon synteny)",
+        "blind_spots": "Covers 351k UniRef30 viral reps vs >10x more distinct viral proteins + complete phage tapes in bio-box S1/H1/V1/V2/GV2/PHG2"
+      },
+      "cited_by_count": 120,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023"
+      ],
+      "preprint_version": {
+        "doi": "10.1101/2024.09.08.611582",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W4404642782",
+        "cited_by_count": 120,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    },
+    {
+      "seed_key": "bfvd_v3_2026",
+      "title": "BFVD v3—the atlas of predicted viral protein structures",
+      "authors": "Seongeun Kim, Olga Pimenova, Eli Levy Karin, Milot Mirdita, Martin Steinegger",
+      "year": 2026,
+      "venue": "Nucleic Acids Research (gkag1206; 2026/2027 Database Issue)",
+      "doi": "10.1093/nar/gkag1206",
+      "pmid": "43070058",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "openalex_id": "W7213656781",
+      "code_or_weights_url": "https://github.com/steineggerlab/bfvd",
+      "mechanism_category": "mechanism_4_3di_and_pooled_remote_homology",
+      "model_and_architecture": {
+        "backbone": "Expanded UniProt-complete ColabFold/Foldseek viral structure atlas (BFVD v3) with Logan-augmented MSAs and updated viral taxonomy/Phold functional links (*published*, PMID 43070058)",
+        "embedding_dim_or_alphabet": "Foldseek 3Di + C-alpha structural database covering UniProt-complete viral proteomes (*published*)",
+        "pooling_or_alignment": "Local Foldseek 3Di + TM-align structural alignment and FoldMason MSA integration (*published*)",
+        "context_window": "Single viral protein / polyprotein chain (*published*)"
+      },
+      "training_and_holdout": {
+        "training_corpus": "Complete UniProt viral sequences + environmental metagenomic MSA enrichment (*published*, PMID 43070058)",
+        "positives_and_negatives": "Higher pLDDT and UniProt-complete coverage compared to BFVD v1 (2025) (*published*)",
+        "holdout_stringency": "Sequence-independent structural homology across divergent DNA and RNA viral realms (*published*)",
+        "meets_biobox_lt20pct_id_and_egt10": true
+      },
+      "discovery_strengths_and_blind_spots": {
+        "strengths": "Supersedes BFVD 2025 as the external viral Foldseek reference target for bio-box refdb.yaml (covering DNA phages, giant viruses GV1/GV2, and RNA viruses C-50) (*published*, PMID 43070058)",
+        "multi_domain_fusion_behavior": "Improved polyprotein and multi-domain viral coverage via local Foldseek search",
+        "fragmented_contig_behavior": "Supports local alignment from fragmented virome ORFs",
+        "circular_replicon_behavior": "Protein-only reference DB (lacks bio-box contig_tapes neighborhood context)",
+        "blind_spots": "Still restricted to UniProt-deposited viral sequences rather than uncultivated IMG/VR, UHGV, and environmental viromes staged in bio-box"
+      },
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)",
+      "cites_primary_seeds": [
+        "bfvd_2025",
+        "esm2_atlas_2023",
+        "foldseek_2024"
+      ],
+      "preprint_version": {
+        "doi": "10.64898/2026.09.16.752260",
+        "pmid": "none (preprint/non-indexed)",
+        "pmcid": "none (no PMC deposit as of 2026-11-28)",
+        "openalex_id": "W7213656781",
+        "cited_by_count": 2,
+        "cited_by_label": "*measured* (2026-11-28, OpenAlex API https://api.openalex.org/works)"
+      }
+    }
+  ],
+  "notable_citing_works": [
+    {
+      "openalex_id": "W4411472741",
+      "doi": "10.1126/sciadv.adv5109",
+      "pmid": "40540578",
+      "pmcid": "PMC12180486",
+      "year": 2025,
+      "title": "Gaia: An AI-enabled genomic context–aware platform for protein sequence annotation",
+      "authors": "Nishant Jha, Joshua Kravitz, Jacob West-Roberts, Cong Lu, Antônio Pedro Camargo, ... Yunha Hwang (8 authors)",
+      "venue": "Science Advances",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "omg_glm2_2024",
+        "plm_blast_2023",
+        "plmsearch_2024"
+      ],
+      "cited_by_count": 48,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Gaia (TattaBio): combines gLM2 genomic-context embeddings with ProstT5/Foldseek structural retrieval for context-aware microbial protein annotation — directly informs bio-box W-38d/W-38e context fusion."
+    },
+    {
+      "openalex_id": "W4404349982",
+      "doi": "10.1126/science.ado9336",
+      "pmid": "39541441",
+      "pmcid": "PMC12057570",
+      "year": 2024,
+      "title": "Sequence modeling and design from molecular to genome scale with Evo",
+      "authors": "Eric Nguyen, Michael Poli, Matthew G. Durrant, Brian Kang, Dhruva Katrekar, ... Brian Hie (20 authors)",
+      "venue": "Science",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "glm_2024"
+      ],
+      "cited_by_count": 935,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Evo (StripedHyena 7B single-nucleotide prokaryotic/phage genome model, 131-kb context): generates CRISPR-Cas and transposon systems at base resolution, contrasting base-level LMs against bio-box's compact gene-tape representations."
+    },
+    {
+      "openalex_id": "W4416551958",
+      "doi": "10.1038/s41467-025-66049-4",
+      "pmid": "41276529",
+      "pmcid": "PMC12705698",
+      "year": 2025,
+      "title": "Protein Set Transformer: a protein-based genome language model to power high-diversity viromics",
+      "authors": "Cody Martin, Anthony Gitter, Karthik Anantharaman",
+      "venue": "Nature Communications",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "foldseek_cluster_2023",
+        "glm_2024",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 17,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Protein Set Transformer (PST): models viral genomes as sets/tapes of ESM2 protein embeddings to link uncultivated viromes with hosts and functions across IMG/VR — direct viral analogue of Option C over contig_tapes."
+    },
+    {
+      "openalex_id": "W7161814920",
+      "doi": "10.1073/pnas.2524201123",
+      "pmid": "42160340",
+      "pmcid": "PMC13214046",
+      "year": 2026,
+      "title": "ProteomeLM: A proteome-scale language model enables accurate and rapid prediction of protein–protein interactions and gene essentiality across taxa",
+      "authors": "Cyril Malbranke, Gionata Paolo Zalaffi, Anne‐Florence Bitbol",
+      "venue": "Proceedings of the National Academy of Sciences",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "glm_2024",
+        "omg_glm2_2024",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 5,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "ProteomeLM: lightweight proteome-wide transformer over pLM vectors predicting microbial PPIs and gene essentiality across taxa in seconds, supporting ephemeral per-genome context passes (W-38e)."
+    },
+    {
+      "openalex_id": "W4403921247",
+      "doi": "10.1038/s41467-024-53759-4",
+      "pmid": "39477977",
+      "pmcid": "PMC11525655",
+      "year": 2024,
+      "title": "A long-context language model for deciphering and generating bacteriophage genomes",
+      "authors": "Bin Shao, Jiawei Yan",
+      "venue": "Nature Communications",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "glm_2024",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 94,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "MegaDNA: multiscale long-context transformer generating complete bacteriophage genomes with regulatory elements and ORFs, benchmarked with ProstT5/Foldseek."
+    },
+    {
+      "openalex_id": "W4405658435",
+      "doi": "10.1093/gigascience/giae104",
+      "pmid": "39704702",
+      "pmcid": "PMC11659980",
+      "year": 2024,
+      "title": "PlasGO: enhancing GO-based function prediction for plasmid-encoded proteins based on genetic structure",
+      "authors": "Yongxin Ji, Jiayu Shang, Jiaojiao Guan, Wei Hua Zou, Herui Liao, ... Yanni Sun (7 authors)",
+      "venue": "GigaScience",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "glm_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 3,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "PlasGO: exploits plasmid gene-neighborhood context + pLM embeddings to boost GO annotation on circular/linear plasmids (relevant to bio-box PL1/PL2/PROMGE1 plasmid cohorts)."
+    },
+    {
+      "openalex_id": "W4412756582",
+      "doi": "10.1101/2025.07.28.667340",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2025,
+      "title": "Synteny-aware functional annotation of bacteriophage genomes with Phynteny",
+      "authors": "Susanna R. Grigson, George Spyro Bouras, Bhavya Nalagampalli Papudeshi, Vijini Mallawaarachchi, Michael J. Roach, ... Robert Alan Edwards (7 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "omg_glm2_2024",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 19,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Phynteny: LSTM/transformer synteny-aware phage gene annotator using conserved phage gene order alongside ProstT5/Foldseek (Phold) to classify hypothetical phage ORFs."
+    },
+    {
+      "openalex_id": "W7213544987",
+      "doi": "10.64898/2026.09.15.751765",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Discovery of microbial intergenic features with genomic language modeling and multimodal search",
+      "authors": "Nicolo G. Zulaybar, Matt Tranzillo, Rachel Silverstein, Yunha Hwang, Andre Cornman",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "glm_2024",
+        "omg_glm2_2024"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "TattaBio multimodal IGR search over gLM2: discovers conserved microbial intergenic RNA/regulatory elements co-evolving with protein neighbors, motivating targeted Option D gLM2 probes on bio-box igr regions."
+    },
+    {
+      "openalex_id": "W7168019839",
+      "doi": "10.64898/2026.07.07.736993",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Metagenomic contextualization of proteins with state space models",
+      "authors": "Nima Azbijari, Jacob H. Wynne, Kristopher Irizarry, Tanush Sistla, Andrew R. Thurber, Maude M. David",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "glm_2024",
+        "omg_glm2_2024"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Applies linear-scaling Mamba/state-space models over ESM embeddings on metagenomic contigs, reducing quadratic attention overhead on long prokaryotic chromosomes."
+    },
+    {
+      "openalex_id": "W7160902035",
+      "doi": "10.48550/arxiv.2605.08815",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "MicroFuse: Protein-to-Genome Expert Fusion for Microbial Operon Reasoning",
+      "authors": "Seungik Cho",
+      "venue": "arXiv",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "glm_2024",
+        "omg_glm2_2024",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "MicroFuse: mixture-of-experts fusion of single-protein pLM and genomic-context gLM representations specifically tailored to prokaryotic operon boundary and function reasoning."
+    },
+    {
+      "openalex_id": "W7223227346",
+      "doi": "10.64898/2026.10.21.760802",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Systematic mapping of the prokaryotic noncoding sequence space with a genomic language model",
+      "authors": "Gwanggyu Sun, Tim Hudelmaier, Joshua C. Gilligan, Gabriel A. Gonzalez, Peter Yin, ... Patrick D. Hsu (13 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Arc Institute prokaryotic noncoding gLM map: charts conserved intergenic regulatory RNAs, riboswitches, and mobilization motifs complementary to bio-box Infernal prok-2 scanning (DEC-28)."
+    },
+    {
+      "openalex_id": "W4401103147",
+      "doi": "10.1016/j.tig.2024.11.013",
+      "pmid": "39753409",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2025,
+      "title": "Genomic language models: opportunities and challenges",
+      "authors": "Gonzalo Benegas, Chengzhong Ye, Carlos Albors, Jianan Canal Li, Yun S. Song",
+      "venue": "Trends in Genetics",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "omg_glm2_2024"
+      ],
+      "cited_by_count": 193,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Comprehensive synthesis of genomic language model architectures, tokenization trade-offs (base vs codon vs gene-tape), and phylogenetic confounding in microbial and eukaryotic genomes."
+    },
+    {
+      "openalex_id": "W4415822954",
+      "doi": "10.1101/2025.10.31.685860",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2025,
+      "title": "Decode-gLM: Tools to Interpret, Audit, and Steer Genomic Language Models",
+      "authors": "Aaron Maiwald, Piotr Jedryszek, Florent Draye, Bernhard Schölkopf, Garrett M. Morris, Oliver M. Crook",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "operon_and_genomic_lm",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "glm_2024"
+      ],
+      "cited_by_count": 7,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Decode-gLM: sparse autoencoders and mechanistic interpretability auditing what operon/strand/GC features gLM actually learns, Directly supporting W-38a's HGT/GC trap-cohort audit."
+    },
+    {
+      "openalex_id": "W7126115639",
+      "doi": "10.1126/science.ads6733",
+      "pmid": "41610233",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Multiple protein structure alignment at scale with FoldMason",
+      "authors": "Cameron L. M. Gilchrist, Milot Mirdita, Martin Steinegger",
+      "venue": "Science",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 176,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "FoldMason: progressive multiple protein structure alignment over 3Di+AA alphabets at hundred-thousand-protein scale, enabling automated custom HMM/profile construction from 3Di cluster hits in bio-box."
+    },
+    {
+      "openalex_id": "W7221754960",
+      "doi": "10.1038/s41592-026-03249-w",
+      "pmid": "42875594",
+      "pmcid": "PMC13736684",
+      "year": 2026,
+      "title": "LoL-align: sensitive and fast probabilistic protein structure alignment",
+      "authors": "Lasse Reifenrath, Michel van Kempen, Gyuri Kim, Soo Hyun Kim, Mohammadreza Radnezhad, ... Johannes Söding (9 authors)",
+      "venue": "Nature Methods",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "LoL-align: probabilistic local structural alignment improving twilight-zone superfamily sensitivity and alignment accuracy beyond standard Foldseek 3Di substitution scoring."
+    },
+    {
+      "openalex_id": "W4387969474",
+      "doi": "10.7554/elife.91415.3",
+      "pmid": "38488154",
+      "pmcid": "PMC10942778",
+      "year": 2024,
+      "title": "Sensitive remote homology search by local alignment of small positional embeddings from protein language models",
+      "authors": "Sean R. Johnson, Meghana Peshwa, Zhiyi Sun",
+      "venue": "eLife",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "eba_2024",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "plm_blast_2023",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 23,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "NEB Domainator authors' low-dimensional positional pLM local aligner: compresses per-residue embeddings into small positional vectors for Smith-Waterman alignment, bridging 3Di (1 B/aa) and pLM-BLAST (2 KB/aa)."
+    },
+    {
+      "openalex_id": "W4401463754",
+      "doi": "10.1038/s41587-024-02353-6",
+      "pmid": "39123049",
+      "pmcid": "PMC12167706",
+      "year": 2024,
+      "title": "Fast, sensitive detection of protein homologs using deep dense retrieval",
+      "authors": "Liang Hong, Zhigang Hu, Siqi Sun, Xiangru Tang, Jiuming Wang, ... Yu Li (12 authors)",
+      "venue": "Nature Biotechnology",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 59,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "DenseHomolog: dual-encoder contrastive dense retrieval + reranking for fast remote homolog search; provides reference baseline for W-38a Gate 2 dense ANN evaluation."
+    },
+    {
+      "openalex_id": "W4387303685",
+      "doi": "10.1101/2023.10.01.560349",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2023,
+      "title": "SaProt: Protein Language Modeling with Structure-aware Vocabulary",
+      "authors": "Jin Su, Chenchen Han, Yuyang Zhou, Junjie Shan, Xibin Zhou, Fajie Yuan",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "foldseek_2024",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 507,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "SaProt: 400-token structure-aware vocabulary (20 AA x 20 Foldseek 3Di tokens) coupling sequence and ProstT5/AFDB 3Di tokens inside a single 650M pLM."
+    },
+    {
+      "openalex_id": "W4414747430",
+      "doi": "10.1038/s41587-025-02836-0",
+      "pmid": "41039041",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2025,
+      "title": "A trimodal protein language model enables advanced protein searches",
+      "authors": "Jin Su, Yan He, Shiyang You, Shiyu Jason Jiang, Xibin Zhou, ... Fajie Yuan (12 authors)",
+      "venue": "Nature Biotechnology",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "foldseek_2024",
+        "omg_glm2_2024",
+        "plmsearch_2024"
+      ],
+      "cited_by_count": 82,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "ProTrek trimodal pLM: jointly aligns AA sequence, Foldseek 3Di structure, and natural-language function embeddings via contrastive learning for cross-modal retrieval."
+    },
+    {
+      "openalex_id": "W7166880154",
+      "doi": "10.1093/bioinformatics/btag476",
+      "pmid": "42378434",
+      "pmcid": "PMC13371769",
+      "year": 2026,
+      "title": "OTalign: optimal transport alignment for remote protein homologs using protein language model embeddings",
+      "authors": "Minsoo Kim, Hanjin Bae, Gyeongpil Jo, Kim Kunwoo, Jejoong Yoo, Keehyoung Joo",
+      "venue": "Bioinformatics",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "dedal_2023",
+        "esm2_atlas_2023",
+        "plmsearch_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 1,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "OTalign: formulates residue-level pLM embedding alignment via entropic optimal transport (Sinkhorn), handling insertions, repeats, and domain boundaries more robustly than uncalibrated cosine SW."
+    },
+    {
+      "openalex_id": "W4410360053",
+      "doi": "10.1101/2025.05.09.653096",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2025,
+      "title": "SoftAlign: End-to-end protein structures alignment",
+      "authors": "Jeanne Trinquier, Samantha Petti, Sukhwan Park, Kithmini Herath, Michel van Kempen, ... Sergey Ovchinnikov (9 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "foldseek_2024",
+        "plm_blast_2023",
+        "plmsearch_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 3,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "SoftAlign (Steinegger/Soding/Ovchinnikov): end-to-end differentiable structural/embedding aligner improving residue correspondence in deep <20% ID homologs."
+    },
+    {
+      "openalex_id": "W4416808213",
+      "doi": "10.1101/2025.11.27.690975",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2025,
+      "title": "Rewriting protein alphabets with language models",
+      "authors": "Lorenzo Pantolini, Gabriel Studer, Laura Engist, Ieva Pudžiuvelytė, Florian Pommerening, ... Janani Durairaj (11 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "eba_2024",
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "plm_blast_2023",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 8,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Schwede & Steinegger labs learn optimized discrete structural/evolutionary alphabets directly from pLMs that plug into Foldseek/MMseqs2 k-mer prefilters — direct upgrade path for Layer 1 (W-38c)."
+    },
+    {
+      "openalex_id": "W7128425046",
+      "doi": "10.64898/2026.02.05.704073",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "TM-Vec 2s: Accelerated Protein Remote Homology Detection",
+      "authors": "Aryan Keluskar, Paarth Batra, Valentyn Bezshapkin, James T. Morton, Qiyun Zhu",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "foldseek_2024",
+        "plmsearch_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "TM-Vec 2s: replaces heavy ProtT5 encoding with distilled student encoders to accelerate TM-score vector embedding by an order of magnitude while retaining CATH/SCOPe recall."
+    },
+    {
+      "openalex_id": "W7235320356",
+      "doi": "10.64898/2026.11.16.767046",
+      "pmid": "43100503",
+      "pmcid": "PMC13803301",
+      "year": 2026,
+      "title": "S-PLM-TM enables fast and accurate sequence-based search for remote homologs",
+      "authors": "Duolin Wang, Yichuan Zhang, Shuai Zeng, Yuexu Jiang, Qing Shao, Dong Xu",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "eba_2024",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "plm_blast_2023",
+        "plmsearch_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "S-PLM-TM: fine-tunes sequence pLM projections specifically for TM-score prediction and rapid database search against Foldseek/PLMSearch/TM-Vec."
+    },
+    {
+      "openalex_id": "W7168262992",
+      "doi": "10.64898/2026.07.09.737428",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "TEDlm: domain-centric protein language models with optional structural pre-training",
+      "authors": "Tiejun Wei, Shaun M. Kandathil, Daniel W. A. Buchan, David T. Jones",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "foldseek_2024",
+        "plmsearch_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "TEDlm (Jones lab): trains pLMs strictly on excised AlphaFold TED structural domains rather than whole multi-domain proteins — directly validating bio-box's segments.faa (SD-06) domain-excision strategy."
+    },
+    {
+      "openalex_id": "W7208715437",
+      "doi": "10.64898/2026.08.28.747864",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "ContrasTED: contrastive domain embeddings for scalable remote homology classification",
+      "authors": "David M Miller, Nicola Bordin, Janusan Jeyananthan, Vaishali Waman, Michael Heinzinger, Christine Anne Orengo",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "eba_2024",
+        "foldseek_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "ContrasTED (Orengo & Heinzinger): contrastive domain-level ProstT5/CATH embeddings achieving fast CATH superfamily classification on chopped multi-domain proteins."
+    },
+    {
+      "openalex_id": "W7208785187",
+      "doi": "10.1073/pnas.2605178123",
+      "pmid": "42696540",
+      "pmcid": "PMC13552848",
+      "year": 2026,
+      "title": "Systematic discovery of circular permutations across the protein universe using CIRPIN",
+      "authors": "Aiden R. Kolodziej, S. Mazdak Abulnaga, Sergey Ovchinnikov",
+      "venue": "Proceedings of the National Academy of Sciences",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "eba_2024",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "CIRPIN (Ovchinnikov lab): systematically detects circular permutations across AFDB/metagenomes where collinear Smith-Waterman (Foldseek/pLM-BLAST) splits alignments in two."
+    },
+    {
+      "openalex_id": "W7151367611",
+      "doi": "10.1002/pro.70541",
+      "pmid": "41944583",
+      "pmcid": "PMC13055192",
+      "year": 2026,
+      "title": "pLM ‐Repeat: Exploiting the sequence representations of protein language models for sensitive repeat detection",
+      "authors": "Kaiyu Qiu, Andrei N. Lupas, Stanisław Dunin-Horkawicz",
+      "venue": "Protein Science",
+      "theme_category": "remote_homology_and_3di_alignment",
+      "cites_seeds": [
+        "eba_2024",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "plm_blast_2023",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 4,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "pLM-Repeat (Dunin-Horkawicz & Lupas): extends pLM-BLAST per-residue cosine matrices to self-alignment of solenoid/tandem repeats (LRR, TPR, WD40 common in NLR/STAND defense sensors)."
+    },
+    {
+      "openalex_id": "W7118953414",
+      "doi": "10.1093/nar/gkaf1448",
+      "pmid": "41495893",
+      "pmcid": "PMC12774648",
+      "year": 2026,
+      "title": "Protein structure-informed bacteriophage genome annotation with Phold",
+      "authors": "George Spyro Bouras, Susanna R. Grigson, Milot Mirdita, Michael Heinzinger, Bhavya Nalagampalli Papudeshi, ... Robert Alan Edwards (14 authors)",
+      "venue": "Nucleic Acids Research",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "bfvd_2025",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 132,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Phold (Bouras, Mirdita, Heinzinger, Steinegger & Edwards): production phage annotator combining ProstT5 AA->3Di + Foldseek against BFVD/PHROGs; directly mirrors bio-box W-38c + BFVD refdb design for S1/H1/V1/V2/PHG2."
+    },
+    {
+      "openalex_id": "W7214667955",
+      "doi": "10.64898/2026.09.23.753886",
+      "pmid": "42818345",
+      "pmcid": "PMC13622254",
+      "year": 2026,
+      "title": "CheckAMG: Accurate Identification of Auxiliary Viral Genes with Genome Language Models",
+      "authors": "James C. Kosmopoulos, Cody Martin, James M. Wainaina, Benjamin Bolduc, Marion Urvoy, ... Karthik Anantharaman (7 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "bfvd_2025",
+        "esm2_atlas_2023",
+        "esm_df_geneclr_df_2026",
+        "foldseek_cluster_2023",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 1,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "CheckAMG (Anantharaman & Sullivan labs): uses genome language models + ProstT5/BFVD structural evidence to separate true viral auxiliary metabolic/defense genes from host contamination at contig ends (mirrors bio-box dist_to_contig_end_bp censoring)."
+    },
+    {
+      "openalex_id": "W4416815663",
+      "doi": "10.1093/nar/gkaf1283",
+      "pmid": "41312645",
+      "pmcid": "PMC12807716",
+      "year": 2025,
+      "title": "Meta-virus resource (MetaVR): expanding the frontiers of viral diversity with 24 million uncultivated virus genomes",
+      "authors": "Mateus Bernabe Fiamenghi, Antônio Pedro Camargo, Iro N Chasapi, Fotis A. Baltoumas, Simon Roux, ... Nikos C. Kyrpides (19 authors)",
+      "venue": "Nucleic Acids Research",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "bfvd_2025",
+        "foldseek_2024",
+        "foldseek_cluster_2023"
+      ],
+      "cited_by_count": 32,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "MetaVR (JGI): 24M uncultivated viral genomes annotated with Foldseek/BFVD structural clusters; overlaps and contextualizes bio-box V2 (IMG/VR v4.1) and GV1/GV2 viral cohorts."
+    },
+    {
+      "openalex_id": "W4401180763",
+      "doi": "10.1101/2024.07.30.605881",
+      "pmid": "40950083",
+      "pmcid": "PMC12424806",
+      "year": 2024,
+      "title": "Logan: Planetary-Scale Genome Assembly Surveys Life’s Diversity",
+      "authors": "Rayan Chikhi, Téo Lemane, Raphaël Loll‐Krippleber, Mercè Montoliu-Nerin, Brice Raffestin, ... Artem Babaian (31 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "bfvd_2025",
+        "foldseek_2024",
+        "omg_glm2_2024"
+      ],
+      "cited_by_count": 131,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Logan planetary-scale SRA assembly: supplied the deep environmental viral MSAs that boosted BFVD's ColabFold pLDDT and powers global RT/CRISPR/virome dark-matter discovery."
+    },
+    {
+      "openalex_id": "W4405703528",
+      "doi": "10.1128/mbio.03200-24",
+      "pmid": "39714180",
+      "pmcid": "PMC11796362",
+      "year": 2024,
+      "title": "The protein structurome of Orthornavirae and its dark matter",
+      "authors": "Pascal Mutz, Antônio Pedro Camargo, Harutyun Sahakyan, Uri Neri, Anamarija Butković, ... Eugene V. Koonin (9 authors)",
+      "venue": "mBio",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "bfvd_2025",
+        "esm2_atlas_2023",
+        "foldseek_2024"
+      ],
+      "cited_by_count": 22,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Koonin/Camargo/Mutz Orthornavirae structurome: applies ESMFold/ColabFold + Foldseek + BFVD to RNA viral dark matter, guiding bio-box's upcoming C-50 RNA virus / Obelisk design."
+    },
+    {
+      "openalex_id": "W4408016794",
+      "doi": "10.1126/science.adv9789",
+      "pmid": "40014690",
+      "pmcid": "PMC12045711",
+      "year": 2025,
+      "title": "TIGR-Tas: A family of modular RNA-guided DNA-targeting systems in prokaryotes and their viruses",
+      "authors": "Guilhem Faure, Makoto Saito, Max E. Wilkinson, Natalia Quinones‐Olvera, Peiyu Xu, ... Feng Zhang (13 authors)",
+      "venue": "Science",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "bfvd_2025",
+        "esm2_atlas_2023",
+        "foldseek_2024"
+      ],
+      "cited_by_count": 79,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "TIGR-Tas (Feng Zhang & Koonin): discovered modular tandem-interspaced RNA-guided DNA-targeting systems across prokaryotes and phages by combining iterative profile + structural homology + operon neighborhood co-occurrence."
+    },
+    {
+      "openalex_id": "W7238734160",
+      "doi": "10.1093/nar/gkag1226",
+      "pmid": "43069488",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "PhageScope 2.0: a million-scale resource for integrated exploration of phage genomic, functional, and structural diversity",
+      "authors": "Yichun Wang, Shuo Yang, Ruo Han Wang, Xueying Wang, Shuai Cheng Li",
+      "venue": "Nucleic Acids Research",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "bfvd_2025",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "PhageScope 2.0: million-scale phage database integrating ProstT5/BFVD structural annotations and defense/anti-defense calls, providing an external cross-check for bio-box phage stages."
+    },
+    {
+      "openalex_id": "W7224312329",
+      "doi": "10.64898/2026.10.28.762509",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Illuminating phage dark matter beyond the reach of structural alignments with PhageFlare",
+      "authors": "Chonghao Wang, Yu Gong Xu, Zeming Li, Louxin Zhang, Lu Zhang",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "plmsearch_2024"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "PhageFlare: uses pLM representations to annotate hyper-divergent phage proteins that fail both sequence HMMs and 3D Foldseek structural thresholds."
+    },
+    {
+      "openalex_id": "W4412600448",
+      "doi": "10.1093/nar/gkaf652",
+      "pmid": "40694848",
+      "pmcid": "PMC12282955",
+      "year": 2025,
+      "title": "The extended mobility of plasmids",
+      "authors": "Maria Pilar Garcillán-Barcia, Fernando de la Cruz, Eduardo P. C. Rocha",
+      "venue": "Nucleic Acids Research",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "defense_predictor_2026",
+        "esm_df_geneclr_df_2026"
+      ],
+      "cited_by_count": 59,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Rocha & de la Cruz synthesis of plasmid mobility and cargo: highlights how conjugative/mobilizable plasmids shuttle compact defense and anti-defense islands (cites both DefensePredictor and ESM_DF/GeneCLR_DF; key context for PL1/PL2/PROMGE1)."
+    },
+    {
+      "openalex_id": "W4410053928",
+      "doi": "10.1101/2025.04.29.651206",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2025,
+      "title": "Uncovering Microbial Biosynthetic Potential with Genomic Context-aware Protein Language Model",
+      "authors": "Zixin Kang, Haohong Zhang, Chaoqin Liang, Ronghua Yang, Ying Ye, ... Kang Ning (8 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "glm_2024"
+      ],
+      "cited_by_count": 6,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Applies genomic-context-aware pLMs (building on gLM) to biosynthetic gene cluster (BGC) enzyme family and pathway discovery in metagenomes."
+    },
+    {
+      "openalex_id": "W7213551222",
+      "doi": "10.64898/2026.09.11.750945",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Generative Design of New-to-nature Biosynthetic Assembly Lines with Genomic Language Modeling",
+      "authors": "Nathan Lanclos, Kyrellos E. Ibrahim, Andre Cornman, Marco Huang, Vikram Gill, ... Yunha Hwang (14 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "glm_2024",
+        "omg_glm2_2024"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "TattaBio + Keasling/Kortemme labs use gLM2 mixed-modality genomic language modeling to mine and design PKS/NRPS biosynthetic assembly lines."
+    },
+    {
+      "openalex_id": "W4414765600",
+      "doi": "10.1128/msystems.00427-26",
+      "pmid": "42530337",
+      "pmcid": "PMC13483458",
+      "year": 2026,
+      "title": "Pandoomain, a scalable pipeline for genomic and protein domain context analysis, reveals widespread PT-TG domain architectural diversity and novel polymorphic toxins",
+      "authors": "Emanuel Becerra Soto, Adam J. Oliver, Marcos H. de Moraes",
+      "venue": "mSystems",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "domainator_esm2_3di_2025",
+        "foldseek_2024"
+      ],
+      "cited_by_count": 1,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Pandoomain: scalable domain-neighborhood context pipeline building on Domainator (Johnson et al. 2025) for comparative synteny and domain-architecture discovery."
+    },
+    {
+      "openalex_id": "W4386709418",
+      "doi": "10.1038/s41586-023-06622-3",
+      "pmid": "37704037",
+      "pmcid": "PMC10584680",
+      "year": 2023,
+      "title": "Uncovering new families and folds in the natural protein universe",
+      "authors": "Janani Durairaj, Andrew Mark Waterhouse, Toomas Mets, Tetiana Brodiazhenko, Minhal Abdullah, ... Joana Pereira (14 authors)",
+      "venue": "Nature",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "eba_2024",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "plm_blast_2023"
+      ],
+      "cited_by_count": 187,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Protein Universe Atlas (Durairaj, Bateman & Schwede): combines AFDB50 Foldseek networks and EBA embedding alignments to uncover dark microbial protein families and folds."
+    },
+    {
+      "openalex_id": "W4414422733",
+      "doi": "10.1021/acs.biochem.5c00349",
+      "pmid": "41264852",
+      "pmcid": "PMC12713726",
+      "year": 2025,
+      "title": "Viral Dark Matter: Illuminating Protein Function, Ecology, and Biotechnological Promises",
+      "authors": "James C. Kosmopoulos, Karthik Anantharaman",
+      "venue": "Biochemistry",
+      "theme_category": "viral_mge_bgc_discovery",
+      "cites_seeds": [
+        "bfvd_2025",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 32,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Anantharaman lab review of viral dark matter benchmarking how ProstT5, BFVD, ESMFold, and genomic LMs shrink unannotated viral ORF fractions from >70% to ~35-45%."
+    },
+    {
+      "openalex_id": "W7131377076",
+      "doi": "10.1038/s41586-026-10207-1",
+      "pmid": "41741653",
+      "pmcid": "PMC13190303",
+      "year": 2026,
+      "title": "A membrane-bound nuclease directly cleaves phage DNA during genome injection",
+      "authors": "Daniel S. Saxton, Peter C. DeWeirdt, Christopher R. Doering, Ian J. Roney, Michael T. Laub",
+      "venue": "Nature",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "brenes_2025",
+        "defense_predictor_2026",
+        "vassallo_2022"
+      ],
+      "cited_by_count": 9,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Saxton, DeWeirdt & Laub 2026 (Nature): mechanistic cryo-EM/genetic proof that a DefensePredictor-discovered uncharacterized system is a membrane-bound nuclease cleaving phage DNA during injection."
+    },
+    {
+      "openalex_id": "W7221556148",
+      "doi": "10.1038/s41586-026-11250-8",
+      "pmid": "42863825",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Antiviral immunity via telomerase-like reverse transcription in bacteria",
+      "authors": "Stephen Tang, Josephine L. Ramirez, Qixiang He, Mario Rodríguez Mestre, Tanner Wiegand, ... Samuel H. Sternberg (14 authors)",
+      "venue": "Nature",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "domainator_esm2_3di_2025",
+        "foldseek_2024"
+      ],
+      "cited_by_count": 9,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Tang et al. 2026 (Nature): discovers bacterial telomerase-like reverse transcriptase (DRT) antiviral immunity synthesizing repetitive DNA upon phage infection (cites Domainator; prime positive control for bio-box prokaryotic RT campaign)."
+    },
+    {
+      "openalex_id": "W4415481999",
+      "doi": "10.1371/journal.pbio.3003042",
+      "pmid": "41129495",
+      "pmcid": "PMC12548924",
+      "year": 2025,
+      "title": "New retron systems from environmental bacteria identify triggers of anti-phage defense and expand tools for genome editing",
+      "authors": "Kazuo Nakamura, Karen Zhang, Mario Rodríguez Mestre, Matías Rojas-Montero, Seth L. Shipman",
+      "venue": "PLoS Biology",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "defense_predictor_2026"
+      ],
+      "cited_by_count": 9,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Shipman lab 2025 (PLoS Biol): functionally characterizes novel environmental bacterial retron systems (RT + ncRNA + effector), identifying phage triggers and citing DefensePredictor."
+    },
+    {
+      "openalex_id": "W7168259609",
+      "doi": "10.64898/2026.07.11.737809",
+      "pmid": "42523435",
+      "pmcid": "PMC13405049",
+      "year": 2026,
+      "title": "Higher-order assembly of a type IX retron enables exploitation for designer antimicrobials",
+      "authors": "Grace Nicole Hibshman, Linhan Wang, Nicole MacRae, Karen Zhang, Alfredo Jose Florez Ariza, ... Eva Nogales (7 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "defense_predictor_2026",
+        "esm_df_geneclr_df_2026",
+        "foldseek_2024",
+        "foldseek_cluster_2023"
+      ],
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Hibshman, Shipman & Nogales 2026: cryo-EM structure of supramolecular Type IX retron filament assembly (citing both DefensePredictor and ESM_DF/GeneCLR_DF; highlights RT+ncRNA+effector coupling)."
+    },
+    {
+      "openalex_id": "W4412708912",
+      "doi": "10.1016/j.chom.2025.07.005",
+      "pmid": "40738105",
+      "pmcid": "PMC12366544",
+      "year": 2025,
+      "title": "Metagenomic selections reveal diverse antiphage defenses in human and environmental microbiomes",
+      "authors": "Luis Rodriguez-Rodriguez, James Alan Pfister, Liam Schuck, Arabella E. Martin, Luis M. Mercado-Santiago, ... Kevin J. Forsberg (7 authors)",
+      "venue": "Cell Host & Microbe",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "defense_predictor_2026",
+        "esm_df_geneclr_df_2026",
+        "vassallo_2022"
+      ],
+      "cited_by_count": 21,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Forsberg & Tagliabracci 2025 (Cell Host & Microbe): functional metagenomic selections from human/soil microbiomes uncover non-island defenses invisible to GBA and complementary to DefensePredictor/GeneCLR_DF."
+    },
+    {
+      "openalex_id": "W4405220483",
+      "doi": "10.1093/nar/gkae1171",
+      "pmid": "39657785",
+      "pmcid": "PMC11724313",
+      "year": 2024,
+      "title": "Exploring the diversity of anti-defense systems across prokaryotes, phages and mobile genetic elements",
+      "authors": "Florian Tesson, Erin D. Huiting, Linlin Wei, Jie Ren, Matthew Johnson, ... Aude G. Bernheim (10 authors)",
+      "venue": "Nucleic Acids Research",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "bfvd_2025",
+        "foldseek_2024"
+      ],
+      "cited_by_count": 100,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "AntiDefenseFinder (Tesson, Bondy-Denomy & Bernheim): catalogs phage/MGE anti-defense systems using HMMs + Foldseek/BFVD structural homology, directly pairing with bio-box phage/plasmid neighborhood searches."
+    },
+    {
+      "openalex_id": "W7225267808",
+      "doi": "10.64898/2026.11.03.763955",
+      "pmid": "43060470",
+      "pmcid": "PMC13780690",
+      "year": 2026,
+      "title": "A large, distinct family of RNase H fold nucleases associated with numerous defense systems in prokaryotes",
+      "authors": "Yuri I. Wolf, Kanza Arshad, Kwame Kannatey-Asibu, Rachel Q. Theisen, Katherine A. Kitzinger, ... Hannah E. Ledvina (9 authors)",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "esm_df_geneclr_df_2026",
+        "foldseek_2024"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Wolf, Koonin, Makarova & Ledvina 2026: maps a vast, divergent RNase H-fold nuclease superfamily embedded across diverse prokaryotic defense operons using Foldseek + ESM_DF/GeneCLR_DF."
+    },
+    {
+      "openalex_id": "W7152378720",
+      "doi": "10.1093/nar/gkag308",
+      "pmid": "41954983",
+      "pmcid": "PMC13069673",
+      "year": 2026,
+      "title": "Systematic discovery of bacterial anti-phage systems through a protein domain-centric strategy",
+      "authors": "Yanqiu Liu, Keyi Tan, Zhenhao Han, Yu Chen, Kangyi Xiao, ... Wenyuan Han (10 authors)",
+      "venue": "Nucleic Acids Research",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "brenes_2025",
+        "defense_predictor_2026",
+        "vassallo_2022"
+      ],
+      "cited_by_count": 7,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Pinilla-Redondo & Han 2026 (NAR): domain-centric guilt-by-association discovery of multi-domain and split antiphage systems, contrasting domain-co-occurrence rules against DefensePredictor."
+    },
+    {
+      "openalex_id": "W7204804990",
+      "doi": "10.1371/journal.pbio.3003991",
+      "pmid": "42672116",
+      "pmcid": "PMC13552941",
+      "year": 2026,
+      "title": "Small serine recombinases are markers for antiphage defense system discovery",
+      "authors": "Shelby E. Andersen, Joshua M. Kirsch, Navtej Singh, S Garrett, John C. C. Whitney, ... Breck A. Duerkop (7 authors)",
+      "venue": "PLoS Biology",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "defense_predictor_2026",
+        "esm_df_geneclr_df_2026",
+        "vassallo_2022"
+      ],
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Whitney & Duerkop 2026 (PLoS Biol): proves small serine recombinases serve as MGE integration anchors flanking novel antiphage defense cargo (cites DefensePredictor & ESM_DF; directly executable via bio-box nbr)."
+    },
+    {
+      "openalex_id": "W7213600158",
+      "doi": "10.1093/nar/gkag898",
+      "pmid": "42755366",
+      "pmcid": "PMC13586616",
+      "year": 2026,
+      "title": "Shuttling, swapping, and mixing: the rapid modular evolution of antiviral repertoires in temperate phages and their satellites",
+      "authors": "Jorge A. Moura de Sousa, Florence Depardieu, Marie Touchon, Raphaël Laurenceau, Kristen D. Curry, ... Eduardo P. C. Rocha (13 authors)",
+      "venue": "Nucleic Acids Research",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "brenes_2025",
+        "defense_predictor_2026",
+        "esm_df_geneclr_df_2026",
+        "foldseek_2024",
+        "frumkin_2025"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Moura de Sousa, Bernheim, Bikard & Rocha 2026 (NAR): quantifies rapid modular cassette shuffling of defense/anti-defense genes in temperate phages and phage satellites (PROMGE1/S1)."
+    },
+    {
+      "openalex_id": "W7196990890",
+      "doi": "10.1038/s41564-026-02441-0",
+      "pmid": "42562891",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Antiviral defence is a conserved function of diverse bacterial DNA glycosylases",
+      "authors": "Landon J. Getz, Amy L. Qian, Yundan Liu, Sam R Fairburn, Mahnoor S. Butt, ... Karen L. Maxwell (8 authors)",
+      "venue": "Nature Microbiology",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "domainator_esm2_3di_2025",
+        "esm3_esmc_2025",
+        "foldseek_2024",
+        "vassallo_2022"
+      ],
+      "cited_by_count": 5,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Getz, Weigele & Maxwell 2026 (Nat Microbiol): uses Domainator (ESM-2 3B 3Di + neighborhood analysis) to prove diverse bacterial DNA glycosylases act as bona fide antiviral effectors."
+    },
+    {
+      "openalex_id": "W7166007751",
+      "doi": "10.1038/s41564-026-02407-2",
+      "pmid": "42362811",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "END nucleases are antiphage defence systems targeting multiple phages with modified genomes",
+      "authors": "Wearn‐Xin Yee, Yan‐Jiun Lee, Kira S. Makarova, Timothy A. Klein, Alex Wirganowicz, ... Joseph Bondy‐Denomy (11 authors)",
+      "venue": "Nature Microbiology",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "domainator_esm2_3di_2025",
+        "foldseek_2024"
+      ],
+      "cited_by_count": 13,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Yee et al. 2026 (Nat Microbiol): discovers END nucleases targeting hypermodified phage DNA genomes using Domainator domain-context mining."
+    },
+    {
+      "openalex_id": "W7171649314",
+      "doi": "10.1186/s40168-026-02481-y",
+      "pmid": "42934712",
+      "pmcid": "PMC13700489",
+      "year": 2026,
+      "title": "Expansion of the Asgard archaeal virome and defensome provides insights into virus-host interactions",
+      "authors": "Chengxiang Gu, Rui Zhang, Yang-Zhi Rao, Xinxu Zhang, Zhichao Zhou, ... Meng Li (12 authors)",
+      "venue": "Microbiome",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "esm_df_geneclr_df_2026"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Gu et al. 2026 (Microbiome): expands the Asgard archaeal virome and defensome using pLM/structural homology (cites ESM_DF/GeneCLR_DF; directly relevant to bio-box ASG1 stage)."
+    },
+    {
+      "openalex_id": "W7118699249",
+      "doi": "10.1038/s41586-025-09852-9",
+      "pmid": "41501459",
+      "pmcid": "PMC12851939",
+      "year": 2026,
+      "title": "RNA-triggered Cas12a3 cleaves tRNA tails to execute bacterial immunity",
+      "authors": "Oleg Dmytrenko, Biao Yuan, Kadin T. Crosby, Max Krebel, Xiye Chen, ... Chase L. Beisel (18 authors)",
+      "venue": "Nature",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "defense_predictor_2026",
+        "esm_df_geneclr_df_2026",
+        "foldseek_2024"
+      ],
+      "cited_by_count": 21,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Beisel & Jackson labs 2026 (Nature): discovers RNA-triggered Cas12a3 cleaving tRNA tails for abortive-like immunity (cites DefensePredictor, ESM_DF/GeneCLR_DF, and Foldseek)."
+    },
+    {
+      "openalex_id": "W7166560922",
+      "doi": "10.64898/2026.06.26.734901",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Ptolemaea: consensus, comprehensive annotation of antiviral defence systems in bacterial genomes",
+      "authors": "Emmet B. T. Campbell, Timofey Skvortsov, Christopher J. Creevey",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "defense_system_discovery_and_validation",
+      "cites_seeds": [
+        "defense_predictor_2026"
+      ],
+      "cited_by_count": 1,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Ptolemaea (Campbell et al. 2026): consensus benchmark unifying DefenseFinder, PADLOC, DefensePredictor, and ESM_DF/GeneCLR_DF calls across bacterial genomes."
+    },
+    {
+      "openalex_id": "W7234265661",
+      "doi": "10.64898/2026.11.13.766344",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2026,
+      "title": "Know Thy Neighbour: Benchmarking Protein Language Model Embedding-Based Annotation Reveals Anisotropy Substantially Impacts Retrieval",
+      "authors": "George Spyro Bouras, Robert Alan Edwards",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "omg_glm2_2024",
+        "plm_blast_2023",
+        "plmsearch_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Bouras & Edwards 2026 ('Know Thy Neighbour'): proves severe cosine-space anisotropy in pooled ESM2/ProtT5 embeddings degrades k-NN homology retrieval unless whitened/centered or replaced by 3Di Foldseek — key evidence against naive Option B."
+    },
+    {
+      "openalex_id": "W7225395814",
+      "doi": "10.64898/2026.11.04.764373",
+      "pmid": "43060550",
+      "pmcid": "PMC13780715",
+      "year": 2026,
+      "title": "Protify: A Benchmarking Platform Revealing Task Dependence and Homology Leakage in Protein Language Model Evaluation",
+      "authors": "Nikolaos Rafailidis, Logan Hallee, Tamar Peleg, Colin Horger, Luck Haviland, Jason P. Gleghorn",
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "omg_glm2_2024",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Protify (Rafailidis et al. 2026): demonstrates that standard 30% sequence-identity CV splits leak remote homologs and inflate pLM scores — independently validating W-38a's mandatory <20% ID AND hmmsearch E > 10 holdout gate."
+    },
+    {
+      "openalex_id": "W7168410691",
+      "doi": "10.1186/s13059-026-04201-z",
+      "pmid": "42458582",
+      "pmcid": "PMC13651325",
+      "year": 2026,
+      "title": "Benchmarking protein sequence and structure search methods for remote homology detection",
+      "authors": "Yuan Liu, Yingquan Zhou, Yan Huang, Hongyi Xin, Xiaoyong Pan, Hong-Bin Shen",
+      "venue": "Genome biology",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "bfvd_2025",
+        "dedal_2023",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "plm_blast_2023",
+        "plmsearch_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Liu, Pan & Shen 2026 (Genome Biology): independent head-to-head benchmark of Foldseek, ProstT5, pLM-BLAST, PLMSearch, TM-Vec, and DEDAL across twilight-zone and multi-domain proteins."
+    },
+    {
+      "openalex_id": "W4416148377",
+      "doi": "10.1038/s41598-025-23319-x",
+      "pmid": "41224841",
+      "pmcid": "PMC12612178",
+      "year": 2025,
+      "title": "Evaluating the significance of embedding-based protein sequence alignment with clustering and double dynamic programming for remote homology",
+      "authors": "Robert Spicer, Nilanjana Raychawdhary, Shivaram Danwada, Priscilla Udomprasert, Cheryl Seals, Sutanu Bhattacharya",
+      "venue": "Scientific Reports",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "eba_2024",
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "plm_blast_2023",
+        "plmsearch_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 7,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Spicer & Bhattacharya 2025 (Sci Rep): evaluates statistical significance (EVD/E-value calibration) of EBA and pLM-BLAST scores, addressing uncalibrated cosine alignment false positives."
+    },
+    {
+      "openalex_id": "W4402993368",
+      "doi": "10.3390/molecules29194616",
+      "pmid": "39407545",
+      "pmcid": "PMC11478096",
+      "year": 2024,
+      "title": "Testing the Capability of Embedding-Based Alignments on the GST Superfamily Classification: The Role of Protein Length",
+      "authors": "Gabriele Vazzana, Castrense Savojardo, Pier Luigi Martelli, Rita Casadio",
+      "venue": "Molecules",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "eba_2024",
+        "esm2_atlas_2023",
+        "plm_blast_2023",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 4,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Vazzana & Casadio 2024: demonstrates that protein length disparities strongly distort global EBA/pLM-BLAST scores on multi-domain GST superfamilies unless local sub-domain windowing is enforced."
+    },
+    {
+      "openalex_id": "W4407867672",
+      "doi": "10.1093/bib/bbaf047",
+      "pmid": "39987495",
+      "pmcid": "PMC11847157",
+      "year": 2024,
+      "title": "Do protein language models learn phylogeny?",
+      "authors": "Sanjana Tule, Gabriel Foley, Mikael Bodén",
+      "venue": "Briefings in Bioinformatics",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "eba_2024",
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "plm_blast_2023",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 25,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Tule, Foley & Boden 2025 (Brief Bioinform): shows pLMs encode taxonomic/phylogenetic background signal alongside fold, explaining clade-skewed false positives in supervised pLM classifiers like DefensePredictor."
+    },
+    {
+      "openalex_id": "W4401660158",
+      "doi": "10.1093/bioadv/vbae119",
+      "pmid": "39183802",
+      "pmcid": "PMC11344590",
+      "year": 2024,
+      "title": "In the twilight zone of protein sequence homology: do protein language models learn protein structure?",
+      "authors": "Anowarul Kabir, Asher Moldwin, Yana Bromberg, Amarda Shehu",
+      "venue": "Bioinformatics Advances",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "plm_blast_2023",
+        "plmsearch_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 18,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Kabir, Bromberg & Shehu 2024: dissects twilight-zone (<20% ID) failure cases where sequence-only pLM embeddings diverge from true 3D fold similarity."
+    },
+    {
+      "openalex_id": "W4401966068",
+      "doi": "10.1038/s41467-024-51844-2",
+      "pmid": "39198457",
+      "pmcid": "PMC11358375",
+      "year": 2024,
+      "title": "Fine-tuning protein language models boosts predictions across diverse tasks",
+      "authors": "Robert Schmirler, Michael Heinzinger, Burkhard Rost",
+      "venue": "Nature Communications",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "foldseek_2024",
+        "prostt5_2024"
+      ],
+      "cited_by_count": 303,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Schmirler, Heinzinger & Rost 2024 (Nat Commun): quantifies exactly when LoRA parameter-efficient fine-tuning (as used in ESM_DF) outperforms frozen pLM embeddings (as used in DefensePredictor)."
+    },
+    {
+      "openalex_id": "W7116892912",
+      "doi": "10.1002/pro.70397",
+      "pmid": "41432288",
+      "pmcid": "PMC12723729",
+      "year": 2025,
+      "title": "Exploring the protein universe with distant similarity detection methods",
+      "authors": "Harutyun Sahakyan, Pascal Mutz, Victor Tobiasson, Eugene V. Koonin",
+      "venue": "Protein Science",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "plm_blast_2023",
+        "plmsearch_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 5,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Sahakyan, Mutz, Tobiasson & Koonin 2025 (Protein Sci): critical comparative analysis of HHpred/profile-profile, Foldseek/ProstT5 3Di, and pLM aligners for extreme evolutionary divergence in viruses and MGEs."
+    },
+    {
+      "openalex_id": "W4411263302",
+      "doi": "10.1016/j.sbi.2025.103078",
+      "pmid": "40517452",
+      "pmcid": "none (no PMC deposit as of 2026-11-28)",
+      "year": 2025,
+      "title": "Large-scale protein clustering in the age of deep learning",
+      "authors": "Joana Pereira, Lorenzo Pantolini, Janani Durairaj, Torsten F. Schwede",
+      "venue": "Current Opinion in Structural Biology",
+      "theme_category": "benchmarks_critiques_and_failure_modes",
+      "cites_seeds": [
+        "bfvd_2025",
+        "eba_2024",
+        "esm2_atlas_2023",
+        "esm3_esmc_2025",
+        "foldseek_2024",
+        "foldseek_cluster_2023",
+        "glm_2024",
+        "omg_glm2_2024",
+        "plm_blast_2023",
+        "plmsearch_2024",
+        "prostt5_2024",
+        "tm_vec_2023"
+      ],
+      "cited_by_count": 8,
+      "cited_by_label": "*measured* (2026-11-28, OpenAlex API filter=cites)",
+      "relevance_to_biobox": "Pereira, Pantolini, Durairaj & Schwede 2025 (Curr Opin Struct Biol): evaluates scaling limits, domain-chopping requirements, and memory trade-offs of Foldseek-Cluster vs pLM clustering at billion-protein scale."
+    }
+  ]
+}
