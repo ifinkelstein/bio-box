@@ -6255,8 +6255,11 @@ sources:
     limits: 1 connection (`ionice -c 3 nice -n 19`), 1.5 s pause between files, queued serially behind PEONY_PIGEON3; Bearer token kept only in chmod 600 /root/.dryad_token on tower
     license: CC0-1.0 (https://spdx.org/licenses/CC0-1.0.html, verified per dataset via Dryad API v2 on 2026-11-28)
     redistributable: true
-    fetched: "nothing yet: listed before the fetch on 2026-11-28 and queued gently behind PEONY_PIGEON3 on tower (DEC-92)"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/DRYAD_BONUS/
+    fetched: >-
+      in progress as of 2026-11-28 (107 of 139 files, 12,208,103,176 B = 99.51% of bytes verified across all 10 CC0-1.0
+      datasets in *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-29T00:33:34Z; 32 small DUNG_BEETLE_MAGS
+      files totaling 60,625,656 B hit Dryad burst HTTP 429 and are queued in a 6 s-spaced single-stream retry under DEC-92)
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/DRYAD_BONUS/
     approved: "by the PI, 2026-11-28 16:49 and 17:00 CST: \"anything else useful from biosino node that u can grab? same from dryad while ur there?\" / \"same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: biosino_node_bonus_http_r26_12
     what: >-
@@ -6278,8 +6281,10 @@ sources:
     limits: 1 connection (`ionice -c 3 nice -n 19`), 1.5 s pause between files, queued serially behind DRYAD_BONUS; JWT kept only in chmod 600 /root/.biosino_cookies on tower
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: listed before the fetch on 2026-11-28 and queued gently on tower behind DRYAD_BONUS (DEC-92)"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BONUS/
+    fetched: >-
+      2026-11-28 (365 files, 2,290,283,183 B across 12 subdirs SHA256SUMS, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower
+      as of 2026-11-29T01:08:38Z; 4 of 369 OED records failed provider MD5/FASTA check and were not kept; DEC-92)
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BONUS/
     approved: "by the PI, 2026-11-28 16:49 and 17:00 CST: \"anything else useful from biosino node that u can grab? same from dryad while ur there?\" / \"same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: jgi_portal_post2024_bonus_r26_12
     what: >-
