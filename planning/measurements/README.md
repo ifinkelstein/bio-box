@@ -1,16 +1,20 @@
 # Measurement and Build Records (`planning/measurements/`)
 
-Topical index of all **108** empirical measurement notes, stage build reports, and release records (*measured* count of `.md` files in `planning/measurements/`, 2026-11-23). Supporting TSV/JSON/SVG artifacts sit in matching date-prefixed subdirectories alongside their `.md` note.
+Topical index of empirical measurement notes, stage build reports, staging audits, and release records in `planning/measurements/` (updated 2026-11-29). Supporting TSV/JSON/SVG artifacts sit in matching date-prefixed subdirectories alongside their `.md` note.
 
 See [`../../DOCS.md`](../../DOCS.md) for the repository-wide documentation map and [`../DECISIONS.md`](../DECISIONS.md) for standing decisions.
 
-## Releases & Worked-Example Release Gates (8)
+## Releases & Worked-Example Release Gates (13)
 
-End-to-end builds, verifications, search packs, worked-example invariant checks, per-release source-diversity figures ([`release_diversity.json`](release_diversity.json), every number labelled and sourced, checked and rendered on the pod by `scripts/plot_release_diversity.py`), and durable backups of published releases.
+End-to-end builds, verifications, search packs, worked-example invariant checks, per-release source-diversity figures ([`release_diversity.json`](release_diversity.json), every number labelled and sourced, checked and rendered on the pod by `scripts/plot_release_diversity.py`), saturation curves, and durable backups of published releases.
 
 | Date / File | Summary Heading |
 |---|---|
-| [`2026-11-27_release_diversity.md`](2026-11-27_release_diversity.md) | The release-diversity figure audited and brought to the planned releases `r26.11.4` to `r26.12.2` (card A-31) + [`release_diversity.png`](2026-11-27_release_diversity/release_diversity.png) |
+| [`2026-11-27_release_saturation.md`](2026-11-27_release_saturation.md) | Release-level protein-family and syntenic-pair saturation tracker (card A-33, `DEC-86 (1)`) |
+| [`2026-11-27_release_diversity.md`](2026-11-27_release_diversity.md) | The release-diversity figure audited and brought to the planned releases `r26.11.4` to `r26.12.2` (cards A-31, A-32, R-27) + [`release_diversity.png`](2026-11-27_release_diversity/release_diversity.png) |
+| [`2026-11-26_dec77_review.md`](2026-11-26_dec77_review.md) | Review of hybrid clustering before the release train of `r26.11.4` (`DEC-77 (5)`, `DEC-81 (1)`, `DEC-82`) |
+| [`2026-11-26_a30_wave_checks.md`](2026-11-26_a30_wave_checks.md) | What a wave's rehearsal and release verification cost, and what sharing them saves (card A-30, `DEC-81 (3)`) |
+| [`2026-11-25_audit.md`](2026-11-25_audit.md) | Audit of 2026-11-22 to 2026-11-25 (the Antigravity orchestrator's period) |
 | [`2026-11-24_release_r26.11.3.md`](2026-11-24_release_r26.11.3.md) | Release `r26.11.3` over the thirteen stages (wilkcomp02, 2026-11-23 to 2026-11-25) + [`source_diversity_r26.11.3.png`](2026-11-24_release_r26.11.3/source_diversity_r26.11.3.png) |
 | [`2026-11-21_release_r26.11.2.md`](2026-11-21_release_r26.11.2.md) | Release `r26.11.2` over the eleven stages (wilkcomp02, 2026-11-20 to 2026-11-22) |
 | [`2026-11-19_release_train.md`](2026-11-19_release_train.md) | Card C-46: Release train rehearsal and real-root dry-run (wilkcomp02, 2026-11-19) |
@@ -35,13 +39,63 @@ Stage build records, runtime/rate measurements, `stage_check.py` audits, and `/s
 | [`2026-11-15_stage_H1.md`](2026-11-15_stage_H1.md) | Stage H1, the huge phages, built into the data root (card C-24 as amended on 2026-11-15) |
 | [`2026-11-10_build_stage_pod.md`](2026-11-10_build_stage_pod.md) | First real build with `build-stage` on the pod (card C-10, wilkcomp02, 2026-11-10) |
 
-## Source Surveys, Crosswalks, Staging & Storage Relays (26)
+## Source Surveys, Crosswalks, Staging & Storage Relays (76)
 
 External sequence/metadata inventories, JGI/SPIRE/GlobDB/PlasmidScope/virus staging, `DEC-65` terminal-repeat trims, deferred-accession registers, and `tower` NAS mirroring.
 
 | Date / File | Summary Heading |
 |---|---|
+| [`2026-11-28_biosino_bucket_b_sftp.md`](2026-11-28_biosino_bucket_b_sftp.md) | Biosino `NODE` Bucket B (`> 200 MiB` SFTP-only public catalogs) — deferred grab dossier (card C-93, `DEC-93`) |
+| [`2026-11-28_r26_sources_ledger_sync.md`](2026-11-28_r26_sources_ledger_sync.md) | Card R-26 — synchronize `sources.yaml`, `planning/CATALOG_GOAL.md`, and `STAGING_WORKER_RULES.md` |
+| [`2026-11-27_c89_promge1_bbsag1_inputs.md`](2026-11-27_c89_promge1_bbsag1_inputs.md) | Staging `tower`-landed `r26.12.2` cohorts `PROMGE1` and `BBSAG1` on `wilkcomp02` (card C-89, `DEC-88`) |
+| [`2026-11-27_c88_segc1_ghm1_arc2_inputs.md`](2026-11-27_c88_segc1_ghm1_arc2_inputs.md) | Extremophile and archaeal cohorts for `r26.12.2`: `ARC2`, `GHM1`, and `SEGC1A` + `SEGC1B` (card C-88, `DEC-88`) |
+| [`2026-11-27_c87_jgi_ug_inputs.md`](2026-11-27_c87_jgi_ug_inputs.md) | Census and staging of pod-resident JGI uncultivated prokaryote archives (`IUIG` + `IMG-UMAG`) as `JGIUG1` (card C-87, `DEC-88`) |
+| [`2026-11-27_c86_o4_gv2_hrom1_inputs.md`](2026-11-27_c86_o4_gv2_hrom1_inputs.md) | Staging light `tower`-landed `r26.12.2` cohorts `O4`, `GV2`, and `HROM1` on `wilkcomp02` (card C-86, `DEC-88`) |
+| [`2026-11-27_c85_tower_fetch_queues.md`](2026-11-27_c85_tower_fetch_queues.md) | Gentle next-wave `tower` fetch queues (`23..27`), `GlobDB r232` stream slicer, and PI portal bundle (card C-85, `DEC-88`) |
+| [`2026-11-27_corpus_inventory_and_roadmap.md`](2026-11-27_corpus_inventory_and_roadmap.md) | Three-tier corpus inventory (`wilkcomp02`, `tower`, planned/unretrieved) and acquisition roadmap for `r26.12.2+` (card C-84, `DEC-86 (2)`) |
+| [`2026-11-27_coral_inputs.md`](2026-11-27_coral_inputs.md) | Great Barrier Reef (`GBRMGD`) and Tara Pacific Reef Microbiomics (`RMD1`) staging (card C-83, `DEC-85`) |
+| [`2026-11-27_a29_r26_11_5_confs.md`](2026-11-27_a29_r26_11_5_confs.md) | Strict linear 24-stage `r26.12.1` chain (`151.205 Gbp` net new), exact ownership, and promoted `.conf`s (cards A-29, A-32, `DEC-79`, `DEC-85`) |
+| [`2026-11-27_dsv70_archive_check.md`](2026-11-27_dsv70_archive_check.md) | Archive diagnosis for `DSV70_mag.tar.gz` (`tower_dsv70`, card R-24) |
+| [`2026-11-27_non_base_bytes.md`](2026-11-27_non_base_bytes.md) | Inputs of the built stages scanned for non-base bytes, and `GV1` re-staged without trailing gaps (card R-23) |
+| [`2026-11-27_staged_fasta_scan.md`](2026-11-27_staged_fasta_scan.md) | Staged FASTA scanned for non-sequence bytes, and `LR2` / `NX1` re-staged (cards R-19, R-20, B-75) |
+| [`2026-11-26_v2_check_variants.md`](2026-11-26_v2_check_variants.md) | `V2`'s check and non-default variants of contigs another stage stores (card R-17) |
+| [`2026-11-26_gwv1_sag3_wet1_inputs.md`](2026-11-26_gwv1_sag3_wet1_inputs.md) | Groundwater viruses (`GWV1`), OMZ single cells (`SAG3`), and wetland MAGs (`WET1`) staging (card C-81, `DEC-79`) |
+| [`2026-11-26_kavhifi_inph2604_inputs.md`](2026-11-26_kavhifi_inph2604_inputs.md) | Kavagutti HiFi MAGs/NCLDVs (`KAVHIFI`) and INPHARED 7Apr2026 delta (`INPH2604`) staging (card C-80, `DEC-79`) |
+| [`2026-11-26_mv2_mveukv_inputs.md`](2026-11-26_mv2_mveukv_inputs.md) | MetaVR `>= 30 kb` spillover (`MV2`) and eukaryotic-virus slice (`MVEUKV`) staging (card C-79, `DEC-79`) |
+| [`2026-11-26_c78_compact_inputs.md`](2026-11-26_c78_compact_inputs.md) | Compact `tower` sets `DPN1`, `SYM2`, `LRP1`, `MIR2`, and `MGE4` staging (card C-78, `DEC-79`, `DEC-80`) |
+| [`2026-11-26_sag2_inputs.md`](2026-11-26_sag2_inputs.md) | GORG-Dark single cells (`SAG2`) ENA match, `r232` status, and staging (card C-77, `DEC-79`) |
+| [`2026-11-26_lr2_sag1_nx1_r232.md`](2026-11-26_lr2_sag1_nx1_r232.md) | `LR2`, `SAG1`, and `NX1` GTDB R232 / GlobDB r232 status, templates, and `tower` mirror (card C-76, `DEC-79`) |
+| [`2026-11-26_grare_inputs.md`](2026-11-26_grare_inputs.md) | GlobDB r226 rare phyla, unclassified domain, and remaining archaea as `GRARE1..3`, re-keyed to r232 (card C-75, `DEC-79`) |
+| [`2026-11-26_r232_index.md`](2026-11-26_r232_index.md) | GlobDB r232 and GTDB R232 accession index and r226-to-r232 re-key (card C-74, `DEC-79`) |
+| [`2026-11-26_c70_tier1_inputs.md`](2026-11-26_c70_tier1_inputs.md) | `ECE2`, `MIR1`, and `ASG1` from `tower`: contents, staging, and overlap (card C-70, `DEC-79`, `DEC-80`) |
+| [`2026-11-26_egv1_inputs.md`](2026-11-26_egv1_inputs.md) | *Egovirales* gut giant-virus genomes (`EGV1`) staging and overlap (card C-69, `DEC-80`) |
+| [`2026-11-26_r26_11_5_staging_plan.md`](2026-11-26_r26_11_5_staging_plan.md) | Staging plan for release `r26.12.1` (card A-29 plan) |
+| [`2026-11-26_c72_part1_sources.md`](2026-11-26_c72_part1_sources.md) | Card C-72 part 1: the five sources of `DEC-79 (4)`, listed for the fetch to `tower` |
+| [`2026-11-26_missed_diversity_sources.md`](2026-11-26_missed_diversity_sources.md) | Sources of diversity earlier surveys missed, and review of the `r26.12.1` roadmap (card C-72) |
+| [`2026-11-26_tower_job_lists.md`](2026-11-26_tower_job_lists.md) | Batches 6 and 6b as job lists for `fetch_to_tower.sh` (card R-12) |
+| [`2026-11-26_tower_ingest_audit.md`](2026-11-26_tower_ingest_audit.md) | Audit of what earlier sessions staged on `tower` and for `r26.11.4` (card R-11) |
+| [`2026-11-25_tower_sources_incoming.md`](2026-11-25_tower_sources_incoming.md) | Sources staged on `tower` on 2026-11-25: contents, provenance, and `sources.yaml` listing |
+| [`2026-11-25_pi_login_pulls.md`](2026-11-25_pi_login_pulls.md) | PI login-gated and manual-action data pull checklist (`r26.12.1+`) |
+| [`2026-11-25_r26_11_5_wide_and_audit_wishlist.md`](2026-11-25_r26_11_5_wide_and_audit_wishlist.md) | `r26.12.1+` master wide-discovery and on-disk partial-source wish list |
+| [`2026-11-25_r26_11_5_deep_collections.md`](2026-11-25_r26_11_5_deep_collections.md) | `r26.12.1+` deep non-duplicate collections addendum (giant viruses, phages, novel prokaryotes & portals) |
 | [`2026-11-25_r26_11_5_diversity_survey.md`](2026-11-25_r26_11_5_diversity_survey.md) | `r26.12.1+` diversity expansion survey: cleanest × highest-diversity sources, OpenAlex citation chains & `OpenGenome2` audit |
+| [`2026-11-24_a26_r26_11_4_confs.md`](2026-11-24_a26_r26_11_4_confs.md) | Card A-26: finalized `/tmp` stage inputs and strict linear 19-stage `r26.11.4` `.conf` chain (`167.138 Gbp` net new) |
+| [`2026-11-24_c70_tier1_prep.md`](2026-11-24_c70_tier1_prep.md) | Card C-70 pre-build audit & staging prep (`ECE2`, `MIR1`, `ASG1`) |
+| [`2026-11-24_egv1_prep.md`](2026-11-24_egv1_prep.md) | Card C-69 prep: *Egovirales* gut giant-virus genomes (`EGV1`) for `r26.12.1` |
+| [`2026-11-24_c68_et1_prep.md`](2026-11-24_c68_et1_prep.md) | Card C-68 pre-build prep: spliced protist/plant transcriptomes (`ET1`) and targeted Logan `ssRNAP` baiting (`LGNRNAP1`) |
+| [`2026-11-24_lrv1_v4_inputs.md`](2026-11-24_lrv1_v4_inputs.md) | Card C-67 (part 1): long-read aquatic viromes (`LRV1`) and `PEONY 1.3` / `PIGEON 3.0` (`V4`) staging |
+| [`2026-11-24_lr2_nx1_inputs.md`](2026-11-24_lr2_nx1_inputs.md) | Card C-66: post-`GlobDB r226` long-read peatland/sludge/rumen (`LR2`) and niche (`NX1`) compendia |
+| [`2026-11-24_ece1_inputs.md`](2026-11-24_ece1_inputs.md) | Stage `ECE1` inputs: giant linear extrachromosomal elements (`Borgs`, Actinomycetia megaplasmids, phage-plasmids) |
+| [`2026-11-24_lgrt1_inputs.md`](2026-11-24_lgrt1_inputs.md) | Card C-64: targeted `Logan` SRA contig bait-pull (`LGRT1`) via `logan50` for `ART-RT` and rare prokaryotic `RT`s |
+| [`2026-11-24_lpl1_o2_inputs.md`](2026-11-24_lpl1_o2_inputs.md) | Stages `LPL1` & `O2`: eukaryotic mitochondrial/cytoplasmic linear plasmids & multi-code RefSeq organelles (card C-59a) |
+| [`2026-11-24_o1_refseq_organelles.md`](2026-11-24_o1_refseq_organelles.md) | Stage `O1`: NCBI RefSeq Release 238 organellar genomes (card C-59, `DEC-69`) |
+| [`2026-11-24_c58_sags_symbionts_niche.md`](2026-11-24_c58_sags_symbionts_niche.md) | Card C-58: single-cell SAGs (`SAG1`), genome-reduced endosymbionts (`SYM1`), post-`R226` prokaryotes, and `NX1` |
+| [`2026-11-23_globdb_art_phyla.md`](2026-11-23_globdb_art_phyla.md) | GlobDB r226 ART-RT-enriched bacterial phyla (`GART1` and `GART2`): genetic-code audit, overlap, and staging (card C-63) |
+| [`2026-11-23_mv1_inputs.md`](2026-11-23_mv1_inputs.md) | MetaVR (`MV1`) stratification, selection, `DEC-65` DTR trimming, and staging (card C-62, `DEC-71`) |
+| [`2026-11-23_cg1_inputs.md`](2026-11-23_cg1_inputs.md) | Stage `CG1` (`CGVR` `120,568` gut viral genomes) staged inputs and build estimates (card C-61) |
+| [`2026-11-23_mge1_inputs.md`](2026-11-23_mge1_inputs.md) | Stages `MGE1` and `MGE2`: curated integrative MGEs, transposons, IS elements, integrons, and GEMs prophages (card C-57) |
+| [`2026-11-23_lr1_longread_metagenomes.md`](2026-11-23_lr1_longread_metagenomes.md) | Public long-read (`PacBio HiFi` / `ONT`) metagenome assemblies: crosswalk and tranche `LR1` (card C-56) |
+| [`2026-11-23_c55_sat1_v3_inputs.md`](2026-11-23_c55_sat1_v3_inputs.md) | Card C-55: `SAT1` and `V3` (`VIRE`) viral, phage-delta, small-circular-DNA, archaeal-virus, and satellite staging |
 | [`2026-11-22_v2_gv1_dec65.md`](2026-11-22_v2_gv1_dec65.md) | Stage `V2` re-staged under DEC-65 and `V2.conf` / `GV1.conf` updated for build order after `G1` and `SPX1` (card C-53) |
 | [`2026-11-21_pl2_pl3_dec63.md`](2026-11-21_pl2_pl3_dec63.md) | Stages PL2 and PL3 under DEC-63 and DEC-65: circular flags, terminal repeats, and final staging (card C-52) |
 | [`2026-11-21_c51_deferred_list.md`](2026-11-21_c51_deferred_list.md) | The complete genomes that S2C phase 2's selection left out, by accession (card C-51, DEC-59) |
@@ -68,12 +122,15 @@ External sequence/metadata inventories, JGI/SPIRE/GlobDB/PlasmidScope/virus stag
 | [`2026-11-11_s2_inputs.md`](2026-11-11_s2_inputs.md) | S2 inputs: HPGC huge phages and PLSDB plasmids (wilkcomp02, 2026-11-11) |
 | [`2026-11-11_r50_inputs.md`](2026-11-11_r50_inputs.md) | Inputs for the 50 Gbp build (wilkcomp02, 2026-11-11) |
 
-## Clustering, Sequence Store, Postings & Scaling Refits (25)
+## Clustering, Sequence Store, Postings & Scaling Refits (28)
 
 Empirical stress tests, memory/row-group bounds, split MMseqs2 clustering, representative Pfam evaluation, and rate-model calibrations.
 
 | Date / File | Summary Heading |
 |---|---|
+| [`2026-11-24_b56_scale_audit.md`](2026-11-24_b56_scale_audit.md) | Pure-code scale audit: `B-56` vs `B-66` across `r26.11.4` (`4.35M -> 14.48M` contigs) |
+| [`2026-11-24_c38c_linclust_vs_cascade.md`](2026-11-24_c38c_linclust_vs_cascade.md) | Card C-38c: `linclust` alone against cascade on `r26.11.1`'s proteins |
+| [`2026-11-23_b68_cut_index_estimates.md`](2026-11-23_b68_cut_index_estimates.md) | Card B-68: shared-index `.cut` (`mmseqs createindex`) estimates in `train_est.py` |
 | [`2026-11-22_b66_seqstore_and_crispr_contigs.md`](2026-11-22_b66_seqstore_and_crispr_contigs.md) | Card B-66: `O(1)`-stage `SeqStore` point lookups and per-stored-contig CRISPR CPU-minute term |
 | [`2026-11-22_b65_protein_seqs_bounds.md`](2026-11-22_b65_protein_seqs_bounds.md) | Card B-65: Bounded Row-Group-Pruning `export.protein_seqs` and `hits_faa` at Multi-Stage Scale |
 | [`2026-11-21_ingest_terms.md`](2026-11-21_ingest_terms.md) | The ingest estimate prices gzip input and bases read but not stored (card B-61) |
@@ -100,12 +157,14 @@ Empirical stress tests, memory/row-group bounds, split MMseqs2 clustering, repre
 | [`2026-11-09_design_stress_test.md`](2026-11-09_design_stress_test.md) | Design stress test, 2026-11-09 |
 | [`2026-10-30_k13_bakeoff.md`](2026-10-30_k13_bakeoff.md) | K-13 bake-off, 2026-10-30: Parquet `seq_chunks` vs bgzip + faidx, scored by LY-06 |
 
-## Ad Hoc Search, Search Packs & Locus Flank Comparison (12)
+## Ad Hoc Search, Search Packs & Locus Flank Comparison (15)
 
-Custom-HMM search trials, memory profiles, sharded pack builds, positive controls, and `nbr flanks` synteny grouping.
+Custom-HMM search trials, multi-HMM super-panels, memory profiles, sharded pack builds, positive controls, and `nbr flanks` synteny grouping.
 
 | Date / File | Summary Heading |
 |---|---|
+| [`2026-11-24_w40_ssrnap_panel.md`](2026-11-24_w40_ssrnap_panel.md) | Card W-40: unified single-subunit & single-polypeptide viral RNAP super-panel (`ssrnap`) |
+| [`2026-11-24_w39_search_panel.md`](2026-11-24_w39_search_panel.md) | Card W-39: one-pass multi-HMM panel search (`bio-box search panel`) & `prok-rt` super-panel benchmark |
 | [`2026-11-14_pack_build_in_parts.md`](2026-11-14_pack_build_in_parts.md) | The search pack built in parts: `rN.3` reproduced, `rM.2` built (card W-35, 2026-11-14) |
 | [`2026-11-14_flanks_figure_defaults.md`](2026-11-14_flanks_figure_defaults.md) | `nbr flanks` figure defaults of DEC-41 (card W-32) |
 | [`2026-11-13_flanks_context_types.md`](2026-11-13_flanks_context_types.md) | `nbr flanks` on mobile elements: context types and figure colours (card W-31) |
@@ -118,6 +177,7 @@ Custom-HMM search trials, memory profiles, sharded pack builds, positive control
 | [`2026-11-10_token_lookup.md`](2026-11-10_token_lookup.md) | `token_of` by stable key, and catalog connections (card B-34), 2026-11-10 |
 | [`2026-11-10_search_pack_size.md`](2026-11-10_search_pack_size.md) | Search pack size, and why the pack is kept off shared storage (card W-03, 2026-11-10) |
 | [`2026-11-10_neighbour_pruning.md`](2026-11-10_neighbour_pruning.md) | Neighbour and lookup macros that prune (card B-31), 2026-11-10 |
+| [`2026-11-09_ssrnap_workflow/README.md`](2026-11-09_ssrnap_workflow/README.md) | Workflow walk-through: single-subunit RNA polymerases from a custom HMM (2026-11-09) |
 
 ## Gene Calling, CRISPR Arrays & Non-Coding RNA (`Infernal`) (19)
 
@@ -162,9 +222,10 @@ Constructed-truth synthetic genome worlds (`F-02`), S0 golden-set gates, contain
 | [`2026-10-30_wilkcomp02.md`](2026-10-30_wilkcomp02.md) | wilkcomp02, 2026-10-30: first run from the image |
 | [`2026-10-30_s0_gate.md`](2026-10-30_s0_gate.md) | S0 gate, first report (2026-10-30) |
 
-## Other Notes (2)
+## Other Notes (3)
 
 | Date / File | Summary Heading |
 |---|---|
 | [`2026-11-15_b47b_copy_plan_H1.md`](2026-11-15_b47b_copy_plan_H1.md) | Copy measured Pfam rows instead of scanning again: the plan of stage H1 (card B-47b) |
 | [`2026-11-14_partial_labels_rM2.md`](2026-11-14_partial_labels_rM2.md) | A release whose stages are only partly labelled: lookups by accession on `rM.2` (card W-36) |
+| [`2026-11-10_import_ladder/README.md`](2026-11-10_import_ladder/README.md) | Import ladder progression overview (`2026-11-10`) |

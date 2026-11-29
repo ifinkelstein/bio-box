@@ -68,17 +68,15 @@ The order that follows (the orchestrator's, 2026-11-20, for the PI to change):
 5. RNA viruses, Obelisks, and viroid-like circular RNAs (`LucaProt`, `Serratus`, `RVMT`, `Obelisks`, `Ambiviruses`, `ViroidDB`, `ELGV` RNA) once card C-50 settles RNA genome calling/tokens, and microbial eukaryotes (`IMG-UMAG` `E1`/`E2`, `Tara` `SMAGs`, `TOPAZ`, `OMD` `148` eMAGs, `Tagirdzhanova` `325` lichen eMAGs, `Parabasalia` hosts, `EukProt`, `PhycoCosm`, `MycoCosm`) once card C-60 settles intron-aware eukaryotic calling.
 6. Then the strain-rich and less diverse remainder of every source, in full (`C1`..`C4` and `C6`, plus §4).
 
-Decided 2026-11-26 (DEC-79, card C-72), where it differs from items 2 to 4 above:
-- **`r26.12.1`**, in order of staging: `G-RARE1..3` (GlobDB r226 rare phyla, unclassified and remaining archaea, from
-  `/stor`); `LR2` + `SAG1` + `NX1`; `GV1` + `EGV1` + `ECE2` + `MIR1` + `ASG1`; `SAG2`; `DPN1`, `SYM2`, `LRP1`, `MIR2`,
-  `MGE4`; `MV2` + `MV-EUKV`; `KAV-HIFI` + `INPHARED-2604`; and three sources new on 2026-11-26, `GWV1` (groundwater
-  virome), `SAG3` (single cells of oxygen-deficient waters) and `WET1` (wetland MAGs). About 96 to 108 Gbp new
-  (*derived* from estimates, `2026-11-26_missed_diversity_sources.md` §5.4). Each member enters with the catches of
-  that note's §5.5 applied, or moves to `r26.12.2`.
+Decided 2026-11-26 (`DEC-79`, card `C-72`) and finalized 2026-11-27..29 (`DEC-85`, `DEC-95`, cards `A-29`, `C-83`, `A-32`, `R-27`), where it differs from items 2 to 4 above:
+- **`r26.12.1` (`24` promoted stages -> `56` cumulative stages, `100%` staged & byte-verified):** strict linear chain
+  `GART2 -> GRARE1 -> GRARE2 -> GRARE3 -> LR2 -> SAG1 -> NX1 -> GV1 -> EGV1 -> ECE2 -> MIR1 -> SAG2 -> DPN1 -> SYM2 -> LRP1 -> MIR2 -> MV2 -> MVEUKV -> KAVHIFI -> INPH2604 -> GWV1 -> SAG3 -> WET1 -> RMD1 -> GBRMGD`
+  (`ASG1`'s `Data.zip` held proteomes only and moved to `r26.12.2` via `C-82`/`C-85`; `MGE4` held 3 isolate host genomes).
+  Adds **`14,678,732` net-new distinct contigs and `151,204,587,185` bp (`151.205 Gbp` net new)** (*derived* sums of *measured* `a32-own` per-stage counts, `2026-11-27_a29_r26_11_5_confs.md` §8.1; vs `96 to 108 Gbp` pre-coral *estimate* in `2026-11-26_missed_diversity_sources.md` §5.4), bringing the cumulative store to **`438.238 Gbp` (`438,238,142,781` bp *derived*, `+52.7%` over `r26.11.4`), `29,150,919` owned contigs (*measured*), and `~400–430 M` distinct proteins (`~412 M` central *estimate*)**. Because `145.910 Gbp` (`96.5%`) builds at `DEPTH=called` (`12` single/meta prokaryote/SAG/wetland/coral stages = `117.297 Gbp`, `3` `gv-meta` stages = `28.614 Gbp`) and `5.295 Gbp` (`9` compact viral/MGE/symbiont stages) runs full Pfam 38.2, priced stage compute across all `24` stages is **`~16,800 to 22,000` CPU-min (`~7.0 to 9.2 h` at 40 threads, *derived*)**, with `~61.2 GB` (`~59.5 GB` `/stor` + `~1.7 GB` `/tmp`, *derived*) copied into `/tmp/if2453/s2/inputs/` in `A-29` Part 2 once `r26.11.4` finishes (`~18–26 h` wave wall + `~32–42 h` release train *estimate*, gated on verifying `wilkcomp02`'s `1,100 GiB` `/tmp` ceiling / card `A-28` and `cluster.finish.{nr90,nr50}`'s `280` CPU-min single-process cap against `r26.11.4`'s measured numbers).
 - **`r26.12.2`** begins with `SPX2`, then `O4`, `LGRT2`, `REFSEQ-NEW`, the long-read sets on `tower` (`LR3`) and the
-  first cut of GlobDB r232 (`G232-A`). Amended 2026-11-27 (DEC-85): the two coral-reef sets, `RMD1` and `GBR_MGD`
+  first cut of GlobDB r232 (`G232-A`). Amended 2026-11-27 (`DEC-85`): the two coral-reef sets, `RMD1` and `GBR_MGD`
   (stage `GBRMGD`), joined `r26.12.1` at the end of its chain, after `WET1`; `GBR_MGD` no longer waits for a licence
-  (DEC-80), and its record's lack of one is written in its entry (card C-83).
+  (`DEC-80`), and its record's lack of one is written in its entry (card `C-83`).
 - GlobDB r232 and GTDB R232 are the bases of every cut and every "absent from" test after `G-RARE1..3` (§4.3).
 
 Decided 2026-11-27 (`DEC-88`) and 2026-11-28 (`DEC-89`), for `r26.12.2` and later:
