@@ -59,7 +59,7 @@ PIECE = 1 << 20
 BLOCK = 4 << 20
 MAX_LINE = 256 << 20
 MIN_STOR_BYTES = 1 << 26  # 64 MiB (AGENTS.md §7.3)
-MAX_SEGC1_NEW_BASES = 40_000_000_000
+MAX_SEGC1_NEW_BASES = 38_000_000_000  # <= 38 Gbp net new per SEGC1A / SEGC1B tranche
 ANNOTATED_MAX_NEW_BASES = 1_500_000_000
 TASKS_PER_CHILD = 250  # recycled workers stay well below 280 CPU-minutes
 PARQUET_FLUSH = 200_000
@@ -2001,6 +2001,45 @@ SEGC1_SOURCE_BASE = {
     "redistributable": False,
 }
 SEGC1_RETRIEVED = "2026-11-26T15:33:53Z"
+SEGC_LEFT_HEAD = [
+    "rank",
+    "member",
+    "genome",
+    "genome_uid",
+    "accession",
+    "r232_status",
+    "records",
+    "bases_total",
+    "bases_held_prior",
+    "bases_marginal_new",
+]
+
+
+def _segc_r232_status(acc: str, look: dict[str, dict]) -> tuple[str, int]:
+    if not acc:
+        return "not_visible", 1
+    x = look.get(r232_index.nover(acc))
+    if x is None:
+        return "not_in_r232", 0
+    if x["in_gtdb_r232"] and x["in_globdb_r232"]:
+        return "in_gtdb_and_globdb_r232", 2
+    if x["in_gtdb_r232"]:
+        return "in_gtdb_r232", 2
+    if x["in_globdb_r232"]:
+        return "in_globdb_r232", 2
+    return "not_in_r232", 0
+
+
+def _write_gzip_tsv_deterministic(path: Path, header: list[str], rows: list[tuple]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter="\t", lineterminator="\n")
+    w.writerow(header)
+    w.writerows(rows)
+    raw = buf.getvalue().encode("utf-8")
+    with open(path, "wb") as fh:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=fh, compresslevel=6, mtime=0) as gz:
+            gz.write(raw)
 
 
 def plan_segc1_split(
@@ -2010,35 +2049,54 @@ def plan_segc1_split(
     owners_parquet: Path | None,
     later_inputs: dict[str, Path] | None,
     work: Path,
+    index_dir: Path | None = None,
     max_new_bases: int = MAX_SEGC1_NEW_BASES,
     threads: int = 2,
     memory_limit: str = "6GB",
 ) -> tuple[dict[str, str], list[tuple], dict]:
-    """Deterministically assign every DNA member of `01.MAG.tar.xz` to `SEGC1` (if total net-new `<= max_new_bases`)
-    or `SEGC1A` / `SEGC1B` in sorted genome-ID order so each stage stays `<= max_new_bases`."""
+    """Deterministically assign DNA members of `01.MAG.tar.xz` to `SEGC1` (if total net-new `<= max_new_bases`) or to
+    `SEGC1A` + `SEGC1B` (`<= max_new_bases` each, prioritizing `not_in_r232` first, then `not_visible`, then
+    `(genome_uid, genome_id)`), indexing any remaining MAGs into `SEGC_left_for_later.tsv.gz` so 0 genomes are lost."""
     import pyarrow.parquet as pq
 
     census_rows = c83.read_census(Path(census_tsv))
     dna_members: dict[str, str] = {}
+    member_info: dict[str, dict] = {}
     left_out: list[tuple] = []
     for r in census_rows:
         if r["kind"] == "dna":
             g = r["stem"]
-            if g in dna_members.values():
+            if g in member_info:
                 raise Refused(f"SEGC1: two DNA members share stem {g}")
-            dna_members[r["member"]] = g
+            m = r["member"]
+            dna_members[m] = g
+            member_info[g] = {
+                "member": m,
+                "records": int(r["records"]),
+                "bases": int(r["bases"]),
+                "accession": extract_insdc_accession(g, r.get("first_header", "")),
+            }
         else:
             left_out.append(c83._left(r, LEAVE_REASON.get(r["kind"], r["kind"])))
     if not dna_members:
         raise Refused(f"{census_tsv}: no DNA members to stage")
+
+    accs = {r232_index.nover(v["accession"]) for v in member_info.values() if v["accession"]}
+    look = lookup_r232_map(index_dir, accs)
+    r232_of: dict[str, str] = {}
+    prio_of: dict[str, int] = {}
+    for g, v in member_info.items():
+        st_lbl, pr = _segc_r232_status(v["accession"], look)
+        r232_of[g] = st_lbl
+        prio_of[g] = pr
 
     owners, later = query_owners_and_later(
         Path(records_parquet), owners_parquet, later_inputs, Path(work), threads=threads, memory_limit=memory_limit
     )
     already_held = set(owners) | set(later)
 
-    # Stream Parquet batches so we only store unique new (contig_uid, length) per genome
-    by_genome_uids: dict[str, list[tuple[bytes, int]]] = {g: [] for g in dna_members.values()}
+    distinct_uids: dict[str, list[tuple[bytes, int]]] = {g: [] for g in member_info}
+    seen_in_genome: dict[str, set[bytes]] = {g: set() for g in member_info}
     pf = pq.ParquetFile(records_parquet)
     for batch in pf.iter_batches(batch_size=PARQUET_FLUSH, columns=["member", "contig_uid", "length"]):
         for m, cu, ln in zip(
@@ -2046,45 +2104,100 @@ def plan_segc1_split(
         ):
             g = dna_members.get(m)
             if g is not None:
-                by_genome_uids[g].append((bytes(cu), int(ln)))
+                b_cu = bytes(cu)
+                if b_cu not in seen_in_genome[g]:
+                    seen_in_genome[g].add(b_cu)
+                    distinct_uids[g].append((b_cu, int(ln)))
+    del seen_in_genome
 
-    seen = set(already_held)
-    marginal_new: list[tuple[str, int]] = []
+    guid_hex = {g: ids.genome_uid([cu for cu, _ in distinct_uids[g]]).hex() for g in distinct_uids}
+    ranked = sorted(distinct_uids, key=lambda g: (prio_of[g], guid_hex[g], g))
+
+    seen_all = set(already_held)
     total_new = 0
-    for g in sorted(by_genome_uids):
-        inc = 0
-        for cu, ln in by_genome_uids[g]:
-            if cu not in seen:
-                seen.add(cu)
-                inc += ln
-        marginal_new.append((g, inc))
-        total_new += inc
+    for g in ranked:
+        for cu, ln in distinct_uids[g]:
+            if cu not in seen_all:
+                seen_all.add(cu)
+                total_new += ln
+    del seen_all
 
     genome_to_stage: dict[str, str] = {}
+    deferred_rows: list[tuple] = []
     if total_new <= max_new_bases:
-        for g, _ in marginal_new:
+        for g in ranked:
             genome_to_stage[g] = "SEGC1"
-        plan_info = {"split": False, "total_new_bases": total_new, "stages": {"SEGC1": total_new}}
+        plan_info = {
+            "split": False,
+            "total_new_bases": total_new,
+            "stages": {"SEGC1": total_new},
+            "deferred_genomes": 0,
+            "deferred_total_bases": 0,
+            "deferred_new_bases": 0,
+            "_deferred_rows": deferred_rows,
+        }
     else:
+        seen_sel = set(already_held)
         acc_a = 0
         acc_b = 0
-        in_b = False
-        for g, inc in marginal_new:
-            if not in_b and acc_a + inc <= max_new_bases:
-                genome_to_stage[g] = "SEGC1A"
-                acc_a += inc
-            else:
-                in_b = True
-                genome_to_stage[g] = "SEGC1B"
-                acc_b += inc
-        if acc_b > max_new_bases:
-            raise Refused(
-                f"SEGC1 total net-new bases ({total_new}) exceed 2 * max_new_bases ({2 * max_new_bases}); "
-                "stop and report per AGENTS.md §1.4/§9"
-            )
-        plan_info = {"split": True, "total_new_bases": total_new, "stages": {"SEGC1A": acc_a, "SEGC1B": acc_b}}
+        phase = "A"
+        deferred_candidates: list[tuple[int, str]] = []
+        for rank_idx, g in enumerate(ranked):
+            inc_sel = sum(ln for cu, ln in distinct_uids[g] if cu not in seen_sel)
+            if phase == "A":
+                if acc_a + inc_sel <= max_new_bases:
+                    genome_to_stage[g] = "SEGC1A"
+                    acc_a += inc_sel
+                    seen_sel.update(cu for cu, _ in distinct_uids[g])
+                    continue
+                phase = "B"
+            if phase == "B":
+                if acc_b + inc_sel <= max_new_bases:
+                    genome_to_stage[g] = "SEGC1B"
+                    acc_b += inc_sel
+                    seen_sel.update(cu for cu, _ in distinct_uids[g])
+                    continue
+                phase = "DEFER"
+            deferred_candidates.append((rank_idx, g))
 
-    member_to_stage = {m: genome_to_stage[g] for m, g in dna_members.items()}
+        seen_after = set(seen_sel)
+        def_total_bp = 0
+        def_new_bp = 0
+        for rank_idx, g in deferred_candidates:
+            v = member_info[g]
+            held_prior = sum(ln for cu, ln in distinct_uids[g] if cu in seen_sel)
+            inc_def = 0
+            for cu, ln in distinct_uids[g]:
+                if cu not in seen_after:
+                    seen_after.add(cu)
+                    inc_def += ln
+            def_total_bp += v["bases"]
+            def_new_bp += inc_def
+            deferred_rows.append(
+                (
+                    rank_idx,
+                    v["member"],
+                    g,
+                    guid_hex[g],
+                    v["accession"],
+                    r232_of[g],
+                    v["records"],
+                    v["bases"],
+                    held_prior,
+                    inc_def,
+                )
+            )
+        plan_info = {
+            "split": True,
+            "total_new_bases": total_new,
+            "stages": {"SEGC1A": acc_a, "SEGC1B": acc_b},
+            "deferred_genomes": len(deferred_rows),
+            "deferred_total_bases": def_total_bp,
+            "deferred_new_bases": def_new_bp,
+            "_deferred_rows": deferred_rows,
+        }
+
+    member_to_stage = {member_info[g]["member"]: st for g, st in genome_to_stage.items()}
     return member_to_stage, left_out, plan_info
 
 
@@ -2115,10 +2228,12 @@ def stage_segc1(
         owners_parquet=owners_parquet,
         later_inputs=later_inputs,
         work=work_dir,
+        index_dir=index_dir,
         max_new_bases=max_new_bases,
         threads=threads,
         memory_limit=memory_limit,
     )
+    deferred_rows: list[tuple] = plan_info.pop("_deferred_rows", [])
     stage_names = list(plan_info["stages"])
 
     pool = ProcessPoolExecutor(max_workers=workers, max_tasks_per_child=TASKS_PER_CHILD) if workers > 1 else None
@@ -2233,9 +2348,37 @@ def stage_segc1(
         stage_reports[st] = rep
         cur_later[st] = Path(meta_out) / st
 
+    deferred_meta: dict | None = None
+    if deferred_rows:
+        tmp_def = work_dir / f".SEGC_left_for_later.tsv.gz.tmp.{os.getpid()}"
+        _write_gzip_tsv_deterministic(tmp_def, SEGC_LEFT_HEAD, deferred_rows)
+        sz = tmp_def.stat().st_size
+        if sz >= min_stor_bytes:
+            dst_def = Path(fasta_out) / "SEGC1" / "SEGC_left_for_later.tsv.gz"
+            dst_def.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(tmp_def), str(dst_def))
+        else:
+            dst_def = Path(meta_out) / "SEGC_left_for_later.tsv.gz"
+            dst_def.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(tmp_def), str(dst_def))
+            if "SEGC1A" in stage_reports:
+                copy_a = Path(meta_out) / "SEGC1A" / "SEGC_left_for_later.tsv.gz"
+                shutil.copyfile(dst_def, copy_a)
+                def_sha = ids.sha256_file(copy_a).hex()
+                stage_reports["SEGC1A"]["sha256"]["SEGC_left_for_later.tsv.gz"] = def_sha
+                stage_reports["SEGC1A"]["bytes"]["SEGC_left_for_later.tsv.gz"] = sz
+        deferred_meta = {
+            "path": str(dst_def),
+            "bytes": sz,
+            "sha256": ids.sha256_file(dst_def).hex(),
+            "genomes": len(deferred_rows),
+            "bases_total": plan_info["deferred_total_bases"],
+            "bases_marginal_new": plan_info["deferred_new_bases"],
+        }
+
     if work is None:
         shutil.rmtree(work_dir, ignore_errors=True)
-    return {"plan": plan_info, "stages": stage_reports}
+    return {"plan": plan_info, "stages": stage_reports, "deferred": deferred_meta}
 
 
 # ==================================================================================================================

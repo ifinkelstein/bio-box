@@ -831,6 +831,7 @@ def test_segc1_single_vs_deterministic_split_when_net_new_exceeds_cap(tmp_path):
         workers=2,
     )
     assert list(res_split["stages"]) == ["SEGC1A", "SEGC1B"]
+    assert res_split["deferred"] is None
     for st in ("SEGC1A", "SEGC1B"):
         assert res_split["stages"][st]["bases_new_after_later"] <= 8_000
         meta = tmp_path / "meta_split" / st
@@ -842,6 +843,38 @@ def test_segc1_single_vs_deterministic_split_when_net_new_exceeds_cap(tmp_path):
         )
         assert chk.returncode == 0, chk.stdout + chk.stderr
         assert json.loads(chk.stdout)["problems"] == []
+
+    # Case C: cap = 4,500 bp (total net-new 11,900 > 2 * 4,500) -> SEGC1A + SEGC1B <= 4,500 each + SEGC_left_for_later.tsv.gz (0 lost)
+    res_def = mod.stage_segc1(
+        tar_path=tar,
+        census_tsv=census_tsv,
+        records_parquet=rec_pq,
+        meta_out=tmp_path / "meta_def",
+        fasta_out=tmp_path / "stor_def",
+        owners_parquet=owners_pq,
+        later_inputs={},
+        inputs_home=Path("/tmp/if2453/s2/inputs"),
+        work=tmp_path / "work_def",
+        max_new_bases=4_500,
+        min_stor_bytes=1 << 26,
+        workers=2,
+    )
+    assert list(res_def["stages"]) == ["SEGC1A", "SEGC1B"]
+    for st in ("SEGC1A", "SEGC1B"):
+        assert res_def["stages"][st]["bases_new_after_later"] <= 4_500
+    assert res_def["deferred"] is not None
+    def_path = Path(res_def["deferred"]["path"])
+    assert def_path.is_file()
+    def_lines = _gz_lines(def_path)
+    def_rows = list(csv.DictReader(def_lines, delimiter="\t"))
+    staged_n = sum(res_def["stages"][st]["genomes"] for st in ("SEGC1A", "SEGC1B"))
+    assert staged_n + len(def_rows) == 4
+    assert (
+        res_def["stages"]["SEGC1A"]["bases_new_after_later"]
+        + res_def["stages"]["SEGC1B"]["bases_new_after_later"]
+        + res_def["deferred"]["bases_marginal_new"]
+        == 11_900
+    )
 
 
 # ==================================================================================================================
