@@ -4,7 +4,7 @@
   "decision": "DEC-94",
   "target_campaign_card": "W-44",
   "target_release": "r26.12.2+",
-  "release_naming_note": "Reflects PI-confirmed release-naming shift on 2026-11-29: r26.11.5 -> r26.12.1 and r26.11.6 -> r26.12.2; deferred campaign W-44 targets post-ingest corpus release r26.12.2+.",
+  "release_naming_note": "Reflects PI-confirmed December release-naming convention (DEC-95: r26.12.1 and r26.12.2); deferred campaign W-44 targets post-ingest corpus release r26.12.2+.",
   "measured_date": "2026-11-29",
   "sources_queried": [
     "https://api.openalex.org/works",

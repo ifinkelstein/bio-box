@@ -364,7 +364,7 @@ def _make_synthetic_bundle() -> tuple[dict[str, Any], str, str, str]:
     md_lines = [
         "# Systematic Discovery of Cerberus / Orthrus / RecBCD-like DNA-Damage-Sensing Defense Regulators (`W-44a`, `DEC-94`)",
         "",
-        "Target post-ingest corpus release: `r26.12.2+` (following the `r26.11.5 -> r26.12.1` and `r26.11.6 -> r26.12.2` shift).",
+        "Target post-ingest corpus release: `r26.12.2+` (`DEC-95`).",
         "Counts carry `*published*`, `*measured*`, or `*derived*` provenance labels (`AGENTS.md` §6).",
         "",
         "## 1. Preprint & Supplement Dissection (`Cerberus` and `Orthrus`)",
@@ -480,9 +480,9 @@ def test_validate_registry_schema_controls_hypotheses_and_provenance():
         min_hypotheses=2,
     )
 
-    # Rejects outdated target_release (must use r26.12.2+ shift)
+    # Rejects outdated target_release (must use r26.12.2+ per DEC-95)
     bad_rel = copy.deepcopy(base_reg)
-    bad_rel["target_release"] = "r26.11.6+"
+    bad_rel["target_release"] = "r26.11.4"
     with pytest.raises(mod.LiteratureError, match="r26.12.2"):
         mod.validate_registry_data(
             bad_rel,
@@ -643,7 +643,7 @@ def test_markdown_parity_tasks_deferred_guard_and_cli(tmp_path: Path):
     md_path.write_text(discovery_md, encoding="utf-8")
 
     # Dropping DEFERRED guard or r26.12.2+ from W-44 in TASKS.md fails verify
-    tasks_path.write_text("### W-44 Campaign\nActive now on r26.11.6+\n", encoding="utf-8")
+    tasks_path.write_text("### W-44 Campaign\nActive now on r26.12.1\n", encoding="utf-8")
     bad_tasks = _run("verify", *common_flags)
     assert bad_tasks.returncode == 1
     assert "DEFERRED" in bad_tasks.stderr or "r26.12.2+" in bad_tasks.stderr
