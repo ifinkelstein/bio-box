@@ -2743,7 +2743,17 @@ sources:
       CST
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/GHM1_VHM1/ (SOURCE_URLS.tsv and SHA256SUMS there)
     note: >-
-      R-11 (2026-11-26): the Antigravity audit wish list states the archive holds 0 VHM1 viruses (not re-measured)
+      R-11 (2026-11-26): the Antigravity audit wish list states the archive holds 0 VHM1 viruses; confirmed by card C-88
+      streaming census on 2026-11-28 (ALL-MAGs.tar.gz holds 17,800 prokaryotic MAGs and 0 viral FASTAs)
+    fetched_pod: >-
+      3 of 3 files relayed single-stream from tower to wilkcomp02 by relay_to_pod.sh (card C-88, 2026-11-27..28), sha256
+      verified: ALL-MAGs.tar.gz (13,603,865,182 B) to /stor/scratch/Wilke/if2453/bio-box-staging/GHM1/dl/;
+      ALL-MAG-summary.xlsx and README.txt to /tmp/if2453/c88/dl/GHM1/GHM1_VHM1/
+    staged: >-
+      card C-88, 2026-11-28 (DEC-80, DEC-88): all 17,800 thermophilic MAGs staged alongside 780 WUS_HS1 MAGs as stage GHM1
+      (18,558 distinct genomes, 5,086,575 distinct contigs, 44,554,643,255 bp; 5,071,332 contigs / 44,389,409,229 bp net
+      new after S1..GBRMGD, 44,113,388,300 bp after ARC2; mirrored 13/13 to tower:sources/GHM1/, SHA256SUMS sha256
+      c5ab0e2c11bb8d600e7c7e84137e2ce74b89b2d0019275e91005ab1fd01ad80b)
     approved: "by the PI, 2026-11-25 15:47 CST: \"stage the nucleotides ... on tower\" (the audit of 2026-11-25)"
   - name: tower_candi1
     what: >-
@@ -3233,6 +3243,16 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-26 07:33
       CST (card R-11)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/ARC1/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      3 of 4 files relayed single-stream from tower to wilkcomp02 by relay_to_pod.sh (card C-88, 2026-11-27), sha256
+      verified: fna.zip (13,035,961,232 B) to /stor/scratch/Wilke/if2453/bio-box-staging/ARC2/dl/; ArchaeaHQv2-Supp_tables.xlsx
+      and Archaea_HQ-16S.fasta to /tmp/if2453/c88/dl/ARC2/ARC1/ (faa.zip 7,507,510,554 B predicted proteins not relayed)
+    staged: >-
+      card C-88, 2026-11-27..28 (DEC-80, DEC-88): all 25,584 archaeal assemblies of fna.zip staged alongside ASG2, AVGD,
+      and METHANOGEN_V as stage ARC2 (26,016 distinct genomes [25,641 prokaryote, 293 virus, 196 plasmid], 3,649,583
+      distinct contigs, 3,246,183 contigs / 36,676,608,873 bp net new after S1..GBRMGD; Archaea_HQ-16S.fasta recorded in
+      left_out.tsv; mirrored 15/15 to tower:sources/ARC2/, SHA256SUMS sha256
+      622c655084efdb9466f178c1154bc98e978b1ac62adc57e7895a23b02a54f0d1)
     approved: "by the PI, 2026-11-25 16:51 CST: \"queubatch 3\" (the audit of 2026-11-25)"
   - name: tower_avgd
     what: >-
@@ -3249,6 +3269,13 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-26 07:33
       CST (card R-11)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/AVGD/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      3 of 3 files relayed single-stream from tower to /tmp/if2453/c88/dl/ARC2/AVGD/ by relay_to_pod.sh (card C-88,
+      2026-11-27), sha256 verified against tower SHA256SUMS
+    staged: >-
+      card C-88, 2026-11-27..28 (DEC-88): 19 archaeal host assemblies (Archaeal_genomes.zip) and 31 archaeal viral records
+      (Archaeal-viruses.fasta) staged in ARC2 (detecting_archaeal-viruses.sh recorded in left_out.tsv; mirrored 15/15 to
+      tower:sources/ARC2/)
     approved: "by the PI, 2026-11-25 19:47 CST: \"draft a card re renting hardware ... make sure to download everything per the plan above ... launch more workers\" (the audit of 2026-11-25)"
   - name: tower_rna_obl
     what: >-
@@ -3722,6 +3749,19 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-26 (2 files, 37,329,559,604 B, SHA256SUMS sha256 20fb3d353ec1896cab961b95f78a5f6b988861aaea54528888f7c125458e87d5, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/SEGC1/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      1 of 2 files relayed single-stream from tower to /stor/scratch/Wilke/if2453/bio-box-staging/SEGC1/dl/ by
+      relay_to_pod.sh (card C-88, 2026-11-27..28), sha256 verified: 01.MAG.tar.xz (36,358,612,512 B, sha256
+      bfebdd5c749ac2bda97e0ea490b4e3bf6ef7f8a7f7c207dfdfc44fd110bd81f3; 02.BGC_final.tar.xz 970,947,092 B antiSMASH .gbk
+      BGC sub-slices not relayed)
+    staged: >-
+      card C-88, 2026-11-28 (DEC-59, DEC-80, DEC-88): all 54,661 MAGs censused (140,997,683,150 bp; 137,240,239,857 bp net
+      new); staged deterministically as SEGC1A (15,024 distinct MAGs, 37,999,972,872 marginal net-new bp, mirrored 13/13 to
+      tower:sources/SEGC1A/, SHA256SUMS sha256 94dcf6feef0e28441a22eea115cb201d9914597e4a6278246c8c76dfba4f678a) and SEGC1B
+      (15,225 distinct MAGs, 37,996,280,508 marginal net-new bp, mirrored 12/12 to tower:sources/SEGC1B/, SHA256SUMS sha256
+      255accb48621820cd4802d234c19ac9d6bfcbf42995844b0a9be25d26f7b99ca), with the remaining 24,406 MAGs (61,243,986,477
+      marginal net-new bp) preserved in SEGC_left_for_later.tsv.gz (sha256
+      a6c6ea4752637924bb55c6ea6ab23e68b3d595a39e5e0007b0b0322faf821923)
     approved: "by the PI, 2026-11-25 19:47 CST: \"draft a card re renting hardware ... make sure to download everything per the plan above ... launch more workers\" (the audit of 2026-11-25)"
   - name: tower_omd2
     what: >-
@@ -4041,6 +4081,14 @@ sources:
     license: CC BY 4.0   # as the job list states it
     fetched: 2026-11-27 (4 files, 43,680,581 B, SHA256SUMS sha256 c6030d2cb8a44bbedc0b6fb401a948da1f2e900b609b987abdcec57fd0099b00, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch5_phages/METHANOGEN_V/
+    fetched_pod: >-
+      4 of 4 files relayed single-stream from tower to /tmp/if2453/c88/dl/ARC2/METHANOGEN_V/ by relay_to_pod.sh (card C-88,
+      2026-11-27), sha256 verified against tower SHA256SUMS
+    staged: >-
+      card C-88, 2026-11-27..28 (DEC-88): 19 animal-gut methanogen MAGs, methanogen viruses v1.2, and methanogen plasmids
+      v1.1 staged in ARC2 (CRISPRdb_methanogens.fa spacers and 5 AppleDouble forks recorded in left_out.tsv; 30
+      realm-conflicting records sharing contig_uid with prokaryote genomes in skipped_records.tsv; mirrored 15/15 to
+      tower:sources/ARC2/)
     approved: "by the PI, 2026-11-25 19:47 CST: \"draft a card re renting hardware ... make sure to download everything per the plan above ... launch more workers\" (the audit of 2026-11-25); not fetched yet"
   - name: tower_sym3
     what: >-
@@ -4084,6 +4132,12 @@ sources:
     license: "CC BY 4.0, cc-by-4.0"   # as the job lists state it, per file
     fetched: 2026-11-27 (23 files, 162,499,285 B, SHA256SUMS sha256 e3e0e921e78de2929d8c511d81da37801fa37c16bc8d22fde97f5f783fb0b660, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch5_proks/ASG2/
+    fetched_pod: >-
+      22 of 23 files relayed single-stream from tower to /tmp/if2453/c88/dl/ARC2/ASG2/ by relay_to_pod.sh (card C-88,
+      2026-11-27), sha256 verified (phylogenome_files.rar 115,049,259 B marker MSAs/trees not relayed)
+    staged: >-
+      card C-88, 2026-11-27..28 (DEC-88): 19 Atabeyarchaeota integrative MGEs and 1 archaeal virus (Ata-2_virus_2829_Opia.fna)
+      staged in ARC2 (Annotations.txt and geNomad-output.zip recorded in left_out.tsv; mirrored 15/15 to tower:sources/ARC2/)
     approved: "by the PI, 2026-11-25 19:47 CST: \"draft a card re renting hardware ... make sure to download everything per the plan above ... launch more workers\" (the audit of 2026-11-25); not fetched yet"
   - name: tower_desert_qaidam
     what: >-
@@ -4775,6 +4829,13 @@ sources:
     note: >-
       the figshare record 30284068 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence CC
       BY 4.0
+    fetched_pod: >-
+      4 of 4 files relayed single-stream from tower to wilkcomp02 by relay_to_pod.sh (card C-88, 2026-11-27..28), sha256
+      verified: Data_06_-_MAGs.tar (672,670,720 B) to /stor/scratch/Wilke/if2453/bio-box-staging/GHM1/dl/; 3 metadata TSVs
+      to /tmp/if2453/c88/dl/GHM1/WUS_HS1/
+    staged: >-
+      card C-88, 2026-11-28 (DEC-88): all 780 Western US geothermal hot-spring MAGs (all 780 not_in_r232) staged alongside
+      17,800 GHM MAGs in GHM1 (780 AppleDouble ._* forks recorded in left_out.tsv; mirrored 13/13 to tower:sources/GHM1/)
     approved: "by the PI, 2026-11-25 19:47 CST, in general words only: \"make sure to download everything per the plan above\" (the plan of 19:47 was batches 4 and 5). No PI message names batch 6 or a source in it: the orchestrator wrote _batch6.tsv at 20:54 CST from its scouts, after the PI asked at 20:05 (\"run even more diversity scouts ... really want to go deep on high quality data, no matter where you can find it\") and at 20:26 (\"... add those to the wish list as well\") for scouts and a wish list, not for a fetch (the Antigravity transcript, steps 7345 to 7461). Held for the PI by card R-11"
   - name: tower_paleo_calc1
     what: >-
@@ -6306,10 +6367,11 @@ sources:
     license: JGI Data Utilization Policy (Unrestricted datasets only; accepted by the PI in JGI Portal on 2026-11-18 and 2026-11-28)
     redistributable: false
     fetched: >-
-      in progress as of 2026-11-28 (jgi_bonus_portal_files.tsv search scan 100% complete across all 4,859 OIDs on tower at
+      in progress as of 2026-11-29 (jgi_bonus_portal_files.tsv search scan 100% complete across all 4,859 OIDs on tower at
       2026-11-29T04:13:30Z, matching 4,812 OIDs and identifying 153 disk-resident RESTORED extreme_virome_post2024
-      assemblies = 153,456,662,101 B / 153.46 GB raw FASTA *measured*; Phase-2 gentle single-stream zip download actively
-      streaming with IMG_AP-<agg_id> organism key under DEC-92)
+      assemblies = 153,456,662,101 B / 153.46 GB raw FASTA *measured*; 5 of 153 assembly .zips = 7.89 GB .zip / 25.84 GB raw
+      FASTA verified before JGI 12 h SSO cookie expiry at 2026-11-29T05:17:40Z, with 148 remaining in jgi_bonus_phase2_dl.sh
+      under DEC-92)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_BONUS_POST2024/
     approved: "by the PI, 2026-11-28 17:00 CST: \"also anything esle useful from jgi? same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: biosino_node_bucket_b_sftp
