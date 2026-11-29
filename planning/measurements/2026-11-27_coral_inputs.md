@@ -8,7 +8,7 @@
   `scripts/stress/build_stage_pod/stages/templates/GBRMGD.conf` and `RMD1.conf`.
 - **Read only:** the relayed files (§1), card C-74's index `/tmp/if2453/c74/index/` and GTDB R232's metadata
   `/tmp/if2453/c74/GTDB_R232_META/`, the data root `/tmp/if2453/r10/root`, `/tmp/if2453/s2/inputs/` (the `r26.11.4`
-  stages), and the staged metadata of the `r26.11.5` stages on the pod (§2.2). Nothing was written to the root or to
+  stages), and the staged metadata of the `r26.12.1` stages on the pod (§2.2). Nothing was written to the root or to
   `/tmp/if2453/s2/inputs/`; nothing under `/stor` was overwritten or deleted.
 - **Written:** the archives (`dl/`), the staged FASTA and `RMD1`'s `records.tsv` (over 64 MB) to
   `/stor/scratch/Wilke/if2453/bio-box-staging/{GBRMGD,RMD1}/`; metadata to `/tmp/if2453/c83/meta/{GBRMGD,RMD1}/`;
@@ -68,7 +68,7 @@ table of completeness was fetched (a label, not a measurement of the bins' quali
 | Genetic codes | code 11: 5,283; conflicts 0 |
 | r232 status | `not_visible`: 5,283 (10,244,764,294 bp): no bin carries an accession |
 | Held by the root or `r26.11.4` (exact `contig_uid`, build order) | 0 |
-| Held by the `r26.11.5` stages before it (§2.2, `RMD1` included) | 0 |
+| Held by the `r26.12.1` stages before it (§2.2, `RMD1` included) | 0 |
 | **New after both** | **466,872 contigs, 10,238,417,378 bp** |
 | `s2_check_inputs.py GBRMGD` (with `objects_staging.json`, the byte pass included) | exit 0, `problems: []`, 5,283 genomes, 467,187 `genome_input` rows, codes `[11]`, kinds `["prokaryote"]` |
 
@@ -82,14 +82,14 @@ Depth: 10.238 Gbp new is well over the card's 1.5 Gbp, so `DEPTH=called`, `CRISP
 
 Owners in build order (the method of cards C-77, C-79 and C-81): the root's 13 stored stages `S1, P1..P6, H1, PL1, C5,
 V1, G1, SPX1` (`contig_index`, default variants), then the 19 `r26.11.4` stages from their `genomes.json` under
-`/tmp/if2453/s2/inputs/` in `a26_r26_11_4_chain.R26_11_4_CHAIN` order. Later holders, the `r26.11.5` stages staged on
+`/tmp/if2453/s2/inputs/` in `a26_r26_11_4_chain.R26_11_4_CHAIN` order. Later holders, the `r26.12.1` stages staged on
 the pod, in plan §5's order: `GRARE1..3` (`/tmp/if2453/c75/meta/`), `LR2` (`/tmp/if2453/r19/LR2/`, card R-19's
 re-stage), `SAG1` (`/tmp/if2453/c58/SAG1/`), `NX1` (`/tmp/if2453/r20/NX1/`, card R-20's), `GV1`
 (`/tmp/if2453/r23/GV1/`, card R-23's), `EGV1`, `ECE2`, `MIR1`, `SAG2`, `DPN1`, `SYM2`, `LRP1`, `MIR2`, `MV2`,
 `MVEUKV`, `KAVHIFI`, `INPH2604`, `GWV1`, `SAG3`, `WET1` (their cards' metadata directories). `ASG1` and `MGE4` are out
-of `r26.11.5` (DEC-85 (3)).
+of `r26.12.1` (DEC-85 (3)).
 
-### 2.3 ANI against the staged prokaryote sets of `r26.11.5` and the r226 archaea (recorded, not cut)
+### 2.3 ANI against the staged prokaryote sets of `r26.12.1` and the r226 archaea (recorded, not cut)
 
 `c83_coral_inputs.py ani` (*measured*, `/tmp/if2453/c83/work/gbrmgd_ani/summary.json`, `ani_hits.tsv` and one skani
 table per group, unit `c83-gbr-ani`): one FASTA per bin as queries; each reference group in its own `skani dist -t 8
@@ -154,7 +154,7 @@ worker's label, not a licence; the tables' Zenodo record states `cc-by-4.0`; DEC
 | r232 status: MAGs (`not_visible`: a MAG's BioSample in the table is its metagenome's, shared across MAGs of that sample; 0 GTDB R232 genomes carry any of these BioSamples) | `not_visible`: 13,446 (39,907,128,492 bp) |
 | Held by the root or `r26.11.4` (exact `contig_uid`, build order) | 46,396 contigs, 432,502,879 bp: `GART1` 23,718 (233,286,298 bp), `G1` 19,569 (140,085,452), `GART2` 3,004 (18,151,452), `PL3` 89 (6,390,718), `P3` 5 (19,270,294), `MV1` 3 (81,529), `P5` 3 (10,879,628), `LR1` 2 (10,553), `MGE1` 1 (1,331), `P2` 1 (3,904,512), `PL2` 1 (441,112) |
 | New after the root and `r26.11.4` | 4,799,930 contigs, 39,895,076,209 bp |
-| Held by the 22 `r26.11.5` stages before it (§2.2) | 137,573 contigs, 1,593,431,851 bp: `GRARE2` 64,697 (854,957,355 bp), `GRARE1` 49,388 (499,477,440), `GRARE3` 23,488 (238,997,056); the other 19 stages 0 |
+| Held by the 22 `r26.12.1` stages before it (§2.2) | 137,573 contigs, 1,593,431,851 bp: `GRARE2` 64,697 (854,957,355 bp), `GRARE1` 49,388 (499,477,440), `GRARE3` 23,488 (238,997,056); the other 19 stages 0 |
 | **New after both** | **4,662,357 contigs, 38,301,644,358 bp** |
 | Exact `contig_uid` overlap with `GBRMGD` (`c83_coral_inputs.py overlap`, `/tmp/if2453/c83/work/gbrmgd_vs_rmd1_overlap.json`) | 0 contigs, 0 bp (`GBRMGD`'s `later_records.tsv` stays empty) |
 | `s2_check_inputs.py RMD1` (with `objects_staging.json`, the byte pass included) | exit 0, `problems: []`, 13,549 genomes, 4,850,322 `genome_input` rows, codes `[4, 11, 25]`, kinds `["prokaryote"]` |
@@ -164,7 +164,7 @@ Depth: 38.302 Gbp new is well over the card's 1.5 Gbp, so `DEPTH=called`, `CRISP
 card A-29 adds `GRARE1..3` from `later_records.tsv`. `stage_est.py conf` on `RMD1.conf` and `GBRMGD.conf`, in the image:
 exit 0 (*measured*).
 
-### 3.2 ANI against the staged prokaryote sets of `r26.11.5` and the r226 archaea (recorded, not cut)
+### 3.2 ANI against the staged prokaryote sets of `r26.12.1` and the r226 archaea (recorded, not cut)
 
 `c83_coral_inputs.py ani` (*measured*, `/tmp/if2453/c83/work/rmd1_ani/summary.json`, `ani_hits.tsv` and one skani table
 per group, unit `c83-rmd1-ani`): the same rule and 13 reference groups as `GBRMGD`'s (§2.3), 8 threads per `skani dist`

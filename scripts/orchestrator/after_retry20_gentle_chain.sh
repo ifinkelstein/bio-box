@@ -2,7 +2,7 @@
 # Gentle post-retry20 download chain for `tower` (card C-85, DEC-88 (1), (2)).
 #
 # Waits for an in-flight `tower` job PID (default usage: the PID of `after_chain_retry20.sh`) to exit cleanly, then
-# runs the prepared `r26.11.6+` job lists strictly one at a time under `ionice -c 3` and `nice -n 19`:
+# runs the prepared `r26.12.2+` job lists strictly one at a time under `ionice -c 3` and `nice -n 19`:
 #   - multi-file lists (`23`, `24`, `25`, `27`): `--jobs 2 --pause 1` (at most 2 connections, 1 s pause per worker)
 #   - single large tarball (`26_r26_11_6_globdb_r232.tsv`): `--jobs 1 --pause 1`
 # Checks `$DEST/STOP` before waiting and before every list so `touch $DEST/STOP` halts the chain cleanly.

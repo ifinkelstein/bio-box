@@ -8,7 +8,7 @@
   `scripts/stress/build_stage_pod/stages/templates/{LRP1,MIR2,SYM2,DPN1}.conf`.
 - **Read only:** `tower:/mnt/user/research-bulk/bio-box/sources_incoming/{DPN1,SYM2,LRP1,MIR2,MGE4}/` (`ls -la`,
   `SOURCE_URLS.tsv`, `SHA256SUMS`, `unzip -l`, `tar -tvzf`, `grep` of FASTA headers), the data root
-  `/tmp/if2453/r10/root`, `/tmp/if2453/s2/inputs/` (the `r26.11.4` stages and `GV1`), the staged `r26.11.5` stages
+  `/tmp/if2453/r10/root`, `/tmp/if2453/s2/inputs/` (the `r26.11.4` stages and `GV1`), the staged `r26.12.1` stages
   (`/tmp/if2453/c75/meta/GRARE{1,2,3}`, `/tmp/if2453/c66/{LR2,NX1}`, `/tmp/if2453/c58/SAG1`, `/tmp/if2453/c69/EGV1`,
   `/tmp/if2453/c77/meta/SAG2`), card C-74's index `/tmp/if2453/c74/index/`, card C-75's archaeal references. Nothing
   was written to the root, to `/tmp/if2453/s2/inputs/` or under `sources_incoming/` on `tower`; nothing under `/stor`
@@ -32,13 +32,13 @@ member is `dna` when every record is IUPAC nucleotide letters, else `protein`, `
 | `SYM2` | `assemblies_fna.tar.gz` 2,789,033,552; `bins_fna.tar.gz` 161,076,450; `viruses.fna.tar.gz` 113,889,853; `source_data.tar.gz` 254,624,379 | `assemblies_fna`: 453 whole assemblies of single-protist libraries (`LKH<n>_P<plate>_<Am, Ci, Co, Rh>.fna`: 114 `Am`, 262 `Ci`, 19 `Co`, 58 `Rh`; 9,640,806,649 bytes uncompressed, one file empty, the largest 161,530,688), the hosts' and their symbionts' DNA together; `bins_fna`: **625 bins**, 27,816 contigs, 515,578,694 bp; `viruses.fna`: one FASTA, **64,460 viral contigs**, 389,958,735 bp, 500 to 459,844 bp, grouped by library (`LKH041_P01_Ci_virus|NODE_...`); `source_data`: the paper's tables, notebooks, trees and figures (one DNA FASTA of 813 18S rRNA genes) | "the large archive of `SYM2` looks like protist host genomes" | **true for `assemblies_fna.tar.gz`** (left for card C-60); bins and viral contigs **staged** (§5) |
 | `DPN1` | `Nanobdellota_Zen.zip` 9,013,602,602; `3662_DPANN_archaeal_genomes.tar.gz` 976,420,873; `DPANN_viruses_and_unclassified_MGEs_assembled_from_metagenomes.fna` 517,244; two metadata tables (493,344 and 1,660) | the tar: **3,662 genome FASTA** (`3662.DPANN.genomes/<GCA_..., IMG id>_genomic.fna`), 3,265,594,791 bytes; the MGE FASTA: 26 contigs; the zip: 98,490 entries, of which **genome FASTA are 259 files** (`genomes/complete_208/`, 208 closed genomes, and `genomes/noncircular_51/`, 51; 318,637,440 bytes) and the 243 NCBI genomes the study compared them with (`ncbi_all/hq_genomes/NCBI_GCA_*.fna`, 243,293,749 bytes); everything else is analysis: an ESMFold structure archive `deposit_artifacts/esmfold_pdbs.tar.gz` (6,051,186,772 bytes) and its Foldseek database (0.31 GB), OrthoFinder output (47,123 protein `.fa`, 42,859 `.tsv`, 2.44 GB), KofamScan tables (2.35 GB), proteomes (`.faa`, about 1.0 GB), genes (`.ffn`, `.gff`), trees, alignments, HMMs, figures | "9.99 GB is far more than 256 DPANN genomes and their elements" | **true**: 0.56 GB of the zip is genome FASTA and 8.4 GB is structures, orthologue tables and annotations (§6) |
 
-## 2. `MGE4` leaves `r26.11.5`
+## 2. `MGE4` leaves `r26.12.1`
 
 The three FASTA files are the whole-genome assemblies of one conjugation experiment (donor `EPI005213` with the
 plasmid pKJK5, recipient `RHB23` with `traJ`, transconjugant `EPI005212`; record `zenodo.22794128`; `Samples_name.pdf`
 is the sample sheet). They are isolate genomes of lab strains, not a catalogue of mobile elements; the survey's
 "PIMEs + capsid satellites + AVGD" (plan §10) is not what landed. By the card's rule `MGE4` is not staged and leaves
-`r26.11.5` (DEC-79 (1): it moves to `r26.11.6` without a row; here there is nothing of it to stage there either). The
+`r26.12.1` (DEC-79 (1): it moves to `r26.12.2` without a row; here there is nothing of it to stage there either). The
 plasmid contigs (`EPI005213_contig_2`, 54,066 bp; `EPI005211_contig_2`, 109,433 bp) are not split out: the card names
 no such rule. Nothing of `MGE4` was relayed to the pod. In the chain, `MV2` takes `AFTER=MIR2` (plan §5).
 
@@ -65,7 +65,7 @@ listed once (DEC-27).
 | Records under 5,000 bp | 69,004 (kept: plan §2 keeps plasmids whole) |
 | Held by the root's 13 stored stages | 0 |
 | Held by the `r26.11.4` stages (exact `contig_uid`) | **13 contigs, 40,741 bp**: `PL3` 9 (33,788 bp), `PL2` 2 (2,536 bp), `MGE1` 2 (4,417 bp); `ECE1`, `LPL1`, `PL1` 0 |
-| Held only by an `r26.11.5` stage before it | 2 contigs, 3,104 bp: `GRARE2` 1, `NX1` 1 (`later_records.tsv`) |
+| Held only by an `r26.12.1` stage before it | 2 contigs, 3,104 bp: `GRARE2` 1, `NX1` 1 (`later_records.tsv`) |
 | New | 78,724 contigs, 240,648,952 bp (0.241 Gbp; 78,722 and 240,645,848 bp after the later holders) |
 | `s2_check_inputs.py` (with `objects_staging.json`) | exit 0, `problems: []`, 78,737 genomes and `genome_input` rows, kind `plasmid`, code 11 |
 
@@ -124,7 +124,7 @@ other member is listed in `skipped_members.tsv` with its kind (alignment 294, pr
 | All | 56,092 genomes, 585,909,240 bp; 1,335 exact terminal repeats trimmed (152,007 bp) and staged circular |
 | Held by the root (exact `contig_uid`) | `G1` 1 (11,479 bp) |
 | Held by the `r26.11.4` stages | `MV1` 3,792 (61,462,988 bp), `V2` 1,522 (35,565,939 bp) |
-| Held only by an `r26.11.5` stage before it | `GV1` 95 (1,156,898 bp); `MIR1` (card C-70) was not on the pod: card A-29's |
+| Held only by an `r26.12.1` stage before it | `GV1` 95 (1,156,898 bp); `MIR1` (card C-70) was not on the pod: card A-29's |
 | New | 50,777 contigs, 488,868,834 bp (0.489 Gbp; 487,711,936 bp after `GV1`) |
 | `s2_check_inputs.py` | exit 0, `problems: []`, 56,092 genomes, kind `virus` (`gv-meta`), code 11 |
 
@@ -206,7 +206,7 @@ the report). Only `genomes.json`, `genetic_codes.tsv`, `r232_status.tsv` and `sy
 | DEC-65 (1) | 8,303 exact terminal repeats trimmed (972,295 bp), staged circular |
 | Genomes | 62,584 (625 bins and 61,959 viral contigs); 89,775 `genome_input` rows; 31 contigs listed by two bins (DEC-27) |
 | Held by the root, the `r26.11.4` stages (`SYM1` included) | **0** |
-| Held only by an `r26.11.5` stage before it | `GV1` 1,050 viral contigs, 20,968,682 bp |
+| Held only by an `r26.12.1` stage before it | `GV1` 1,050 viral contigs, 20,968,682 bp |
 | New | 89,741 contigs, 867,530,342 bp (0.868 Gbp; 846,561,660 after `GV1`) |
 | r232 status | all 551 prokaryote bins `not_visible` (no INSDC accession) |
 | `s2_check_inputs.py` | exit 0, `problems: []`, kinds `prokaryote`, `virus`, codes 11, 25 |
@@ -310,7 +310,7 @@ closed genomes have the same contig set as two others and are listed once (DEC-2
 |---|---:|
 | Held by the root's stored stages | `SPX1` 24, `G1` 9, `P3` 1 |
 | Held by the `r26.11.4` stages | `MV1` 22, `V2` 8, `SYM1` 2, `PL3` 1 (67 contigs in all, 4,417,916 bp) |
-| Held only by an `r26.11.5` stage before it | `GRARE2` 2 (97,747 bp) |
+| Held only by an `r26.12.1` stage before it | `GRARE2` 2 (97,747 bp) |
 | New | 135,157 contigs, **1,791,619,991 bp** (1.792 Gbp; 1,791,522,244 after `GRARE2`) |
 | r232 status of the 1,842 (C-74's `lookup`, by the GCA accession in the name) | in GTDB R232 and GlobDB r232 1,142; in GTDB R232 only 179; in neither 223; not visible (no accession: IMG and Tara genomes, the study's own) 298. None removed for it |
 | `s2_check_inputs.py` | exit 0, `problems: []`, 1,866 genomes, 135,229 rows, kinds `prokaryote` and `virus`, code 11 |
@@ -361,11 +361,11 @@ Removed by the dedup (in `dpn1_decisions.tsv`): 697 genomes near a held referenc
 | `SYM2` | 62,584 (551 bins, 74 giant-virus bins, 61,959 viral contigs) | 89,741 | 867,530,342 | 867,530,342 | `annotated` | 551 not visible | host assemblies (C-60); 2,296 binned viral contigs (in their bins), 205 repeats |
 | `LRP1` | 78,737 | 78,737 | 240,689,693 | 240,648,952 | `annotated` | (plasmids: none) | 1 exact repeat |
 | `MIR2` | 56,092 | 56,092 | 585,909,240 | 488,868,834 | `annotated` | (viruses: none) | protist assemblies (C-60), a table, 929 non-DNA members, 4,179 repeats |
-| `MGE4` | not staged | | | | | | isolate genomes of one experiment: leaves `r26.11.5` |
+| `MGE4` | not staged | | | | | | isolate genomes of one experiment: leaves `r26.12.1` |
 | **all four** | **199,279** | **359,794** | **3,490,167,182** | **3,388,668,119** | | | |
 
 Totals *derived* (sums). Chain (plan §5): `DPN1` after `SAG2`, `SYM2` after `DPN1`, `LRP1` after `SYM2`, `MIR2` after
-`LRP1`; `MGE4` is not staged, so `MV2` takes `AFTER=MIR2`. The overlap against stages of the `r26.11.5` chain that were
+`LRP1`; `MGE4` is not staged, so `MV2` takes `AFTER=MIR2`. The overlap against stages of the `r26.12.1` chain that were
 not on the pod when each stage ran (`ECE2`, `MIR1`, `ASG1`, and this card's own stages run out of chain order:
 `LRP1` and `MIR2` before `DPN1` and `SYM2`) is card A-29's.
 

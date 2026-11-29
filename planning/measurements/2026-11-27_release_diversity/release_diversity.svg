@@ -110,7 +110,7 @@ L 0 3.5
       </g>
      </g>
      <g id="text_7">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(455.0687 400.828917)">r26.11.5</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(455.0687 400.828917)">r26.12.1</text>
       <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(455.212512 410.19105)">(staged)</text>
      </g>
     </g>
@@ -121,7 +121,7 @@ L 0 3.5
       </g>
      </g>
      <g id="text_8">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(516.179811 400.828917)">r26.11.6</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(516.179811 400.828917)">r26.12.2</text>
       <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(513.857483 410.19105)">(planned)</text>
      </g>
     </g>
@@ -1116,7 +1116,7 @@ z
       </g>
      </g>
      <g id="text_52">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(1058.9687 400.828917)">r26.11.5</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(1058.9687 400.828917)">r26.12.1</text>
       <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(1059.112512 410.19105)">(staged)</text>
      </g>
     </g>
@@ -1127,7 +1127,7 @@ z
       </g>
      </g>
      <g id="text_53">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(1120.079811 400.828917)">r26.11.6</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(1120.079811 400.828917)">r26.12.2</text>
       <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(1117.757483 410.19105)">(planned)</text>
      </g>
     </g>
@@ -1721,7 +1721,7 @@ z
     </g>
     <text style="font-size: 7.4px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #333333" transform="translate(682.605 198.139334)">On tower and in no release, at least (files sources.yaml records):</text>
     <text style="font-size: 7.4px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #333333" transform="translate(682.605 207.728694)">36 sets, 153 GB of FASTA and archives, 12 GB of other files;</text>
-    <text style="font-size: 7.4px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #333333" transform="translate(682.605 217.356209)">bases not known. 99 more sets listed with no file recorded.</text>
+    <text style="font-size: 7.4px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #333333" transform="translate(682.605 217.356209)">bases not known. 102 more sets listed with no file recorded.</text>
    </g>
    <g id="text_64">
     <text style="font-weight: 700; font-size: 10px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="675.18" y="132.56" transform="rotate(-0 675.18 132.56)">b   Cumulative stored sequence by state and source class</text>
@@ -1994,7 +1994,7 @@ z
       </g>
      </g>
      <g id="text_79">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(455.0687 748.106934)">r26.11.5</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(455.0687 748.106934)">r26.12.1</text>
       <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(455.212512 757.469066)">(staged)</text>
      </g>
     </g>
@@ -2005,7 +2005,7 @@ z
       </g>
      </g>
      <g id="text_80">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(516.179811 748.106934)">r26.11.6</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(516.179811 748.106934)">r26.12.2</text>
       <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(513.857483 757.469066)">(planned)</text>
      </g>
     </g>
@@ -2697,7 +2697,7 @@ L 1170.18 734.4
   </g>
   <g id="text_133">
    <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 814.516219)">Measured: stored bases of every built stage (contig_index default variants, read-only on wilkcomp02, 2026-11-27); proteins and NR50 families of the released releases (cluster tables, c35_check.py).</text>
-   <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 823.713562)">Staged: new bases from each stage's staging note, r26.11.4's from card A-26's exact ownership; r26.11.5's new bases are card A-29's exact ownership over its chain.</text>
+   <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 823.713562)">Staged: new bases from each stage's staging note, r26.11.4's from card A-26's exact ownership; r26.12.1's new bases are card A-29's exact ownership over its chain.</text>
    <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 832.813562)">Planned: estimates from the cards and the catalog plan, drawn at the middle of their range, with the range as a whisker.</text>
    <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 841.913563)">Protein projection of r26.11.4: r26.11.3's proteins plus 0.90 to 1.10 M new proteins per new Gbp (the hybrid clustering design); no NR50 family projection is drawn.</text>
    <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 850.916219)">UniRef50 and UniRef100 verified from UniProt 2026_04 release notes (DEC-87); OpenGenome 1 and ClusteredNR are the values their sources state, not re-verified. D = exp(H) of the class shares of stored Gbp. Release dates: the day each release's manifest was written.</text>

@@ -2,7 +2,7 @@
 # <name> <file> <url> <md5 or -> <licence>. Built from read-only copies of tower's lists of 2026-11-25; nothing
 # was fetched to build it. See scripts/orchestrator/tower_jobs/README.md and
 # planning/measurements/2026-11-26_tower_job_lists.md.
-# Release: none assigned by a decision row (after r26.11.6). Run order 17 of 19. Source: batch6b_ncbi manifest.
+# Release: none assigned by a decision row (after r26.12.2). Run order 17 of 19. Source: batch6b_ncbi manifest.
 
 # MARSUPIAL1 - NCBI assemblies of PRJEB89408 (manifest(s) batch6b_ncbi/MARSUPIAL1/MANIFEST_MARSUPIAL1_*.tsv on tower, written 2026-11-25 21:24 to
 #   21:26 CST); 6853 assemblies, 14,365,306,472 bases by the manifests' base_count; about 4.1659 GB gzip by the worker's estimate

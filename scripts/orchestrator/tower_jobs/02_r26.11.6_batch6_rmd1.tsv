@@ -2,7 +2,7 @@
 # <name> <file> <url> <md5 or -> <licence>. Built from read-only copies of tower's lists of 2026-11-25; nothing
 # was fetched to build it. See scripts/orchestrator/tower_jobs/README.md and
 # planning/measurements/2026-11-26_tower_job_lists.md.
-# Release: r26.11.6. Run order 2 of 19. Source: _batch6.tsv.
+# Release: r26.12.2. Run order 2 of 19. Source: _batch6.tsv.
 
 # batch6_symbionts/RMD1 - Tara Pacific Reef Microbiomics RMD1 summary/mOTU/BGC/supplementary tables (Zenodo metadata only; genomes unpacked on ETHZ/PRJEB47249) (zenodo:17844029, cc-by-4.0)
 #   14 job(s), 15,133,291 bytes by the provider record

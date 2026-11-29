@@ -17,7 +17,7 @@ Every stage keeps what DEC-27 and `s2_check_inputs.py` keep: a record that is no
 single-record genome whose sequence repeats an earlier one is skipped and listed (`skipped_records.tsv`); a multi-record
 genome with the same contig set as another is listed once (`repeated_records.tsv`). Ownership: `shared_records.tsv`
 the contigs the root's stored stages or the `r26.11.4` stages hold (the template's `EXPECT=held_by` lines),
-`later_records.tsv` those only a stage of the `r26.11.5` chain before this one holds (`--later`); both are kept
+`later_records.tsv` those only a stage of the `r26.12.1` chain before this one holds (`--later`); both are kept
 (DEC-26: the first holder owns the contig's calls). No genome is removed because GTDB R232 or GlobDB r232 lists it.
 
 LRP1 (`tower_lrp1`, Zenodo 13143815 `metagenome_plasmidome_plasmid2.fasta`): every DNA record is one genome,
@@ -721,7 +721,7 @@ def stage_sym2(bins_tgz: Path, viruses_tgz: Path, tables: Path, meta_out: Path, 
 #   dpn1-refs     card C-75's r226 archaea split one genome at a time (in batches, sketched by `skani sketch
 #                 --separate-sketches` and deleted), WORK/ref_records.tsv (each record's contig_uid) and
 #                 WORK/ref_holders.tsv: the stage that holds each reference (exact contig_uid over the root, the
-#                 r26.11.4 stages and the r26.11.5 stages before DPN1); a reference is held when one stage holds at
+#                 r26.11.4 stages and the r26.12.1 stages before DPN1); a reference is held when one stage holds at
 #                 least half its bases
 #   dpn1-skani    `skani dist` of every DPN1 genome against the reference sketches, `skani triangle -E` among them
 #   dpn1          the decisions and the stage: a genome whose best hit at ANI >= 96 % and aligned fraction (the larger
@@ -1216,7 +1216,7 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--root-stages", default=",".join(ROOT_STAGES))
     p.add_argument("--chain-home", type=Path, default=None,
                    help="the r26.11.4 stages' inputs, read in a26's chain order as owners")
-    p.add_argument("--later", action="append", default=[], help="NAME=DIR of an r26.11.5 stage before this one")
+    p.add_argument("--later", action="append", default=[], help="NAME=DIR of an r26.12.1 stage before this one")
     p.add_argument("--inputs-home", type=Path, default=Path("/tmp/if2453/s2/inputs"))
     p.add_argument("--retrieved-at", default=None)
     p.add_argument("--work", type=Path, default=None)

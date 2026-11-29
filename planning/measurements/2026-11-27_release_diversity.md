@@ -108,16 +108,16 @@ staged (*measured* new bases of the staging notes, not built), planned (*estimat
 | `r26.11.2` | 74.165 | 0 | 0 | 0 | 74.165 | | 59.578 | 0 | 8.662 | 5.925 | 0 | 0 | 1.88 |
 | `r26.11.3` | 119.896 | 0 | 0 | 0 | 119.896 | | 59.578 | 10.043 | 8.662 | 5.925 | 35.689 | 0 | 3.51 |
 | `r26.11.4` | 119.896 | 10.174 | 156.964 | 0 | 287.034 | | 59.578 | 60.891 | 83.200 | 24.417 | 56.295 | 2.653 | 4.89 |
-| `r26.11.5` | 119.896 | 10.174 | 259.687 | 44.365 | 434.122 | 427.450 to 440.794 | 59.578 | 196.006 | 94.916 | 24.675 | 56.295 | 2.653 | 4.15 |
-| `r26.11.6` | 119.896 | 10.174 | 259.687 | 192.377 | 582.134 | 564.962 to 599.306 | 85.390 | 269.206 | 94.916 | 24.675 | 104.295 | 3.653 | 4.09 |
+| `r26.12.1` | 119.896 | 10.174 | 259.687 | 44.365 | 434.122 | 427.450 to 440.794 | 59.578 | 196.006 | 94.916 | 24.675 | 56.295 | 2.653 | 4.15 |
+| `r26.12.2` | 119.896 | 10.174 | 259.687 | 192.377 | 582.134 | 564.962 to 599.306 | 85.390 | 269.206 | 94.916 | 24.675 | 104.295 | 3.653 | 4.09 |
 
 What each release adds (*derived*, differences of the columns): `r26.11.4` 167.138 Gbp (10.174 built, 156.964 staged);
-`r26.11.5` 147.088 Gbp, of which 102.723 staged and 44.365 planned (`RMD1` 35.0, `GBRMGD` 9.365); `r26.11.6` 148.012 Gbp
-planned (137.512 to 158.512). The 102.723 Gbp staged for `r26.11.5` is inside DEC-79's 96 to 108 Gbp (*derived* there
+`r26.12.1` 147.088 Gbp, of which 102.723 staged and 44.365 planned (`RMD1` 35.0, `GBRMGD` 9.365); `r26.12.2` 148.012 Gbp
+planned (137.512 to 158.512). The 102.723 Gbp staged for `r26.12.1` is inside DEC-79's 96 to 108 Gbp (*derived* there
 from estimates), so no 20% stop applies; the coral sets came after that estimate (DEC-85).
 
-**`r26.11.5` is an upper bound.** Each staging card computed its new bases against the root, the 19 `r26.11.4` stages and
-those `r26.11.5` stages that were on the pod when it ran (the data file says which, stage by stage); none computed
+**`r26.12.1` is an upper bound.** Each staging card computed its new bases against the root, the 19 `r26.11.4` stages and
+those `r26.12.1` stages that were on the pod when it ran (the data file says which, stage by stage); none computed
 against every stage before it in the chain. Card A-29's exact ownership over the chain replaces them (section 7). `RMD1`
 and `GBRMGD` are estimates: card C-83 is staging them today.
 
@@ -137,7 +137,7 @@ metagenome contigs; organelles. The new sources:
   (*measured*, card C-78), uncultured. `KAVHIFI`: MAGs 4.607 of 4.659 Gbp (*measured*, wishlist and card C-80),
   uncultured.
 - `ECE2` and `LRP1` are plasmids and mobile elements; `DPN1` uncultured; `INPH2604`, `GWV1`, `MV2` viruses; for
-  `r26.11.6`, `SPX2` and `LGRT2` unbinned metagenome contigs, `O4` organelles, `REFSEQ-NEW` isolates, `LR3`, `G232-A`
+  `r26.12.2`, `SPX2` and `LGRT2` unbinned metagenome contigs, `O4` organelles, `REFSEQ-NEW` isolates, `LR3`, `G232-A`
   and `ASG1` uncultured.
 
 ## 5. Projections: drawn and left out
@@ -147,7 +147,7 @@ metagenome contigs; organelles. The new sources:
 - **Drawn:** the isolate-only counterfactual (as before): `r26.11.2`'s NR50 families plus 10,463 per Gbp (`C5`'s rate,
   *derived*) times the Gbp added after `r26.11.2`, through `r26.11.4`: 12.3 M (*derived*: 10.092 + 0.010463 x
   (287.034 - 74.165)).
-- **Left out:** NR50 families of every unbuilt release (no stated formula, row 5); proteins of `r26.11.5` and `r26.11.6`
+- **Left out:** NR50 families of every unbuilt release (no stated formula, row 5); proteins of `r26.12.1` and `r26.12.2`
   (the design's 350 M and 500 M are bare *estimates*, and its yield per Gbp was stated for `r26.11.4`'s sources); the
   figure says "not projected" in those columns.
 
@@ -166,7 +166,7 @@ The values and citations are the old data file's; nothing was fetched (AGENTS §
 
 - **Card A-29** writes its ownership JSON with `a29_r26_11_5_chain.py ownership --out` (each stage's `new_bases`). Copy it
   into the tree beside its note and set `"r26_11_5_ownership"` in `release_diversity.json` to its path (or pass
-  `--ownership PATH` for a look first). Its `new_bases` then replace the staging notes' for every `r26.11.5` stage it
+  `--ownership PATH` for a look first). Its `new_bases` then replace the staging notes' for every `r26.12.1` stage it
   holds, those stages become *measured*, and the footnote drops "upper bound". One command applies it:
 
   ```
@@ -212,7 +212,7 @@ Rendered on the pod in the image at one thread (section 0); the `.svg` has no da
 fixed hash salt, so it is the same on every run (the test renders twice and compares). The test does not compare the
 committed image.
 
-## 10. 2026-11-27 update (card A-32, DEC-85, DEC-87): exact 24-stage `r26.11.5`, verified UniRef benchmarks, and built wave-6 stages
+## 10. 2026-11-27 update (card A-32, DEC-85, DEC-87): exact 24-stage `r26.12.1`, verified UniRef benchmarks, and built wave-6 stages
 
 - **Date and hosts:** 2026-11-27, `wilkcomp02` (root audit, 24-stage ownership, checks, 1-thread figure render) and
   `tower` (UniProt plain-text release notes). Branch `task/A-32`.
@@ -255,20 +255,20 @@ are the exact UniProt `2026_04` (`04-Nov-2026`) counts (smaller than 2023-2024 r
 proteomes, leaving `154,222,205` `UniProtKB` entries). Both benchmarks in `release_diversity.json` now carry
 `re_verified: true`, exact million-scaled values (`227.086028` and `41.243524`), and their `sha256` digests.
 
-### 10.3 Exact 24-stage `r26.11.5` ownership (`a32-own`) and redrawn totals
+### 10.3 Exact 24-stage `r26.12.1` ownership (`a32-own`) and redrawn totals
 
 With card C-83's staged `RMD1` (`38,301,644,358` new bp, *measured*) and `GBRMGD` (`10,238,417,378` new bp, *measured*)
 appended to `R26_11_5_CHAIN` and exact 24-stage prefix ownership committed at
 [`planning/measurements/2026-11-27_release_diversity/r26_11_5_ownership.json`](2026-11-27_release_diversity/r26_11_5_ownership.json)
 (`a32-own`, `0` problems, `0` discrepancies, `151,204,587,185` new bp across all 24 stages; see
 `2026-11-27_a29_r26_11_5_confs.md` §8), `r26_11_5_ownership` in `release_diversity.json` points to the committed
-ownership JSON, `r26_11_5_upper_bound` is `false`, and all 24 stages of `r26.11.5` are drawn as `staged` (*measured*
-exact new bases, `0` planned Gbp in `r26.11.5`). Updated cumulative columns (*derived* by `plot_release_diversity.py
+ownership JSON, `r26_11_5_upper_bound` is `false`, and all 24 stages of `r26.12.1` are drawn as `staged` (*measured*
+exact new bases, `0` planned Gbp in `r26.12.1`). Updated cumulative columns (*derived* by `plot_release_diversity.py
 check`):
 
 | Column | Released | Built | Staged | Planned | Total | Range of the total | Isolate | Uncultured | Virus | Plasmid | Metagenome | Organelle | D |
 |---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
 | `r26.11.4` | 119.896 | 37.333 | 129.805 | 0 | 287.034 | | 59.578 | 60.891 | 83.200 | 24.417 | 56.295 | 2.653 | 4.89 |
-| `r26.11.5` | 119.896 | 37.333 | 281.009 | 0 | 438.238 | | 59.578 | 200.167 | 94.871 | 24.675 | 56.295 | 2.653 | 4.12 |
-| `r26.11.6` | 119.896 | 37.333 | 281.009 | 148.012 | 586.250 | 575.750 to 596.750 | 85.390 | 273.367 | 94.871 | 24.675 | 104.295 | 3.653 | 4.07 |
+| `r26.12.1` | 119.896 | 37.333 | 281.009 | 0 | 438.238 | | 59.578 | 200.167 | 94.871 | 24.675 | 56.295 | 2.653 | 4.12 |
+| `r26.12.2` | 119.896 | 37.333 | 281.009 | 148.012 | 586.250 | 575.750 to 596.750 | 85.390 | 273.367 | 94.871 | 24.675 | 104.295 | 3.653 | 4.07 |
 

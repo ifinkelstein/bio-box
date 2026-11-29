@@ -25,7 +25,7 @@ Staging: one stream of FNA_BGZ writes both FASTA files (dot-partial names, renam
 FASTA_OUT/<STAGE>/ and the metadata under META_OUT/<STAGE>/ (written as <STAGE>.tmp, renamed at the end); DEC-65
 exact 20..1,000 bp DTR trimming as `c62_metavr_inputs.py`; DEC-27 repeated contig sets in `repeated_records.tsv`;
 `shared_records.tsv` the contigs the root's stored stages or the `r26.11.4` stages (in their chain order) hold;
-`later_records.tsv` those that only a stage of the `r26.11.5` chain before this one holds (GV1; and MV2 for MVEUKV).
+`later_records.tsv` those that only a stage of the `r26.12.1` chain before this one holds (GV1; and MV2 for MVEUKV).
 `objects.json` names `<inputs-home>/<STAGE>/<file>` (card A-29 copies there), `objects_staging.json` the file on
 /stor. Both stages stay `redistributable: false`.
 """
@@ -686,7 +686,7 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--root-stages", default=",".join(ROOT_STAGES))
     st.add_argument("--chain-home", type=Path, default=None,
                     help="the r26.11.4 stages' inputs, read in a26's chain order as owners")
-    st.add_argument("--later", action="append", default=[], help="an r26.11.5 stage before MV2 (under chain home)")
+    st.add_argument("--later", action="append", default=[], help="an r26.12.1 stage before MV2 (under chain home)")
     st.add_argument("--inputs-home", type=Path, default=Path("/tmp/if2453/s2/inputs"))
     st.add_argument("--retrieved-at", default="2026-10-23T15:22:00Z")
     st.add_argument("--work", type=Path, default=None)

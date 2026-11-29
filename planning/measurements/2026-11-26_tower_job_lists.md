@@ -44,11 +44,11 @@ Labels for the table:
 
 | # | List | Release | Jobs | Size | Last line of `--check` (exit 0) |
 |---|---|---|---|---|---|
-| 1 | `01_r26.11.6_b6b_efetch_O4_WEIRD_MT.tsv` | r26.11.6 | 42 | 13,370,311 bases | `check: 42 URLs, all covered by sources.yaml; nothing fetched` |
-| 2 | `02_r26.11.6_batch6_rmd1.tsv` | r26.11.6 | 14 | 15,133,291 bytes (`batch6_probe.json`) | `check: 14 URLs, all covered by sources.yaml; nothing fetched` |
-| 3 | `03_r26.11.6_b6b_efetch_O4_CRYP.tsv` | r26.11.6 | 8 | 15,273,263 bases | `check: 8 URLs, all covered by sources.yaml; nothing fetched` |
-| 4 | `04_r26.11.6_b6b_efetch_O4_PROT_MT.tsv` | r26.11.6 | 42 | 90,476,697 bases | `check: 42 URLs, all covered by sources.yaml; nothing fetched` |
-| 5 | `05_r26.11.6_b6b_efetch_O4_PROT_PT.tsv` | r26.11.6 | 22 | 306,525,925 bases | `check: 22 URLs, all covered by sources.yaml; nothing fetched` |
+| 1 | `01_r26.11.6_b6b_efetch_O4_WEIRD_MT.tsv` | r26.12.2 | 42 | 13,370,311 bases | `check: 42 URLs, all covered by sources.yaml; nothing fetched` |
+| 2 | `02_r26.11.6_batch6_rmd1.tsv` | r26.12.2 | 14 | 15,133,291 bytes (`batch6_probe.json`) | `check: 14 URLs, all covered by sources.yaml; nothing fetched` |
+| 3 | `03_r26.11.6_b6b_efetch_O4_CRYP.tsv` | r26.12.2 | 8 | 15,273,263 bases | `check: 8 URLs, all covered by sources.yaml; nothing fetched` |
+| 4 | `04_r26.11.6_b6b_efetch_O4_PROT_MT.tsv` | r26.12.2 | 42 | 90,476,697 bases | `check: 42 URLs, all covered by sources.yaml; nothing fetched` |
+| 5 | `05_r26.11.6_b6b_efetch_O4_PROT_PT.tsv` | r26.12.2 | 22 | 306,525,925 bases | `check: 22 URLs, all covered by sources.yaml; nothing fetched` |
 | 6 | `06_later_b6b_ncbi_TICK_RNA.tsv` | later | 68 | 460,261 bases; 0.0001 GB gzip | `check: 68 URLs, all covered by sources.yaml; nothing fetched` |
 | 7 | `07_later_b6b_ncbi_AZOAMIC_SYM.tsv` | later | 3 | 1,011,055 bases; 0.0003 GB gzip | `check: 3 URLs, all covered by sources.yaml; nothing fetched` |
 | 8 | `08_later_b6b_ncbi_BORG_ONT.tsv` | later | 1 | 2,426,186 bases; 0.0007 GB gzip | `check: 1 URLs, all covered by sources.yaml; nothing fetched` |
@@ -74,9 +74,9 @@ Totals:
 R-11's note gives the NCBI assemblies of 6b as "33,820 Mbp". The manifests and `_summary.json` both sum to 34,241 Mbp, so
 R-11's figure is 1.2% lower (*derived*). That is within AGENTS §6's 20%.
 
-**Release.** DEC-79 places `RMD1` and `O4` in `r26.11.6`, and lists 1 to 5 hold them. No decision row places any other
-set of batches 6 or 6b, or the two rescues, in a release. Those are marked `later` and come after `r26.11.6`. DEC-79 also
-moves "the long-read sets on `tower`" to `r26.11.6` as `LR3`. It does not say whether batch 6's long-read sets belong
+**Release.** DEC-79 places `RMD1` and `O4` in `r26.12.2`, and lists 1 to 5 hold them. No decision row places any other
+set of batches 6 or 6b, or the two rescues, in a release. Those are marked `later` and come after `r26.12.2`. DEC-79 also
+moves "the long-read sets on `tower`" to `r26.12.2` as `LR3`. It does not say whether batch 6's long-read sets belong
 to `LR3`, so they stay in list 19. These are `BBMO_HIFI`, `RHIZO_HIFI`, `SOIL_TBP_ONT`, `SCHONBUCH_ONT`, `MLW_CMAG`
 and `HAIMA_LR_SAG`.
 
@@ -253,7 +253,7 @@ read again.
   record kept, so the job list's text is a label only. The sets are `redistributable: false` (DEC-80 (3), DEC-51).
 - The `tower_*` entries of `sources.yaml` carry no `redistributable` field. This card's Files do not allow adding one,
   so the `false` is stated here and in the list's header.
-- Order, as R-12 ordered its lists: first the `RMD1` genome tarball, which is `r26.11.6` by DEC-79 (a comment line says
+- Order, as R-12 ordered its lists: first the `RMD1` genome tarball, which is `r26.12.2` by DEC-79 (a comment line says
   so), then the other nine sets smallest first. The size is the provider's bytes, else the worker's size statement, and
   sets with neither come last (`C60_EUKCEN`, `C60_SMAG`).
 - `AMBIRNA` (`main`) and `MOPUP_MICRO` (`master`) each have a comment line saying their URLs name a GitHub branch, not

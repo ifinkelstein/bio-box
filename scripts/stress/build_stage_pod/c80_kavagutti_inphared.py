@@ -21,7 +21,7 @@
   `mito_deferred.tsv`: the archive carries no per-record genetic code for the mitochondria (only file names), so they
   are not staged (card C-59a's `O2` routes by the RefSeq record's `transl_table`) and wait for a later organelle stage.
 Ownership: `shared_records.tsv` the contigs the root's stored stages or the stages of OWNER_INPUTS hold (the
-`r26.11.4` chain, in its order); `later_records.tsv` those that only a stage of `--later` (the stages of `r26.11.5`
+`r26.11.4` chain, in its order); `later_records.tsv` those that only a stage of `--later` (the stages of `r26.12.1`
 before this one) holds. The stage keeps them (DEC-26: the first holder owns the contig's calls).
 
 `inph` reads INPHARED's `7Apr2026_genomes.fa.gz`. A record is staged when its accession (first header token, version
@@ -662,7 +662,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--root-stages", default=",".join(ROOT_STAGES))
         p.add_argument("--chain-home", type=Path, default=None,
                        help="the r26.11.4 stages' inputs, read in a26's chain order as owners")
-        p.add_argument("--later", action="append", default=[], help="NAME=DIR of an r26.11.5 stage before this one")
+        p.add_argument("--later", action="append", default=[], help="NAME=DIR of an r26.12.1 stage before this one")
         p.add_argument("--inputs-home", type=Path, default=Path("/tmp/if2453/s2/inputs"))
         p.add_argument("--work", type=Path, default=None)
         p.add_argument("--threads", type=int, default=2)

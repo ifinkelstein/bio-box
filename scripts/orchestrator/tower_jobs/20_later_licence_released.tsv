@@ -6,7 +6,7 @@
 # Order as card R-12 ordered its lists: release first, then smallest first (provider bytes, else the worker's size
 # statement, else last).
 
-# Release r26.11.6 (DEC-79 moves RMD1 there); every other set below has no release assigned by a decision row.
+# Release r26.12.2 (DEC-79 moves RMD1 there); every other set below has no release assigned by a decision row.
 # batch6b_coral/RMD1 - Tara Pacific Reef Microbiomics Database v1.0 bulk genome tarball (4,224 coral genomes, sunagawalab.ethz.ch, 11.572 GB)
 #   1 job(s); no record of size; about 11.572 GB by the worker's statement (estimate); held by R-12 because the genome tarball on sunagawalab.ethz.ch has no record; open-academic is the worker's label
 batch6b_coral/RMD1	RMDv1-genomes.tar.gz	https://sunagawalab.ethz.ch/share/microbiomics/reef/suppl_data/RMDv1-genomes.tar.gz	-	open-academic

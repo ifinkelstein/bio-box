@@ -99,7 +99,7 @@ SEQ_C = CORE_C + CORE_C[:30]              # the same kind of repeat, but CheckV 
 SEQ_D = seq_of(104, 2600)                 # ITR: linear
 SEQ_E = seq_of(105, 2400)                 # E and F carry the same bytes (DEC-27: listed once)
 SEQ_G = seq_of(107, 2200)                 # held by V2 (an r26.11.4 stage)
-SEQ_H = seq_of(108, 2100)                 # held by MV2 only (an r26.11.5 stage before GWV1)
+SEQ_H = seq_of(108, 2100)                 # held by MV2 only (an r26.12.1 stage before GWV1)
 GW = [("k141_1_length_3030_cov_9.0_B10", SEQ_A, "Complete", "DTR (high-confidence)"),
       ("k141_2_length_2500_cov_8.0_B10", SEQ_B, "High-quality", "DTR (medium-confidence)"),
       ("k141_3_length_2830_cov_7.0_B12", SEQ_C, "Medium-quality", "AAI-based (high-confidence)"),

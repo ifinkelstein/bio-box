@@ -1,4 +1,4 @@
-"""Card C-86 (DEC-85 (4), DEC-80, DEC-88): stage light tower-landed r26.11.6 cohorts O4, GV2, and HROM1.
+"""Card C-86 (DEC-85 (4), DEC-80, DEC-88): stage light tower-landed r26.12.2 cohorts O4, GV2, and HROM1.
 
 Independent oracles in this file:
 - contig_uid and genome_uid computed directly via blake3;

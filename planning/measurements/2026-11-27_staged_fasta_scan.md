@@ -7,7 +7,7 @@
   `scripts/stress/build_stage_pod/c76_lr2_sag1_nx1_r232.py`, tests in `tests/r1/test_c76_lr2_sag1_nx1_r232.py`
   (the `test_r19_*` cases); template `scripts/stress/build_stage_pod/stages/templates/LR2.conf`.
 - **Read only:** `/tmp/if2453/s2/inputs/` (the wave's stages, `GV1`, `PL3`), `/tmp/if2453/stages/`, the root
-  `/tmp/if2453/r10/root`, the staged metadata of the `r26.11.5` members and their FASTA on `/stor`, card C-66's
+  `/tmp/if2453/r10/root`, the staged metadata of the `r26.12.1` members and their FASTA on `/stor`, card C-66's
   `/tmp/if2453/c66/` and its four archives in `/stor/scratch/Wilke/if2453/bio-box-staging/LR2/dl/`. Nothing under
   `/tmp/if2453/s2/inputs/` or `/tmp/if2453/stages/` was written; nothing under `/stor` was overwritten or deleted.
 - **Written:** the scan reports under `/tmp/if2453/r19/` (`wave/scan/`, `r26_11_5/scan/`, one JSON per file and one
@@ -21,7 +21,7 @@
 1. **The wave's 16 unstarted stages (44 files) would all pass ingest** (§2): no header that is not UTF-8, no byte
    outside the IUPAC letters, no empty record, no read error. `MGE1`'s `iceberg3_ICE.fna` has 2 UTF-8 headers that are
    not ASCII (an en dash), which ingest accepts. Reported to the orchestrating session at 01:53 CST.
-2. **Of the staged `r26.11.5` members (and `GV1`, `WET1`, `PL3`), only the old `LR2` file is damaged** (§3): 575,827
+2. **Of the staged `r26.12.1` members (and `GV1`, `WET1`, `PL3`), only the old `LR2` file is damaged** (§3): 575,827
    records, 20,526 headers not UTF-8, 27,396 records with bytes outside IUPAC, from record 504,174, equal to card
    C-81's counts. Two more are reported: **`NX1` holds three 16S alignment files as genomes** (69 records, 17,393 gap
    bytes `-`; a staging defect for a card) and `GV1` 6 gap bytes in 3 contigs.
@@ -88,9 +88,9 @@ UTF-8, a byte outside the IUPAC letters, an empty record, a line before the firs
 report: `MGE1`'s `iceberg3_ICE.fna` has 2 headers that are UTF-8 but not ASCII; the first is record 739,
 `ICEberg|1869|ICESpsH35–1|GenBank|CP076721.1|1607033..1676868 Streptococcus parasuis strain H35 chromosome, complete
 genome` (an en dash, U+2013). It does not stop ingest. `PL2` is built and `PL3` was past ingest, so neither was
-scanned as a wave stage; `PL3` was scanned with the `r26.11.5` list (§3).
+scanned as a wave stage; `PL3` was scanned with the `r26.12.1` list (§3).
 
-## 3. The staged members of `r26.11.5`
+## 3. The staged members of `r26.12.1`
 
 Every member that has a template under `stages/templates/` with real `SUM=` lines, scanned from its
 `objects_staging.json` (the files where they are now; their `objects.json` names `/tmp/if2453/s2/inputs/<STAGE>/`,
@@ -355,7 +355,7 @@ the wave was in `PL3`'s Pfam scan) and with no `STOP` file in the root. At most 
 | Unit(s) | What | Cap | Wall | CPU |
 |---|---|---|---|---|
 | `r19-scan-1` to `-4` | the wave's 16 stages, 44 files | `CPUQuota=100%`, 8G each | 01:34:51 to 01:52:45 | 36.0 CPU-minutes (*measured*: sum of `cpu_s`, 2,157.7 s) |
-| `r19-scan-5` to `-8` | the 23 `r26.11.5` lists, 32 files | same | 01:46:41 to 02:07 | 47.1 CPU-minutes (*measured*, 2,826.4 s) |
+| `r19-scan-5` to `-8` | the 23 `r26.12.1` lists, 32 files | same | 01:46:41 to 02:07 | 47.1 CPU-minutes (*measured*, 2,826.4 s) |
 | `r19-rescan` | `NX1` and `GV1` with the byte-value count | same | 02:00:27 to 02:03:30 | 3.0 CPU-minutes (*measured*, 182.2 s) |
 | `r19-inspect`, `r19-inspect2` | the four `LR2` archives (§4.2); the first stopped on a `tarfile` stream call | `CPUQuota=100%` | about 2 min, 01:45:54 to 01:47:22 | at most 3.5 CPU-minutes (*derived*: wall × 1) |
 | `r19-binslist`, `r19-archsha` | `tar tzvf` of the bins; `sha256sum` of the archives | `CPUQuota=100%` | 10.7 s; 02:00:28 to 02:01:00 | 10.6 CPU-seconds (*measured*); at most 0.5 CPU-minutes (*derived*) |

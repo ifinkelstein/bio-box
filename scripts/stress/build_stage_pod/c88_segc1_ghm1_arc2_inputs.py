@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Card C-88 (DEC-80, DEC-88): stage the next `tower`-landed extremophile and archaeal cohorts for `r26.11.6`:
+"""Card C-88 (DEC-80, DEC-88): stage the next `tower`-landed extremophile and archaeal cohorts for `r26.12.2`:
 `ARC2` (`ARC1` + `ASG2` + `AVGD` + `METHANOGEN_V`), `GHM1` (`GHM1_VHM1` + `WUS_HS1`), and `SEGC1` (`01.MAG.tar.xz`,
 or `SEGC1A` + `SEGC1B` if net-new bases exceed 40 Gbp).
 
@@ -8,7 +8,7 @@ Streaming, bounded-memory (`VmHWM <= 12 GiB`) member census and staging:
   - Realm separation (`kind="prokaryote"` with genetic codes `11, 4, 25` screened via `pyrodigal` vs `kind="virus"`
     `vOTU` and `kind="plasmid"`).
   - Exact `contig_uid` prefix ownership against all 56 prior stages (`S1..SPX1`, `V2..GART2`, `GRARE1..GBRMGD`) via a
-    reusable bounded-memory DuckDB/Parquet index (`build_owners_index`), plus `--later` cohorts within `r26.11.6`.
+    reusable bounded-memory DuckDB/Parquet index (`build_owners_index`), plus `--later` cohorts within `r26.12.2`.
   - `DEC-27` internal exact-genome repeat deduplication and within-stage `(is_circular, kind, genetic_code)` conflict
     guards so every staged cohort passes `s2_check_inputs.py` with `problems: []`.
   - Strict `>= 64 MiB` (`67,108,864` B) `/stor` placement rule (`AGENTS.md` §7.3): smaller staged FASTAs and metadata
@@ -2727,7 +2727,7 @@ def render_conf_template(
     expect_comment_lines: list[str] | None = None,
 ) -> str:
     lines = [f"# {ln.lstrip('# ').rstrip()}" for ln in header_lines]
-    lines.append("# PRE-BUILD TEMPLATE (promoted to stages/ when the r26.11.6 chain order is fixed).")
+    lines.append("# PRE-BUILD TEMPLATE (promoted to stages/ when the r26.12.2 chain order is fixed).")
     lines.append("# Read by stage_driver.sh through `stage_est.py conf`; every value is from the note below unless said.")
     lines.append(f"STAGE={stage}")
     lines.append(f"NOTE={note}")
@@ -2769,7 +2769,7 @@ def _emit(rep: dict, out_path: Path | None) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Stage ARC2, GHM1, and SEGC1 for r26.11.6 (card C-88, DEC-88)")
+    ap = argparse.ArgumentParser(description="Stage ARC2, GHM1, and SEGC1 for r26.12.2 (card C-88, DEC-88)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     oi = sub.add_parser("owners-index")

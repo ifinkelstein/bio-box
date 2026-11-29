@@ -1,9 +1,9 @@
-# Sources of diversity the earlier surveys missed, and a review of the `r26.11.5` roadmap (card C-72)
+# Sources of diversity the earlier surveys missed, and a review of the `r26.12.1` roadmap (card C-72)
 
 - **Date:** 2026-11-26. Every record below was read on this date unless another date is given.
 - **Asked by the PI (2026-11-26):** "separately run an agent to explore additional sources of diversity that proir explorations and
   current ingests may have missed. be deep and thorough. where else can we get sources of new and super diverse metagenomes? higher
-  quality, no login preferred bu not essential. i can log in as needed." Added the same day: "review roadmap as well. r26.11.5 should be
+  quality, no login preferred bu not essential. i can log in as needed." Added the same day: "review roadmap as well. r26.12.1 should be
   modified if higher diversity/priority datasets can be staged for ingest".
 - **Method:** read-only. Web search; providers' own record pages and API listings (GTDB and GlobDB directory indexes and release
   notes, the EBI MGnify FTP tree and its READMEs, the Zenodo records API, the figshare articles API, Europe PMC full text of open
@@ -36,10 +36,10 @@
    carries as `GFSMAG` (1,377 non-GTDB species on `/stor`); and `CFMD1`, `CRBC_ISO`, `QXLSG1` (K5) and several smaller catalogues
    proposed for separate fetches are now inside GlobDB r232 at species level (§2.7).
 4. **Roadmap (§5):** the order in the handoff of 2026-11-26 07:15 leaves out eleven sets that are already on `tower` or on the pod and
-   that the cards or the survey put in `r26.11.5` (`GV1`, `EGV1`, `ECE2`, `MIR1`, `ASG1`, `SAG2`, `LRP1`, `MIR2`, `SYM2`, `DPN1`,
+   that the cards or the survey put in `r26.12.1` (`GV1`, `EGV1`, `ECE2`, `MIR1`, `ASG1`, `SAG2`, `LRP1`, `MIR2`, `SYM2`, `DPN1`,
    `MGE4`), and it puts in sets that cannot be ready without thousands of fetches (`SPX2`, `O4`, `RMD1`, `LGRT2`'s run fetches). The
-   proposed `r26.11.5` keeps everything that is on disk and high in novelty, adds those eleven and four of the new finds, moves seven
-   members to `r26.11.6`, and comes to about 108 to 120 Gbp (*derived* from estimates, §5.4). **It is a proposal for the PI.**
+   proposed `r26.12.1` keeps everything that is on disk and high in novelty, adds those eleven and four of the new finds, moves seven
+   members to `r26.12.2`, and comes to about 108 to 120 Gbp (*derived* from estimates, §5.4). **It is a proposal for the PI.**
 
 ## 1. The scales used for every candidate
 
@@ -106,8 +106,8 @@ priority and release. "Held" means the stages and fetches listed in the card's b
 - **Effort:** tables E3 (four small files); genomes E4 (one 299 GB stream with member selection, as `c41_stream_stage.py` did for r226).
 - **Grab:** tables now (they are needed to dedupe every other pick in this note and in the 2026-11-25 notes); `G232-A` (the
   new-resource genomes in archaea, unclassified domain and phyla or classes absent from held stages, capped near 12 Gbp) in
-  `r26.11.5` if the PI approves the stream; `G232-B` (the rest of the 46,920, about 105 Gbp *estimate*, in two or three tranches) from
-  `r26.11.6`. The 130,960-genome `G2..G41` remainder from r226 should be re-keyed to r232's IDs before any further `G` tranche, so that
+  `r26.12.1` if the PI approves the stream; `G232-B` (the rest of the 46,920, about 105 Gbp *estimate*, in two or three tranches) from
+  `r26.12.2`. The 130,960-genome `G2..G41` remainder from r226 should be re-keyed to r232's IDs before any further `G` tranche, so that
   genomes r232 replaced with a better GTDB R232 representative are recorded once.
 
 ### 2.2 Repositories: GTDB R232 (metadata first; base of `S3`, `S5`, `S6` and of the `SYM1` and `REFSEQ-NEW` lists)
@@ -125,7 +125,7 @@ priority and release. "Held" means the stages and fetches listed in the card's b
   promised for the next release) (*published*, forum thread 827).
 - **Access / licence:** anonymous HTTPS; GTDB data are CC BY-SA 4.0 (`sources.yaml` `gtdb_metadata`, not re-read for R232).
 - **Effort:** E3 for the two metadata tables.
-- **Grab:** the metadata in `r26.11.5` preparation: it re-keys `SYM1_post_r226_left_for_later.tsv.gz` (49,640 rows) and the
+- **Grab:** the metadata in `r26.12.1` preparation: it re-keys `SYM1_post_r226_left_for_later.tsv.gz` (49,640 rows) and the
   `REFSEQ-NEW` list (5,036 complete representatives absent from R226), and every "absent from GTDB R226" claim in the 2026-11-25 notes.
 
 ### 2.3 Repositories: MGnify genome catalogues released after the earlier surveys' list (`MGM3`, `MGS1`, `MGE-EUK1`)
@@ -136,8 +136,8 @@ ten metadata tables. Not named anywhere in the repository:
 
 | Proposed stage | Catalogue (directory, date in the index) | Contents (*published*, its README) | Novelty (*estimate*) | Grab |
 |---|---|---|---|---|
-| `MGM3` | `marine/v3.0/` (2026-11-09) | 215,647 genomes in 24,524 species; **164,813 MAGs added, 11,313 new species** since v2.0; genomes from 1,971 studies; `added_genomes.tsv` 4.4 M, `genomes-all_metadata.tsv` 84 M | N3 to N4: v3.0 is two weeks old; its new species overlap GOMC, OMD v2 and SPIRE in unknown part (30 to 60% new vs GlobDB r232, *estimate*); about 28 Gbp for the 11,313 (*estimate*: × 2.5 Mbp) | `r26.11.6`; E4 (one `.fna.gz` per species directory under `species_catalogue/`) |
-| `MGS1` | `marine-sediment/v1.0/` (2025-11-18) | 10,126 genomes in 6,158 species | N4: sediment is thin in held stages; about 15 Gbp (*estimate*) | `r26.11.6`; E4 (6,158 files) |
+| `MGM3` | `marine/v3.0/` (2026-11-09) | 215,647 genomes in 24,524 species; **164,813 MAGs added, 11,313 new species** since v2.0; genomes from 1,971 studies; `added_genomes.tsv` 4.4 M, `genomes-all_metadata.tsv` 84 M | N3 to N4: v3.0 is two weeks old; its new species overlap GOMC, OMD v2 and SPIRE in unknown part (30 to 60% new vs GlobDB r232, *estimate*); about 28 Gbp for the 11,313 (*estimate*: × 2.5 Mbp) | `r26.12.2`; E4 (one `.fna.gz` per species directory under `species_catalogue/`) |
+| `MGS1` | `marine-sediment/v1.0/` (2025-11-18) | 10,126 genomes in 6,158 species | N4: sediment is thin in held stages; about 15 Gbp (*estimate*) | `r26.12.2`; E4 (6,158 files) |
 | `MGE-EUK1` | `marine-eukaryotes/v1.0/` (2026-10-27) | 385 eukaryotic genomes in 74 species from 68 studies | N5 but blocked on card C-60 (eukaryote kind, intron-aware calling) | with C-60; E3 (74 files) |
 | (none) | `human-gut/v3.0/` (2026-10-21) | 286,621 genomes, 6,461 species, 1,864 new species | N1 to N2 | later, strain pass |
 | (none) | `barley-rhizosphere/v2.0/` (2026-01-09), `maize-rhizosphere`, `tomato-rhizosphere` (2025-08-29), `human-skin` (2025-07-25), `human-skin-eukaryotes` (2026-10-28) | small (barley `genomes-all_metadata.tsv` 43 K) | N3 (rhizosphere) | fold into `PLNT1`'s dedup; later |
@@ -159,7 +159,7 @@ Licence: none of the READMEs read states one; EMBL-EBI's terms of use apply (not
   this paper, so overlap with MetaVR is possible and is the first thing to measure, *estimate* under 10%). Hosts span 119 phyla
   including CPR and DPANN.
 - The 2025 survey's "Wave B" names `GPDC`/`PRJNA858913` as an aquifer *defensome*; the virome deposit itself is not named in any note.
-- Effort E3 (one sequence file). **Grab: `r26.11.5`.** `DEPTH=called`, `gv-meta`, DEC-65 terminal-repeat handling.
+- Effort E3 (one sequence file). **Grab: `r26.12.1`.** `DEPTH=called`, `gv-meta`, DEC-65 terminal-repeat handling.
 
 **Wetlands, paddies and peat: the GWM global wetland resource (`WET1`).**
 - "An integrated global resource of wetland microbiomes linking environmental metadata, community profiles, and genome-resolved
@@ -172,7 +172,7 @@ Licence: none of the READMEs read states one; EMBL-EBI's terms of use apply (not
   CC BY-NC-ND 4.0; the data record says CC BY 4.0.
 - About 12 to 13 Gbp for the dereplicated set (*estimate*: 4,164 × 3 Mbp). N4: novelty is stated against GTDB, not GlobDB; part of its
   251 samples are public paddy and wetland runs that SMAG or SPIRE may have binned (*estimate*: 50 to 70% new species vs GlobDB r232).
-- Effort E3 (one zip). **Grab: `r26.11.5`**, `skani` 96% against GlobDB r226 on disk and r232's table.
+- Effort E3 (one zip). **Grab: `r26.12.1`**, `skani` 96% against GlobDB r226 on disk and r232's table.
 
 **Oxygen-minimum zones (water column): see §2.6 (`SAG3`).**
 
@@ -211,7 +211,7 @@ carries `CPR.DPANN.genomes.tar.gz` (43 MB) with CPR- and DPANN-linked viruses.
 - About 2.3 to 2.5 Gbp (*estimate*: × 3.1 to 3.4). N4 to N5: SAGs of oxygen-deficient waters are not in `SAG1` (GORG-Tropics, sunlit
   tropics) or `SAG2` (GORG-Dark, aphotic oxic ocean); part of the compendium is in GenBank and so in GTDB R232 (*estimate*: 20 to 50%
   of SAGs already represented at species level). Dedup by Table S1's GenBank accessions and `skani`.
-- Effort E3. **Grab: `r26.11.5`.**
+- Effort E3. **Grab: `r26.12.1`.**
 - Microbe-seq (Zheng et al. 2022, *Science*: 21,914 SAGs co-assembled into 76 species from one person's gut) was looked at: human gut,
   N1; not proposed.
 
@@ -289,37 +289,37 @@ carries `CPR.DPANN.genomes.tar.gz` (43 MB) with CPR- and DPANN-linked viruses.
 
 | # | Item | Release | Why here |
 |---|---|---|---|
-| 1 | GlobDB r232 tables + GTDB R232 metadata | `r26.11.5` preparation | tiny; needed to dedupe every pick in this note and the 2026-11-25 notes |
-| 2 | `GWV1` | `r26.11.5` | highest novelty, one file |
-| 3 | `SAG3` | `r26.11.5` | single cells of a habitat no stage has, one file |
-| 4 | `WET1` | `r26.11.5` | 3,639 putative novel species, one file |
-| 5 | `G232-A` (stream, capped about 12 Gbp) | `r26.11.5` if the PI approves the stream, else `r26.11.6` | the largest open pool of new species found |
-| 6 | `MGS1` | `r26.11.6` | sediment; 6,158 files |
-| 7 | `MGM3` | `r26.11.6` | after dedup against r232 and `OMD2` |
-| 8 | `G232-B` | `r26.11.6`, `r26.11.7` | about 105 Gbp, two or three tranches |
+| 1 | GlobDB r232 tables + GTDB R232 metadata | `r26.12.1` preparation | tiny; needed to dedupe every pick in this note and the 2026-11-25 notes |
+| 2 | `GWV1` | `r26.12.1` | highest novelty, one file |
+| 3 | `SAG3` | `r26.12.1` | single cells of a habitat no stage has, one file |
+| 4 | `WET1` | `r26.12.1` | 3,639 putative novel species, one file |
+| 5 | `G232-A` (stream, capped about 12 Gbp) | `r26.12.1` if the PI approves the stream, else `r26.12.2` | the largest open pool of new species found |
+| 6 | `MGS1` | `r26.12.2` | sediment; 6,158 files |
+| 7 | `MGM3` | `r26.12.2` | after dedup against r232 and `OMD2` |
+| 8 | `G232-B` | `r26.12.2`, `r26.12.3` | about 105 Gbp, two or three tranches |
 | 9 | `MGE-EUK1` | with C-60 | eukaryote kind first |
 | 10 | `WWS2` | later | data location to be found |
 
-## 5. Roadmap review and proposed `r26.11.5`
+## 5. Roadmap review and proposed `r26.12.1`
 
-### 5.1 Where the `r26.11.5` plan is written, and where those places disagree
+### 5.1 Where the `r26.12.1` plan is written, and where those places disagree
 
-| Place | What it says for `r26.11.5` |
+| Place | What it says for `r26.12.1` |
 |---|---|
-| `STATUS.md`, handoff of 2026-11-26 07:15, H2 step 3 | "stage `r26.11.5` in the PI-approved novelty-first order (`G-RARE1..3` → Coral `RMD1`+`GBR_MGD` → `MV-EUKV`+`MV2` → `KAV-HIFI`+`INPHARED-2604`+`O4` → `SPX2`+`LGRT2` → `LR2+SAG1+NX1`+`REFSEQ-NEW`+`tower` long-read `cMAGs`)" |
-| `STATUS.md`, section of 07:25 (current) | nothing on `r26.11.5`; `r26.11.4` is building `V2` alone (W0) |
-| `DECISIONS.md` | no row decides `r26.11.5`'s members. DEC-67 (1) put `C1..C4 + C6` there (superseded by DEC-70); DEC-71 (2) put `MV1 + LR1 + MGE1 + SAT1/V3 + G_ART1` there (moved into `r26.11.4` by DEC-72) |
-| Card C-69 | `EGV1` "for `r26.11.5`" right alongside deferred `GV1` |
-| Card C-70 | `ECE2`, `MIR1`, `ASG1` "for `r26.11.5–r26.11.6`"; templates give the chain `EGV1 -> ECE2 -> MIR1 -> ASG1` |
-| Card C-71 | `GHM1`, `VHM1`, `MGE3`, `LR3`, `ARC1`, `NX3` "for `r26.11.6+`" |
-| `CATALOG_GOAL.md` §2 | item 3 puts `GV1`, `EGV1` and the C-70 sets in "`r26.11.5–r26.11.6`"; item 4 puts C-71's sets later |
+| `STATUS.md`, handoff of 2026-11-26 07:15, H2 step 3 | "stage `r26.12.1` in the PI-approved novelty-first order (`G-RARE1..3` → Coral `RMD1`+`GBR_MGD` → `MV-EUKV`+`MV2` → `KAV-HIFI`+`INPHARED-2604`+`O4` → `SPX2`+`LGRT2` → `LR2+SAG1+NX1`+`REFSEQ-NEW`+`tower` long-read `cMAGs`)" |
+| `STATUS.md`, section of 07:25 (current) | nothing on `r26.12.1`; `r26.11.4` is building `V2` alone (W0) |
+| `DECISIONS.md` | no row decides `r26.12.1`'s members. DEC-67 (1) put `C1..C4 + C6` there (superseded by DEC-70); DEC-71 (2) put `MV1 + LR1 + MGE1 + SAT1/V3 + G_ART1` there (moved into `r26.11.4` by DEC-72) |
+| Card C-69 | `EGV1` "for `r26.12.1`" right alongside deferred `GV1` |
+| Card C-70 | `ECE2`, `MIR1`, `ASG1` "for `r26.12.1–r26.12.2`"; templates give the chain `EGV1 -> ECE2 -> MIR1 -> ASG1` |
+| Card C-71 | `GHM1`, `VHM1`, `MGE3`, `LR3`, `ARC1`, `NX3` "for `r26.12.2+`" |
+| `CATALOG_GOAL.md` §2 | item 3 puts `GV1`, `EGV1` and the C-70 sets in "`r26.12.1–r26.12.2`"; item 4 puts C-71's sets later |
 | `2026-11-25_r26_11_5_diversity_survey.md` §3 | Tier 1: `LR2 + SAG1 + NX1 + GV1` (1a), `EGV1 + ECE2 + MIR1 + ASG1` (1b), `DPN1`, `SYM2`, `LRP1`, `MIR2 + MGE4`, `O3`; Tier 2: `SAG2`, `LR-COMP`, `MFD-LR`, `MIDAS-LR`, `GHM1`, `NX2`, `OMD2`, the virome wave |
 | `2026-11-25_r26_11_5_wide_and_audit_wishlist.md` | zero-fetch first: `LR2 + SAG1 + NX1`, `REFSEQ-NEW`, `G-RARE1..3`, `MV2 + MV-EUKV`, `KAV-HIFI`, `INPHARED-2604`, `J1`; then `SPX2`, `LGRT2`, `O4` |
 | Stage confs | only templates exist for `EGV1`, `ECE2`, `MIR1`, `ASG1`, `ET1`, `LGNRNAP1`; `GV1.conf` is in `stages/`; no conf for `LR2`, `SAG1`, `NX1`, `SAG2`, any `G-RARE` or anything on `tower` |
 
 Disagreements: (1) the handoff calls its order "PI-approved", but no DECISIONS row or recorded PI word in the files read approves it;
 (2) the handoff leaves out `GV1`, `EGV1`, `ECE2`, `MIR1`, `ASG1`, which cards C-69 and C-70 and `CATALOG_GOAL.md` §2 put in
-`r26.11.5`, and the landed compact sets of the survey's Tier 1 (`SAG2`, `DPN1`, `SYM2`, `LRP1`, `MIR2`, `MGE4`); (3) the survey puts
+`r26.12.1`, and the landed compact sets of the survey's Tier 1 (`SAG2`, `DPN1`, `SYM2`, `LRP1`, `MIR2`, `MGE4`); (3) the survey puts
 `LR2 + SAG1 + NX1 + GV1` first, the handoff last; (4) the Great Barrier Reef set has three descriptions: C-71 "`GBR-MGD`, 2,698
 MAGs"; `pi_login_pulls.md` "`GBR-SED` (`zenodo:24187765`, 2,698 MAGs) embargo until 2027-02-01"; the `tower` audit "`GBR_MGD` (one
 5,283-MAG tarball)" with licence field `{}`; (5) the handoff's `REFSEQ-NEW` (complete isolates) sits in the release DEC-70 meant for
@@ -359,26 +359,26 @@ or in the handoff; "tower: queued" = in a job list whose batch has not started (
 
 | Member | Before (handoff order) | After (proposed) | Reason |
 |---|---|---|---|
-| `G-RARE1..3` | `r26.11.5`, first | `r26.11.5`, first | on the pod, N5; cut after reading GlobDB r232's taxonomy so that genomes r232 moved into GTDB R232 are noted |
-| `MV2` + `MV-EUKV` | `r26.11.5` | `r26.11.5` | on the pod, N4 to N5 |
-| `KAV-HIFI` + `INPHARED-2604` | `r26.11.5` | `r26.11.5` | on the pod; small |
-| `LR2` + `SAG1` + `NX1` | `r26.11.5`, last | `r26.11.5`, second | staged and verified; the survey's first tier |
-| `GV1` + `EGV1` + `ECE2` + `MIR1` + `ASG1` | not listed | **enter** `r26.11.5` | staged or landed; cards C-69 and C-70 put them here; N4 to N5 |
-| `SAG2` | not listed | **enter** `r26.11.5` | landed; 100% novel dark-ocean SAGs, measured |
-| `DPN1`, `SYM2`, `LRP1`, `MIR2`, `MGE4` | not listed | **enter** `r26.11.5` | landed, compact, N4 to N5 (after the audit of R-11 reads their contents) |
-| `GWV1` | not known | **enter** `r26.11.5` | new find; one open file; N5 |
-| `SAG3` | not known | **enter** `r26.11.5` | new find; one open file; N4 to N5 |
-| `WET1` | not known | **enter** `r26.11.5` | new find; one open file; N4 |
-| `G232-A` | not known | **enter** `r26.11.5`, conditional | one anonymous 299 GB stream; exceptional pool of new species; needs a `sources.yaml` entry and the PI's word on the stream |
-| `RMD1` | `r26.11.5` | `r26.11.6` (or `.5` if batch 6b lands before the cut) | queued behind batches 5 and 6 (about 313 GB, *derived*: 93.18 + 220.12) |
-| `GBR_MGD` | `r26.11.5` | `r26.11.6` or later | licence not stated; the three records disagree on what it is and whether it is embargoed |
-| `O4` | `r26.11.5` | `r26.11.6` | 10,763 accessions, queued in batch 6b |
-| `SPX2` | `r26.11.5` | `r26.11.6`, first | about 1,500 per-sample fetches; highest measured yield, so it leads the next release |
-| `LGRT2` | `r26.11.5` | `r26.11.6` | an overnight scan and hundreds of run fetches; the ART-RT emphasis of DEC-71 was served in `r26.11.4` |
-| `REFSEQ-NEW` | `r26.11.5` | `r26.11.6` | complete isolates, N2; re-key against GTDB R232 first |
-| tower long-read cMAGs | `r26.11.5` | `r26.11.6` as `LR3` | `MFD_LR` alone is 55 to 65 Gbp (*estimate*); dedupe against GlobDB r232 (mOTUs v4 and RBG draw on the same runs) |
+| `G-RARE1..3` | `r26.12.1`, first | `r26.12.1`, first | on the pod, N5; cut after reading GlobDB r232's taxonomy so that genomes r232 moved into GTDB R232 are noted |
+| `MV2` + `MV-EUKV` | `r26.12.1` | `r26.12.1` | on the pod, N4 to N5 |
+| `KAV-HIFI` + `INPHARED-2604` | `r26.12.1` | `r26.12.1` | on the pod; small |
+| `LR2` + `SAG1` + `NX1` | `r26.12.1`, last | `r26.12.1`, second | staged and verified; the survey's first tier |
+| `GV1` + `EGV1` + `ECE2` + `MIR1` + `ASG1` | not listed | **enter** `r26.12.1` | staged or landed; cards C-69 and C-70 put them here; N4 to N5 |
+| `SAG2` | not listed | **enter** `r26.12.1` | landed; 100% novel dark-ocean SAGs, measured |
+| `DPN1`, `SYM2`, `LRP1`, `MIR2`, `MGE4` | not listed | **enter** `r26.12.1` | landed, compact, N4 to N5 (after the audit of R-11 reads their contents) |
+| `GWV1` | not known | **enter** `r26.12.1` | new find; one open file; N5 |
+| `SAG3` | not known | **enter** `r26.12.1` | new find; one open file; N4 to N5 |
+| `WET1` | not known | **enter** `r26.12.1` | new find; one open file; N4 |
+| `G232-A` | not known | **enter** `r26.12.1`, conditional | one anonymous 299 GB stream; exceptional pool of new species; needs a `sources.yaml` entry and the PI's word on the stream |
+| `RMD1` | `r26.12.1` | `r26.12.2` (or `.5` if batch 6b lands before the cut) | queued behind batches 5 and 6 (about 313 GB, *derived*: 93.18 + 220.12) |
+| `GBR_MGD` | `r26.12.1` | `r26.12.2` or later | licence not stated; the three records disagree on what it is and whether it is embargoed |
+| `O4` | `r26.12.1` | `r26.12.2` | 10,763 accessions, queued in batch 6b |
+| `SPX2` | `r26.12.1` | `r26.12.2`, first | about 1,500 per-sample fetches; highest measured yield, so it leads the next release |
+| `LGRT2` | `r26.12.1` | `r26.12.2` | an overnight scan and hundreds of run fetches; the ART-RT emphasis of DEC-71 was served in `r26.11.4` |
+| `REFSEQ-NEW` | `r26.12.1` | `r26.12.2` | complete isolates, N2; re-key against GTDB R232 first |
+| tower long-read cMAGs | `r26.12.1` | `r26.12.2` as `LR3` | `MFD_LR` alone is 55 to 65 Gbp (*estimate*); dedupe against GlobDB r232 (mOTUs v4 and RBG draw on the same runs) |
 
-### 5.4 Size of the proposed `r26.11.5`
+### 5.4 Size of the proposed `r26.12.1`
 
 | Part | Gbp new |
 |---|---|
@@ -403,12 +403,12 @@ of accessions.
 
 | Catch (source) | Members touched | Action before staging |
 |---|---|---|
-| `MIR1/gaia2023_GOEV_Genomic_DB.zip`: 660 of 1,817 (36.3%) overlap `GV1`; 54 *Poxviridae* and 13 *Asfarviridae* references (handoff, wishlist Part IV) | `MIR1`, `GV1` (both in the proposed `r26.11.5`) | exact `contig_uid` dedup against `GV1`; drop the *Poxviridae* and *Asfarviridae* isolate references |
-| `GFS1`: 14 eukaryotic assemblies over 20 Mb (handoff); and this note's catch: GlobDB r226 `GFSMAG` holds the same project's 1,377 non-GTDB species | `GFS1` (not in `r26.11.5`) | eukaryote filter and species dedup against `GFSMAG` before any stage |
-| `WWV1`: RNA viruses, prokaryotic MAGs, proteins and DNA vOTUs mixed (handoff) | `WWV1` (not in `r26.11.5`) | split by realm; proteins are out of scope |
-| `uhgv_extended.fna.gz`: 195,719 of 212,778 (92.0%) already in `V3` (handoff) | none in `r26.11.5` | only the 17,059 non-`V3` genomes (0.606 Gbp) if ever staged |
-| `jgi_img_pr`: 0 plasmids beyond `PL3` (handoff) | none in `r26.11.5` | sidecar metadata only |
-| `CFMD1`, `CRBC_ISO`, `QXLSG1` and eight smaller catalogues are inside GlobDB r232 (§2.7) | none in `r26.11.5` | take from the r232 stream or dedupe against its table |
+| `MIR1/gaia2023_GOEV_Genomic_DB.zip`: 660 of 1,817 (36.3%) overlap `GV1`; 54 *Poxviridae* and 13 *Asfarviridae* references (handoff, wishlist Part IV) | `MIR1`, `GV1` (both in the proposed `r26.12.1`) | exact `contig_uid` dedup against `GV1`; drop the *Poxviridae* and *Asfarviridae* isolate references |
+| `GFS1`: 14 eukaryotic assemblies over 20 Mb (handoff); and this note's catch: GlobDB r226 `GFSMAG` holds the same project's 1,377 non-GTDB species | `GFS1` (not in `r26.12.1`) | eukaryote filter and species dedup against `GFSMAG` before any stage |
+| `WWV1`: RNA viruses, prokaryotic MAGs, proteins and DNA vOTUs mixed (handoff) | `WWV1` (not in `r26.12.1`) | split by realm; proteins are out of scope |
+| `uhgv_extended.fna.gz`: 195,719 of 212,778 (92.0%) already in `V3` (handoff) | none in `r26.12.1` | only the 17,059 non-`V3` genomes (0.606 Gbp) if ever staged |
+| `jgi_img_pr`: 0 plasmids beyond `PL3` (handoff) | none in `r26.12.1` | sidecar metadata only |
+| `CFMD1`, `CRBC_ISO`, `QXLSG1` and eight smaller catalogues are inside GlobDB r232 (§2.7) | none in `r26.12.1` | take from the r232 stream or dedupe against its table |
 | `ASG1`: GTDB R232's 3,154 new archaeal species and GlobDB r232's `TPMCS` may hold some of Appler 2026's MAGs | `ASG1` | `skani` 96% against GTDB R232 and GlobDB r232 archaea, not only `G1` |
 | `DPN1`: 9,991,035,723 bytes landed for "256 DPANN + 3,662 DPANN/MGEs" (*measured*, tower note) | `DPN1` | stage only genome FASTA after the R-11 audit reads the archive list |
 | `GWV1`: reads `PRJNA858913` are public, so MetaVR may contain some vOTUs | `GWV1` | exact `contig_uid` and 95% ANI check against `MV1`, `V2`, `V3` |
@@ -416,8 +416,8 @@ of accessions.
 ### 5.6 What the proposal would amend (for the PI to ratify)
 
 - The handoff's H2 step 3 order (`STATUS.md`, 2026-11-26 07:15), which is recorded there as PI-approved; no DECISIONS row holds it.
-- Card C-69 (no move: `EGV1` stays in `r26.11.5`; its fetch is done), card C-70 (`ECE2`, `MIR1`, `ASG1` fixed to `r26.11.5` rather
-  than "`r26.11.5–r26.11.6`"; `ASG1` dedup widened to r232), card C-71 (`GBR-MGD` held on licence; `ARC1`, `NX3` dedup against r232).
+- Card C-69 (no move: `EGV1` stays in `r26.12.1`; its fetch is done), card C-70 (`ECE2`, `MIR1`, `ASG1` fixed to `r26.12.1` rather
+  than "`r26.12.1–r26.12.2`"; `ASG1` dedup widened to r232), card C-71 (`GBR-MGD` held on licence; `ARC1`, `NX3` dedup against r232).
 - `CATALOG_GOAL.md` §2 items 3 and 4 (order), when the PI decides; this card adds only the §4.3 rows (§6 below).
 - A new DECISIONS row is needed to record the PI's choice (this card does not write it).
 

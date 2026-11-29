@@ -79,14 +79,14 @@ Unit `c87-stage` streamed only the `21,646` selected genomes directly from `jgi_
 
 ## 5. Exact `contig_uid` Ownership (`S1..GBRMGD`) and Verification Checks
 
-Exact 16-byte BLAKE3 `contig_uid` ownership was checked via DuckDB (`--threads 2`, `--memory-limit 8GB`) against all `13` stored root stages (`S1..SPX1`), all `19` `r26.11.4` stages (`V2..GART2`), and all `24` staged `r26.11.5` stages (`GRARE1..WET1`, `RMD1`, `GBRMGD`):
+Exact 16-byte BLAKE3 `contig_uid` ownership was checked via DuckDB (`--threads 2`, `--memory-limit 8GB`) against all `13` stored root stages (`S1..SPX1`), all `19` `r26.11.4` stages (`V2..GART2`), and all `24` staged `r26.12.1` stages (`GRARE1..WET1`, `RMD1`, `GBRMGD`):
 
 | Ownership scope | Distinct contigs (*measured*) | Distinct bases `bp` (*measured*) | Breakdown by stage (`contigs` [`bp`], *measured*) |
 |---|---:|---:|---|
 | **Total `JGIUG1` distinct contigs** | **`2,890,974`** | **`34,657,341,931`** | `21,524` distinct genomes (`2,938,090` FASTA records) |
 | Held by root (`13` stages) + `r26.11.4` (`19` stages) | `2,271` | `59,716,939` | `G1` `1,006` (`19,061,839`), `GART2` `597` (`6,039,804`), `MV1` `338` (`13,115,933`), `PL3` `217` (`4,904,188`), `V2` `72` (`3,428,762`), `LR1` `18` (`259,413`), `SPX1` `16` (`189,751`), `P6` `3` (`5,421,348`), `GART1` `1` (`3,060`), `P3` `1` (`3,300,546`), `P5` `1` (`3,947,083`), `V1` `1` (`45,212`) |
 | **New after root + `r26.11.4`** | **`2,888,703`** | **`34,597,624,992`** | `99.83%` of distinct bases (*derived*) |
-| Held by `r26.11.5` (`24` stages `GRARE1..GBRMGD`) | `13,079` | `150,558,524` | `DPN1` `5,903` (`45,200,576`), `SAG3` `2,806` (`43,997,242`), `GRARE1` `2,105` (`22,710,071`), `GRARE3` `831` (`13,735,747`), `GRARE2` `610` (`12,012,371`), `SAG1` `458` (`6,862,294`), `RMD1` `147` (`1,856,639`), `MV2` `77` (`2,882,108`), `NX1` `71` (`756,930`), `SAG2` `36` (`216,462`), `MIR2` `25` (`245,113`), `MVEUKV` `6` (`56,678`), `GV1` `4` (`26,293`) |
+| Held by `r26.12.1` (`24` stages `GRARE1..GBRMGD`) | `13,079` | `150,558,524` | `DPN1` `5,903` (`45,200,576`), `SAG3` `2,806` (`43,997,242`), `GRARE1` `2,105` (`22,710,071`), `GRARE3` `831` (`13,735,747`), `GRARE2` `610` (`12,012,371`), `SAG1` `458` (`6,862,294`), `RMD1` `147` (`1,856,639`), `MV2` `77` (`2,882,108`), `NX1` `71` (`756,930`), `SAG2` `36` (`216,462`), `MIR2` `25` (`245,113`), `MVEUKV` `6` (`56,678`), `GV1` `4` (`26,293`) |
 | **Net new after all `56` stages (`S1..GBRMGD`)** | **`2,875,624`** | **`34,447,066,468`** | **`99.39%` of distinct bases (`34.447 Gbp` net new, *derived*)** |
 
 - **`s2_check_inputs.py JGIUG1 genomes.json objects_staging.json`:** **`exit: 0`, `problems: []`** (`21,524` genomes, `2,923,722` `genome_input_rows`, codes `[11, 25]`, full byte pass over `jgiug1_genomes.fna.gz`: `2,938,090` records, `35,529,418,406` bases, `0` `contigs_in_no_object`, `0` `records_not_in_genomes`, `0` `empty_records`, `0` `gap_bytes`, `0` `other_non_iupac_bytes`, `1,194.839` s wall, `1,194.717` CPU-s = `19.912` CPU-min, `1,209,655,296` B peak RSS, *measured*).

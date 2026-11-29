@@ -147,7 +147,7 @@ Because `bio-box` enforces **stage-partitioned immutability** (`AGENTS.md` §3.1
 
 ## 7. PI Decisions Needed (`A-28`, Tier H)
 
-1. **Q1 (Profile B Burst Clustering):** Approve opening a pay-as-you-go **OCI** account for `24–48 h` big-release bursts (`BM.Standard.E6.256` @ `$14.42/hr` or `BM.DenseIO.E5.128` @ `$15.60/hr`, `$0` setup, `10 TB/mo` free egress, `~$350–$560/release`) once releases outgrow `wilkcomp02`'s `1.1 TiB` `/tmp` (expected around `r26.11.5`–`r26.11.6`, `> 350–500 Gbp`)?
+1. **Q1 (Profile B Burst Clustering):** Approve opening a pay-as-you-go **OCI** account for `24–48 h` big-release bursts (`BM.Standard.E6.256` @ `$14.42/hr` or `BM.DenseIO.E5.128` @ `$15.60/hr`, `$0` setup, `10 TB/mo` free egress, `~$350–$560/release`) once releases outgrow `wilkcomp02`'s `1.1 TiB` `/tmp` (expected around `r26.12.1`–`r26.12.2`, `> 350–500 Gbp`)?
 2. **Q2 (Profile A Parallel Stage Builds):** If parallel stage builds beyond `wilkcomp02` are wanted, choose **(a) Cherry Servers EPYC 9554P** (US Chicago, `$1.34/hr` or `$630–$783/mo`, `$0` setup, `100 TB` free egress), **(b) Hetzner Server Auction** (EU, `~$165–$495/mo`, `€0` setup, unmetered egress), **(c) OCI `VM.Standard.E5.Flex`** on-demand (`$3.18/hr`, `$0` idle), or **(d) defer Profile A until TACC Lonestar6 responds**?
 3. **Q3 (Free UT Austin TACC Track):** Submit a free **TxRAS Lonestar6** + **NSF ACCESS Stampede3 (`nvdimm` 4 TB)** Startup Allocation now?
 4. **Q4 (Repo Profile & Sync Helper):** Once Q1–Q3 are decided, authorize a follow-on **L** card (`A-28a`) to commit `profiles/<host>.yaml`, a `scripts/ops/stage_sync_export.sh` tar+checksum+collision-check helper, and the `S0` cross-host byte-identity gate.

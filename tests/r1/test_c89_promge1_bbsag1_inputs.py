@@ -1,5 +1,5 @@
 """Card C-89 (DEC-65, DEC-80, DEC-84 (2), DEC-88): stage tower-landed MGE/plasmid (`PROMGE1`) and microfluidic
-single-cell (`BBSAG1`) cohorts for `r26.11.6`.
+single-cell (`BBSAG1`) cohorts for `r26.12.2`.
 
 Independent oracles in this file:
 - `contig_uid` and `genome_uid` computed directly via `blake3`;
@@ -234,7 +234,7 @@ def test_magic_bytes_and_archive_census_flags_prodigal_ffn_proteins_and_macosx(t
 
 def test_genetic_code_screens_11_4_25_and_59_stage_prefix_defaults():
     mod = _mod()
-    # 13 root + 19 r26.11.4 + 24 r26.11.5 + 3 C-86 stages (O4, GV2, HROM1) = 59 prior stages
+    # 13 root + 19 r26.11.4 + 24 r26.12.1 + 3 C-86 stages (O4, GV2, HROM1) = 59 prior stages
     assert len(mod.ROOT_STAGES) == 13
     assert len(mod.R26_11_4_STAGES) == 19
     assert len(mod.R26_11_5_STAGES) == 24

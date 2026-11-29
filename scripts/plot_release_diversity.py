@@ -22,7 +22,7 @@ The figure's numbers are not typed into this file: every stage's bases, every re
 every benchmark are in `planning/measurements/release_diversity.json`, each with its label and source. When card
 A-29's ownership JSON (`a29_r26_11_5_chain.py ownership --out`) is in the tree, set `r26_11_5_ownership` in the data
 file to its path (or pass `--ownership`): its `stages.<STAGE>.new_bases` replace the staging notes' new bases of the
-`r26.11.5` stages, and a stage it holds that was drawn as an estimate (card C-83's) is drawn as staged.
+`r26.12.1` stages, and a stage it holds that was drawn as an estimate (card C-83's) is drawn as staged.
 """
 
 from __future__ import annotations
@@ -185,17 +185,17 @@ def load(path: Path = DEFAULT_DATA) -> dict:
 
 
 def apply_ownership(data: dict, ownership: dict | None, path: str = "") -> dict:
-    """Card A-29's ownership JSON replaces the new bases of the `r26.11.5` stages it holds (a copy is returned)."""
+    """Card A-29's ownership JSON replaces the new bases of the `r26.12.1` stages it holds (a copy is returned)."""
     data = json.loads(json.dumps(data))
     if not ownership:
         return data
     held = ownership.get("stages", {})
     for st in data["stages"]:
-        if st["release"] != data.get("ownership_release", "r26.11.5") or st["stage"] not in held:
+        if st["release"] != data.get("ownership_release", "r26.12.1") or st["stage"] not in held:
             continue
         nb = int(held[st["stage"]]["new_bases"])
         st["bases"] = {"value": nb, "label": "measured", "path": path, "quote": f'"new_bases": {nb}',
-                       "source": f"card A-29's exact ownership over the r26.11.5 chain ({path})"}
+                       "source": f"card A-29's exact ownership over the r26.12.1 chain ({path})"}
         if st["state"] == "planned":
             st["state"] = "staged"
     data["r26_11_5_upper_bound"] = False

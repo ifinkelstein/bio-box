@@ -215,7 +215,7 @@ def test_quality_of_mag_uses_mimag_numbers():
 # ==================================================================================================================
 
 # Bins of two sites; contig names are the assembly's (`IMOS__P__<site>__contig_<n>_pilon:p [bin:...]`), which the
-# stager prefixes with the bin's id. s2's second contig is held by V2 (an r26.11.4 stage), s3's by WET1 (an r26.11.5
+# stager prefixes with the bin's id. s2's second contig is held by V2 (an r26.11.4 stage), s3's by WET1 (an r26.12.1
 # stage before GBRMGD); s4 repeats s1's contig set (DEC-27: listed once). The protein file, the table and a DNA file
 # outside prokaryote_bins/ are left out.
 G1A, G1B = seq_of(201, 2600), seq_of(202, 1400)
@@ -567,7 +567,7 @@ def test_templates_pass_stage_est_and_carry_the_cards_values(stage, fasta_name, 
     for h, _ in c.sums:
         assert h in note, f"SUM {h} not in the note"
     a26 = _load("a26_r26_11_4_chain", "a26_r26_11_4_chain.py")
-    allowed = ROOT13 | {s for s, _ in a26.R26_11_4_CHAIN}  # the template's scope; r26.11.5 holders go to A-29
+    allowed = ROOT13 | {s for s, _ in a26.R26_11_4_CHAIN}  # the template's scope; r26.12.1 holders go to A-29
     assert set(c.expect) <= allowed
     for owner, (n, _) in c.expect.items():
         assert n > 0

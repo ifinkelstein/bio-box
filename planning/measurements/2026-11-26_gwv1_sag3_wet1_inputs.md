@@ -8,7 +8,7 @@
   `scripts/stress/build_stage_pod/stages/templates/GWV1.conf`, `SAG3.conf` and `WET1.conf`.
 - **Read only:** the relayed files (§1), card C-74's index `/tmp/if2453/c74/index/` and GTDB R232's metadata
   `/tmp/if2453/c74/GTDB_R232_META/`, the data root `/tmp/if2453/r10/root`, `/tmp/if2453/s2/inputs/` (the `r26.11.4`
-  stages and `GV1`), and the staged metadata of the `r26.11.5` stages on the pod (§2.3). Nothing was written to the
+  stages and `GV1`), and the staged metadata of the `r26.12.1` stages on the pod (§2.3). Nothing was written to the
   root or to `/tmp/if2453/s2/inputs/`; nothing under `/stor` was overwritten; the GlobDB r226 archive was not read.
 - **Written:** `gwv1_gwvc.fna.gz`, `sag3_omz.fna.gz` and `wet1_gwm.fna.gz` (each over 64 MB) to
   `/stor/scratch/Wilke/if2453/bio-box-staging/{GWV1,SAG3,WET1}/`, with `GWV1`'s 78 MB and `WET1`'s 143 MB `records.tsv`
@@ -24,7 +24,7 @@
 | Contigs (distinct) | 280,420 | 299,181 | 1,749,962 |
 | bp staged | 3,740,796,061 | 2,405,536,267 distinct (2,408,106,251 in all records) | 12,615,693,814 distinct (12,615,718,580 in all records) |
 | Held by the root or `r26.11.4` (exact `contig_uid`) | 70 contigs, 18,912,716 bp (all `H1`) | 1,280 contigs, 28,838,169 bp (`GART1`, `G1`, `GART2`, `PL3`, `MV1`, `V2`) | 64 contigs, 193,761 bp (`GART1` 58, `GART2` 6) |
-| Held by the `r26.11.5` stages on the pod before it | 0 | 52,307 contigs, 852,786,641 bp (`SAG1` 50,613: 1,100 GORG-Tropics cells; `GRARE1` 690; `MV2` 2; `MVEUKV` 2) | 127 contigs, 356,472 bp (`GRARE1` 66, `GRARE2` 37, `GRARE3` 24) |
+| Held by the `r26.12.1` stages on the pod before it | 0 | 52,307 contigs, 852,786,641 bp (`SAG1` 50,613: 1,100 GORG-Tropics cells; `GRARE1` 690; `MV2` 2; `MVEUKV` 2) | 127 contigs, 356,472 bp (`GRARE1` 66, `GRARE2` 37, `GRARE3` 24) |
 | New bp (after both) | 3,721,883,345 | 1,523,911,457 | 12,615,143,581 |
 | r232 status | (viruses: not asked) | in GTDB R232 574 (of which in GlobDB r232 439), not in GTDB R232 2,855, not visible 141 | not in GTDB R232 4,164 (R232 holds no genome of `PRJNA1430164`) |
 | ANI, recorded (nothing cut) | 320 of 11,216 sampled vOTUs (2.9 %) meet the vOTU threshold with `MV1`, `V2`, `V3` or `MV2` | 1,739 of 3,568 meet ANI 96 / AF 50 with `SAG1`, `SAG2` or r226 archaea of the same genus (1,104 are the same cell) | 79 of 4,164 (1.9 %) meet ANI 96 / AF 50 with `NX1`, `KAVHIFI`, `DPN1`, same-genus `GART1/2`, `GRARE1..3` or r226 archaea (`LR2`'s FASTA is damaged, §5.5) |
@@ -97,7 +97,7 @@ record's `cc-by-4.0` (read 2026-11-26 by card C-72 part 1), so the objects carry
 Owners in build order (the method of cards C-77 and C-79): the root's 13 stored stages `S1, P1..P6, H1, PL1, C5, V1,
 G1, SPX1` (`contig_index`, default variants), then the 19 `r26.11.4` stages from their `genomes.json` under
 `/tmp/if2453/s2/inputs/` in `a26_r26_11_4_chain.R26_11_4_CHAIN` order (so `V2`, `MV1` and `V3` among them); then, as
-later holders, the `r26.11.5` stages on the pod before `GWV1` in plan §5's order: `GRARE1..3`
+later holders, the `r26.12.1` stages on the pod before `GWV1` in plan §5's order: `GRARE1..3`
 (`/tmp/if2453/c75/meta/`), `LR2`, `NX1` (`/tmp/if2453/c66/`), `SAG1` (`/tmp/if2453/c58/SAG1/`), `GV1`, `EGV1`
 (`/tmp/if2453/c69/EGV1/`), `SAG2` (`/tmp/if2453/c77/meta/SAG2/`), `MV2`, `MVEUKV` (`/tmp/if2453/c79/`), `KAVHIFI`,
 `INPH2604` (`/tmp/if2453/c80/`). `ECE2`, `MIR1`, `ASG1`, `DPN1`, `SYM2`, `LRP1`, `MIR2`, `MGE4` were not staged on the
@@ -108,7 +108,7 @@ pod when this ran: their overlap is card A-29's.
 | `H1` (the huge phages, root) | **70** | 18,912,716 |
 | `MV1`, `V2`, `V3` (`r26.11.4`) | **0** | 0 |
 | Every other root and `r26.11.4` stage | 0 | 0 |
-| `MV2` and every other `r26.11.5` stage listed above | **0** | 0 |
+| `MV2` and every other `r26.12.1` stage listed above | **0** | 0 |
 | **New** | **280,350** | **3,721,883,345** |
 
 All *measured*. The 70 contigs `H1` holds (`shared_records.tsv`) are the template's only `EXPECT` line; since `MV2`
@@ -222,7 +222,7 @@ every name in the file unique, refused otherwise); `kind="prokaryote"`, `assembl
 | Genetic codes | code 11: 3,569; code 25: 1; conflicts 0 |
 | Held by the root or `r26.11.4` (exact `contig_uid`, build order) | 1,280 contigs, 28,838,169 bp: `GART1` 833 (15,795,258 bp), `G1` 321 (9,515,941), `GART2` 61 (1,779,565), `PL3` 38 (647,026), `MV1` 26 (1,058,931), `V2` 1 (41,448) |
 | New after the root and `r26.11.4` | 297,901 contigs, 2,376,698,098 bp |
-| Held by `r26.11.5` stages before it on the pod | `SAG1` 50,613 contigs (840,766,748 bp), `GRARE1` 690 (11,886,838), `MV2` 2 (100,544), `MVEUKV` 2 (32,511); `GWV1` and the rest 0 |
+| Held by `r26.12.1` stages before it on the pod | `SAG1` 50,613 contigs (840,766,748 bp), `GRARE1` 690 (11,886,838), `MV2` 2 (100,544), `MVEUKV` 2 (32,511); `GWV1` and the rest 0 |
 | **New after both** | **246,594 contigs, 1,523,911,457 bp** |
 | `s2_check_inputs.py SAG3` (with `objects_staging.json`) | exit 0, `problems: []`, 3,568 genomes, 300,422 `genome_input` rows, codes `[11, 25]` |
 
@@ -381,7 +381,7 @@ another tier is refused); one BGZF FASTA.
 | Distinct contigs (bp) | 1,749,962 (12,615,693,814); 10 contigs in more than one MAG |
 | Genetic codes | code 11: 4,160; code 25: 4; conflicts 0 |
 | Held by the root or `r26.11.4` (exact `contig_uid`, build order) | 64 contigs, 193,761 bp: `GART1` 58 (169,130 bp), `GART2` 6 (24,631) |
-| Held by `r26.11.5` stages before it on the pod | 127 contigs, 356,472 bp: `GRARE1` 66 (182,953), `GRARE2` 37 (91,903), `GRARE3` 24 (81,616) |
+| Held by `r26.12.1` stages before it on the pod | 127 contigs, 356,472 bp: `GRARE1` 66 (182,953), `GRARE2` 37 (91,903), `GRARE3` 24 (81,616) |
 | **New after both** | **1,749,771 contigs, 12,615,143,581 bp** |
 | `s2_check_inputs.py WET1` (with `objects_staging.json`) | exit 0, `problems: []`, 4,164 genomes, 1,749,972 `genome_input` rows, codes `[11, 25]` |
 

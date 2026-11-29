@@ -1,4 +1,4 @@
-# `r26.11.5+` Diversity Expansion Survey: Cleanest × Highest-Diversity Sources, OpenAlex Citation Chains & `OpenGenome2` Audit
+# `r26.12.1+` Diversity Expansion Survey: Cleanest × Highest-Diversity Sources, OpenAlex Citation Chains & `OpenGenome2` Audit
 
 - **Date**: 2026-11-25
 - **Method**: Six parallel read-only reconnaissance audits (`r5-inventory`, `r5-phages`, `r5-longread`, `r5-extremophiles`, `r5-uncultured`, `r5-euk-rna`) covering: (1) full audit of built (`r26.11.3`), queued (`r26.11.4`), staged (`/stor/scratch`, `/stor/work`, `tower`), and deferred (`CATALOG_GOAL.md`) sources; (2) anonymous OpenAlex citation-chain traversal across 2022–2026 viral, long-read, extremophile, uncultured, organellar, RNA-virus, and microbial-eukaryote literature; (3) subset-by-subset audit of `arcinstitute/opengenome2`; and (4) ranking strictly by **Cleanliness × Expected Diversity Yield** (complete/circular/HQ or curated-GFF3 assemblies with clean metadata, low contamination, and highest net-new NR50/Gbp or new biological-realm breadth first).
@@ -37,7 +37,7 @@ From [`release_diversity.json`](release_diversity.json) and [`2026-11-24_a26_r26
 
 ---
 
-## 3. Ranked `r26.11.5+` Recommendations (Strictly Ordered by Cleanliness × Diversity Yield)
+## 3. Ranked `r26.12.1+` Recommendations (Strictly Ordered by Cleanliness × Diversity Yield)
 
 ### Tier 1 — Immediate Zero-Fetch & Compact Jewel-Box Stages (`~38–42 Gbp` total, highest cleanliness × NR50/Gbp)
 
@@ -73,7 +73,7 @@ Every dataset in Tier 2 is **already species/vOTU-dereplicated or long-read cMAG
 
 ---
 
-### Tier 3 — Unlocking the Two Missing Realms (`0.0%` -> Live in `r26.11.5–r26.11.6`, `~22–28 Gbp`, near-100% net-new NR50)
+### Tier 3 — Unlocking the Two Missing Realms (`0.0%` -> Live in `r26.12.1–r26.12.2`, `~22–28 Gbp`, near-100% net-new NR50)
 
 1. **Immediate Bridge (No `C-60` needed): `ET1` Spliced Protist & Algal Transcriptomes (`C-68`, `~8–15 Gbp`, `MMETSP` `zenodo.3247846` + `1KP` `GigaDB 100910`)** — code, tests, and template already ready; unlocks nuclear eukaryotic proteins (`POLRMT`/`RpoT`, cGAS/viperin/Argonaute) across `~1,821+` protists & algae. *(Staging in `Batch 1` now.)*
 2. **Fast-Track `C-50` — Global RNA Virosphere, Obelisks & Viroids (`~0.35 Gbp` Phase 1 -> `~2.5–3.5 Gbp` Phase 2, `>95%` net-new NR50):**
@@ -87,7 +87,7 @@ Every dataset in Tier 2 is **already species/vOTU-dereplicated or long-read cMAG
 
 ---
 
-### Tier 4 — High-Yield Unbinned & On-Disk Scale Expansion (`r26.11.6+`)
+### Tier 4 — High-Yield Unbinned & On-Disk Scale Expansion (`r26.12.2+`)
 
 1. **Zero-Fetch On-Disk Scale (`wilkcomp02` `/stor`):** **`MV2`** (`3.91 Gbp`, `98,920` `>= 30 kb` `MetaVR` reps) + **targeted `GlobDB r226` rare-phylum waves** (`G2..G41` holds `130,960` remaining non-GTDB species / `349 Gbp`, `~200k–266k` NR50/Gbp — already absorbs `SMAG` Ma 2023!) + **`J1` `IUIG`** (`~9.65 Gbp`, `~4,235` novel reps).
 2. **`SPX2` Expanded-Habitat SPIRE Tranche 2 (`35–40 Gbp >= 5 kb`, `gv-meta`):** Pull **untouched high-yield L2 strata** from `2026-11-18_spire_pilot.md` (`host-associated:plant host` `568k` NR50/Gbp @ `98.1%` retention; `anthropogenic:{waste,agriculture,wastewater}` `492k–650k`/Gbp; `aquatic:briny water` `696k`/Gbp) while skipping `air` (`91k`), `artificial` (`66k`), and `animal host` (`230k`).
@@ -122,7 +122,7 @@ Follow-up scouts expanded **clean aquatic compendia** (16 net-new sets) and **un
 | **`SODA1`** | **Global Soda Lake Biogeography (`PRJNA857294` + `figshare.28152113`, *Front. Microbiol.* Jul 2025)** | `2,227` MAGs -> **`1,330` species** across 4 continents (`~3.5–5.5 Gbp`) | **Open non-embargoed replacement** for embargoed Chinese Saline Lakes (`zenodo.22827828`) |
 | **`MACA1`** | **Macroalgal Epiphytic Bacterial Atlas (`zenodo.21563086`, *Phycology* Sep 2026)** | **`1,915` QC MAGs** from paired long/short-read kelp/macroalgae (`~5–7 Gbp`) | Under-sampled marine algal epibiont niche (`<10%` overlap) |
 | **`NGOM1` + `ATAC1`** | **Northern Gulf of Mexico (`PRJNA1171802`, `1,313` strict-QC MAGs)** + **Atacama Trench Hadal (`PRJEB57745`, `1,357` MAGs to 8,085 m)** | `2,670` MAGs (`~5.5–7.5 Gbp`) | **`ATAC1` is open ENA replacement for JS-gated `MEER` Hadal**; `NGOM1` is `>=75%` comp / `<=5%` cont incl. *Asgardarchaeota* |
-| **Wave B Aquatic** | **`GROWdb`** (`2,093` unique river MAGs), **`DWGC`** (`1,141` drinking water spp), **`LakePulse`** (`1,008` Canadian lake spp), **`GPDC`/`PRJNA858913`** aquifer defensome (`141` phyla), **`HYP1`** Great Salt Lake + Cryopeg brines | `~15–20 Gbp` combined | Clean freshwater/river/aquifer/brine depth for `r26.11.6` |
+| **Wave B Aquatic** | **`GROWdb`** (`2,093` unique river MAGs), **`DWGC`** (`1,141` drinking water spp), **`LakePulse`** (`1,008` Canadian lake spp), **`GPDC`/`PRJNA858913`** aquifer defensome (`141` phyla), **`HYP1`** Great Salt Lake + Cryopeg brines | `~15–20 Gbp` combined | Clean freshwater/river/aquifer/brine depth for `r26.12.2` |
 
 ### 5.2 Top Unknown-Unknown Blind Spots (Untapped Biomes & Open Portals)
 
@@ -134,5 +134,5 @@ Follow-up scouts expanded **clean aquatic compendia** (16 net-new sets) and **un
 | **`DTOL1`** | **Sanger Tree of Life / DToL / EBP HiFi Cobionts (`MarkerScan`/`ASCC`, ENA REST API)** | Closed circular PacBio HiFi intracellular endosymbionts (`110` complete *Wolbachia* from 368 UK insects alone + ongoing `PRJEB*` cobionts) | Systematically discarded by CheckM/GTDB/GlobDB; unauthenticated ENA REST API |
 | **`CFMD1`** | **`cFMD` — Curated Food Metagenomic Data (Carlino *Cell* 2024, `zenodo.10891046` / `13285428`)** | `10,899` MAGs -> **`1,144` SGBs (`1,036` prok + `108` euk, `320` novel)** (`~3 Gbp`) | Clean open Zenodo fermented/food microbiome catalog (rich in lactic acid bacteria, phages & yeasts) |
 | **`PLNT1`** | **Non-Soil Plant Micro-Pack**: Forest Phyllosphere (`PRJEB93989`, `423` MAGs `>400` novel spp) + Boreal Moss (`PRJNA1189183`) + *Sphagnum* (`PRJNA1048504`) + Deadwood (`figshare.14821752`) | `~1.5–2.5 Gbp` combined | Targets `SPIRE`’s highest-retention host niche (`plant host` `568k` NR50/Gbp @ `98.1%` retention) |
-| **Open Portals** | **EMBL-EBI `MGnify Genomes`** (`ftp.ebi.ac.uk/pub/databases/metagenomics/mgnify_genomes/` — `non-model-fish-gut`, `honeybee-gut`, `maize-rhizosphere`, `HoloFood`), **`DOE NMDC` open REST API** (`api.microbiomedata.org`), **`CNCB-NGDC GWH`** (`ftp://download.big.ac.cn/gwh/`, unauthenticated FTP unlike JS-gated `NODE`/`OEP`) | Modular per-biome pulls | Clean unauthenticated programmatic access for `r26.11.6+` |
+| **Open Portals** | **EMBL-EBI `MGnify Genomes`** (`ftp.ebi.ac.uk/pub/databases/metagenomics/mgnify_genomes/` — `non-model-fish-gut`, `honeybee-gut`, `maize-rhizosphere`, `HoloFood`), **`DOE NMDC` open REST API** (`api.microbiomedata.org`), **`CNCB-NGDC GWH`** (`ftp://download.big.ac.cn/gwh/`, unauthenticated FTP unlike JS-gated `NODE`/`OEP`) | Modular per-biome pulls | Clean unauthenticated programmatic access for `r26.12.2+` |
 

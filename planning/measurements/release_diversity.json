@@ -308,12 +308,12 @@
       }
     },
     {
-      "id": "r26.11.5",
+      "id": "r26.12.1",
       "status": "staged",
       "date_label": "staged"
     },
     {
-      "id": "r26.11.6",
+      "id": "r26.12.2",
       "status": "planned",
       "date_label": "planned"
     }
@@ -788,7 +788,7 @@
     {
       "stage": "GRARE1",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "GlobDB r226 archaea, unclassified domain, rare phyla",
       "bases": {
@@ -802,7 +802,7 @@
     {
       "stage": "GRARE2",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "GlobDB r226 minor phyla",
       "bases": {
@@ -816,7 +816,7 @@
     {
       "stage": "GRARE3",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "GlobDB r226 minor phyla",
       "bases": {
@@ -830,7 +830,7 @@
     {
       "stage": "LR2",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "long-read peatland, sludge and rumen MAGs and unbinned contigs (re-staged by R-19)",
       "bases": {
@@ -844,7 +844,7 @@
     {
       "stage": "SAG1",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "GORG-Tropics single-cell genomes",
       "bases": {
@@ -858,7 +858,7 @@
     {
       "stage": "NX1",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "niche, extremophile and holobiont MAGs (re-staged by R-20)",
       "bases": {
@@ -872,7 +872,7 @@
     {
       "stage": "GV1",
       "class": "virus",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "GVMAGs V2 giant viruses (re-staged by R-23)",
       "bases": {
@@ -886,7 +886,7 @@
     {
       "stage": "EGV1",
       "class": "virus",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "Egovirales gut giant viruses",
       "bases": {
@@ -900,7 +900,7 @@
     {
       "stage": "ECE2",
       "class": "plasmid",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "Inocles and tycheposons",
       "bases": {
@@ -914,7 +914,7 @@
     {
       "stage": "MIR1",
       "class": "virus",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "Mirusviricota, GOEV and Bellas PLV loci",
       "bases": {
@@ -928,7 +928,7 @@
     {
       "stage": "SAG2",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "GORG-Dark single-cell genomes",
       "bases": {
@@ -942,7 +942,7 @@
     {
       "stage": "DPN1",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "DPANN and Nanobdellota genomes",
       "bases": {
@@ -956,7 +956,7 @@
     {
       "stage": "SYM2",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "protist symbiont bins (551 prokaryote, 74 giant virus) and viral contigs",
       "bases": {
@@ -970,7 +970,7 @@
     {
       "stage": "LRP1",
       "class": "plasmid",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "urban-water circular plasmidome",
       "bases": {
@@ -984,7 +984,7 @@
     {
       "stage": "MIR2",
       "class": "virus",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "polinton-like viruses and virophages",
       "bases": {
@@ -998,7 +998,7 @@
     {
       "stage": "MV2",
       "class": "virus",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "MetaVR spill-over vOTUs of 30 kb and more",
       "bases": {
@@ -1034,7 +1034,7 @@
     {
       "stage": "MVEUKV",
       "class": "virus",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "MetaVR eukaryotic viruses",
       "bases": {
@@ -1070,13 +1070,13 @@
     {
       "stage": "KAVHIFI",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "Kavagutti freshwater HiFi MAGs and NCLDV contigs",
       "bases": {
         "value": 4658926055,
         "label": "measured",
-        "source": "card C-80, new against the root, r26.11.4 and the r26.11.5 stages before it",
+        "source": "card C-80, new against the root, r26.11.4 and the r26.12.1 stages before it",
         "path": "planning/measurements/2026-11-26_kavhifi_inph2604_inputs.md",
         "quote": "4,658,926,055"
       }
@@ -1084,7 +1084,7 @@
     {
       "stage": "INPH2604",
       "class": "virus",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "INPHARED 7Apr2026 new phages",
       "bases": {
@@ -1098,7 +1098,7 @@
     {
       "stage": "GWV1",
       "class": "virus",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "Groundwater Virome Catalogue",
       "bases": {
@@ -1112,7 +1112,7 @@
     {
       "stage": "SAG3",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "OMZ single-cell genomes",
       "bases": {
@@ -1126,7 +1126,7 @@
     {
       "stage": "WET1",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "GWM global wetland MAGs",
       "bases": {
@@ -1140,13 +1140,13 @@
     {
       "stage": "RMD1",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "Tara Pacific Reef Microbiomics Database genomes",
       "bases": {
         "value": 38301644358,
         "label": "measured",
-        "source": "card C-83, new against the root, r26.11.4 and the 22 r26.11.5 stages before it",
+        "source": "card C-83, new against the root, r26.11.4 and the 22 r26.12.1 stages before it",
         "path": "planning/measurements/2026-11-27_coral_inputs.md",
         "quote": "38,301,644,358"
       }
@@ -1154,13 +1154,13 @@
     {
       "stage": "GBRMGD",
       "class": "uncultured",
-      "release": "r26.11.5",
+      "release": "r26.12.1",
       "state": "staged",
       "what": "Great Barrier Reef prokaryote MAGs",
       "bases": {
         "value": 10238417378,
         "label": "measured",
-        "source": "card C-83, new against the root, r26.11.4 and the 23 r26.11.5 stages before it (RMD1 included)",
+        "source": "card C-83, new against the root, r26.11.4 and the 23 r26.12.1 stages before it (RMD1 included)",
         "path": "planning/measurements/2026-11-27_coral_inputs.md",
         "quote": "10,238,417,378"
       }
@@ -1168,7 +1168,7 @@
     {
       "stage": "SPX2",
       "class": "metagenome",
-      "release": "r26.11.6",
+      "release": "r26.12.2",
       "state": "planned",
       "what": "SPIRE plant host, briny water and anthropogenic contigs of 5 kb and more",
       "bases": {
@@ -1183,7 +1183,7 @@
     {
       "stage": "O4",
       "class": "organelle",
-      "release": "r26.11.6",
+      "release": "r26.12.2",
       "state": "planned",
       "what": "non-RefSeq organelles (10,763 records)",
       "bases": {
@@ -1198,7 +1198,7 @@
     {
       "stage": "LGRT2",
       "class": "metagenome",
-      "release": "r26.11.6",
+      "release": "r26.12.2",
       "state": "planned",
       "what": "Logan multi-bait sweep",
       "bases": {
@@ -1213,7 +1213,7 @@
     {
       "stage": "REFSEQ-NEW",
       "class": "isolate",
-      "release": "r26.11.6",
+      "release": "r26.12.2",
       "state": "planned",
       "what": "complete RefSeq representatives absent from GTDB R226",
       "bases": {
@@ -1228,7 +1228,7 @@
     {
       "stage": "LR3",
       "class": "uncultured",
-      "release": "r26.11.6",
+      "release": "r26.12.2",
       "state": "planned",
       "what": "long-read cMAG sets on tower (MFD_LR only is estimated)",
       "bases": {
@@ -1243,7 +1243,7 @@
     {
       "stage": "G232-A",
       "class": "uncultured",
-      "release": "r26.11.6",
+      "release": "r26.12.2",
       "state": "planned",
       "what": "first cut of GlobDB r232 new species",
       "bases": {
@@ -1258,7 +1258,7 @@
     {
       "stage": "ASG1",
       "class": "uncultured",
-      "release": "r26.11.6",
+      "release": "r26.12.2",
       "state": "planned",
       "what": "Appler 2026 Asgardarchaeota MAGs (card C-82)",
       "bases": {
@@ -1266,17 +1266,17 @@
         "low": 1000000000,
         "high": 1400000000,
         "label": "estimate",
-        "source": "card C-70's estimate, 1.0 to 1.4 Gbp; out of r26.11.5 (no genome sequence fetched), card C-82 stages it for r26.11.6",
+        "source": "card C-70's estimate, 1.0 to 1.4 Gbp; out of r26.12.1 (no genome sequence fetched), card C-82 stages it for r26.12.2",
         "path": "planning/measurements/2026-11-26_missed_diversity_sources.md"
       }
     }
   ],
-  "ownership_release": "r26.11.5",
+  "ownership_release": "r26.12.1",
   "r26_11_5_ownership": "planning/measurements/2026-11-27_release_diversity/r26_11_5_ownership.json",
   "r26_11_5_upper_bound": false,
   "r26_11_5_bound_text": {
-    "upper": "the r26.11.5 total is an upper bound until card A-29's exact ownership over its chain replaces the staging notes' new bases",
-    "exact": "r26.11.5's new bases are card A-29's exact ownership over its chain"
+    "upper": "the r26.12.1 total is an upper bound until card A-29's exact ownership over its chain replaces the staging notes' new bases",
+    "exact": "r26.12.1's new bases are card A-29's exact ownership over its chain"
   },
   "tower_remainder": {
     "rule": "every tower_* entry of sources.yaml that no stage of this figure takes; its bytes are the sizes sources.yaml records for its files (files landed and recorded by card R-11 or later cards); a file whose name is a nucleotide FASTA or an archive counts as sequence, any other as other files; archives are not opened, so part of the sequence bytes is tables, proteins or eukaryotes",

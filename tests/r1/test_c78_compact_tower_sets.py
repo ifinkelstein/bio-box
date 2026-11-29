@@ -1,4 +1,4 @@
-"""Card C-78 (DEC-79): stage the compact `tower` sets `LRP1`, `MIR2`, `SYM2` and `DPN1` (`MGE4` leaves `r26.11.5`).
+"""Card C-78 (DEC-79): stage the compact `tower` sets `LRP1`, `MIR2`, `SYM2` and `DPN1` (`MGE4` leaves `r26.12.1`).
 
 Oracles are written here separately from the script: contig_uid by blake3 directly, terminal repeats planted by hand,
 the archive members and their kinds written by the fixtures, skani's output tables written by hand (skani is not run:

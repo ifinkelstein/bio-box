@@ -1,4 +1,4 @@
-"""Card C-88 (DEC-80, DEC-88): stage the next `tower`-landed extremophile and archaeal cohorts for `r26.11.6`:
+"""Card C-88 (DEC-80, DEC-88): stage the next `tower`-landed extremophile and archaeal cohorts for `r26.12.2`:
 `ARC2` (`ARC1` + `ASG2` + `AVGD` + `METHANOGEN_V`), `GHM1` (`GHM1_VHM1` + `WUS_HS1`), and `SEGC1` (`01.MAG.tar.xz`,
 or `SEGC1A` + `SEGC1B` if net-new bases exceed 40 Gbp).
 

@@ -9,7 +9,7 @@
 Card `R-26` reconciles the repository's external-source ledger (`sources.yaml`), living catalog goal (`planning/CATALOG_GOAL.md`), and worker rulebook (`planning/tasks/STAGING_WORKER_RULES.md`) with:
 
 1. All files landed or actively streaming on `tower` across `/mnt/user/research-bulk/bio-box/sources_incoming/` (Stream 1 + Portal 1), `/mnt/user/research-bulk/bio-box/sources_incoming_s2/` (Stream 2, `DEC-88` / `DEC-89`), and `/mnt/user/research-bulk/bio-box/sources/` (mirrored staged inputs), as of `2026-11-28T18:06:34Z` (*measured*, `tower`, `2026-11-28`, `r26_collect_tower.sh`).
-2. All `r26.11.6` cohorts staged on `wilkcomp02` and mirrored to `tower:/mnt/user/research-bulk/bio-box/sources/`: `O4`, `GV2`, `HROM1` (`C-86`), `JGIUG1` (`C-87`), and `PROMGE1`, `BBSAG1` (`C-89`).
+2. All `r26.12.2` cohorts staged on `wilkcomp02` and mirrored to `tower:/mnt/user/research-bulk/bio-box/sources/`: `O4`, `GV2`, `HROM1` (`C-86`), `JGIUG1` (`C-87`), and `PROMGE1`, `BBSAG1` (`C-89`).
 3. Pre-fetch URL-form entries for Portal 2 (`Biosino NODE`: `MEER` `OEP004067`, `CPR1` `OEZ00021651` / `OED842740`, `GDSV 2.0` `OEP003844`, `DSR-RNA` `OEP002537`) under `DEC-89 (2)` and `DEC-80 (3)`.
 4. A deterministic verifier and reconciler CLI (`scripts/orchestrator/r26_sync_sources_ledger.py`) covered by `tests/r1/test_r26_sync_sources_ledger.py`.
 
@@ -49,9 +49,9 @@ All counts, byte totals, date ranges, and `SHA256SUMS` digests below are *measur
 - Unfetched Batch 6 / Batch 6b manifest items (`11`): `tower_caulimo_eve`, `tower_starship_plus`, `tower_obelisk_ext`, `tower_rdsdb30`, `tower_rider_rna`, `tower_c60_rcg`, `tower_ccomp_hifi`, `tower_c60_topaz`, `tower_batch6b_rescue_candi1`, `tower_midas_full`, `tower_batch6b_euks_c60_topaz_mags`.
 - Pre-fetch Portal 2 Biosino `NODE` entries (`4`, `DEC-89 (2)`): `biosino_node_meer_oep004067`, `biosino_node_cpr1_oez00021651`, `biosino_node_gdsv2_oep003844`, `biosino_node_dsrrna_oep002537`.
 
-## 3. `r26.11.6` Staged Cohorts Recorded in `sources.yaml` and `CATALOG_GOAL.md`
+## 3. `r26.12.2` Staged Cohorts Recorded in `sources.yaml` and `CATALOG_GOAL.md`
 
-`fetched_pod:` and `staged:` provenance blocks were added to all `24` `sources.yaml` entries feeding the `6` `r26.11.6` staged cohorts (`2 + 6 + 3 + 2 + 8 + 3 = 24` entries, *derived*), plus a spreadsheet-only exclusion note on `tower_gv_geve_euglena`. Stage metrics are *measured* on `wilkcomp02` in `2026-11-27_c86_o4_gv2_hrom1_inputs.md`, `2026-11-27_c87_jgi_ug_inputs.md`, and `2026-11-27_c89_promge1_bbsag1_inputs.md`; mirror `SHA256SUMS` digests are *measured* on `tower` (`2026-11-28T18:06:34Z`).
+`fetched_pod:` and `staged:` provenance blocks were added to all `24` `sources.yaml` entries feeding the `6` `r26.12.2` staged cohorts (`2 + 6 + 3 + 2 + 8 + 3 = 24` entries, *derived*), plus a spreadsheet-only exclusion note on `tower_gv_geve_euglena`. Stage metrics are *measured* on `wilkcomp02` in `2026-11-27_c86_o4_gv2_hrom1_inputs.md`, `2026-11-27_c87_jgi_ug_inputs.md`, and `2026-11-27_c89_promge1_bbsag1_inputs.md`; mirror `SHA256SUMS` digests are *measured* on `tower` (`2026-11-28T18:06:34Z`).
 
 | Stage | Card | `sources.yaml` entries annotated | Distinct genomes | Distinct contigs | Distinct bases (`bp`) | Net-new contigs | Net-new bases (`bp`) | `tower:.../sources/<STAGE>/SHA256SUMS` sha256 |
 |---|---|---:|---:|---:|---:|---:|---:|---|
@@ -61,11 +61,11 @@ All counts, byte totals, date ranges, and `SHA256SUMS` digests below are *measur
 | `JGIUG1` | `C-87` | `2` (`jgi_img_umag`, `jgi_iuig`) | `21,524` | `2,890,974` | `34,657,341,931` | `2,875,624` | `34,447,066,468` | `8e4e115560ba372541848feccb5f6cb74b43822a14277836457e8845d0ed6888` |
 | `PROMGE1` | `C-89` | `8` (`tower_promge2`, `tower_gspr`, `tower_mfd_plas`, `tower_ece_hodor`, `tower_sat_p4p2`, `tower_ece_meth`, `tower_picji_sat`, `tower_borg_ont`) | `2,038,920` | `2,063,640` | `33,663,421,208` | `2,030,020` | `32,168,295,400` | `3277dc72c16f54a520a5b0daadb598be267bbdb40b670627c26c43852617c761` |
 | `BBSAG1` | `C-89` | `3` (`tower_bbsag20`, `tower_haima_lr_sag`, `tower_deathvalley_sag`) | `23,078` | `9,738,658` | `39,968,467,080` | `9,738,622` | `39,968,407,467` | `118307574b1af0bd6af32a48304396cbeddea8eef4dd1436752792c503659977` |
-| **Combined `r26.11.6` staged (`6` cohorts)** | `C-86`, `C-87`, `C-89` | **`24`** | **`2,108,482`** (*derived* sum) | **`15,660,655`** (*derived* sum) | **`117,872,518,193`** (*derived* sum, `117.87 Gbp`) | **`15,563,864`** (*derived* sum) | **`114,901,323,119`** (*derived* sum, `114.90 Gbp`) | `6` mirrored stage directories on `tower` |
+| **Combined `r26.12.2` staged (`6` cohorts)** | `C-86`, `C-87`, `C-89` | **`24`** | **`2,108,482`** (*derived* sum) | **`15,660,655`** (*derived* sum) | **`117,872,518,193`** (*derived* sum, `117.87 Gbp`) | **`15,563,864`** (*derived* sum) | **`114,901,323,119`** (*derived* sum, `114.90 Gbp`) | `6` mirrored stage directories on `tower` |
 
 ## 4. `planning/CATALOG_GOAL.md` & `planning/tasks/STAGING_WORKER_RULES.md` Coverage
 
-- **`planning/CATALOG_GOAL.md` §2**: Added `DEC-88` (`2026-11-27`) and `DEC-89` (`2026-11-28`) status block covering `r26.11.5` build queue, `r26.11.6` staged/in-flight cohorts (`O4`, `GV2`, `HROM1`, `JGIUG1`, `PROMGE1`, `BBSAG1`, `C-90`..`C-92`), Stream 2 (`sources_incoming_s2/`), Portal 1 (`JGI_LR532`), and Portal 2 (`Biosino NODE`) + Dryad.
+- **`planning/CATALOG_GOAL.md` §2**: Added `DEC-88` (`2026-11-27`) and `DEC-89` (`2026-11-28`) status block covering `r26.12.1` build queue, `r26.12.2` staged/in-flight cohorts (`O4`, `GV2`, `HROM1`, `JGIUG1`, `PROMGE1`, `BBSAG1`, `C-90`..`C-92`), Stream 2 (`sources_incoming_s2/`), Portal 1 (`JGI_LR532`), and Portal 2 (`Biosino NODE`) + Dryad.
 - **`planning/CATALOG_GOAL.md` §3**: Added explicit stage rows for all `20` previously unrepresented `.conf` stage stems (`GRARE1`, `GRARE2`, `GRARE3`, `EGV1`, `ECE2`, `MIR1`, `DPN1`, `SYM2`, `LRP1`, `MIR2`, `MV2`, `MVEUKV`, `KAVHIFI`, `INPH2604`, `ET1`, `LGNRNAP1`, `O4`, `GV2`, `HROM1`, `JGIUG1`) plus `PROMGE1` and `BBSAG1` (`C-89`), bringing §3 coverage to all `56` distinct `.conf` stage stems (`80` `.conf` files: `50` in `stages/` and `30` in `stages/templates/`, *measured*, `wilkcomp02`, `2026-11-28`, `r26_sync_sources_ledger.py verify`).
 - **`planning/CATALOG_GOAL.md` §4.1**: Registered every deferred or excluded remainder from `ET1`, `O4`, `GV2`, `HROM1`, `JGIUG1` (`IUIG` + `IMG-UMAG`), `PROMGE1`, `BBSAG1`, and `C-85` (`ASG1`, `DSV70`, `MGnify`, `GlobDB r232`, `GTDB R232`) with exact file paths, counts, sha256s, and pickup instructions.
 - **`planning/CATALOG_GOAL.md` §4.3**: Updated status rows for `GlobDB r232`, `GTDB R232`, `MGnify`, `Global Soil Virus Atlas`, `JGI sets on tape`, `RNA viruses`, `VIRE`, `Public long-read ... JGI LR532`, `SAGs`, `Post-R226/R232`, `Biosino NODE`, `DSV70`, `Niche-habitat`, `Organelles`, `EGV1`, `ASG1`, and `Tier-2`.

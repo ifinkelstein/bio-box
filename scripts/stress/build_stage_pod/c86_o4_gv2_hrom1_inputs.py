@@ -1,4 +1,4 @@
-"""Card C-86 (DEC-85 (4), DEC-80, DEC-88): stage light tower-landed r26.11.6 cohorts on wilkcomp02:
+"""Card C-86 (DEC-85 (4), DEC-80, DEC-88): stage light tower-landed r26.12.2 cohorts on wilkcomp02:
 - `O4`: protist weird mitochondria, plastids/apicoplasts/chromatophores, cryptophyte nucleomorphs (`O4_ORG`)
         + fungal mitochondrial genomes (`O3_FUNGAL`)
 - `GV2`: polar, freshwater, alpine-lake, and WWTP giant viruses (`GV_POLAR_2026`, `GV_POLAR_PITOT`,
@@ -1984,7 +1984,7 @@ def _add_common_stage_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--root-stages", default=",".join(ROOT_STAGES))
     p.add_argument("--chain-home", type=Path, default=None, help="r26.11.4 stage inputs home (/tmp/if2453/s2/inputs)")
     p.add_argument("--with-r26-11-5-defaults", action="store_true",
-                   help="include all 24 r26.11.5 stages (GRARE1..GBRMGD) in owner_inputs")
+                   help="include all 24 r26.12.1 stages (GRARE1..GBRMGD) in owner_inputs")
     p.add_argument("--owner", action="append", default=[], metavar="NAME=DIR")
     p.add_argument("--later", action="append", default=[], metavar="NAME=DIR")
     p.add_argument("--inputs-home", type=Path, default=Path("/tmp/if2453/s2/inputs"))
