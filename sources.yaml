@@ -33,9 +33,10 @@ sources:
     license: CC BY-SA 4.0   # as globdb.org states it (card C-72 survey, 2026-11-26); underlying resources carry mixed terms
     redistributable: false   # DEC-80 (3): underlying composite MAG resources include unconfirmed per-study terms
     fetched: >-
-      in progress as of 2026-11-28T21:28:30Z (streaming 26_r26_11_6_globdb_r232.tsv into
-      sources_incoming_s2/GLOBDB_R232/.globdb_r232_genome_fasta.tar.gz.partial, ~92 GiB of 272.01 GiB landed 2026-11-28,
-      *measured* ls -lh on tower; active streaming under DEC-88 (1) / DEC-89 (1))
+      2026-11-28 (1 file globdb_r232_genome_fasta.tar.gz, 292,068,313,974 B landed 2026-11-29T03:46:31Z, archive sha256
+      841469cc81acf47cd4917f15efd4f666c3b087d83b2a1c254abef628bdd64a5a, SHA256SUMS sha256
+      96953151de2888f5f74ad5d892850e17d5d8e0cc524d3dcb19251162bfc132a8, provider md5 + gzip -t verified, *measured*
+      SOURCE_URLS.tsv + SHA256SUMS on tower; DEC-88 / DEC-89)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming_s2/GLOBDB_R232/
     approved: "by the PI, 2026-11-27 15:18 CST: \"return to card c-84 outputs, start preparing everything you can via  aworker\" and \"mostly stick these downloads on tower, but don't hammer it too much\" (DEC-88 (1), (2))"
   - name: tower_mgnify_nonhuman_reps
@@ -6256,9 +6257,9 @@ sources:
     license: CC0-1.0 (https://spdx.org/licenses/CC0-1.0.html, verified per dataset via Dryad API v2 on 2026-11-28)
     redistributable: true
     fetched: >-
-      in progress as of 2026-11-28 (107 of 139 files, 12,208,103,176 B = 99.51% of bytes verified across all 10 CC0-1.0
-      datasets in *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-29T00:33:34Z; 32 small DUNG_BEETLE_MAGS
-      files totaling 60,625,656 B hit Dryad burst HTTP 429 and are queued in a 6 s-spaced single-stream retry under DEC-92)
+      2026-11-28 (139 of 139 files, 12,268,728,832 B = 100.0% verified across all 10 CC0-1.0 subdirs SHA256SUMS, *measured*
+      SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-29T02:05:18Z, incl. DUNG_BEETLE_MAGS SHA256SUMS sha256
+      37176f2222076dd10c09639817f3e0b737adbcf906ee4c21a3cae030a39ec960; DEC-92)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/DRYAD_BONUS/
     approved: "by the PI, 2026-11-28 16:49 and 17:00 CST: \"anything else useful from biosino node that u can grab? same from dryad while ur there?\" / \"same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: biosino_node_bonus_http_r26_12
@@ -6304,8 +6305,12 @@ sources:
     limits: 1 connection (`ionice -c 3 nice -n 19`), 1.2 s pause per search query and 1.5 s pause per download, queued serially behind BIOSINO_BONUS; cookies kept only in chmod 600 /root/.jgi_cookies on tower
     license: JGI Data Utilization Policy (Unrestricted datasets only; accepted by the PI in JGI Portal on 2026-11-18 and 2026-11-28)
     redistributable: false
-    fetched: "nothing yet: listed before the fetch on 2026-11-28 and queued gently on tower behind BIOSINO_BONUS (DEC-92)"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_BONUS_POST2024/
+    fetched: >-
+      in progress as of 2026-11-28 (jgi_bonus_portal_files.tsv search scan 100% complete across all 4,859 OIDs on tower at
+      2026-11-29T04:13:30Z, matching 4,812 OIDs and identifying 153 disk-resident RESTORED extreme_virome_post2024
+      assemblies = 153,456,662,101 B / 153.46 GB raw FASTA *measured*; Phase-2 gentle single-stream zip download actively
+      streaming with IMG_AP-<agg_id> organism key under DEC-92)
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_BONUS_POST2024/
     approved: "by the PI, 2026-11-28 17:00 CST: \"also anything esle useful from jgi? same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: biosino_node_bucket_b_sftp
     what: >-
