@@ -1,0 +1,2510 @@
+{
+  "schema_version": 1,
+  "card": "W-44a",
+  "decision": "DEC-94",
+  "target_campaign_card": "W-44",
+  "target_release": "r26.12.2+",
+  "release_naming_note": "Reflects PI-confirmed release-naming shift on 2026-11-29: r26.11.5 -> r26.12.1 and r26.11.6 -> r26.12.2; deferred campaign W-44 targets post-ingest corpus release r26.12.2+.",
+  "measured_date": "2026-11-29",
+  "sources_queried": [
+    "https://api.openalex.org/works",
+    "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/",
+    "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
+    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
+  ],
+  "focal_preprint": {
+    "title": "A RecBCD-like enzyme regulates expression of bacterial defense operons in response to DNA damage",
+    "authors": "Lydia R. Chambers, Kishen M. Patel, Minheng Gong, Dwaipayan Basu, Elina Tian, Stephanie N. Ouderkirk, Yaya Zhou, Qiaozhen Ye, Brian Q. Pham, Tatiana V. Mishanina, Aaron T. Whiteley, Kevin D. Corbett",
+    "doi": "10.64898/2026.10.31.763320",
+    "posted_date": "2026-11-02",
+    "pmid": "43060268",
+    "pmcid": "PMC13780559",
+    "openalex_id": "W7225105906",
+    "cited_by_count": 0,
+    "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)",
+    "pdf_bytes": 19300681,
+    "pdf_sha256": "fccabfe8fcc051bc23c22691f00cde3192c8d48d030d088cbde1914281971378",
+    "xlsx_bytes": 116326,
+    "xlsx_sha256": "f6814e770ab406484adb19baf0c4a57fbdc5bbafd243ef2261af99638bd71d20",
+    "pdb_ids": [
+      "38IU",
+      "38JA"
+    ],
+    "emdb_ids": [
+      "EMD-78844",
+      "EMD-78849"
+    ],
+    "supplement_summary": {
+      "table_s1_bub_operons": 544,
+      "table_s1_distinct_species": 336,
+      "table_s1_type2_bub": 405,
+      "table_s1_type1_bub": 139,
+      "table_s1_caphp": 176,
+      "table_s1_cerberus": 127,
+      "table_s1_caps_capk": 60,
+      "table_s1_capw": 43,
+      "table_s1_higab_ta": 31,
+      "table_s1_subtilase_atpase_nogd": 10,
+      "table_s1_upstream_sf1_helicase_nogd": 8,
+      "table_s1_unlinked": 59,
+      "table_s2_cerberus_operons": 520,
+      "table_s2_distinct_strains": 500,
+      "table_s2_distinct_genera": 107,
+      "table_s2_img_missing_cera_or_cerb": 17,
+      "table_s2_sbccd_linked": 9,
+      "table_s2_bilabcd_linked": 17,
+      "table_s2_cbass_linked": 14,
+      "table_s6_orthrus_operons": 400,
+      "table_s6_distinct_strains": 384,
+      "table_s6_distinct_genera": 130,
+      "table_s6_unknown_cargos": 101,
+      "label": "*published* / *measured* directly from media-1.xlsx sheets Table S1, Table S2, and Table S6 (sha256 f6814e770ab406484adb19baf0c4a57fbdc5bbafd243ef2261af99638bd71d20, audited 2026-11-29)"
+    }
+  },
+  "summary_counts": {
+    "primary_works_count": 55,
+    "notable_related_works_count": 48,
+    "total_verified_works_count": 103,
+    "primary_with_pmcid_count": 39,
+    "related_with_pmcid_count": 39,
+    "category_counts": {
+      "focal_preprint_and_corbett_whiteley_lineage": 14,
+      "comparative_genomics_and_defense_island_methodology": 22,
+      "dna_repair_helicase_nuclease_machines_and_homologs": 29,
+      "dna_damage_transcriptional_regulators_and_ecf_proteolysis": 20,
+      "phage_anti_recbcd_inhibitors_and_repair_guard_immunity": 10,
+      "regulated_effectors_ubiquitin_cbass_and_abortive_infection": 8
+    },
+    "positive_controls_count": 10,
+    "negative_controls_count": 6,
+    "hypotheses_count": 10,
+    "label": "*derived* exact counts over verified W-44a registry records (*measured* 2026-11-29 via anonymous HTTPS queries to OpenAlex, NCBI PMC ID Converter, and Europe PMC; zero PII)"
+  },
+  "primary_works": [
+    {
+      "work_key": "chambers_2026_cerberus",
+      "preprint_ref_numbers": [],
+      "title": "A RecBCD-like enzyme regulates expression of bacterial defense operons in response to DNA damage",
+      "authors": "Lydia R. Chambers, Kishen M. Patel, Minheng Gong, Dwaipayan Basu, Elina Tian, Stephanie N. Ouderkirk, Yaya Zhou, Qiaozhen Ye, Brian Q. Pham, Tatiana V. Mishanina, Aaron T. Whiteley, Kevin D. Corbett",
+      "year": 2026,
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "doi": "10.64898/2026.10.31.763320",
+      "pmid": "43060268",
+      "pmcid": "PMC13780559",
+      "openalex_id": "W7225105906",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Discovers Cerberus (CerABC) and Orthrus (OrtABC), solving 3.07 A apo (38IU) and 3.05 A DNA-unwinding (38JA) cryo-EM structures of monomeric CerC (PF06114 HExxH peptidase + AdnB-like SF1A helicase + inactivated AdnA-like 4Fe-4S PD-(D/E)xK scaffold) that cleaves CerB (Tyr157-Lys158) upon sensing dsDNA ends or phage Gam inhibition of RecBCD to release Group IV ECF sigma CerA.",
+      "relevance_to_biobox": "Anchor blueprint for card W-44 on r26.12.2+: defines modular domain boundaries, active-vs-inactivated residue invariants, 50-bp CerA ECF promoter, positive/negative controls, and NOGD leads across 520 Cerberus and 400 Orthrus operons.",
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "bernheim_sorek_2020_panimmune",
+      "preprint_ref_numbers": [
+        1
+      ],
+      "title": "The pan-immune system of bacteria: antiviral defence as a community resource",
+      "authors": "Aude G. Bernheim, Rotem Sorek",
+      "year": 2019,
+      "venue": "Nature Reviews Microbiology 18:113-119",
+      "doi": "10.1038/s41579-019-0278-2",
+      "pmid": "31695182",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2984113873",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "mechanistic_summary": "Formulates the microbial pan-immune model in which anti-phage defense operons are patchily distributed across accessory pangenomes and mobilized via horizontal gene transfer due to fitness costs in the absence of phage.",
+      "relevance_to_biobox": "Grounds W-44's pangenome penetrance filter separating core chromosomal RecBCD/AddAB/AdnAB (>95% conspecific penetrance) from patchy accessory conflict sensors (<30% penetrance) using genome_dim and skani species clusters.",
+      "cited_by_count": 766,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "hampton_2020_arms_race",
+      "preprint_ref_numbers": [
+        2
+      ],
+      "title": "The arms race between bacteria and their phage foes",
+      "authors": "Hannah G. Hampton, Bridget N. J. Watson, Peter C. Fineran",
+      "year": 2020,
+      "venue": "Nature 577:327-336",
+      "doi": "10.1038/s41586-019-1894-8",
+      "pmid": "31942051",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2999639869",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "mechanistic_summary": "Synthesizes phage-host coevolutionary arms races across surface entry, nucleic-acid restriction, CRISPR-Cas, abortive infection, and viral anti-defense proteins.",
+      "relevance_to_biobox": "Frames W-44 Hypothesis H9 testing co-evolution between phage RecBCD inhibitors (Gam, Abc2, gp5.9, gp2) and bacterial DNA-end guard pathways across S1, V1..3, MV1..2, and PHG2.",
+      "cited_by_count": 1044,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "makarova_2011_defense_islands",
+      "preprint_ref_numbers": [
+        3
+      ],
+      "title": "Defense Islands in Bacterial and Archaeal Genomes and Prediction of Novel Defense Systems",
+      "authors": "Kira S. Makarova, Yuri I. Wolf, Sagi Snir, Eugene V. Koonin",
+      "year": 2011,
+      "venue": "Journal of Bacteriology 193:6039-6056",
+      "doi": "10.1128/jb.05535-11",
+      "pmid": "21908672",
+      "pmcid": "PMC3194920",
+      "openalex_id": "W2131730777",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "mechanistic_summary": "Establishes the foundational genomic 'defense island' principle showing that diverse antiviral and toxin-antitoxin systems cluster non-randomly in prokaryotic chromosomes and mobile islands.",
+      "relevance_to_biobox": "Provides the statistical foundation for W-44 Walk 1 neighborhood enrichment scoring over contig_tapes, tape_tokens, and token_postings within +-10 ORF windows.",
+      "cited_by_count": 542,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "juhas_2009_genomic_islands",
+      "preprint_ref_numbers": [
+        4
+      ],
+      "title": "Genomic islands: tools of bacterial horizontal gene transfer and evolution",
+      "authors": "Mario Juhas, Jan Roelof van der Meer, Muriel Gaillard, Rosalind M. Harding, Derek W. Hood, Derrick W. Crook",
+      "year": 2009,
+      "venue": "FEMS Microbiology Reviews 33:376-393",
+      "doi": "10.1111/j.1574-6976.2008.00136.x",
+      "pmid": "19178566",
+      "pmcid": "PMC2704930",
+      "openalex_id": "W2151183612",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "mechanistic_summary": "Defines compositional, mobility (integrase, tRNA/tmRNA insertion, direct repeats), and evolutionary signatures of horizontally transferred bacterial genomic islands.",
+      "relevance_to_biobox": "Guides W-44's mobile-island vs core-synteny classification using l1_ncrna tRNA integration boundaries, integrase/transposase tokens, and contig GC deviation.",
+      "cited_by_count": 1202,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "doron_2018_antiphage_pangenome",
+      "preprint_ref_numbers": [
+        5
+      ],
+      "title": "Systematic discovery of antiphage defense systems in the microbial pangenome",
+      "authors": "Shany Doron, Sarah Melamed, Gal Ofir, Azita Leavitt, Anna Lopatina, Mai Keren, Gil Amitai, Rotem Sorek",
+      "year": 2018,
+      "venue": "Science 359:eaar4120",
+      "doi": "10.1126/science.aar4120",
+      "pmid": "29371424",
+      "pmcid": "PMC6387622",
+      "openalex_id": "W2784532673",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "mechanistic_summary": "Pioneers systematic guilt-by-association discovery of 10 novel anti-phage defense families (Zorya, Thoeris, Hachiman, Gabija, Druantia, Wadjet, Shedu, Septu, Lamassu, Kiwa) by defense-island enrichment across >45,000 genomes.",
+      "relevance_to_biobox": "Directly informs W-44's Poisson-binomial / hypergeometric defense-anchor association score and supplies repair-derived defense comparators (Hachiman, Wadjet, Gabija, Shedu, Lamassu).",
+      "cited_by_count": 1343,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "gao_2020_type_i_rm_ocr",
+      "preprint_ref_numbers": [
+        6
+      ],
+      "title": "Structural insights into assembly, operation and inhibition of a type I restriction\u2013modification system",
+      "authors": "Yina Gao, Duanfang Cao, Jingpeng Zhu, Han Feng, Xiu Luo, ... Pu Gao (9 authors)",
+      "year": 2020,
+      "venue": "Nature Microbiology 5:1107-1118",
+      "doi": "10.1038/s41564-020-0731-z",
+      "pmid": "32483229",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W3030046774",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "mechanistic_summary": "Resolves cryo-EM structures of Type I restriction-modification EcoR124I complexes bound to DNA and inhibited by phage T7 DNA-mimic protein Ocr.",
+      "relevance_to_biobox": "Illustrates B-form DNA mimicry by phage anti-defense proteins (analogous to Gam and gp5.9 mimicking DNA ends on RecBCD) for W-44 GPU-3 inhibitor mining.",
+      "cited_by_count": 53,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "johnson_2022_bacterial_gasdermins",
+      "preprint_ref_numbers": [
+        7
+      ],
+      "title": "Bacterial gasdermins reveal an ancient mechanism of cell death",
+      "authors": "Alex G. Johnson, Tanita Wein, Megan L. Mayer, B. Lowey, Erez Yirmiya, ... Philip J. Kranzusch (9 authors)",
+      "year": 2022,
+      "venue": "Science 375:221-225",
+      "doi": "10.1126/science.abj8432",
+      "pmid": "35025633",
+      "pmcid": "PMC9134750",
+      "openalex_id": "W4220838810",
+      "category": "regulated_effectors_ubiquitin_cbass_and_abortive_infection",
+      "mechanistic_summary": "Demonstrates that bacterial gasdermins are activated by caspase-like/CHAT proteases to form membrane pores executing abortive-infection cell death.",
+      "relevance_to_biobox": "Exemplifies protease-activated effector pore formation downstream of phage sensing, guiding GPU-1 structural typing of Orthrus unknown membrane/ion-channel cargos.",
+      "cited_by_count": 273,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "millman_2022_expanded_arsenal",
+      "preprint_ref_numbers": [
+        8
+      ],
+      "title": "An expanded arsenal of immune systems that protect bacteria from phages",
+      "authors": "Adi Millman, Sarah Melamed, Azita Leavitt, Shany Doron, Aude G. Bernheim, ... Rotem Sorek (22 authors)",
+      "year": 2022,
+      "venue": "Cell Host & Microbe 30:1556-1569.e5",
+      "doi": "10.1016/j.chom.2022.09.017",
+      "pmid": "36302390",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4307493886",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "mechanistic_summary": "Discovers 21 additional prokaryotic anti-phage immune systems (including Mokosh, Menshen, Shango, Dodola, Borvo) via systematic pangenomic defense-island mining and phage plaque assays.",
+      "relevance_to_biobox": "Supplies defense-anchor token dictionaries and helicase-nuclease comparator families (Mokosh, Menshen) for W-44 Walk 1 and Walk 2.",
+      "cited_by_count": 475,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "lopatina_2020_abortive_infection",
+      "preprint_ref_numbers": [
+        9
+      ],
+      "title": "Abortive Infection: Bacterial Suicide as an Antiviral Immune Strategy",
+      "authors": "Anna Lopatina, Nitzan Tal, Rotem Sorek",
+      "year": 2020,
+      "venue": "Annual Review of Virology 7:371-384",
+      "doi": "10.1146/annurev-virology-011620-040628",
+      "pmid": "32559405",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W3036640238",
+      "category": "regulated_effectors_ubiquitin_cbass_and_abortive_infection",
+      "mechanistic_summary": "Reviews abortive infection (Abi) mechanisms explaining why metabolically lethal suicide effectors require tight post-translational or transcriptional gating until phage infection.",
+      "relevance_to_biobox": "Explains the selective pressure maintaining CerABC/OrtABC transcriptional repression over cytotoxic Bub, CBASS, Pycsar, and Thoeris effectors.",
+      "cited_by_count": 552,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "tamulaitiene_2024_thoeris_sir2",
+      "preprint_ref_numbers": [
+        10
+      ],
+      "title": "Activation of Thoeris antiviral system via SIR2 effector filament assembly",
+      "authors": "Giedr\u0117 Tamulaitien\u0117, Dziugas Sabonis, Giedrius Sasnauskas, Audron\u0117 Ruk\u0161\u0117nait\u0117, Ar\u016bnas \u0160ilanskas, ... Virginijus \u0160ik\u0161nys (10 authors)",
+      "year": 2024,
+      "venue": "Nature 627:431-436",
+      "doi": "10.1038/s41586-024-07092-x",
+      "pmid": "38383786",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4391994100",
+      "category": "regulated_effectors_ubiquitin_cbass_and_abortive_infection",
+      "mechanistic_summary": "Shows that 1''-3' gcADPR signaling molecules trigger ThsA SIR2 filament assembly and rapid NAD+ depletion in Type I Thoeris immunity.",
+      "relevance_to_biobox": "Characterizes one of the confirmed downstream effectors regulated by Orthrus (2 loci in Table S6) and informs NADase/SIR2 cargo fold searches in GPU-1.",
+      "cited_by_count": 83,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "saxton_laub_2026_phage_sensing",
+      "preprint_ref_numbers": [
+        11
+      ],
+      "title": "How bacterial immune systems sense phage infection",
+      "authors": "Daniel S. Saxton, Michael T. Laub",
+      "year": 2026,
+      "venue": "Nature Reviews Microbiology",
+      "doi": "10.1038/s41579-026-01376-x",
+      "pmid": "42827173",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W7216327040",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "mechanistic_summary": "Reviews direct PAMPs (capsid/terminase/RNA/DNA ends) versus indirect host-integrity 'guard' sensing (RecBCD inhibition, transcription shutoff, nucleotide depletion) in bacterial immunity.",
+      "relevance_to_biobox": "Frames Cerberus as an archetypal molecular guard monitoring host DSB-repair homeostasis rather than a sequence-specific PAMP receptor.",
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "hoyland_kroghsbo_2017_qs_crispr",
+      "preprint_ref_numbers": [
+        12
+      ],
+      "title": "Quorum sensing controls the Pseudomonas aeruginosa CRISPR-Cas adaptive immune system",
+      "authors": "Nina Molin H\u00f8yland\u2010Kroghsbo, Jon E. Paczkowski, Sampriti Mukherjee, Jenny M. Broniewski, Edze Rients Westra, Joseph Bondy\u2010Denomy, Bonnie L. Bassler",
+      "year": 2016,
+      "venue": "Proceedings of the National Academy of Sciences 114:131-135",
+      "doi": "10.1073/pnas.1617415113",
+      "pmid": "27849583",
+      "pmcid": "PMC5224376",
+      "openalex_id": "W2555970702",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Shows that LasI/LasR and RhlI/RhlR quorum sensing transcriptionally upregulates CRISPR-Cas expression and spacer acquisition at high cell density in Pseudomonas aeruginosa.",
+      "relevance_to_biobox": "Contrasts population-density transcriptional priming of constitutive/adaptive defenses against cell-autonomous DNA-damage induction by CerABC/OrtABC.",
+      "cited_by_count": 345,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "patterson_2016_qs_crispr",
+      "preprint_ref_numbers": [
+        13
+      ],
+      "title": "Quorum Sensing Controls Adaptive Immunity through the Regulation of Multiple CRISPR-Cas Systems",
+      "authors": "Adrian G Patterson, Simon A. Jackson, Corinda Taylor, Gary B. Evans, George P. C. Salmond, Rita Przybilski, Raymond H.J. Staals, Peter C. Fineran",
+      "year": 2016,
+      "venue": "Molecular Cell 64:1102-1108",
+      "doi": "10.1016/j.molcel.2016.11.012",
+      "pmid": "27867010",
+      "pmcid": "PMC5179492",
+      "openalex_id": "W2552957870",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Demonstrates quorum-sensing transcriptional control of Type I-E, I-F, and III-A CRISPR-Cas operons in Serratia to match phage epidemic risk.",
+      "relevance_to_biobox": "Provides comparative context for transcriptional vs constitutive regulation across defense classes in bio-box neighborhood analyses.",
+      "cited_by_count": 264,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "negri_2021_rm_controller",
+      "preprint_ref_numbers": [
+        14
+      ],
+      "title": "Regulator-dependent temporal dynamics of a restriction-modification system's gene expression upon entering new host cells: single-cell and population studies",
+      "authors": "Alessandro Negri, Olesia Werbowy, Ewa Wons, Simon Dersch, Rebecca Hinrichs, Peter L. Graumann, Iwona Mruk",
+      "year": 2021,
+      "venue": "Nucleic Acids Research 49:3826-3840",
+      "doi": "10.1093/nar/gkab183",
+      "pmid": "33744971",
+      "pmcid": "PMC8053105",
+      "openalex_id": "W3138805093",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Tracks single-cell temporal dynamics of C-protein transcriptional controllers that delay restriction endonuclease expression relative to methyltransferase upon horizontal transfer.",
+      "relevance_to_biobox": "Explains how CerABC/CapHP/CapW repression prevents zygotic self-toxicity when defense islands enter new hosts on plasmids (PROMGE1) or ICEs.",
+      "cited_by_count": 20,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "lau_2022_capp_caph",
+      "preprint_ref_numbers": [
+        15
+      ],
+      "title": "A conserved signaling pathway activates bacterial CBASS immune signaling in response to DNA damage",
+      "authors": "Rebecca Lau, Eray En\u00fcst\u00fcn, Yajie Gu, Justin V. Nguyen, Kevin D. Corbett",
+      "year": 2022,
+      "venue": "The EMBO Journal 41:e111540",
+      "doi": "10.15252/embj.2022111540",
+      "pmid": "36156805",
+      "pmcid": "PMC9670203",
+      "openalex_id": "W4297218063",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Discovers the CapP-CapH DNA-damage signaling module upstream of CBASS/Pycsar/DISARM, where ssDNA-activated HExxH metallopeptidase CapP (via a cysteine switch) cleaves LexA/ImmR-like repressor CapH.",
+      "relevance_to_biobox": "Direct mechanistic ancestor of CerC's N-terminal PF06114 HExxH domain and OrtC: anchors the 32% Cys-switch motif check and Walk 2 NOGD comparison against CapHP (176/544 Bub operons).",
+      "cited_by_count": 33,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "luyten_2022_wyl_brxr",
+      "preprint_ref_numbers": [
+        16
+      ],
+      "title": "Identification and characterization of the WYL BrxR protein and its gene as separable regulatory elements of a BREX phage restriction system",
+      "authors": "Yvette A. Luyten, Deanna Hausman, Juliana C. Young, Lindsey Doyle, Kerilyn M. Higashi, ... Brett K. Kaiser (12 authors)",
+      "year": 2022,
+      "venue": "Nucleic Acids Research 50:5171-5190",
+      "doi": "10.1093/nar/gkac311",
+      "pmid": "35511079",
+      "pmcid": "PMC9122589",
+      "openalex_id": "W4226443361",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Identifies WYL-domain transcription factor BrxR as a separable repressor governing BREX phage-restriction islands across Proteobacteria.",
+      "relevance_to_biobox": "Defines the BrxR/CapW WYL transcriptional regulator token class used in Walk 2 to test regulator swapping and NOGD across defense cargos.",
+      "cited_by_count": 52,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "blankenchip_2022_capw",
+      "preprint_ref_numbers": [
+        17
+      ],
+      "title": "Control of bacterial immune signaling by a WYL domain transcription factor",
+      "authors": "Chelsea L. Blankenchip, Justin V Nguyen, Rebecca Lau, Qiaozhen Ye, Yajie Gu, Kevin D. Corbett",
+      "year": 2022,
+      "venue": "Nucleic Acids Research 50:5239-5250",
+      "doi": "10.1093/nar/gkac343",
+      "pmid": "35536256",
+      "pmcid": "PMC9122588",
+      "openalex_id": "W4226356607",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Characterizes CapW, a dimeric WYL-HTH transcriptional repressor encoded upstream of CBASS operons that derepresses immune transcription upon phage infection and genotoxic stress.",
+      "relevance_to_biobox": "Accounts for 43/544 Bub operons in Table S1; included in W-44's regulator token panel to map transcriptional chassis interchangeability.",
+      "cited_by_count": 53,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "blankenchip_corbett_2024_wyl_ssdna",
+      "preprint_ref_numbers": [
+        18
+      ],
+      "title": "Bacterial WYL domain transcriptional repressors sense single-stranded DNA to control gene expression",
+      "authors": "Chelsea L. Blankenchip, Kevin D. Corbett",
+      "year": 2024,
+      "venue": "Nucleic Acids Research 52:13723-13732",
+      "doi": "10.1093/nar/gkae1101",
+      "pmid": "39588753",
+      "pmcid": "PMC11662680",
+      "openalex_id": "W4404707460",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Demonstrates biochemically and structurally that defense-associated WYL-domain repressors directly bind single-stranded DNA to allosterically release operator DNA.",
+      "relevance_to_biobox": "Establishes ssDNA as the shared damage second messenger uniting WYL (CapW), HExxH-repressor (CapP-CapH), and HExxH-anti-sigma (CerABC/OrtABC) signaling.",
+      "cited_by_count": 8,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "chambers_2026_capk_caps",
+      "preprint_ref_numbers": [
+        19
+      ],
+      "title": "A DNA damage-activated kinase phosphorylates a transcriptional repressor to control bacterial immune pathway expression",
+      "authors": "Lydia R. Chambers, Phoolwanti Rani, Ryan Min, Elizabeth Villa, Kevin D. Corbett",
+      "year": 2026,
+      "venue": "The EMBO Journal 45:5079-5100",
+      "doi": "10.1038/s44318-026-00831-y",
+      "pmid": "42265283",
+      "pmcid": "PMC13373217",
+      "openalex_id": "W7164068091",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Discovers the CapK-CapS pathway in which an ssDNA-stimulated protein kinase (CapK) phosphorylates MarR-like repressor CapS to derepress defense operons upon DNA damage.",
+      "relevance_to_biobox": "Accounts for 60/544 Bub operons in Table S1; provides the kinase-repressor NOGD comparator class for W-44 Walk 2.",
+      "cited_by_count": 4,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "picton_2022_wyl_brxr",
+      "preprint_ref_numbers": [
+        20
+      ],
+      "title": "A widespread family of WYL-domain transcriptional regulators co-localizes with diverse phage defence systems and islands",
+      "authors": "David M. Picton, Joshua D. Harling-Lee, Samuel J. Duffner, Sam C Went, Richard Morgan, Jay C. D. Hinton, Tim R. Blower",
+      "year": 2022,
+      "venue": "Nucleic Acids Research 50:5191-5207",
+      "doi": "10.1093/nar/gkac334",
+      "pmid": "35544231",
+      "pmcid": "PMC9122601",
+      "openalex_id": "W4226104205",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Maps widespread co-localization of BrxR/WYL transcriptional regulators with BREX, CRISPR-Cas, CBASS, and restriction systems across multidrug-resistant plasmids and defense islands.",
+      "relevance_to_biobox": "Supports W-44 Hypothesis H6 testing whether DNA-damage regulators behave as plug-and-play transcriptional cassettes across horizontal transfer events.",
+      "cited_by_count": 62,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "gong_2025_bacterial_ubl",
+      "preprint_ref_numbers": [
+        21
+      ],
+      "title": "Structural diversity and oligomerization of bacterial ubiquitin-like proteins",
+      "authors": "Minheng Gong, Qiaozhen Ye, Yajie Gu, Lydia R. Chambers, Andrey A. Bobkov, N. Arakawa, Mariusz Matyszewski, Kevin D. Corbett",
+      "year": 2024,
+      "venue": "Structure 33:1016-1026.e4",
+      "doi": "10.1016/j.str.2025.03.011",
+      "pmid": "40250427",
+      "pmcid": "PMC12145246",
+      "openalex_id": "W4409540815",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Characterizes structural diversity and oligomerization of bacterial ubiquitin-like (Ubl/beta-grasp) modifiers across antiviral immune operons.",
+      "relevance_to_biobox": "Defines beta-grasp Ubl domain models for typing canonical and truncated Bub/Bil cargos downstream of CerABC and OrtABC.",
+      "cited_by_count": 7,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "ye_2026_bub_conjugation",
+      "preprint_ref_numbers": [
+        22
+      ],
+      "title": "Mechanistic basis for protein conjugation in a diverged bacterial ubiquitination pathway",
+      "authors": "Qiaozhen Ye, Minheng Gong, Jiaxi Cai, Lydia R. Chambers, Huilin Zhou, Raymond T. Suhandynata, Kevin D. Corbett",
+      "year": 2025,
+      "venue": "Nature Structural & Molecular Biology 33:71-83",
+      "doi": "10.1038/s41594-025-01696-1",
+      "pmid": "41184514",
+      "pmcid": "PMC12885553",
+      "openalex_id": "W4415790288",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Elucidates the protein conjugation mechanism of Type I and Type II Bub (bacterial ubiquitination) operons (BubA Ubl, BubB E1/E2 or DUB+E1, BubC DUF6527) and compiles the 544-operon dataset audited in Table S1.",
+      "relevance_to_biobox": "Source of the 544 Bub loci in Table S1 where Cerberus was discovered (127/544 operons) and where 10 Subtilase/ATPase + 8 SF1-helicase NOGD leads reside.",
+      "cited_by_count": 5,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "ledvina_2023_cbass_e1e2",
+      "preprint_ref_numbers": [
+        23
+      ],
+      "title": "An E1\u2013E2 fusion protein primes antiviral immune signalling in bacteria",
+      "authors": "Hannah E. Ledvina, Qiaozhen Ye, Yajie Gu, Ashley E. Sullivan, Yun Quan, ... Aaron T. Whiteley (9 authors)",
+      "year": 2023,
+      "venue": "Nature 616:319-325",
+      "doi": "10.1038/s41586-022-05647-4",
+      "pmid": "36755092",
+      "pmcid": "PMC10292035",
+      "openalex_id": "W4319591588",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Reveals how Type II CBASS Cap2 (E1-E2 fusion) conjugates the C-terminus of cGAS-like cyclase Mab21 to prime antiviral cyclic oligonucleotide synthesis.",
+      "relevance_to_biobox": "Explains Type II CBASS cargo architecture regulated by 14 Cerberus operons (Table S2) and 79 Orthrus operons (Table S6).",
+      "cited_by_count": 85,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "cohen_2019_cbass",
+      "preprint_ref_numbers": [
+        24
+      ],
+      "title": "Cyclic GMP\u2013AMP signalling protects bacteria against viral infection",
+      "authors": "Daniel Cohen, Sarah Melamed, Adi Millman, Gabriela Shulman, Yaara Oppenheimer\u2010Shaanan, ... Rotem Sorek (9 authors)",
+      "year": 2019,
+      "venue": "Nature 574:691-695",
+      "doi": "10.1038/s41586-019-1605-5",
+      "pmid": "31533127",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2973313700",
+      "category": "regulated_effectors_ubiquitin_cbass_and_abortive_infection",
+      "mechanistic_summary": "Discovers cyclic oligonucleotide-based antiphage signaling systems (CBASS) coupling cGAS/DncV-like nucleotidyltransferases to phospholipase, nuclease, or pore effectors.",
+      "relevance_to_biobox": "Anchors CBASS cyclase/effector HMMs for cargo typing and H6 effector-swapping tanglegrams across CerABC and OrtABC.",
+      "cited_by_count": 593,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "chambers_2024_bil_defense",
+      "preprint_ref_numbers": [
+        25
+      ],
+      "title": "A eukaryotic-like ubiquitination system in bacterial antiviral defence",
+      "authors": "Lydia R. Chambers, Qiaozhen Ye, Jiaxi Cai, Minheng Gong, Hannah E. Ledvina, ... Kevin D. Corbett (9 authors)",
+      "year": 2024,
+      "venue": "Nature 631:843-849",
+      "doi": "10.1038/s41586-024-07730-4",
+      "pmid": "39020180",
+      "pmcid": "PMC11476048",
+      "openalex_id": "W4400730579",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Shows that BilABCD (bacterial ISG15-like) operons conjugate Ubl onto phage central tail fiber proteins via E1/E2/JAB enzymes to block infective virion assembly.",
+      "relevance_to_biobox": "Characterizes the BilABCD cargo regulated by 17 Cerberus loci (Table S2) and 12 Orthrus loci (Table S6).",
+      "cited_by_count": 33,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "hor_2024_bil_phage_assembly",
+      "preprint_ref_numbers": [
+        26
+      ],
+      "title": "Bacteria conjugate ubiquitin-like proteins to interfere with phage assembly",
+      "authors": "Jens H\u00f6r, Sharon G. Wolf, Rotem Sorek",
+      "year": 2024,
+      "venue": "Nature 631:850-856",
+      "doi": "10.1038/s41586-024-07616-5",
+      "pmid": "39020165",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4400729407",
+      "category": "regulated_effectors_ubiquitin_cbass_and_abortive_infection",
+      "mechanistic_summary": "Independently demonstrates that Bil ubiquitination targets phage structural proteins so released progeny virions are non-infectious.",
+      "relevance_to_biobox": "Confirms late-stage virion-assembly interference by BilABCD, explaining why early DNA-end sensing via CerABC/OrtABC primes transcription ahead of phage morphogenesis.",
+      "cited_by_count": 53,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "connelly_1998_sbccd",
+      "preprint_ref_numbers": [
+        27
+      ],
+      "title": "The SbcCD nuclease of Escherichia coli is a structural maintenance of chromosomes (SMC) family protein that cleaves hairpin DNA",
+      "authors": "John C. Connelly, Lucy A. Kirkham, David R. F. Leach",
+      "year": 1998,
+      "venue": "Proceedings of the National Academy of Sciences 95:7969-7974",
+      "doi": "10.1073/pnas.95.14.7969",
+      "pmid": "9653124",
+      "pmcid": "PMC20913",
+      "openalex_id": "W2107419622",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Demonstrates that Escherichia coli SbcCD is an SMC-Mre11/Rad50 ATP-dependent nuclease complex that cleaves DNA hairpins and palindromic secondary structures.",
+      "relevance_to_biobox": "Key reference for Hypothesis H8 dissecting why 9 Bradyrhizobium Cerberus operons (Table S2) directly regulate accessory sbcCD genes.",
+      "cited_by_count": 269,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "humolli_2025_basel_phages",
+      "preprint_ref_numbers": [
+        28
+      ],
+      "title": "Completing the BASEL phage collection to unlock hidden diversity for systematic exploration of phage\u2013host interactions",
+      "authors": "Dorentina Humolli, Damien Piel, Enea Maffei, Yannik Heyer, Elia Agustoni, ... Alexander Harms (17 authors)",
+      "year": 2025,
+      "venue": "PLoS Biology 23:e3003063",
+      "doi": "10.1371/journal.pbio.3003063",
+      "pmid": "40193529",
+      "pmcid": "PMC11990801",
+      "openalex_id": "W4409225935",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "mechanistic_summary": "Expands the BASEL coliphage collection across diverse Caudoviricetes families with complete genomes and standardized defense sensitivity profiles.",
+      "relevance_to_biobox": "Provides the phage panel tested in Chambers et al. Fig. 2 (lambda_vir, Guernseyvirinae, Skatevirus, Wifcevirus sensitive; T4-like Bas42 resistant).",
+      "cited_by_count": 56,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "nagy_2026_phage_triggers",
+      "preprint_ref_numbers": [
+        29
+      ],
+      "title": "A phage protein screen identifies triggers of the bacterial innate immune system",
+      "authors": "Toni A. Nagy, Gina W. Gersabeck, Amy N. Conte, Aaron T. Whiteley",
+      "year": 2026,
+      "venue": "Nature Microbiology 11:597-609",
+      "doi": "10.1038/s41564-025-02239-6",
+      "pmid": "41545502",
+      "pmcid": "PMC12875140",
+      "openalex_id": "W7124455424",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Develops systematic inducible phage ORFeome screening to pinpoint viral proteins that trigger or deplete in the presence of bacterial innate immune pathways.",
+      "relevance_to_biobox": "Methodological basis for the lambda ORFeome depletion screen (Fig. 2B-C) that identified RecBCD inhibitor Gam as the phage trigger of Cerberus.",
+      "cited_by_count": 13,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "baba_2006_keio_collection",
+      "preprint_ref_numbers": [
+        30
+      ],
+      "title": "Construction of Escherichia coli K\u201012 in\u2010frame, single\u2010gene knockout mutants: the Keio collection",
+      "authors": "Tomoya Baba, Takeshi Ara, Miki Launois Hasegawa, Yuki Takai, Yoshiko Okumura, ... Hirotada Mori (10 authors)",
+      "year": 2006,
+      "venue": "Molecular Systems Biology 2:2006.0008",
+      "doi": "10.1038/msb4100050",
+      "pmid": "16738554",
+      "pmcid": "PMC1681482",
+      "openalex_id": "W2111967267",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Constructs the 3,985-strain Escherichia coli K-12 BW25113 single-gene knockout Keio library.",
+      "relevance_to_biobox": "Source of delta-recB (JW2788), delta-recA, and delta-uvrABCD knockouts proving that loss of host RecBCD alone constitutively activates CerABC transcription.",
+      "cited_by_count": 8879,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "campbell_2003_sigmae_rsea",
+      "preprint_ref_numbers": [
+        31
+      ],
+      "title": "Crystal Structure of Escherichia coli \u03c3E with the Cytoplasmic Domain of Its Anti-\u03c3 RseA",
+      "authors": "Elizabeth A. Campbell, Jonathan L. Tupy, Tanja M. Gruber, Sheng Wang, Meghan M. Sharp, Carol A. Gross, Seth Andrew Darst",
+      "year": 2003,
+      "venue": "Molecular Cell 11:1067-1078",
+      "doi": "10.1016/S1097-2765(03)00148-5",
+      "pmid": "12718891",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2021625708",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Solves the crystal structure of E. coli Group IV ECF sigmaE (sigma2 + sigma4) sandwiched by the cytoplasmic domain of anti-sigma RseA (PDB 1OR7), occluding RNAP-binding surfaces.",
+      "relevance_to_biobox": "Structural archetype for CerA-CerB sequestration (AF3 ipTM=0.81) and negative control neg_ecoli_k12_rpoe_rsea.",
+      "cited_by_count": 277,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "ades_2004_sigmae_control",
+      "preprint_ref_numbers": [
+        33
+      ],
+      "title": "Control of the alternative sigma factor \u03c3E in Escherichia coli",
+      "authors": "Sarah E. Ades",
+      "year": 2004,
+      "venue": "Current Opinion in Microbiology 7:157-162",
+      "doi": "10.1016/j.mib.2004.02.010",
+      "pmid": "15063853",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2019623096",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Establishes the regulated intramembrane proteolysis (RIP) cascade (DegS site-1 + RseP site-2 membrane metalloproteases) that degrades RseA upon outer-membrane envelope stress.",
+      "relevance_to_biobox": "Contrasts canonical transmembrane RIP ECF activation against CerABC/OrtABC's purely cytoplasmic DNA-damage-triggered anti-sigma proteolysis.",
+      "cited_by_count": 146,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "vujicic_zagar_2009_irre_structure",
+      "preprint_ref_numbers": [
+        34
+      ],
+      "title": "Crystal Structure of the IrrE Protein, a Central Regulator of DNA Damage Repair in Deinococcaceae",
+      "authors": "Andreja Vuji\u010di\u0107\u2010\u017dagar, R\u00e9mi Dulermo, Madalen Le Gorrec, Fran\u00e7oise Vannier, Pascale Servant, Suzanne Sommer, Arjan de Groot, Laurence Serre",
+      "year": 2009,
+      "venue": "Journal of Molecular Biology 386:704-716",
+      "doi": "10.1016/j.jmb.2008.12.062",
+      "pmid": "19150362",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2032893777",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Determines the crystal structure of Deinococcus IrrE (PprI), revealing an N-terminal HExxH zinc-peptidase domain fused to GAF-like C-terminal domains.",
+      "relevance_to_biobox": "Structural reference for CerC's N-terminal PF06114 HExxH metallopeptidase lobe (His84, Glu85, His88, Glu130) and negative control neg_dradiodurans_irre_ddro.",
+      "cited_by_count": 92,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "dillingham_kowalczykowski_2008_recbcd",
+      "preprint_ref_numbers": [
+        35
+      ],
+      "title": "RecBCD Enzyme and the Repair of Double-Stranded DNA Breaks",
+      "authors": "Mark Simon Dillingham, Stephen C. Kowalczykowski",
+      "year": 2008,
+      "venue": "Microbiology and Molecular Biology Reviews 72:642-671",
+      "doi": "10.1128/MMBR.00020-08",
+      "pmid": "19052323",
+      "pmcid": "PMC2593567",
+      "openalex_id": "W2145532900",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Comprehensive mechanistic synthesis of heterotrimeric RecBCD bipolar translocation (RecB 3'->5' SF1A + RecD 5'->3' SF1B), DNA unwinding, RecB nuclease switching at Chi (5'-GCTGGTGG-3'), and RecA loading.",
+      "relevance_to_biobox": "Defines active-site and Chi-channel benchmarks contrasting core housekeeping RecBCD (neg_ecoli_k12_recbcd) against monomeric CerC.",
+      "cited_by_count": 689,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "krajewski_2014_addab_chi",
+      "preprint_ref_numbers": [
+        36
+      ],
+      "title": "Structural basis for translocation by AddAB helicase\u2013nuclease and its arrest at \u03c7 sites",
+      "authors": "Wojciech W. Krajewski, Xin Fu, Martin Wilkinson, Nora Cronin, Mark Simon Dillingham, Dale B. Wigley",
+      "year": 2014,
+      "venue": "Nature 508:416-419",
+      "doi": "10.1038/nature13037",
+      "pmid": "24670664",
+      "pmcid": "PMC3991583",
+      "openalex_id": "W2029771727",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Solves structures of Bacillus subtilis AddAB translocating on DNA and arresting at Chi sequences via an inactivated-helicase Chi-scanning subunit (AddB).",
+      "relevance_to_biobox": "Defines Firmicutes AddAB structural/motif invariants (neg_bsubtilis_addab) for W-44 host-repair epistasis (H2) and pseudo-enzyme evolution (H3).",
+      "cited_by_count": 56,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "sinha_2009_adnab",
+      "preprint_ref_numbers": [
+        37
+      ],
+      "title": "AdnAB: a new DSB-resecting motor\u2013nuclease from mycobacteria",
+      "authors": "Krishna Murari Sinha, Mihaela-Carmen Unciuleac, Michael S. Glickman, Stewart Shuman",
+      "year": 2009,
+      "venue": "Genes & Development 23:1423-1437",
+      "doi": "10.1101/gad.1805709",
+      "pmid": "19470566",
+      "pmcid": "PMC2701575",
+      "openalex_id": "W2153556669",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Discovers mycobacterial AdnAB as a heterodimeric DSB-resecting motor-nuclease comprising motor subunit AdnB and iron-sulfur nuclease subunit AdnA.",
+      "relevance_to_biobox": "Foundational discovery of the exact repair heterodimer (AdnB + AdnA) whose two folds fused to form CerC's helicase and inactivated 4Fe-4S nuclease lobes.",
+      "cited_by_count": 104,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "jia_2019_adnab_cryoem",
+      "preprint_ref_numbers": [
+        38
+      ],
+      "title": "Structures and single-molecule analysis of bacterial motor nuclease AdnAB illuminate the mechanism of DNA double-strand break resection",
+      "authors": "Ning Jia, Mihaela Unciuleac, Chaoyou Xue, Eric C. Greene, Dinshaw J. Patel, Stewart Shuman",
+      "year": 2019,
+      "venue": "Proceedings of the National Academy of Sciences 116:24507-24516",
+      "doi": "10.1073/pnas.1913546116",
+      "pmid": "31740608",
+      "pmcid": "PMC6900545",
+      "openalex_id": "W4246901968",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Resolves cryo-EM structures of Mycolicibacterium smegmatis AdnAB in apo and forked-dsDNA states (PDB 6PPJ, 6PPU), mapping 3' tracking-strand motor engagement and 5' strand routing into AdnA.",
+      "relevance_to_biobox": "Top DALI structural match to both CerC helicase (AdnB Z=25.5, 2.8 A RMSD) and CerC nuclease scaffold (AdnA Z=15.4, 3.1 A RMSD); defines neg_msmeg_adnab.",
+      "cited_by_count": 27,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "warren_2026_adnab_ratchet_pawl",
+      "preprint_ref_numbers": [
+        39
+      ],
+      "title": "Structure of an initiation complex of mycobacterial helicase-nuclease AdnAB at a blunt double-strand break reveals local melting that engages the 3\u2032 tracking strand at the ratchet pawl of the helicase motor",
+      "authors": "Garrett M. Warren, M. Jason de la Cruz, Yehuda Goldgur, Stewart Shuman",
+      "year": 2026,
+      "venue": "Nucleic Acids Research 54:gkag243",
+      "doi": "10.1093/nar/gkag243",
+      "pmid": "41854076",
+      "pmcid": "PMC13000450",
+      "openalex_id": "W7138873979",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Solves the blunt-DSB initiation complex of mycobacterial AdnAB showing spontaneous end melting and engagement of the 3' tracking strand at the aromatic ratchet-pawl residue of AdnB.",
+      "relevance_to_biobox": "Pinpoints the conserved aromatic ratchet pawl (Phe463 in E. coli CerC; F463A abolishes unwinding and CerB cleavage) checked in W-44 CPU-1.",
+      "cited_by_count": 2,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "unciuleac_2021_adnab_clutch",
+      "preprint_ref_numbers": [
+        40
+      ],
+      "title": "Clutch mechanism of chemomechanical coupling in a DNA resecting motor nuclease",
+      "authors": "Mihaela-Carmen Unciuleac, Aviv Meir, Chaoyou Xue, Garrett M. Warren, Eric C. Greene, Stewart Shuman",
+      "year": 2021,
+      "venue": "Proceedings of the National Academy of Sciences 118:e2023955118",
+      "doi": "10.1073/pnas.2023955118",
+      "pmid": "33836607",
+      "pmcid": "PMC7980473",
+      "openalex_id": "W3135377979",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Dissects chemomechanical coupling in AdnAB showing how an aromatic clutch/ratchet loop couples ATP hydrolysis to directional ssDNA translocation.",
+      "relevance_to_biobox": "Explains how ATP-driven 3'-ssDNA extrusion through CerC's helicase tunnel mechanically displaces the aa 93-124 peptidase switch loop.",
+      "cited_by_count": 7,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "lu_2024_ppri_ssdna",
+      "preprint_ref_numbers": [
+        41
+      ],
+      "title": "The Deinococcus protease PprI senses DNA damage by directly interacting with single-stranded DNA",
+      "authors": "Huizhi Lu, Zijing Chen, Teng Xie, Shitong Zhong, Shasha Suo, ... Yuejin Hua (12 authors)",
+      "year": 2024,
+      "venue": "Nature Communications 15:1892",
+      "doi": "10.1038/s41467-024-46208-9",
+      "pmid": "38424107",
+      "pmcid": "PMC10904395",
+      "openalex_id": "W4392282810",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Demonstrates that Deinococcus PprI (IrrE) is directly allosterically stimulated by binding single-stranded DNA to cleave DdrO.",
+      "relevance_to_biobox": "Bridges standalone ssDNA-activated HExxH peptidases (PprI, CapP, OrtC) with CerC's helicase-fed internal 3'-ssDNA activation mechanism.",
+      "cited_by_count": 27,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "wigley_2013_recbcd_addab_adnab",
+      "preprint_ref_numbers": [
+        42
+      ],
+      "title": "Bacterial DNA repair: recent insights into the mechanism of RecBCD, AddAB and AdnAB",
+      "authors": "Dale B. Wigley",
+      "year": 2012,
+      "venue": "Nature Reviews Microbiology 11:9-13",
+      "doi": "10.1038/nrmicro2917",
+      "pmid": "23202527",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2078380674",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Compares domain architectures, subunit stoichiometries, and Chi-regulated DSB resection across the three bacterial repair clades: RecBCD, AddAB, and AdnAB.",
+      "relevance_to_biobox": "Establishes the comparative evolutionary framework for W-44 Hypothesis H2 (host repair repertoire classification) and H10 (AdnAB -> CerC fusion).",
+      "cited_by_count": 202,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "holm_2023_dali",
+      "preprint_ref_numbers": [
+        43
+      ],
+      "title": "DALI shines a light on remote homologs: One hundred discoveries",
+      "authors": "Liisa Holm, Aleksi Laiho, Petri T\u00f6r\u00f6nen, Marco Guedes Salgado",
+      "year": 2022,
+      "venue": "Protein Science 32:e4519",
+      "doi": "10.1002/pro.4519",
+      "pmid": "36419248",
+      "pmcid": "PMC9793968",
+      "openalex_id": "W4309858927",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "mechanistic_summary": "Reviews DALI distance-matrix structural alignment across remote protein superfamilies below sequence-identity detection limits.",
+      "relevance_to_biobox": "Benchmarks the structural Z-score thresholds used by Chambers et al. (AdnB Z=25.5, AdnA Z=15.4) and motivates W-44 GPU-1 Foldseek-3Di + FoldMason searches.",
+      "cited_by_count": 752,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "bose_grossman_2011_imma",
+      "preprint_ref_numbers": [
+        44
+      ],
+      "title": "Regulation of Horizontal Gene Transfer in Bacillus subtilis by Activation of a Conserved Site-Specific Protease",
+      "authors": "Baundauna Bose, Alan D. Grossman",
+      "year": 2010,
+      "venue": "Journal of Bacteriology 193:22-29",
+      "doi": "10.1128/JB.01143-10",
+      "pmid": "21036995",
+      "pmcid": "PMC3019953",
+      "openalex_id": "W2141297731",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Shows how Bacillus subtilis ICEBs1 metalloprotease ImmA is activated by SOS/RecA or RapI-PhrI signaling to cleave ImmR and trigger integrative conjugative element excision.",
+      "relevance_to_biobox": "Demonstrates HExxH ImmA-ImmR regulation on mobile genetic elements, informing W-44's MGE/ICE mobility filter so selfish excision switches are distinguished from immune sensors.",
+      "cited_by_count": 78,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "bose_2008_imma_immr",
+      "preprint_ref_numbers": [
+        45
+      ],
+      "title": "A conserved anti\u2010repressor controls horizontal gene transfer by proteolysis",
+      "authors": "Baundauna Bose, Jennifer M. Auchtung, Catherine A. Lee, Alan D. Grossman",
+      "year": 2008,
+      "venue": "Molecular Microbiology 70:570-582",
+      "doi": "10.1111/j.1365-2958.2008.06414.x",
+      "pmid": "18761623",
+      "pmcid": "PMC2581648",
+      "openalex_id": "W2155276251",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Identifies ImmA (PF06114 M78 metallopeptidase) as the site-specific protease that cleaves phage/ICE repressor ImmR to derepress horizontal gene transfer.",
+      "relevance_to_biobox": "Defines the ancestral PF06114 ImmA peptidase family from which CapP, IrrE, OrtC, and CerC's N-terminal protease domain diverged.",
+      "cited_by_count": 159,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "ludanyi_2014_irre_ddro",
+      "preprint_ref_numbers": [
+        46
+      ],
+      "title": "Radiation response in D einococcus deserti: IrrE is a metalloprotease that cleaves repressor protein DdrO",
+      "authors": "M\u00f3nika Lud\u00e1nyi, Laurence Blanchard, R\u00e9mi Dulermo, G\u00e9raldine Brandelet, Laurent Bellanger, David Pignol, David Lemaire, Arjan de Groot",
+      "year": 2014,
+      "venue": "Molecular Microbiology 94:434-449",
+      "doi": "10.1111/mmi.12774",
+      "pmid": "25170972",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2148478714",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Proves biochemically in Deinococcus deserti that IrrE is a zinc metalloprotease cleaving XRE-family transcriptional repressor DdrO to induce the radiation-desiccation response regulon.",
+      "relevance_to_biobox": "Defines the canonical IrrE-DdrO SOS-independent DNA-damage regulon used as negative control neg_dradiodurans_irre_ddro in W-44.",
+      "cited_by_count": 95,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "singh_2026_vapbc52_ssdna",
+      "preprint_ref_numbers": [
+        47
+      ],
+      "title": "Structural and functional characterization of VapBC52 toxin\u2013antitoxin system from Mycobacterium tuberculosis",
+      "authors": "Manisha Singh, Charandeep Singh, A U Nair, Imran Ahmad, Arun Sharma, ... Krishan Gopal Thakur (9 authors)",
+      "year": 2026,
+      "venue": "Nucleic Acids Research 54:gkag611",
+      "doi": "10.1093/nar/gkag611",
+      "pmid": "42306950",
+      "pmcid": "PMC13273310",
+      "openalex_id": "W7165055031",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Characterizes Mycobacterium tuberculosis VapBC52 toxin-antitoxin regulation and nucleic-acid interactions under stress.",
+      "relevance_to_biobox": "Contextualizes toxin-antitoxin transcriptional modules (such as the 31 HigAB, 5 Res/Xre, and 3 MqsA Bub-linked TA operons in Table S1).",
+      "cited_by_count": 1,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "jurenas_2022_ta_evolution",
+      "preprint_ref_numbers": [
+        49
+      ],
+      "title": "Biology and evolution of bacterial toxin\u2013antitoxin systems",
+      "authors": "Dukas Jur\u0117nas, Nathan Fraikin, Fr\u00e9d\u00e9ric Goormaghtigh, Laurence Van Melderen",
+      "year": 2022,
+      "venue": "Nature Reviews Microbiology 20:335-350",
+      "doi": "10.1038/s41579-021-00661-1",
+      "pmid": "34975154",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4206097133",
+      "category": "regulated_effectors_ubiquitin_cbass_and_abortive_infection",
+      "mechanistic_summary": "Synthesizes classification, autoregulation, and antiphage roles of Type I-VIII bacterial toxin-antitoxin modules.",
+      "relevance_to_biobox": "Guides W-44 Walk 2 interpretation of the 40 TA-like regulators (HigAB, Res/Xre, MqsA, ParTS) replacing DNA-damage TFs upstream of Bub operons in Table S1.",
+      "cited_by_count": 523,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "payne_2021_padloc",
+      "preprint_ref_numbers": [
+        50
+      ],
+      "title": "Identification and classification of antiviral defence systems in bacteria and archaea with PADLOC reveals new system types",
+      "authors": "Leighton J. Payne, Thomas C. Todeschini, Yi Wu, Benjamin J. Perry, Clive W. Ronson, Peter C. Fineran, Franklin L. N\u00f3brega, Simon A. Jackson",
+      "year": 2021,
+      "venue": "Nucleic Acids Research 49:10868-10878",
+      "doi": "10.1093/nar/gkab883",
+      "pmid": "34606606",
+      "pmcid": "PMC8565338",
+      "openalex_id": "W3204025149",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "mechanistic_summary": "Introduces PADLOC profile-HMM + synteny grammar models for automated detection of prokaryotic antiviral defense systems.",
+      "relevance_to_biobox": "Supplies baseline defense-system profile HMMs integrated into bio-box token_dict for defense-island enrichment scoring.",
+      "cited_by_count": 272,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "mutte_2025_dna_repair_immune",
+      "preprint_ref_numbers": [
+        54
+      ],
+      "title": "Distribution of bacterial DNA repair proteins and their co-occurrence with immune systems",
+      "authors": "Sumanth Kumar Mutte, Patrick Barendse, Pilar Bobadilla Ugarte, Daan C. Swarts",
+      "year": 2025,
+      "venue": "Cell Reports 44:115110",
+      "doi": "10.1016/j.celrep.2024.115110",
+      "pmid": "39752253",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4405992316",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Maps phyletic distributions of bacterial DNA repair pathways (RecBCD, AddAB, AdnAB, Ku-LigD, RecFOR, SbcCD) across thousands of genomes and quantifies co-occurrence with CRISPR-Cas, Argonaute, and innate immune systems.",
+      "relevance_to_biobox": "Directly motivates W-44 Hypothesis H2, providing published baseline repair-pathway co-occurrence expectations to test Cerberus and Orthrus against on r26.12.2+.",
+      "cited_by_count": 15,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "sullivan_2025_panoptes",
+      "preprint_ref_numbers": [
+        68
+      ],
+      "title": "The Panoptes system uses decoy cyclic nucleotides to defend against phage",
+      "authors": "Ashley E. Sullivan, Ali Nabhani, Daniel S. Izrailevsky, Kate Schinkel, Charlotte R. K. Hoffman, ... Benjamin R. Morehouse (19 authors)",
+      "year": 2025,
+      "venue": "Nature 647:988-996",
+      "doi": "10.1038/s41586-025-09557-z",
+      "pmid": "41034579",
+      "pmcid": "PMC12657218",
+      "openalex_id": "W4414690654",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "mechanistic_summary": "Discovers the Panoptes antiphage guard system that sequesters decoy cyclic nucleotides and triggers immunity when phage cyclic-nucleotide sponges/phosphodiesterases deplete the decoy.",
+      "relevance_to_biobox": "Parallels Cerberus as an indirect guard sensor evolved to punish viral anti-defense/anti-repair proteins rather than direct viral PAMPs.",
+      "cited_by_count": 35,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "abramson_2024_alphafold3",
+      "preprint_ref_numbers": [
+        70
+      ],
+      "title": "Accurate structure prediction of biomolecular interactions with AlphaFold 3",
+      "authors": "Josh Abramson, Jonas Adler, Jack Dunger, Richard Evans, Tim Green, ... John Jumper (48 authors)",
+      "year": 2024,
+      "venue": "Nature 630:493-500",
+      "doi": "10.1038/s41586-024-07487-w",
+      "pmid": "38718835",
+      "pmcid": "PMC11168924",
+      "openalex_id": "W4396721167",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "mechanistic_summary": "Introduces AlphaFold 3 diffusion-based joint structure prediction across protein multimers, nucleic acids (dsDNA/ssDNA/RNA), and metal/iron-sulfur ligands.",
+      "relevance_to_biobox": "Used in Chambers et al. to model CerA-CerB (ipTM=0.81), CerA-RNAP (ipTM=0.85), OrtA-OrtB (ipTM=0.74), and OrtC-OrtB-ssDNA (ipTM=0.75); informs W-44 structural validation.",
+      "cited_by_count": 19919,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "saikrishnan_2012_addab_chi",
+      "preprint_ref_numbers": [
+        75
+      ],
+      "title": "Insights into Chi recognition from the structure of an AddAB\u2010type helicase\u2013nuclease complex",
+      "authors": "Kayarat Saikrishnan, Joseph T.P. Yeeles, Neville S. Gilhooly, Wojciech W. Krajewski, Mark Simon Dillingham, Dale B. Wigley",
+      "year": 2012,
+      "venue": "The EMBO Journal 31:1568-1578",
+      "doi": "10.1038/emboj.2012.9",
+      "pmid": "22307084",
+      "pmcid": "PMC3321194",
+      "openalex_id": "W1878647250",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Determines the crystal structure of Bacillus subtilis AddAB revealing an iron-sulfur (4Fe-4S) staple domain in AddB and an inactivated-helicase Chi-binding channel.",
+      "relevance_to_biobox": "Explains conservation of the structural 4Fe-4S cluster (Cys907/1109/1112/1118) in CerC's C-terminal nuclease-fold domain despite loss of DNA cleavage.",
+      "cited_by_count": 74,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "saikrishnan_2008_recd_1b",
+      "preprint_ref_numbers": [
+        76
+      ],
+      "title": "DNA binding to RecD: role of the 1B domain in SF1B helicase activity",
+      "authors": "Kayarat Saikrishnan, Stuart Griffiths, Nicola Cook, Robert Court, Dale B. Wigley",
+      "year": 2008,
+      "venue": "The EMBO Journal 27:2222-2229",
+      "doi": "10.1038/emboj.2008.144",
+      "pmid": "18668125",
+      "pmcid": "PMC2519098",
+      "openalex_id": "W2051922054",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "mechanistic_summary": "Demonstrates how the RecD 1B pin/accessory domain wedges duplex DNA and regulates SF1B helicase processivity.",
+      "relevance_to_biobox": "Informs sub-domain splitting of SF1 helicases (1A/2A motor vs 1B/2B pin/accessory inserts) in W-44 CPU-1 and GPU-1.",
+      "cited_by_count": 115,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "fang_2019_ecf_initiation",
+      "preprint_ref_numbers": [
+        77
+      ],
+      "title": "Structures and mechanism of transcription initiation by bacterial ECF factors",
+      "authors": "Chengli Fang, Lingting Li, Liqiang Shen, Jing Shi, Sheng Wang, Yu Feng, Yu Zhang",
+      "year": 2019,
+      "venue": "Nucleic Acids Research 47:7094-7104",
+      "doi": "10.1093/nar/gkz470",
+      "pmid": "31131408",
+      "pmcid": "PMC6648896",
+      "openalex_id": "W4248259487",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "mechanistic_summary": "Solves cryo-EM/crystal structures of bacterial Group IV ECF sigma-RNAP holoenzymes bound to promoter DNA, resolving sigma4 (-35) and sigma2 (-10 melted loop) base-specific contacts.",
+      "relevance_to_biobox": "Structural basis for mapping CerA Lys153 (sigma2) and Arg244 (sigma4) onto the 50-bp cerC-bubA intergenic promoter in Hypothesis H4.",
+      "cited_by_count": 44,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    }
+  ],
+  "notable_related_works": [
+    {
+      "work_key": "calloji_chambers_corbett_2026_ssdna_peptidase",
+      "title": "Molecular mechanism of a single stranded DNA-stimulated bacterial immune peptidase",
+      "authors": "Adarsh Calloji, Lydia R. Chambers, Kevin D. Corbett",
+      "year": 2026,
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "doi": "10.64898/2026.05.16.725639",
+      "pmid": "42239419",
+      "pmcid": "PMC13228613",
+      "openalex_id": "W7161544989",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "related_to_keys": [
+        "chambers_2026_cerberus",
+        "lau_2022_capp_caph",
+        "blankenchip_corbett_2024_wyl_ssdna"
+      ],
+      "mechanistic_summary": "Dissects the molecular mechanism by which single-stranded DNA binding allosterically displaces the autoinhibitory cysteine-switch loop of CapP-family bacterial immune HExxH peptidases.",
+      "relevance_to_biobox": "Directly explains OrtC ssDNA activation and the 32% Cys-switch clade of CerC (represented by pos_lichenicoccus_cys_switch) for W-44 CPU-1 motif classification.",
+      "cited_by_count": 0,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "liang_corbett_2022_defense_exonuclease",
+      "title": "Structure and activity of a bacterial defense\u2010associated 3\u2032\u20105\u2032 exonuclease",
+      "authors": "Qishan Liang, Sara T. Richey, Sarah N. Ur, Qiaozhen Ye, Rebecca Lau, Kevin D. Corbett",
+      "year": 2022,
+      "venue": "Protein Science 31:e4374",
+      "doi": "10.1002/pro.4374",
+      "pmid": "35762727",
+      "pmcid": "PMC9214754",
+      "openalex_id": "W4283391519",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "related_to_keys": [
+        "lau_2022_capp_caph",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Solves the structure and 3'->5' exonuclease activity of CapE, a defense-associated exonuclease encoded in CBASS/defense operons.",
+      "relevance_to_biobox": "Guides active-vs-inactivated nuclease motif checks across accessory exonucleases flanking CBASS, Bub, and Orthrus loci.",
+      "cited_by_count": 10,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "tan_2025_hailong_dna_guard",
+      "title": "A DNA-gated molecular guard controls bacterial Hailong anti-phage defence",
+      "authors": "Joel M. J. Tan, Sarah Melamed, Joshua C. Cofsky, Deepsing Syangtan, Samuel J. Hobbs, ... Philip J. Kranzusch (10 authors)",
+      "year": 2025,
+      "venue": "Nature 643:794-800",
+      "doi": "10.1038/s41586-025-09058-z",
+      "pmid": "40306316",
+      "pmcid": "PMC12360457",
+      "openalex_id": "W4410019349",
+      "category": "focal_preprint_and_corbett_whiteley_lineage",
+      "related_to_keys": [
+        "chambers_2026_cerberus",
+        "sullivan_2025_panoptes",
+        "blankenchip_2022_capw"
+      ],
+      "mechanistic_summary": "Reveals that the Hailong defense complex uses a DNA-gated molecular guard to restrain nucleotide immune synthesis until viral DNA perturbation unlocks the effector.",
+      "relevance_to_biobox": "Provides a parallel structural paradigm of DNA-end/DNA-state gating in innate antiphage guard systems for W-44 Walk 2.",
+      "cited_by_count": 33,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "makarova_2013_defense_comparative",
+      "title": "Comparative genomics of defense systems in archaea and bacteria",
+      "authors": "Kira S. Makarova, Yuri I. Wolf, Eugene V. Koonin",
+      "year": 2013,
+      "venue": "Nucleic Acids Research 41:4360-4377",
+      "doi": "10.1093/nar/gkt157",
+      "pmid": "23470997",
+      "pmcid": "PMC3632139",
+      "openalex_id": "W2095624846",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "makarova_2011_defense_islands",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Establishes quantitative comparative-genomic rules for prokaryotic defense systems: modular domain shuffling, rapid sequence divergence, fission/fusion plasticity, and coupling of sensors to suicidal toxins.",
+      "relevance_to_biobox": "Core methodological pillar for W-44's domain-level decomposition and fission/fusion operon grammar over contig_tapes.",
+      "cited_by_count": 503,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "makarova_2020_crispr_classification",
+      "title": "Evolutionary classification of CRISPR\u2013Cas systems: a burst of class 2 and derived variants",
+      "authors": "Kira S. Makarova, Yuri I. Wolf, Jaime Iranzo, Sergey Shmakov, Omer S. Alkhnbashi, ... Eugene V. Koonin (26 authors)",
+      "year": 2019,
+      "venue": "Nature Reviews Microbiology 18:67-83",
+      "doi": "10.1038/s41579-019-0299-x",
+      "pmid": "31857715",
+      "pmcid": "PMC8905525",
+      "openalex_id": "W2995081665",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "makarova_2011_defense_islands",
+        "doron_2018_antiphage_pangenome"
+      ],
+      "mechanistic_summary": "Codifies multi-level evolutionary classification of Class 1 and Class 2 CRISPR-Cas systems using iterative profile-profile HMMs, core-module co-phylogeny, and ancillary neighborhood swapping.",
+      "relevance_to_biobox": "Template for W-44 Hypothesis H6 contrasting core CerABC/OrtABC co-phylogeny tanglegrams against modular downstream effector swapping.",
+      "cited_by_count": 2640,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "shmakov_2018_crispr_linked",
+      "title": "Systematic prediction of genes functionally linked to CRISPR-Cas systems by gene neighborhood analysis",
+      "authors": "Sergey Shmakov, Kira S. Makarova, Yuri I. Wolf, Konstantin Severinov, Eugene V. Koonin",
+      "year": 2018,
+      "venue": "Proceedings of the National Academy of Sciences 115:E5307-E5316",
+      "doi": "10.1073/pnas.1803440115",
+      "pmid": "29784811",
+      "pmcid": "PMC6003329",
+      "openalex_id": "W2803102575",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "makarova_2011_defense_islands",
+        "doron_2018_antiphage_pangenome"
+      ],
+      "mechanistic_summary": "Formalizes iterative 'seed-and-walk' gene-neighborhood enrichment with species/genus dereplication to distinguish genuinely linked CRISPR ancillary regulators from background mobile genes.",
+      "relevance_to_biobox": "Defines the exact species-rep-deduplicated (genome_dim.is_species_rep) bidirectional seed-and-walk enrichment statistic implemented in W-44 Worker CPU-2.",
+      "cited_by_count": 165,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "burroughs_aravind_2020_prok_immune",
+      "title": "Identification of Uncharacterized Components of Prokaryotic Immune Systems and Their Diverse Eukaryotic Reformulations",
+      "authors": "Alexander Maxwell Burroughs, L. Aravind",
+      "year": 2020,
+      "venue": "Journal of Bacteriology",
+      "doi": "10.1128/jb.00365-20",
+      "pmid": "32868406",
+      "pmcid": "PMC7685563",
+      "openalex_id": "W3082970947",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "makarova_2011_defense_islands",
+        "chambers_2026_cerberus",
+        "chambers_2024_bil_defense"
+      ],
+      "mechanistic_summary": "Maps domain-grammar laws across uncharacterized prokaryotic conflict systems, demonstrating recurrent exaptation of repair helicases, inactivated pseudo-nucleases, E1/E2/JAB ubiquitin modules, and peptidases.",
+      "relevance_to_biobox": "Directly underpins W-44 Hypothesis H3 (active enzyme vs inactivated macromolecular sensor test) and domain-architecture grammar.",
+      "cited_by_count": 83,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "kaur_burroughs_aravind_2020_ntp_conflict",
+      "title": "Highly regulated, diversifying NTP-dependent biological conflict systems with implications for the emergence of multicellularity",
+      "authors": "Gurmeet Kaur, Alexander Maxwell Burroughs, Lakshminarayan M. Iyer, L. Aravind",
+      "year": 2020,
+      "venue": "eLife 9:e52696",
+      "doi": "10.7554/elife.52696",
+      "pmid": "32101166",
+      "pmcid": "PMC7159879",
+      "openalex_id": "W3007480931",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "makarova_2011_defense_islands",
+        "cohen_2019_cbass",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Dissects tightly regulated NTP-dependent biological conflict systems (STAND, P-loop/SF1 ATPases, peptidases, TIR/SIR2/cGAS effectors), showing how thresholded multi-component sensing prevents auto-toxicity.",
+      "relevance_to_biobox": "Guides W-44 Walk 2 screening for ATPase+peptidase (including Table S1's 10 Subtilase/ATPase operons) and NTP-gated sensor displacements.",
+      "cited_by_count": 54,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "burroughs_2015_nucleotide_conflict",
+      "title": "Comparative genomic analyses reveal a vast, novel network of nucleotide-centric systems in biological conflicts, immunity and signaling",
+      "authors": "Alexander Maxwell Burroughs, Dapeng Zhang, Daniel E. Sch\u00e4ffer, Lakshminarayan M. Iyer, L. Aravind",
+      "year": 2015,
+      "venue": "Nucleic Acids Research 43:10633-10654",
+      "doi": "10.1093/nar/gkv1267",
+      "pmid": "26590262",
+      "pmcid": "PMC4678834",
+      "openalex_id": "W2178130253",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "cohen_2019_cbass",
+        "makarova_2011_defense_islands"
+      ],
+      "mechanistic_summary": "Uncovers vast prokaryotic networks of nucleotide-centric conflict sensors, beta-grasp/E1-E2 conjugation relays, and threshold-setting phosphodiesterases/DUBs.",
+      "relevance_to_biobox": "Explains the co-occurrence of CerABC/OrtABC with cyclic-nucleotide (CBASS, Pycsar, Single DncV-like) and Ubl (Bub, Bil) effector operons.",
+      "cited_by_count": 254,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "nicastro_burroughs_aravind_2023_effectors",
+      "title": "Functionally comparable but evolutionarily distinct nucleotide-targeting effectors help identify conserved paradigms across diverse immune systems",
+      "authors": "Gianlucca Gon\u00e7alves Nicastro, Alexander Maxwell Burroughs, Lakshminarayan M. Iyer, L. Aravind",
+      "year": 2023,
+      "venue": "Nucleic Acids Research 51:11479-11503",
+      "doi": "10.1093/nar/gkad879",
+      "pmid": "37889040",
+      "pmcid": "PMC10681802",
+      "openalex_id": "W4387965310",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "lau_2022_capp_caph",
+        "cohen_2019_cbass"
+      ],
+      "mechanistic_summary": "Demonstrates non-orthologous displacement of functionally equivalent nucleotide-targeting and membrane-disrupting effectors downstream of conserved conflict sensor-regulator cores.",
+      "relevance_to_biobox": "Provides domain-level effector signatures (TIR, 6A/MBL, HEPN, pPIWI, phosphoribosyltransferase) for typing Orthrus's 101 unknown cargos in Hypothesis H7.",
+      "cited_by_count": 18,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "gao_2020_diverse_enzymatic_defense",
+      "title": "Diverse enzymatic activities mediate antiviral immunity in prokaryotes",
+      "authors": "Linyi Alex Gao, Han Altae-Tran, Francisca B\u00f6hning, Kira S. Makarova, Michael Segel, ... Feng Zhang (10 authors)",
+      "year": 2020,
+      "venue": "Science 369:1077-1084",
+      "doi": "10.1126/science.aba0372",
+      "pmid": "32855333",
+      "pmcid": "PMC7985843",
+      "openalex_id": "W3081228941",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "doron_2018_antiphage_pangenome",
+        "millman_2022_expanded_arsenal"
+      ],
+      "mechanistic_summary": "Discovers 29 widespread antiviral defense systems (including RADAR, DRT, Retron, Sir2-HerA, Cas4-fusions, and Viperin) by domain-aware defense-island mining and phage-panel validation.",
+      "relevance_to_biobox": "Supplies repair-adjacent ATPase/nuclease defense models (Sir2-HerA, Cas4-helicase) for W-44 panel construction.",
+      "cited_by_count": 638,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "tesson_2022_defensefinder",
+      "title": "Systematic and quantitative view of the antiviral arsenal of prokaryotes",
+      "authors": "Florian Tesson, Alexandre Herv\u00e9, Ernest Mordret, Marie Touchon, Camille d\u2019Humi\u00e8res, Jean Cury, Aude G. Bernheim",
+      "year": 2022,
+      "venue": "Nature Communications 13:2561",
+      "doi": "10.1038/s41467-022-30269-9",
+      "pmid": "35538097",
+      "pmcid": "PMC9090908",
+      "openalex_id": "W4229443239",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "doron_2018_antiphage_pangenome",
+        "payne_2021_padloc"
+      ],
+      "mechanistic_summary": "Builds MacSyFinder/DefenseFinder quantitative synteny rules across >21,000 complete genomes, revealing taxonomic gradients in prokaryotic immune repertoire size.",
+      "relevance_to_biobox": "Calibrates W-44's genome completeness and taxonomic stratification controls (genome_dim.assembly_quality, tax_order) for Hypothesis H2.",
+      "cited_by_count": 883,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "altae_tran_2021_omega_tnpb",
+      "title": "The widespread IS200/IS605 transposon family encodes diverse programmable RNA-guided endonucleases",
+      "authors": "Han Altae-Tran, Soumya Kannan, F. Esra Demircioglu, Rachel Oshiro, Suchita P. Nety, ... Feng Zhang (12 authors)",
+      "year": 2021,
+      "venue": "Science 374:57-65",
+      "doi": "10.1126/science.abj6856",
+      "pmid": "34591643",
+      "pmcid": "PMC8929163",
+      "openalex_id": "W3198344223",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "makarova_2011_defense_islands",
+        "holm_2023_dali"
+      ],
+      "mechanistic_summary": "Traces the evolutionary exaptation of CRISPR-Cas9 and Cas12 effectors from selfish IS200/IS605 transposon-encoded IscB and TnpB nucleases plus non-coding omegaRNAs.",
+      "relevance_to_biobox": "Exemplifies Koonin/Zhang deep evolutionary tracing + non-coding flanking IGR inspection, mirrored in W-44's AdnAB->CerC exaptation and igr promoter analysis.",
+      "cited_by_count": 424,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "altae_tran_2023_crispr_ancillary",
+      "title": "Diversity, evolution, and classification of the RNA-guided nucleases TnpB and Cas12",
+      "authors": "Han Altae-Tran, Sergey Shmakov, Kira S. Makarova, Yuri I. Wolf, Soumya Kannan, Feng Zhang, Eugene V. Koonin",
+      "year": 2023,
+      "venue": "Proceedings of the National Academy of Sciences 120:e2308224120",
+      "doi": "10.1073/pnas.2308224120",
+      "pmid": "37983496",
+      "pmcid": "PMC10691335",
+      "openalex_id": "W4388819524",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "makarova_2011_defense_islands",
+        "abramson_2024_alphafold3"
+      ],
+      "mechanistic_summary": "Maps recurrent independent capture and diversification of TnpB lineages into Class 2 CRISPR-Cas12 immune subtypes via phylogenetic and structural profiling.",
+      "relevance_to_biobox": "Models phylogenetic sister-clade rooting used in W-44 Hypothesis H10 to test single vs multiple independent AdnAB/AddAB -> conflict sensor exaptations.",
+      "cited_by_count": 84,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "deweirdt_2026_defense_predictor",
+      "title": "DefensePredictor: A machine learning model to discover prokaryotic immune systems",
+      "authors": "Peter C. DeWeirdt, Emily M. Mahoney, Michael T. Laub",
+      "year": 2026,
+      "venue": "Science 392:eadv7924",
+      "doi": "10.1126/science.adv7924",
+      "pmid": "41926577",
+      "pmcid": "PMC13092281",
+      "openalex_id": "W7148346046",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "saxton_laub_2026_phage_sensing",
+        "millman_2022_expanded_arsenal"
+      ],
+      "mechanistic_summary": "Trains an ESM-2 + genomic-context machine-learning classifier (DefensePredictor) to score uncharacterized bacterial genes for antiphage defense probability without relying solely on proximity to known islands.",
+      "relevance_to_biobox": "Deployed in W-44 Worker GPU-2 (with W-38a circular-origin and 1-CDS NaN fixes) to separate novel repair-derived conflict sensors from housekeeping helicases.",
+      "cited_by_count": 61,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "mordret_2026_esm_geneclr_df",
+      "title": "Protein and genomic language models uncover the unexplored diversity of bacterial immunity",
+      "authors": "Ernest Mordret, Alexandre Herv\u00e9, Florian Tesson, Hugo Vaysset, Tyler Clabby, ... Aude G. Bernheim (11 authors)",
+      "year": 2026,
+      "venue": "Science 392:eadv8275",
+      "doi": "10.1126/science.adv8275",
+      "pmid": "41926572",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W7148607753",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "bernheim_sorek_2020_panimmune",
+        "millman_2022_expanded_arsenal"
+      ],
+      "mechanistic_summary": "Combines protein language model embeddings (ESM_DF) with contrastive operon-context learning (GeneCLR_DF) to expand prokaryotic immune discovery into metagenomic dark matter.",
+      "relevance_to_biobox": "Co-deployed in W-44 Worker GPU-2 alongside DefensePredictor to score ambiguous accessory SF1/SbcCD/Subtilase-ATPase loci and Orthrus unknown cargos.",
+      "cited_by_count": 41,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "beavogui_2024_defensome_communities",
+      "title": "The defensome of complex bacterial communities",
+      "authors": "Angelina Beavogui, Auriane Lacroix, Nicolas Wiart, Julie Poulain, Tom O. Delmont, Lucas Paoli, Patrick Wincker, Pedro H. Oliveira",
+      "year": 2024,
+      "venue": "Nature Communications 15:2146",
+      "doi": "10.1038/s41467-024-46489-0",
+      "pmid": "38459056",
+      "pmcid": "PMC10924106",
+      "openalex_id": "W4392581276",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "blankenchip_2022_capw",
+        "payne_2021_padloc"
+      ],
+      "mechanistic_summary": "Quantifies the distribution and environmental structuring of bacterial defense and regulatory systems across complex soil, marine, and host-associated metagenomes.",
+      "relevance_to_biobox": "Guides habitat-stratified enrichment analyses across r26.12.2+ environmental MAG cohorts (EXT2, JGIUG1, GBRMGD, GlobDB r232).",
+      "cited_by_count": 88,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "aravind_2000_holliday_recb",
+      "title": "SURVEY AND SUMMARY: Holliday junction resolvases and related nucleases: identification of new families, phyletic distribution and evolutionary trajectories",
+      "authors": "L. Aravind, K S Makarova, E V Koonin",
+      "year": 2000,
+      "venue": "Nucleic Acids Research 28:3417-3432",
+      "doi": "10.1093/nar/28.18.3417",
+      "pmid": "10982859",
+      "pmcid": "PMC110722",
+      "openalex_id": "W2011700794",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "dillingham_kowalczykowski_2008_recbcd",
+        "sinha_2009_adnab"
+      ],
+      "mechanistic_summary": "Defines the RecB-like / PD-(D/E)xK nuclease superfamily, resolving active-site residue conservation, iron-sulfur cluster insertions, and repeated catalytic inactivation into structural DNA-binding scaffolds.",
+      "relevance_to_biobox": "Provides the exact motif rule separating intact PD-(D/E)xK nucleases from CerC's inactivated PD...R1029/R1031 + 4Fe-4S scaffold in Worker CPU-1.",
+      "cited_by_count": 336,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "singleton_2004_recbcd_structure",
+      "title": "Crystal structure of RecBCD enzyme reveals a machine for processing DNA breaks",
+      "authors": "Martin R. Singleton, Mark Simon Dillingham, Martin Gaudier, Stephen C. Kowalczykowski, Dale B. Wigley",
+      "year": 2004,
+      "venue": "Nature 432:187-193",
+      "doi": "10.1038/nature02988",
+      "pmid": "15538360",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2005402849",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "dillingham_kowalczykowski_2008_recbcd",
+        "saikrishnan_2008_recd_1b"
+      ],
+      "mechanistic_summary": "Solves the 3.0 A crystal structure of E. coli RecBCD bound to a DNA blunt end (PDB 1W36), revealing the duplex-splitting pin, dual SF1A/SF1B motors, and RecC Chi-scanning tunnel.",
+      "relevance_to_biobox": "Structural anchor for negative control neg_ecoli_k12_recbcd and 3Di sub-domain decomposition of RecB, RecC, and RecD.",
+      "cited_by_count": 472,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "amundsen_smith_2023_recbcd_mutants",
+      "title": "RecBCD enzyme: mechanistic insights from mutants of a complex helicase-nuclease",
+      "authors": "Susan K. Amundsen, Gerald R. Smith",
+      "year": 2023,
+      "venue": "Microbiology and Molecular Biology Reviews 87:e0004123",
+      "doi": "10.1128/mmbr.00041-23",
+      "pmid": "38047637",
+      "pmcid": "PMC10732027",
+      "openalex_id": "W4389315330",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "dillingham_kowalczykowski_2008_recbcd",
+        "wigley_2013_recbcd_addab_adnab"
+      ],
+      "mechanistic_summary": "Synthesizes genetic and biochemical dissection of RecBCD inter-subunit conformational signaling from duplex entry through Chi recognition to nuclease nicking.",
+      "relevance_to_biobox": "Illuminates how allosteric inter-domain signaling in DSB-resection machines was repurposed in CerC to gate peptidase activity instead of nuclease nicking.",
+      "cited_by_count": 34,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "sternberg_2016_crispr_recbcd_adaptation",
+      "title": "Adaptation in CRISPR-Cas Systems",
+      "authors": "Samuel H. Sternberg, Hagen Richter, Emmanuelle Charpentier, Udi Qimron",
+      "year": 2016,
+      "venue": "Molecular Cell 61:797-808",
+      "doi": "10.1016/j.molcel.2016.01.030",
+      "pmid": "26949040",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2290858187",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "dillingham_kowalczykowski_2008_recbcd",
+        "mutte_2025_dna_repair_immune"
+      ],
+      "mechanistic_summary": "Synthesizes how RecBCD/AddAB resection of free phage DNA ends up to Chi sites generates the ssDNA degradation intermediates captured by Cas1-Cas2 for naive CRISPR spacer acquisition.",
+      "relevance_to_biobox": "Connects RecBCD inhibition by phage Gam directly to simultaneous loss of naive CRISPR adaptation and activation of Cerberus guard immunity.",
+      "cited_by_count": 291,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "hudaiberdiev_koonin_2017_cas4_phylogenomics",
+      "title": "Phylogenomics of Cas4 family nucleases",
+      "authors": "Sanjarbek Hudaiberdiev, Sergey Shmakov, Yuri I. Wolf, Michael P. Terns, Kira S. Makarova, Eugene V. Koonin",
+      "year": 2017,
+      "venue": "BMC Evolutionary Biology 17:232",
+      "doi": "10.1186/s12862-017-1081-1",
+      "pmid": "29179671",
+      "pmcid": "PMC5704561",
+      "openalex_id": "W2770083313",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "makarova_2011_defense_islands",
+        "saikrishnan_2012_addab_chi"
+      ],
+      "mechanistic_summary": "Maps phylogenomics of 4Fe-4S RecB-fold Cas4 nucleases across CRISPR-Cas, solo mobile elements, and defense islands, documenting frequent fusions to SF1/SF2 helicases.",
+      "relevance_to_biobox": "Crucial evolutionary link for W-44 CPU-1 and H10: Cas4 shares the 4Fe-4S PD-(D/E)xK fold with AdnA/AddB/CerC-CTD and frequently fuses to helicases.",
+      "cited_by_count": 81,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "shiimori_2018_cas4_pam_spacer",
+      "title": "Cas4 Nucleases Define the PAM, Length, and Orientation of DNA Fragments Integrated at CRISPR Loci",
+      "authors": "Masami Shiimori, Sandra C. Garrett, Brenton R. Graveley, Michael P. Terns",
+      "year": 2018,
+      "venue": "Molecular Cell 70:814-824.e6",
+      "doi": "10.1016/j.molcel.2018.05.002",
+      "pmid": "29883605",
+      "pmcid": "PMC5994930",
+      "openalex_id": "W2806533962",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "saikrishnan_2012_addab_chi",
+        "mutte_2025_dna_repair_immune"
+      ],
+      "mechanistic_summary": "Demonstrates that 4Fe-4S Cas4 endonucleolytically processes prespacer 3' overhangs to enforce PAM compatibility and orientation during CRISPR adaptation.",
+      "relevance_to_biobox": "Defines active 4Fe-4S Cas4 catalytic motifs so W-44 CPU-1 cleanly distinguishes CRISPR Cas4-helicase fusions from inactivated CerC-like sensors.",
+      "cited_by_count": 117,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "tuck_doudna_2024_hachiman",
+      "title": "Genome integrity sensing by the broad-spectrum Hachiman antiphage defense complex",
+      "authors": "Owen T. Tuck, Benjamin A. Adler, Emily G. Armbruster, Arushi Lahiri, Jason J. Hu, Julia Zhou, Joe Pogliano, Jennifer A. Doudna",
+      "year": 2024,
+      "venue": "Cell 187:6914-6928.e20",
+      "doi": "10.1016/j.cell.2024.09.020",
+      "pmid": "39395413",
+      "pmcid": "PMC12278908",
+      "openalex_id": "W4403337128",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "doron_2018_antiphage_pangenome",
+        "chambers_2026_cerberus",
+        "mutte_2025_dna_repair_immune"
+      ],
+      "mechanistic_summary": "Shows that Hachiman (HamAB: SF2 helicase HamB + PD-(D/E)xK nuclease HamA) monitors host genome integrity and unleashes catastrophic DNA degradation when phage replication/damage generates DNA breaks.",
+      "relevance_to_biobox": "Direct functional parallel to Cerberus (DNA-damage/integrity sensing via a helicase-nuclease complex, executing direct DNA destruction vs transcriptional derepression).",
+      "cited_by_count": 77,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "tuck_doudna_2025_nuclease_protease_pairs",
+      "title": "Recurrent acquisition of nuclease-protease pairs in antiviral immunity",
+      "authors": "Owen T. Tuck, Jason J. Hu, Santiago C. Lopez, Benjamin A. Adler, Claire E O'Brien, ... Jennifer A. Doudna (12 authors)",
+      "year": 2025,
+      "venue": "Science 391:195-201",
+      "doi": "10.1126/science.aea8769",
+      "pmid": "41231971",
+      "pmcid": "PMC12799240",
+      "openalex_id": "W4416183002",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "chambers_2026_cerberus",
+        "lau_2022_capp_caph",
+        "doron_2018_antiphage_pangenome"
+      ],
+      "mechanistic_summary": "Discovers recurrent evolutionary co-option of coupled nuclease-protease pairs across prokaryotic antiviral immunity that link nucleic-acid sensing/cleavage to proteolytic effector activation.",
+      "relevance_to_biobox": "Independent validation of nuclease-protease coupling in bacterial immunity; supplies protease+nuclease domain pairs for W-44 Walk 1/Walk 2.",
+      "cited_by_count": 11,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "antine_kranzusch_2023_gabija_evasion",
+      "title": "Structural basis of Gabija anti-phage defence and viral immune evasion",
+      "authors": "Sadie P. Antine, Alex G. Johnson, Sarah E. Mooney, Azita Leavitt, Megan L. Mayer, ... Philip J. Kranzusch (9 authors)",
+      "year": 2023,
+      "venue": "Nature 625:360-365",
+      "doi": "10.1038/s41586-023-06855-2",
+      "pmid": "37992757",
+      "pmcid": "PMC10781630",
+      "openalex_id": "W4388913741",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "doron_2018_antiphage_pangenome",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Solves cryo-EM structures of the octameric Gabija GajAB (OLD Toprim nuclease + UvrD/SF1A-like helicase) complex and discovers phage Gad1 octamer-encasing counter-defense.",
+      "relevance_to_biobox": "Benchmark SF1A-helicase + nuclease immune complex (UvrD-like motor homologous to CerC's SF1A motor) and structural counter-defense precedent for H9.",
+      "cited_by_count": 138,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "hong_bondy_denomy_2026_gabija_recbcd",
+      "title": "Gabija restricts phage circularization and DNA replication",
+      "authors": "Alex Hong, M.-Y. Liu, Alexis Truta, Alexander Talaie, Gerald R. Smith, Joseph Bondy\u2010Denomy",
+      "year": 2026,
+      "venue": "Cell Host & Microbe 34:1814-1828.e9",
+      "doi": "10.1016/j.chom.2026.06.016",
+      "pmid": "42462716",
+      "pmcid": "PMC13502312",
+      "openalex_id": "W7168870527",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "mutte_2025_dna_repair_immune",
+        "dillingham_kowalczykowski_2008_recbcd"
+      ],
+      "mechanistic_summary": "Demonstrates in vivo that Gabija restricts phage DNA circularization and rolling-circle replication in interplay with linear phage DNA end processing.",
+      "relevance_to_biobox": "Explains why phage circularization/end-protection vs RecBCD inhibition creates shared linear-dsDNA substrates sensed by both Gabija and Cerberus.",
+      "cited_by_count": 11,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "deep_corbett_2022_wadjet_smc",
+      "title": "The SMC-family Wadjet complex protects bacteria from plasmid transformation by recognition and cleavage of closed-circular DNA",
+      "authors": "Amar Deep, Yajie Gu, Yongqi Gao, Kaori M. Ego, Mark A. Herzik, Huilin Zhou, Kevin D. Corbett",
+      "year": 2022,
+      "venue": "Molecular Cell 82:4145-4159.e7",
+      "doi": "10.1016/j.molcel.2022.09.008",
+      "pmid": "36206765",
+      "pmcid": "PMC9637719",
+      "openalex_id": "W4302424784",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "connelly_1998_sbccd",
+        "doron_2018_antiphage_pangenome"
+      ],
+      "mechanistic_summary": "Shows that SMC-family Wadjet (JetABCD, exapted from MukBEF/SbcCD condensin-repair machines) senses topology of small closed-circular plasmids and cleaves them via Toprim nuclease JetD.",
+      "relevance_to_biobox": "Canonical precedent of DNA-repair SMC/nuclease exaptation into immunity; informs Hypothesis H8 on CerABC-regulated SbcCD operons.",
+      "cited_by_count": 120,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "haudiquet_patel_2025_lamassu_repair",
+      "title": "Structural basis for Lamassu-based antiviral immunity and its evolution from DNA repair machinery",
+      "authors": "Matthieu Haudiquet, Arpita Chakravarti, Zhiying Zhang, Josephine L. Ramirez, Alba Herrero del Valle, ... Dinshaw J. Patel (13 authors)",
+      "year": 2025,
+      "venue": "Proceedings of the National Academy of Sciences 122:e2519643122",
+      "doi": "10.1073/pnas.2519643122",
+      "pmid": "41252147",
+      "pmcid": "PMC12663957",
+      "openalex_id": "W4416332501",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "connelly_1998_sbccd",
+        "doron_2018_antiphage_pangenome",
+        "mutte_2025_dna_repair_immune"
+      ],
+      "mechanistic_summary": "Resolves cryo-EM structures of Lamassu (LmuABC) and traces its direct evolutionary origin from SbcC/Rad50 coiled-coil ATPase DNA-repair complexes coupled to cap-nuclease/sirtuin/protease effectors.",
+      "relevance_to_biobox": "Exemplifies repair-machine -> macromolecular immune sensor exaptation where an ancestral repair ATPase switches from repair cleavage to oligomerizing diverse effectors.",
+      "cited_by_count": 24,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "hu_taylor_2024_zorya_structure",
+      "title": "Structure and mechanism of the Zorya anti-phage defence system",
+      "authors": "Haidai Hu, Philipp F. Popp, Thomas C.D. Hughes, Aritz Roa-Eguiara, Nicole R. Rutbeek, ... Nicholas M. I. Taylor (19 authors)",
+      "year": 2024,
+      "venue": "Nature 639:1093-1101",
+      "doi": "10.1038/s41586-024-08493-8",
+      "pmid": "39662505",
+      "pmcid": "PMC11946911",
+      "openalex_id": "W4405268528",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "doron_2018_antiphage_pangenome",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Determines cryo-EM structures of the proton-driven Zorya ZorABCD complex coupling MotAB-like membrane motors to a long coiled-coil and SF2 helicase-nuclease tail that degrades invading phage DNA.",
+      "relevance_to_biobox": "Defines SF2 helicase-nuclease immune domain profiles so W-44 distinguishes Zorya/Druantia motors from SF1 CerC/AddAB/AdnAB clades.",
+      "cited_by_count": 60,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "himpich_wahl_2026_druantia_ssdna",
+      "title": "A compact Druantia defense clears phage infections via single-stranded DNA recognition and directional duplex unwinding",
+      "authors": "Stephanie Himpich, Thomas Gaudin, Lena M. Grass, Huihui Li, Vu Van Loi, ... M.C. Wahl (16 authors)",
+      "year": 2026,
+      "venue": "Cell Reports 45:118021",
+      "doi": "10.1016/j.celrep.2026.118021",
+      "pmid": "42771523",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W7213972437",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "doron_2018_antiphage_pangenome",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Demonstrates that compact Druantia systems clear phage infection through single-stranded DNA recognition coupled to directional duplex DNA unwinding.",
+      "relevance_to_biobox": "Highlights convergent reliance on ssDNA + directional duplex unwinding across giant defense ATPases; included as a comparator in W-44 Walk 1.",
+      "cited_by_count": 1,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "loeff_jinek_2024_shedu_dna_ends",
+      "title": "DNA end sensing and cleavage by the Shedu anti-phage defense system",
+      "authors": "Luuk Loeff, Alexander Walter, Gian Tizio Rosalen, Martin J\u00ednek",
+      "year": 2024,
+      "venue": "Cell 188:721-733.e17",
+      "doi": "10.1016/j.cell.2024.11.030",
+      "pmid": "39742808",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4405925000",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "doron_2018_antiphage_pangenome",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Reveals that tetrameric Shedu (SduA PD-(D/E)xK nuclease) is autoinhibited by an N-terminal gating domain until free DNA ends trigger conformational activation.",
+      "relevance_to_biobox": "Direct structural parallel to CerC's autoinhibited dsDNA-end sensing via a PD-(D/E)xK fold; included in W-44 Walk 2 sensor candidates.",
+      "cited_by_count": 61,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "li_2024_septu_ptuab",
+      "title": "PtuA and PtuB assemble into an inflammasome-like oligomer for anti-phage defense",
+      "authors": "Yuanyuan Li, Zhangfei Shen, Mengyuan Zhang, Xiaoyuan Yang, Sean Patrick Cleary, ... Yamei Yu (15 authors)",
+      "year": 2024,
+      "venue": "Nature Structural & Molecular Biology 31:413-423",
+      "doi": "10.1038/s41594-023-01172-8",
+      "pmid": "38177683",
+      "pmcid": "PMC12318543",
+      "openalex_id": "W4390587861",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "doron_2018_antiphage_pangenome",
+        "mutte_2025_dna_repair_immune"
+      ],
+      "mechanistic_summary": "Solves the structure of the Septu PtuAB ATPase-HNH nuclease complex showing ATP-regulated inflammasome-like assembly for phage DNA restriction.",
+      "relevance_to_biobox": "Defines P-loop ATPase + nuclease oligomerization profiles compared against Table S1's uncharacterized ATPase-linked Bub regulators.",
+      "cited_by_count": 54,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "leao_baker_2024_asgard_defense",
+      "title": "Asgard archaea defense systems and their roles in the origin of eukaryotic immunity",
+      "authors": "Pedro Le\u00e3o, Mary E. Little, Kathryn E. Appler, Daphne Sahaya, Emily Aguilar-Pine, ... Brett J. Baker (9 authors)",
+      "year": 2024,
+      "venue": "Nature Communications 15:6386",
+      "doi": "10.1038/s41467-024-50195-2",
+      "pmid": "39085212",
+      "pmcid": "PMC11291487",
+      "openalex_id": "W4401184049",
+      "category": "dna_repair_helicase_nuclease_machines_and_homologs",
+      "related_to_keys": [
+        "millman_2022_expanded_arsenal",
+        "chambers_2024_bil_defense"
+      ],
+      "mechanistic_summary": "Catalogs Mokosh, Menshen, Viperin, Argonaute, and ubiquitin-coupled defense systems across Asgard archaea, linking archaeal conflict modules to eukaryotic innate immunity.",
+      "relevance_to_biobox": "Guides W-44 expansion of CerABC/OrtABC/Ubl/helicase searches into archaeal cohorts (ARC2, Asgard MAGs in r26.12.2+).",
+      "cited_by_count": 49,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "casas_pastor_2021_ecfhub",
+      "title": "Expansion and re-classification of the extracytoplasmic function (ECF) \u03c3 factor family",
+      "authors": "Delia Casas\u2010Pastor, Raphael M\u00fcller, Sebastian Jaenicke, Karina Brinkrolf, Anke Becker, ... Georg Fritz (10 authors)",
+      "year": 2021,
+      "venue": "Nucleic Acids Research 49:986-1005",
+      "doi": "10.1093/nar/gkaa1229",
+      "pmid": "33398323",
+      "pmcid": "PMC7826278",
+      "openalex_id": "W3120594158",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "related_to_keys": [
+        "campbell_2003_sigmae_rsea",
+        "fang_2019_ecf_initiation",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Reclassifies >150,000 extracytoplasmic function (ECF) sigma factors into 157 phylogenetic groups across bacteria, cataloguing cytoplasmic vs transmembrane anti-sigmas and group-specific -35/-10 promoter motifs.",
+      "relevance_to_biobox": "Essential taxonomy for rooting CerA and OrtA within the ECF superfamily and predicting group-specific -35/-10 operator consensus sequences in Hypothesis H4.",
+      "cited_by_count": 63,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "staron_mascher_2009_ecf_pillars",
+      "title": "The third pillar of bacterial signal transduction: classification of the extracytoplasmic function (ECF) \u03c3 factor protein family",
+      "authors": "Anna Staro\u0144, Heidi J. Sofia, Sascha Dietrich, Luke E. Ulrich, Heiko Liesegang, Thorsten Mascher",
+      "year": 2009,
+      "venue": "Molecular Microbiology 74:557-581",
+      "doi": "10.1111/j.1365-2958.2009.06870.x",
+      "pmid": "19737356",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W2168020930",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "related_to_keys": [
+        "campbell_2003_sigmae_rsea",
+        "ades_2004_sigmae_control"
+      ],
+      "mechanistic_summary": "Establishes the domain classification of bacterial ECF sigma/anti-sigma pairs, identifying soluble cytoplasmic anti-sigma groups that lack transmembrane helices.",
+      "relevance_to_biobox": "Provides TMHMM/signal-peptide negative filters in Worker CPU-2 to isolate soluble cytoplasmic anti-sigmas (CerB/OrtB-like) from envelope-stress RseA orthologs.",
+      "cited_by_count": 449,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "degroot_blanchard_2019_ddro_structure",
+      "title": "Crystal structure of the transcriptional repressor DdrO: insight into the metalloprotease/repressor-controlled radiation response in Deinococcus",
+      "authors": "Arjan de Groot, M.I. Siponen, Romaric Magerand, Nicolas Eug\u00e9nie, Raquel Mart\u00edn-Arevalillo, ... Laurence Blanchard (16 authors)",
+      "year": 2019,
+      "venue": "Nucleic Acids Research 47:11403-11417",
+      "doi": "10.1093/nar/gkz883",
+      "pmid": "31598697",
+      "pmcid": "PMC6868357",
+      "openalex_id": "W2980149346",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "related_to_keys": [
+        "vujicic_zagar_2009_irre_structure",
+        "ludanyi_2014_irre_ddro",
+        "lau_2022_capp_caph"
+      ],
+      "mechanistic_summary": "Solves the crystal structure of Deinococcus DdrO and maps the C-terminal dimerization-loop cleavage site targeted by HExxH metalloprotease IrrE.",
+      "relevance_to_biobox": "Contrasts XRE-repressor C-terminal cleavage (DdrO, CapH) with anti-sigma C-terminal cleavage (CerB Tyr157-Lys158, OrtB Ala102-Arg103).",
+      "cited_by_count": 35,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "schneider_glickman_2013_site2_rip1",
+      "title": "Function of site-2 proteases in bacteria and bacterial pathogens",
+      "authors": "Jessica S. Schneider, Michael S. Glickman",
+      "year": 2013,
+      "venue": "Biochimica et Biophysica Acta (BBA) - Biomembranes 1828:2808-2814",
+      "doi": "10.1016/j.bbamem.2013.04.019",
+      "pmid": "24099002",
+      "pmcid": "PMC4097180",
+      "openalex_id": "W2109550988",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "related_to_keys": [
+        "ades_2004_sigmae_control",
+        "campbell_2003_sigmae_rsea"
+      ],
+      "mechanistic_summary": "Reviews bacterial site-2 intramembrane metalloproteases (RseP, Rip1) that cleave transmembrane anti-sigma factors during envelope stress and mycobacterial virulence.",
+      "relevance_to_biobox": "Sharpens negative-control boundaries separating membrane-embedded M50 site-2 proteases from soluble cytoplasmic PF06114 M78 immune peptidases.",
+      "cited_by_count": 60,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "keller_weber_ban_2023_pafbc_wyl",
+      "title": "Novel WYL domain-containing transcriptional activator acts in response to genotoxic stress in rapidly growing mycobacteria",
+      "authors": "Lena Maria Leone Keller, Kim Flattich, Eilika U. Weber-Ban",
+      "year": 2023,
+      "venue": "Communications Biology 6:1222",
+      "doi": "10.1038/s42003-023-05592-6",
+      "pmid": "38042942",
+      "pmcid": "PMC10693628",
+      "openalex_id": "W4389265406",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "related_to_keys": [
+        "blankenchip_2022_capw",
+        "blankenchip_corbett_2024_wyl_ssdna"
+      ],
+      "mechanistic_summary": "Demonstrates that mycobacterial WYL-domain transcriptional activators respond to genotoxic ssDNA/RNA intermediates during the LexA-independent DNA damage response.",
+      "relevance_to_biobox": "Links Actinobacterial AdnAB-mediated DSB resection directly to WYL-mediated transcriptional activation, motivating Actinobacterial NOGD searches in H1/H2.",
+      "cited_by_count": 12,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "brinkley_mougous_2025_pseudomonas_coregulation",
+      "title": "Pseudomonads coordinate innate defense against viruses and bacteria with a single regulatory system",
+      "authors": "David M. Brinkley, Savannah K Bertolli, Larry A. Gallagher, Yongjun Tan, Minola Motha de Silva, ... Joseph D. Mougous (9 authors)",
+      "year": 2025,
+      "venue": "Cell Host & Microbe 33:1333-1346.e7",
+      "doi": "10.1016/j.chom.2025.07.016",
+      "pmid": "40812186",
+      "pmcid": "PMC12697246",
+      "openalex_id": "W4413137551",
+      "category": "dna_damage_transcriptional_regulators_and_ecf_proteolysis",
+      "related_to_keys": [
+        "lau_2022_capp_caph",
+        "blankenchip_2022_capw"
+      ],
+      "mechanistic_summary": "Shows that Pseudomonads co-regulate antiviral and antibacterial (T6SS/toxin) defense operons through a shared stress-sensing transcriptional regulatory circuit.",
+      "relevance_to_biobox": "Motivates testing in Hypothesis H4 whether CerA/OrtA promoter motifs also occur *in trans* upstream of unlinked defense or repair operons.",
+      "cited_by_count": 8,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "wilkinson_2016_lambda_gam_recbcd",
+      "title": "Structural basis for the inhibition of RecBCD by Gam and its synergistic antibacterial effect with quinolones",
+      "authors": "Martin Wilkinson, Luca A Troman, Wan Ahmad Kamil Wan Nur Ismah, Yuriy L. Chaban, Matthew B. Avison, Mark Simon Dillingham, Dale B. Wigley",
+      "year": 2016,
+      "venue": "eLife 5:e22963",
+      "doi": "10.7554/elife.22963",
+      "pmid": "28009252",
+      "pmcid": "PMC5218532",
+      "openalex_id": "W2563808940",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "related_to_keys": [
+        "dillingham_kowalczykowski_2008_recbcd",
+        "chambers_2026_cerberus",
+        "nagy_2026_phage_triggers"
+      ],
+      "mechanistic_summary": "Solves the cryo-EM structure of phage lambda Gam dimer bound directly inside RecBCD's duplex DNA-binding channel via acidic B-DNA mimicry, explaining Gam-quinolone synergy.",
+      "relevance_to_biobox": "Explains structurally why lambda Gam blocks RecBCD (accumulating free dsDNA ends that trigger CerC) yet fails to inhibit CerC itself!",
+      "cited_by_count": 68,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "wilkinson_2022_gp59_abc2_recbcd",
+      "title": "Structures of RecBCD in complex with phage-encoded inhibitor proteins reveal distinctive strategies for evasion of a bacterial immunity hub",
+      "authors": "Martin Wilkinson, Oliver J. Wilkinson, Connie Feyerherm, Emma E Fletcher, Dale B. Wigley, Mark Simon Dillingham",
+      "year": 2022,
+      "venue": "eLife 11:e83409",
+      "doi": "10.7554/elife.83409",
+      "pmid": "36533901",
+      "pmcid": "PMC9836394",
+      "openalex_id": "W4311931795",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "related_to_keys": [
+        "dillingham_kowalczykowski_2008_recbcd",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Determines cryo-EM structures of RecBCD bound to phage T7 gp5.9 (steric DNA-mimic blockade) and Salmonella phage P22 Abc2 (allosteric RecC Chi-channel hijacking with ProP).",
+      "relevance_to_biobox": "Supplies structural/sequence templates for T7 gp5.9 and P22 Abc2 in W-44 Worker CPU-1/GPU-3 to test differential activation vs evasion of Cerberus (H9).",
+      "cited_by_count": 33,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "murphy_2000_p22_abc2_recc",
+      "title": "Bacteriophage P22 Abc2 protein binds to RecC increases the 5\u2032 strand nicking activity of RecBCD and together with \u03bb Bet, promotes Chi-independent recombination 1 1Edited by M. Gottesman",
+      "authors": "Kenan C. Murphy",
+      "year": 2000,
+      "venue": "Journal of Molecular Biology 296:385-401",
+      "doi": "10.1006/jmbi.1999.3486",
+      "pmid": "10669596",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W1966273916",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "related_to_keys": [
+        "dillingham_kowalczykowski_2008_recbcd",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Demonstrates that phage P22 Abc2 binds RecC and converts RecBCD from a dsDNA exonuclease into a recombination-promoting helicase.",
+      "relevance_to_biobox": "Distinguishes steric DNA-channel blockers (Gam, gp5.9) from RecC-binding modulators (Abc2), explaining why CerC lacks a RecC subunit.",
+      "cited_by_count": 32,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "komor_2017_mu_gam_dsb",
+      "title": "Improved base excision repair inhibition and bacteriophage Mu Gam protein yields C:G-to-T:A base editors with higher efficiency and product purity",
+      "authors": "Alexis C. Komor, Kevin Tianmeng Zhao, Michael S. Packer, Nicole M. Gaudelli, Amanda L. Waterbury, ... David R. Liu (9 authors)",
+      "year": 2017,
+      "venue": "Science Advances 3:eaao4774",
+      "doi": "10.1126/sciadv.aao4774",
+      "pmid": "28875174",
+      "pmcid": "PMC5576876",
+      "openalex_id": "W2751474071",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "related_to_keys": [
+        "dillingham_kowalczykowski_2008_recbcd",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Exploits bacteriophage Mu Gam \u2014 a eukaryotic Ku-homologous protein that directly caps free dsDNA ends rather than binding RecBCD \u2014 to shield DSBs from exonuclease resection.",
+      "relevance_to_biobox": "Critical mechanistic contrast for Hypothesis H9: unlike lambda Gam (which leaves DNA ends exposed for CerC), end-capping proteins (T4 gp2, Mu Gam) sequester dsDNA ends from CerC!",
+      "cited_by_count": 841,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "millman_2020_retron_ec48_recbcd",
+      "title": "Bacterial Retrons Function In Anti-Phage Defense",
+      "authors": "Adi Millman, Aude G. Bernheim, Avigail Stokar-Avihail, Taya Fedorenko, Maya Voichek, Azita Leavitt, Yaara Oppenheimer\u2010Shaanan, Rotem Sorek",
+      "year": 2020,
+      "venue": "Cell 183:1551-1561.e12",
+      "doi": "10.1016/j.cell.2020.09.065",
+      "pmid": "33157039",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W3096234081",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "related_to_keys": [
+        "chambers_2026_cerberus",
+        "doron_2018_antiphage_pangenome",
+        "nagy_2026_phage_triggers"
+      ],
+      "mechanistic_summary": "Proves that Retron-Ec48 physically guards RecBCD and triggers abortive cell death via a transmembrane effector when phage lambda Gam or T7 gp5.9 inhibits RecBCD.",
+      "relevance_to_biobox": "Canonical RecBCD-guard comparator for Hypothesis H2: tests whether Cerberus (sensing free dsDNA ends downstream of RecBCD loss) and Retron-Ec48 (directly binding RecBCD) co-occur or mutually exclude.",
+      "cited_by_count": 450,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "stokar_avihail_2023_phage_triggers",
+      "title": "Discovery of phage determinants that confer sensitivity to bacterial immune systems",
+      "authors": "Avigail Stokar-Avihail, Taya Fedorenko, Jens H\u00f6r, Jeremy Garb, Azita Leavitt, ... Rotem Sorek (11 authors)",
+      "year": 2023,
+      "venue": "Cell 186:1863-1876.e16",
+      "doi": "10.1016/j.cell.2023.02.029",
+      "pmid": "37030292",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4362697030",
+      "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
+      "related_to_keys": [
+        "nagy_2026_phage_triggers",
+        "millman_2022_expanded_arsenal"
+      ],
+      "mechanistic_summary": "Maps phage escape mutations across 54 bacterial immune systems, revealing widespread sensing of phage SSB, portal/capsid proteins, and RecBCD/nuclease inhibitors.",
+      "relevance_to_biobox": "Guides viral trigger/escape protein clustering in W-44 Worker GPU-3 across phage cohorts S1, V1..3, MV1..2, and PHG2.",
+      "cited_by_count": 196,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "tal_sorek_2021_pycsar",
+      "title": "Cyclic CMP and cyclic UMP mediate bacterial immunity against phages",
+      "authors": "Nitzan Tal, Benjamin R. Morehouse, Adi Millman, Avigail Stokar-Avihail, Carmel Avraham, ... Rotem Sorek (16 authors)",
+      "year": 2021,
+      "venue": "Cell 184:5728-5739.e16",
+      "doi": "10.1016/j.cell.2021.09.031",
+      "pmid": "34644530",
+      "pmcid": "PMC9070634",
+      "openalex_id": "W3206452667",
+      "category": "regulated_effectors_ubiquitin_cbass_and_abortive_infection",
+      "related_to_keys": [
+        "cohen_2019_cbass",
+        "chambers_2026_cerberus"
+      ],
+      "mechanistic_summary": "Discovers Pycsar antiphage defense operons in which phage-triggered pyrimidine cyclases synthesize cCMP or cUMP to activate TIR-NADase or transmembrane effectors.",
+      "relevance_to_biobox": "Characterizes the Pycsar cargo regulated by 26 Orthrus operons in Table S6 (including the modeled Paraburkholderia graminis URHA0054 locus).",
+      "cited_by_count": 263,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "guegler_laub_2021_toxin_shutoff",
+      "title": "Shutoff of host transcription triggers a toxin-antitoxin system to cleave phage RNA and abort infection",
+      "authors": "Chantal K. Guegler, Michael T. Laub",
+      "year": 2021,
+      "venue": "Molecular Cell 81:2361-2373.e9",
+      "doi": "10.1016/j.molcel.2021.03.027",
+      "pmid": "33838104",
+      "pmcid": "PMC8284924",
+      "openalex_id": "W3151838280",
+      "category": "regulated_effectors_ubiquitin_cbass_and_abortive_infection",
+      "related_to_keys": [
+        "jurenas_2022_ta_evolution",
+        "lopatina_2020_abortive_infection"
+      ],
+      "mechanistic_summary": "Shows that ToxIN Type III RNA-protein toxin-antitoxin immunity is activated when phage-induced host transcription shutoff depletes the labile antitoxin RNA.",
+      "relevance_to_biobox": "Contrasts passive antitoxin-turnover guard activation (ToxIN, HigAB) against active enzymatic anti-sigma cleavage (CerABC, OrtABC).",
+      "cited_by_count": 141,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    }
+  ],
+  "control_loci": {
+    "positive_controls": [
+      {
+        "control_id": "pos_vp_s082_cerabc",
+        "role": "positive",
+        "system_type": "Cerberus + Type II Bub (canonical experimental reference)",
+        "organism": "Vibrio parahaemolyticus S082",
+        "accession_or_img_id": "IMG:2662261618 (CerC), IMG:2662261619 (CerB), IMG:2662261620 (CerA)",
+        "proteins_or_genes": [
+          "CerA (263 aa, Group IV ECF sigma2+sigma4, PF04545)",
+          "CerB (192 aa, Pfam-dark cytoplasmic anti-sigma)",
+          "CerC (1171 aa, PF06114 HExxH + PF13361 SF1A helicase + inactivated PF12705 4Fe-4S nuclease)",
+          "BubABC (Type II E2+E1 bacterial ubiquitination operon)"
+        ],
+        "expected_behavior": "100% module recovery (HExxH + SF1A + inactivated PD-(D/E)xK + 4Fe-4S + CerB + ECF sigma2/sigma4) and 50-bp downstream ECF promoter upstream of Type II Bub.",
+        "provenance_label": "*published* (Chambers et al. 2026 Fig. 1D-G, Fig. 2, Table S2, Table S7)"
+      },
+      {
+        "control_id": "pos_ecoli_esbl60_cerabc",
+        "role": "positive",
+        "system_type": "Cerberus + Type II Bub (cryo-EM reference & truncated NCBI CerA start codon)",
+        "organism": "Escherichia coli ESBL60",
+        "accession_or_img_id": "WP_341816446.1 (CerC; PDB 38IU, 38JA; EMD-78844, EMD-78849) / WP_002431130.1 (CerB) / WP_000185033.1 (CerA)",
+        "proteins_or_genes": [
+          "CerC (1139 aa; H84/E85/H88/E130 Zn-peptidase, switch loop aa 93-124 W119/V120/V121, Walker A K222, ratchet pawl F463, inactivated D1015/R1029/R1031 + C907/C1109/C1112/C1118 4Fe-4S)",
+          "CerB (199 aa; Edman-verified cleavage at Tyr157-Lys158 in ARSY^KSDGK)",
+          "CerA (NCBI WP_000185033.1 misses N-terminal 103-aa sigma2; 5' extension restores 263-aa full-length K153/R244 ECF sigma)"
+        ],
+        "expected_behavior": "Recovered with intact HExxH + SF1A + inactivated 4Fe-4S nuclease, CerB scissile motif, 50-bp IGR promoter, and Worker CPU-2 5' start-codon rescue of CerA sigma2.",
+        "provenance_label": "*published* (Chambers et al. 2026 Fig. 3-5, Table S3, Table S7)"
+      },
+      {
+        "control_id": "pos_lichenicoccus_cys_switch",
+        "role": "positive",
+        "system_type": "Cerberus Cys-switch clade representative (32% of CerC homologs)",
+        "organism": "Lichenicoccus sp.",
+        "accession_or_img_id": "WP_428393404.1",
+        "proteins_or_genes": [
+          "CerC (contains CapP-like Cys98 fourth Zn-coordinating cysteine in aa 93-124 autoinhibitory switch loop)"
+        ],
+        "expected_behavior": "Classified by Worker CPU-1 motif caller into the Cys-switch CerC sub-clade alongside non-Cys hydrophobic-patch CerCs.",
+        "provenance_label": "*published* (Chambers et al. 2026 Fig. 4C-D, p. 10)"
+      },
+      {
+        "control_id": "pos_bradyrhizobium_cerabc_sbccd",
+        "role": "positive",
+        "system_type": "Cerberus regulating accessory SbcCD DNA-repair operon",
+        "organism": "Bradyrhizobium japonicum UBMA197",
+        "accession_or_img_id": "IMG:2879104009 (CerA), IMG:2879104010 (CerB), IMG:2879104011 (CerC)",
+        "proteins_or_genes": [
+          "CerA",
+          "CerB",
+          "CerC",
+          "SbcC (SMC ATPase)",
+          "SbcD (Mre11-like nuclease)"
+        ],
+        "expected_behavior": "Recovered in Hypothesis H8 as a patchy accessory CerABC-SbcCD defense/backup-repair cassette distinct from core chromosomal sbcCD.",
+        "provenance_label": "*published* / *measured* (Chambers et al. 2026 Fig. 1E, Table S2; 9 Bradyrhizobium loci)"
+      },
+      {
+        "control_id": "pos_methylobacterium_cerabc_cbass",
+        "role": "positive",
+        "system_type": "Cerberus regulating opposite-strand Type II CBASS",
+        "organism": "Methylobacterium brachiatum B0021",
+        "accession_or_img_id": "IMG:8117135566 (CerA), IMG:8117135567 (CerB), IMG:8117135568 (CerC)",
+        "proteins_or_genes": [
+          "CerA",
+          "CerB",
+          "CerC",
+          "Type II CBASS (E1-E2 + cGAS cyclase + effector, opposite strand)"
+        ],
+        "expected_behavior": "Recovered in Hypothesis H6 cargo-swapping test with divergent/opposite-strand CerA ECF promoter driving Type II CBASS.",
+        "provenance_label": "*published* / *measured* (Chambers et al. 2026 Table S2; 14 CBASS-linked Cerberus loci)"
+      },
+      {
+        "control_id": "pos_bradyrhizobium_cerabc_bil",
+        "role": "positive",
+        "system_type": "Cerberus regulating BilABCD ISG15-like defense",
+        "organism": "Bradyrhizobium elkanii CCBAU 43297",
+        "accession_or_img_id": "IMG:2659732991 (CerA), IMG:2659732992 (CerB), IMG:2659732993 (CerC)",
+        "proteins_or_genes": [
+          "CerA",
+          "CerB",
+          "CerC",
+          "BilA",
+          "BilB",
+          "BilC",
+          "BilD"
+        ],
+        "expected_behavior": "Recovered as complete CerABC triad upstream of BilABCD (17 loci in Table S2).",
+        "provenance_label": "*published* / *measured* (Chambers et al. 2026 Fig. 1E, Table S2)"
+      },
+      {
+        "control_id": "pos_paeruginosa_bl10_unannotated_cerb",
+        "role": "positive",
+        "system_type": "Cerberus with unannotated CerB anti-sigma (IMG gene-calling blind spot)",
+        "organism": "Pseudomonas aeruginosa BL10",
+        "accession_or_img_id": "IMG:2571621166 (CerC), IMG:2571621167 (CerA); CerB uncalled in IMG",
+        "proteins_or_genes": [
+          "CerA",
+          "unannotated CerB in igr/dark_orf_meta.parquet",
+          "CerC",
+          "Type II Bub (no DUF)"
+        ],
+        "expected_behavior": "Worker CPU-2 / GPU-3 6-frame igr translation + pLM-BLAST rescues the missing CerB ORF between cerA and cerC (Hypothesis H5).",
+        "provenance_label": "*measured* from media-1.xlsx Table S2 (2026-11-29; 17/520 IMG-incomplete CerABC rows)"
+      },
+      {
+        "control_id": "pos_pgraminis_urha0054_ortabc",
+        "role": "positive",
+        "system_type": "Orthrus (OrtABC) canonical reference + Pycsar",
+        "organism": "Paraburkholderia graminis URHA0054",
+        "accession_or_img_id": "IMG:2522930433 (OrtA), IMG:2522930434 (OrtB), IMG:2522930435 (OrtC)",
+        "proteins_or_genes": [
+          "OrtA (Group IV ECF sigma2+sigma4)",
+          "OrtB (cytoplasmic anti-sigma; predicted cleavage at Ala102-Arg103 in Ala-Ala-Arg loop)",
+          "OrtC (standalone CapP-like PF06114 HExxH ssDNA peptidase; H73/E74/H77/E104 + Cys88 switch)",
+          "Pycsar (pyrimidine cyclase + effector)"
+        ],
+        "expected_behavior": "Recovered by modular HExxH + anti-sigma + ECF search lacking helicase/nuclease lobes, linked to Pycsar.",
+        "provenance_label": "*published* (Chambers et al. 2026 Fig. 6C-G, Table S6)"
+      },
+      {
+        "control_id": "pos_mesorhizobium_ortabc_ppiwi",
+        "role": "positive",
+        "system_type": "Orthrus regulating novel YjzC + pPIWI-associating nuclease cargo",
+        "organism": "Mesorhizobium sp. L2C067A000",
+        "accession_or_img_id": "IMG:2707317084 (OrtC), IMG:2707317085 (OrtB), IMG:2707317086 (OrtA)",
+        "proteins_or_genes": [
+          "OrtA",
+          "OrtB",
+          "OrtC",
+          "YjzC-like protein",
+          "pPIWI-associating nuclease"
+        ],
+        "expected_behavior": "Recovered in Hypothesis H7 as a high-confidence Orthrus-regulated novel nucleic-acid-guided effector candidate.",
+        "provenance_label": "*measured* from media-1.xlsx Table S6 (2026-11-29; 101/400 unknown Orthrus cargos)"
+      },
+      {
+        "control_id": "pos_mesorhizobium_subtilase_atpase",
+        "role": "positive",
+        "system_type": "Non-orthologous Subtilase/ATPase regulator upstream of Type I/II Bub",
+        "organism": "Mesorhizobium sp. L2C066B000 (and Chryseobacterium ureilyticum)",
+        "accession_or_img_id": "IMG:2678932385..2678932388 (and IMG:2684392390..2684392392)",
+        "proteins_or_genes": [
+          "S8 Subtilase serine peptidase",
+          "ATPase sensor",
+          "Bub Ubl + DUB/E1 + E2 + DUF6527"
+        ],
+        "expected_behavior": "Recovered by Worker CPU-2 Walk 2 NOGD screen (Hypothesis H1) as a serine-peptidase + ATPase displacement of CerC's metallopeptidase + SF1 helicase.",
+        "provenance_label": "*measured* from media-1.xlsx Table S1 (2026-11-29; 10 Subtilase/ATPase Bub loci)"
+      }
+    ],
+    "negative_controls": [
+      {
+        "control_id": "neg_ecoli_k12_recbcd",
+        "role": "negative",
+        "system_type": "Core housekeeping heterotrimeric RecBCD DSB repair",
+        "organism": "Escherichia coli K-12 MG1655",
+        "accession_or_img_id": "NC_000913.3 (b2820 recC, b2821 ptrA, b2819 recB, b2818 recD; PDB 1W36, 3K70)",
+        "proteins_or_genes": [
+          "RecC (Chi-scanning scaffold)",
+          "RecB (SF1A + active PD-(D/E)xK nuclease)",
+          "RecD (SF1B 5'->3' motor)"
+        ],
+        "expected_behavior": "Classified strictly as core housekeeping RecBCD (>95% conspecific penetrance, active RecB nuclease triad, 0 HExxH/CerAB tokens); 0 false-positive conflict-sensor calls.",
+        "provenance_label": "*published* (Singleton et al. 2004; Chambers et al. 2026 Fig. 1G, Fig. 5D)"
+      },
+      {
+        "control_id": "neg_bsubtilis_addab",
+        "role": "negative",
+        "system_type": "Core housekeeping heterodimeric AddAB DSB repair",
+        "organism": "Bacillus subtilis subsp. subtilis str. 168",
+        "accession_or_img_id": "NC_000964.3 (BSU10630 addA, BSU10620 addB; PDB 3U4Q, 4CEH)",
+        "proteins_or_genes": [
+          "AddA (SF1A motor + active PD-(D/E)xK nuclease)",
+          "AddB (inactivated motor Chi-scanner + active 4Fe-4S PD-(D/E)xK nuclease)"
+        ],
+        "expected_behavior": "Classified strictly as core housekeeping AddAB (>95% conspecific penetrance, dual active nucleases, lacks HExxH and CerAB).",
+        "provenance_label": "*published* (Saikrishnan et al. 2012; Krajewski et al. 2014; Chambers et al. 2026 Fig. 1G)"
+      },
+      {
+        "control_id": "neg_msmeg_adnab",
+        "role": "negative",
+        "system_type": "Core housekeeping heterodimeric AdnAB DSB repair (closest structural relative of CerC)",
+        "organism": "Mycolicibacterium smegmatis MC2 155",
+        "accession_or_img_id": "NC_008596.1 (MSMEG_1941 adnA, MSMEG_1943 adnB; PDB 6PPJ, 6PPU)",
+        "proteins_or_genes": [
+          "AdnA (N-terminal inactivated motor + active C-terminal 4Fe-4S PD-(D/E)xK nuclease)",
+          "AdnB (SF1A tracking motor + C-terminal nuclease-like lobe)"
+        ],
+        "expected_behavior": "Despite Z=25.5 / Z=15.4 fold homology to CerC, classified strictly as core Actinobacterial housekeeping AdnAB (two-subunit, intact AdnA catalytic triad, lacks HExxH and CerAB).",
+        "provenance_label": "*published* (Jia et al. 2019; Chambers et al. 2026 Fig. 3H, Fig. 5B,E)"
+      },
+      {
+        "control_id": "neg_ecoli_k12_rpoe_rsea",
+        "role": "negative",
+        "system_type": "Housekeeping envelope-stress Group IV ECF sigmaE / transmembrane anti-sigma RseA",
+        "organism": "Escherichia coli K-12 MG1655",
+        "accession_or_img_id": "NC_000913.3 (b2573 rpoE, b2572 rseA, b2571 rseB; PDB 1OR7)",
+        "proteins_or_genes": [
+          "RpoE (sigmaE)",
+          "RseA (single-pass transmembrane anti-sigma)",
+          "DegS / RseP (membrane RIP proteases)"
+        ],
+        "expected_behavior": "Excluded from cytoplasmic DNA-damage ECF sensors by RseA transmembrane helix, core rpoE-rseABC synteny, and absence of cytoplasmic PF06114/helicase sensor.",
+        "provenance_label": "*published* (Campbell et al. 2003; Ades 2004; Chambers et al. 2026 Fig. 1F)"
+      },
+      {
+        "control_id": "neg_dradiodurans_irre_ddro",
+        "role": "negative",
+        "system_type": "Housekeeping Deinococcus radiation-response IrrE (PprI) + DdrO repressor",
+        "organism": "Deinococcus radiodurans R1",
+        "accession_or_img_id": "NC_001263.1 (DR_0167 irrE/pprI, DR_2574 ddrO; PDB 3DTI)",
+        "proteins_or_genes": [
+          "IrrE/PprI (PF06114 HExxH + GAF-like domains)",
+          "DdrO (XRE-HTH SOS/RDR repressor)"
+        ],
+        "expected_behavior": "Classified as core Deinococcota DNA-repair regulon (cleaves XRE repressor DdrO rather than cytoplasmic anti-sigma CerB/OrtB; lacks SF1 helicase-nuclease and defense cargo).",
+        "provenance_label": "*published* (Vujicic-Zagar et al. 2009; Ludanyi et al. 2014; Lu et al. 2024)"
+      },
+      {
+        "control_id": "neg_ecoli_k12_sbccd",
+        "role": "negative",
+        "system_type": "Core chromosomal housekeeping SbcCD palindrome nuclease",
+        "organism": "Escherichia coli K-12 MG1655",
+        "accession_or_img_id": "NC_000913.3 (b0397 sbcC, b0398 sbcD)",
+        "proteins_or_genes": [
+          "SbcC (SMC ATPase)",
+          "SbcD (Mre11-like phosphoesterase)"
+        ],
+        "expected_behavior": "Classified as core chromosomal housekeeping sbcCD (>95% Escherichia penetrance, lacks upstream CerABC/OrtABC and ECF damage promoter).",
+        "provenance_label": "*published* (Connelly et al. 1998; Chambers et al. 2026 p. 5)"
+      }
+    ]
+  },
+  "hypotheses": [
+    {
+      "hypothesis_id": "H1",
+      "title": "Non-orthologous DNA-damage sensor displacement (NOGD) upstream of CerAB/OrtAB and Bub/Bil/CBASS operons",
+      "biological_question": "Where CerC and OrtC are absent upstream of CerAB/OrtAB anti-sigma/ECF pairs or regulated Bub/Bil/CBASS/Pycsar cargos, which alternative DNA-repair sensors (AddAB, AdnAB, SbcCD, RecJQ, UvrD/PcrA, PriA, Ku, Subtilase+ATPase, or PARP) displace the sensor slot?",
+      "koonin_makarova_aravind_principle": "Bidirectional seed-and-walk Walk 2 (Makarova/Koonin/Shmakov) & Aravind domain-slot non-orthologous gene displacement (NOGD).",
+      "biobox_tables_and_commands": [
+        "bio-box search panel",
+        "bio-box sql",
+        "contig_tapes",
+        "tape_tokens",
+        "token_postings",
+        "token_dict",
+        "partners_of",
+        "genome_dim"
+      ],
+      "statistical_test_and_null": "Species-rep-deduplicated (genome_dim.is_species_rep = true) Poisson-binomial / hypergeometric neighborhood enrichment within +-5 slots against chromosome-wide domain background, Benjamini-Hochberg FDR <= 0.01 across >= 3 distinct taxonomic orders.",
+      "falsification_criterion": "Falsified if no repair/peptidase/ATPase domain family outside PF06114-PF13361-PF12705 (CerC), standalone PF06114 (OrtC/CapP), CapK, or CapW achieves FDR <= 0.01 upstream of CerAB/OrtAB or Bub/Bil/CBASS cargos."
+    },
+    {
+      "hypothesis_id": "H2",
+      "title": "Host DSB-repair epistasis: Cerberus and Orthrus co-occurrence vs complementation across RecBCD, AddAB, and AdnAB genomes",
+      "biological_question": "Does Cerberus preferentially co-occur with Gam-vulnerable host RecBCD (acting as an indirect RecBCD guard, and competing or synergizing with Retron-Ec48), whereas Orthrus enriches in AddAB/AdnAB-bearing Alphaproteobacteria and Betaproteobacteria?",
+      "koonin_makarova_aravind_principle": "Phyletic profile epistasis (Mutte et al. 2025; Koonin/Wolf) restricted to high-completeness assemblies with conspecific core-vs-accessory separation.",
+      "biobox_tables_and_commands": [
+        "bio-box sql",
+        "contig_dim",
+        "genome_dim",
+        "l1_domains",
+        "token_postings",
+        "token_dict",
+        "genome_identity"
+      ],
+      "statistical_test_and_null": "Taxonomic-order-stratified (genome_dim.tax_order) Cochran-Mantel-Haenszel (CMH) odds ratio and phylogenetic logistic regression restricted to genome_dim.assembly_quality IN ('complete', 'mag_hq') and species representatives.",
+      "falsification_criterion": "Falsified if CMH conditional odds ratios between Cerberus/Orthrus presence and host RecBCD/AddAB/AdnAB/Retron-Ec48 status do not differ from 1.0 (BH-adjusted p > 0.05 across orders)."
+    },
+    {
+      "hypothesis_id": "H3",
+      "title": "Aravind/Burroughs pseudo-enzyme law: systematic PD-(D/E)xK catalytic inactivation coupled to 4Fe-4S and ratchet-pawl retention in signaling fusions",
+      "biological_question": "Whenever an AdnAB/AddAB/RecB/Cas4 helicase-nuclease module is fused or operonic with a transcriptional/proteolytic signaling module (HExxH, S24, TIR, SIR2, cGAS, ECF), is the PD-(D/E)xK nuclease catalytic triad systematically inactivated while the structural 4Fe-4S cluster and SF1 Phe463 ratchet pawl remain under purifying selection?",
+      "koonin_makarova_aravind_principle": "Aravind & Burroughs active-enzyme vs inactivated macromolecular sensor test: preserving dsDNA unwinding to extrude 3'-ssDNA allosteric signal instead of degrading the trigger.",
+      "biobox_tables_and_commands": [
+        "bio-box search panel",
+        "bio-box export proteins",
+        "bio-box sql",
+        "protein_seq",
+        "fusions_of",
+        "orf_hits.parquet",
+        "segments.faa"
+      ],
+      "statistical_test_and_null": "Two-sided Fisher's exact test and phylogenetic independent contrasts comparing intact PD-(D/E)xK catalytic triad frequency vs 4-Cys 4Fe-4S + Walker A/B + ratchet-pawl retention between signaling-linked clades and core housekeeping AdnAB/AddAB/RecBCD clades.",
+      "falsification_criterion": "Falsified if signaling-coupled helicase-nuclease clades retain canonical PD-(D/E)xK catalytic residues at rates indistinguishable from housekeeping AdnAB/AddAB/RecBCD (p > 0.05)."
+    },
+    {
+      "hypothesis_id": "H4",
+      "title": "Conserved CerA/OrtA Group IV ECF -35/-10 promoter grammar in cerC->cargo intergenic regions and in-trans regulon prediction",
+      "biological_question": "Do the ~50-150 bp intergenic regions (igr) between cerC/ortC and regulated cargos encode conserved Group IV ECF -35 and -10 motifs whose base-pair substitutions co-vary with CerA/OrtA sigma4 (R244) and sigma2 (K153) DNA-contacting residues, and do matching motifs appear in trans upstream of unlinked defense/repair operons?",
+      "koonin_makarova_aravind_principle": "Comparative regulon reconstruction (Casas-Pastor et al. 2021; Fang et al. 2019) integrating coding transcription-factor specificity residues with non-coding operator covariance.",
+      "biobox_tables_and_commands": [
+        "bio-box sql",
+        "igr",
+        "seq_get_circular",
+        "contig_tapes",
+        "loci_summary.parquet",
+        "igr_meta.parquet"
+      ],
+      "statistical_test_and_null": "De novo motif enrichment (MEME/STREME E <= 1e-10) on deduplicated cerC->cargo igr sequences vs dinucleotide-shuffled and random housekeeping igr nulls, plus mutual-information covariance (FDR <= 0.01) against aligned CerA/OrtA sigma2/sigma4 residues.",
+      "falsification_criterion": "Falsified if cerC/ortC->cargo igr intervals show no motif enrichment over dinucleotide-shuffled nulls (E > 0.01) or zero significant residue-nucleotide mutual information."
+    },
+    {
+      "hypothesis_id": "H5",
+      "title": "Gene-calling blind-spot rescue of unannotated <70-200 aa Pfam-dark CerB anti-sigmas and truncated CerA sigma2 start codons",
+      "biological_question": "What fraction of apparent 'orphan' CerC/OrtC sensors or 'sigma4-only' CerA genes across r26.12.2+ are gene-calling artifacts (like the 17/520 incomplete IMG rows in Table S2 and E. coli WP_000185033.1) recoverable by 6-frame igr translation and per-residue pLM-BLAST alignment of the ARSY^KSDGK / AA^R cleavage loop?",
+      "koonin_makarova_aravind_principle": "Exhaustive locus reconstruction across intergenic six-frame translations to eliminate Prodigal short-ORF and alternative-start blind spots.",
+      "biobox_tables_and_commands": [
+        "bio-box search panel",
+        "bio-box sql",
+        "igr",
+        "seq_get_circular",
+        "dark_orf_meta.parquet",
+        "unannotated_proteins.txt",
+        "protein_hits.parquet"
+      ],
+      "statistical_test_and_null": "Paired recovery rate on held-out IMG-incomplete positive controls (including pos_paeruginosa_bl10_unannotated_cerb and pos_ecoli_esbl60_cerabc) vs length-matched intergenic 6-frame translation decoys flanking housekeeping RecBCD loci (empirical FDR <= 0.005).",
+      "falsification_criterion": "Falsified if <25% of apparent CerB-less or sigma2-truncated CerC/OrtC loci on non-truncated contigs harbor an uncalled anti-sigma ORF or upstream sigma2 start codon above the decoy threshold."
+    },
+    {
+      "hypothesis_id": "H6",
+      "title": "CerABC / OrtABC co-phylogenetic triad lock versus horizontal plug-and-play swapping of downstream effector operons",
+      "biological_question": "Do CerC, CerB, and CerA (and OrtC, OrtB, OrtA) co-evolve as a tightly co-transferred signaling unit (matching CerC peptidase switch-loop clades to CerB cleavage-site motifs) while horizontally swapping downstream Bub, Bil, CBASS, Pycsar, 6A/MBL, Thoeris, and SbcCD cargos?",
+      "koonin_makarova_aravind_principle": "Makarova/Koonin split-module evolutionary concordance test: co-phylogeny tanglegrams of core signaling subunits contrasted against cargo-tree discordance.",
+      "biobox_tables_and_commands": [
+        "bio-box nbr flanks",
+        "bio-box sql",
+        "contig_tapes",
+        "tape_tokens",
+        "context_types.tsv",
+        "conservation.tsv",
+        "protein_seq"
+      ],
+      "statistical_test_and_null": "Normalized Robinson-Foulds distance and patristic-distance Mantel correlation (10,000 tip permutations) comparing CerC<->CerB<->CerA trees against CerC<->cargo effector trees across species-rep loci.",
+      "falsification_criterion": "Falsified if CerC-cargo patristic congruence is statistically indistinguishable from internal CerC-CerB-CerA congruence (bootstrap difference p > 0.05) or if a single cargo class is monophyletically fixed per sensor clade."
+    },
+    {
+      "hypothesis_id": "H7",
+      "title": "Orthrus and Cerberus as 'guilt-by-regulation' beacons for novel abortive-infection effector superfamilies",
+      "biological_question": "Do the 25.25% (101/400) uncharacterized cargos immediately downstream of Orthrus and Cerberus (including DUF2188, DUF3892, YjzC+pPIWI, TnsA-like, Single DncV-like, and YegP+ion-channel) resolve by ProstT5 3Di / Foldseek and defense-island context into novel inducible antiviral effector families?",
+      "koonin_makarova_aravind_principle": "Regulatory guilt-by-association: because constitutive expression of Abi toxins is lethal, operons gated by DNA-damage ECF regulators + conserved CerA/OrtA promoters are strongly enriched for potent cytotoxic effectors.",
+      "biobox_tables_and_commands": [
+        "bio-box nbr summarize",
+        "bio-box sql",
+        "contig_tapes",
+        "cluster_member",
+        "member_cluster",
+        "l1_domains",
+        "unannotated_proteins.txt"
+      ],
+      "statistical_test_and_null": "Defense-island enrichment score (Doron/Makarova anchor fraction within +-10 slots on species-rep contigs when those unknown families occur without OrtABC/CerABC) + Foldseek 3Di E <= 1e-5 structural fold clustering, BH FDR <= 0.01.",
+      "falsification_criterion": "Falsified if unknown cargo clusters downstream of CerABC/OrtABC show no excess defense-island association outside CerABC/OrtABC loci compared to random accessory NR50 families (FDR > 0.05)."
+    },
+    {
+      "hypothesis_id": "H8",
+      "title": "Accessory mobilization and phage-escape backup role of Cerberus-regulated SbcCD and DNA-repair operons",
+      "biological_question": "Are Bradyrhizobium-type CerABC-sbcCD loci (and other repair genes downstream of CerABC/OrtABC across r26.12.2+) patchy mobile-island backup nucleases in genomes that already encode a core chromosomal sbcCD/recBCD/addAB, induced when phage inhibitors stall host DSB repair?",
+      "koonin_makarova_aravind_principle": "Core-housekeeping vs conflict-paralog separation via conspecific pangenome penetrance, GC/codon bias, and mobile-element neighborhood markers.",
+      "biobox_tables_and_commands": [
+        "bio-box sql",
+        "contig_tapes",
+        "contig_dim",
+        "genome_dim",
+        "genome_identity",
+        "l1_ncrna",
+        "l1_domains"
+      ],
+      "statistical_test_and_null": "Within-species penetrance (skani >= 95% ANI clusters with >= 5 complete/mag_hq genomes) and copy-number comparison testing whether CerABC-sbcCD genomes carry a second, high-penetrance (>90%) core sbcCD locus (paired Wilcoxon / exact binomial test).",
+      "falsification_criterion": "Falsified if CerABC-sbcCD is the sole (>90% penetrant, core-syntenic) sbcCD copy in its host species rather than a patchy accessory paralog or mobile island module."
+    },
+    {
+      "hypothesis_id": "H9",
+      "title": "Phage & plasmid counter-defense arms race: Gam/Abc2/gp5.9 triggers vs end-capping (gp2/Mu-Gam) and anti-Cerberus inhibitors",
+      "biological_question": "Across viral and plasmid cohorts (S1, V1..3, MV1..2, GV1..2, PHG2, PROMGE1), do phages infecting Cerberus-rich genera (Vibrio, Bradyrhizobium, Pseudomonas, Burkholderia, Salmonella) deplete lambda-Gam/gp5.9-type RecBCD blockers in favor of T4-gp2/Mu-Gam DNA-end caps or encode small anti-CerC/CerA inhibitors?",
+      "koonin_makarova_aravind_principle": "Host-virus co-evolutionary signature & anti-defense island colocalization (Wilkinson et al. 2016/2022; Antine et al. 2023; Niault et al. 2025).",
+      "biobox_tables_and_commands": [
+        "bio-box search panel",
+        "bio-box sql",
+        "contig_dim",
+        "genome_dim",
+        "l1_crispr",
+        "contig_tapes",
+        "protein_seq"
+      ],
+      "statistical_test_and_null": "CRISPR spacer-protospacer / host-genus assignment linking phage genomes to Cerberus-high vs Cerberus-low host genera, testing Gam/gp5.9/Abc2 vs gp2/Mu-Gam odds ratios (Fisher/CMH FDR <= 0.01) plus pLM-BLAST mimicry of CerB's ARSY^K loop in viral anti-defense islands.",
+      "falsification_criterion": "Falsified if RecBCD-inhibitor vs DNA-end-cap distributions show zero association with host-genus Cerberus prevalence (CMH p > 0.10) and zero viral ORFs align to CerB/CerA inhibitory interfaces."
+    },
+    {
+      "hypothesis_id": "H10",
+      "title": "Evolutionary assembly path of CerC: 4-ORF [HExxH + AdnB + AdnA + CerAB] split intermediates and circular permutations",
+      "biological_question": "Did monomeric CerC evolve by gene fusion of an Orthrus/CapP-like PF06114 HExxH peptidase onto an AdnAB-like heterodimer, leaving extant split 4-ORF or 3-ORF intermediates ([HExxH] + [SF1A helicase] + [inactivated 4Fe-4S nuclease] + [ECF/anti-sigma]) or circularly permuted [SF1A-nuclease-HExxH] architectures in Actinomycetota, Alphaproteobacteria, or metagenomes?",
+      "koonin_makarova_aravind_principle": "Koonin/Makarova/Aravind fission-fusion parsimony and domain-order permutation grammar across prokaryotic conflict evolution.",
+      "biobox_tables_and_commands": [
+        "bio-box search panel",
+        "bio-box sql",
+        "contig_tapes",
+        "tape_tokens",
+        "token_postings",
+        "fusions_of",
+        "partners_of",
+        "loci_summary.parquet"
+      ],
+      "statistical_test_and_null": "Adjacency co-occurrence test (slots <= 4) for split [PF06114] + [AdnB-like SF1A] + [AdnA-like 4Fe-4S] + [ECF] operons and permuted domain orders on non-truncated contigs (dist_to_contig_end_bp >= 1000, frameshift-checked via seq_get_circular) vs random slot-permutation null.",
+      "falsification_criterion": "Falsified if every split [HExxH + helicase + nuclease] locus in r26.12.2+ is explained by sequencing/assembly frameshifts of canonical 1-ORF CerC rather than intact multi-strain multi-ORF operons."
+    }
+  ]
+}
