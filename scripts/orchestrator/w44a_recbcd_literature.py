@@ -740,6 +740,8 @@ def verify_markdown_and_links(
         ("seed-and-walk", "bidirectional seed-and-walk guilt-by-association"),
         ("nogd", "non-orthologous gene displacement (NOGD)"),
         ("tanglegram", "co-phylogeny tanglegrams vs effector cargo swapping"),
+        ("logan", "Step 0 Logan / searchable-metagenome petabase contig enrichment (DEC-96)"),
+        ("lgcer1", "Step 0 baited contig stage LGCER1 (DEC-96)"),
     )
     for needle, desc in required_concepts:
         if needle not in low_md:
@@ -757,6 +759,9 @@ def verify_markdown_and_links(
             "DEFERRED until genome collection pauses",
             "DO NOT START",
             "r26.12.2+",
+            "DEC-96",
+            "Logan",
+            "LGCER1",
             "planning/design/recbcd_like_defense_discovery.md",
         ):
             if req_tok not in w44_block:

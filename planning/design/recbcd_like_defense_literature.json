@@ -2,9 +2,17 @@
   "schema_version": 1,
   "card": "W-44a",
   "decision": "DEC-94",
+  "related_decisions": [
+    "DEC-90",
+    "DEC-91",
+    "DEC-94",
+    "DEC-95",
+    "DEC-96"
+  ],
   "target_campaign_card": "W-44",
   "target_release": "r26.12.2+",
-  "release_naming_note": "Reflects PI-confirmed December release-naming convention (DEC-95: r26.12.1 and r26.12.2); deferred campaign W-44 targets post-ingest corpus release r26.12.2+.",
+  "baited_petabase_stage": "LGCER1",
+  "release_naming_note": "Reflects PI-confirmed December release-naming convention (DEC-95: r26.12.1 and r26.12.2) and Step 0 petabase contig enrichment stage LGCER1 (DEC-96); deferred campaign W-44 targets post-ingest corpus release r26.12.2+ plus LGCER1.",
   "measured_date": "2026-11-29",
   "sources_queried": [
     "https://api.openalex.org/works",
@@ -63,13 +71,13 @@
   },
   "summary_counts": {
     "primary_works_count": 55,
-    "notable_related_works_count": 48,
-    "total_verified_works_count": 103,
+    "notable_related_works_count": 55,
+    "total_verified_works_count": 110,
     "primary_with_pmcid_count": 39,
-    "related_with_pmcid_count": 39,
+    "related_with_pmcid_count": 43,
     "category_counts": {
       "focal_preprint_and_corbett_whiteley_lineage": 14,
-      "comparative_genomics_and_defense_island_methodology": 22,
+      "comparative_genomics_and_defense_island_methodology": 29,
       "dna_repair_helicase_nuclease_machines_and_homologs": 29,
       "dna_damage_transcriptional_regulators_and_ecf_proteolysis": 20,
       "phage_anti_recbcd_inhibitors_and_repair_guard_immunity": 10,
@@ -78,7 +86,7 @@
     "positive_controls_count": 10,
     "negative_controls_count": 6,
     "hypotheses_count": 10,
-    "label": "*derived* exact counts over verified W-44a registry records (*measured* 2026-11-29 via anonymous HTTPS queries to OpenAlex, NCBI PMC ID Converter, and Europe PMC; zero PII)"
+    "label": "*derived* exact counts over verified W-44a registry records (*measured* 2026-11-29 via anonymous HTTPS queries to OpenAlex, NCBI PMC ID Converter, Europe PMC, and NCBI E-utilities; zero PII)"
   },
   "primary_works": [
     {
@@ -94,7 +102,7 @@
       "openalex_id": "W7225105906",
       "category": "focal_preprint_and_corbett_whiteley_lineage",
       "mechanistic_summary": "Discovers Cerberus (CerABC) and Orthrus (OrtABC), solving 3.07 A apo (38IU) and 3.05 A DNA-unwinding (38JA) cryo-EM structures of monomeric CerC (PF06114 HExxH peptidase + AdnB-like SF1A helicase + inactivated AdnA-like 4Fe-4S PD-(D/E)xK scaffold) that cleaves CerB (Tyr157-Lys158) upon sensing dsDNA ends or phage Gam inhibition of RecBCD to release Group IV ECF sigma CerA.",
-      "relevance_to_biobox": "Anchor blueprint for card W-44 on r26.12.2+: defines modular domain boundaries, active-vs-inactivated residue invariants, 50-bp CerA ECF promoter, positive/negative controls, and NOGD leads across 520 Cerberus and 400 Orthrus operons.",
+      "relevance_to_biobox": "Anchor blueprint for card W-44 on r26.12.2+ + LGCER1: defines modular domain boundaries, active-vs-inactivated residue invariants, 50-bp CerA ECF promoter, positive/negative controls, and NOGD leads across 520 Cerberus and 400 Orthrus operons.",
       "cited_by_count": 0,
       "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
     },
@@ -132,7 +140,7 @@
       "openalex_id": "W2999639869",
       "category": "phage_anti_recbcd_inhibitors_and_repair_guard_immunity",
       "mechanistic_summary": "Synthesizes phage-host coevolutionary arms races across surface entry, nucleic-acid restriction, CRISPR-Cas, abortive infection, and viral anti-defense proteins.",
-      "relevance_to_biobox": "Frames W-44 Hypothesis H9 testing co-evolution between phage RecBCD inhibitors (Gam, Abc2, gp5.9, gp2) and bacterial DNA-end guard pathways across S1, V1..3, MV1..2, and PHG2.",
+      "relevance_to_biobox": "Frames W-44 Hypothesis H9 testing co-evolution between phage RecBCD inhibitors (Gam, Abc2, gp5.9, gp2) and bacterial DNA-end guard pathways across S1, V1..3, MV1..2, PHG2, and LGCER1.",
       "cited_by_count": 1044,
       "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
     },
@@ -1189,6 +1197,146 @@
       "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
     },
     {
+      "work_key": "chikhi_2024_logan",
+      "title": "Logan: Planetary-Scale Genome Assembly Surveys Life\u2019s Diversity",
+      "authors": "Rayan Chikhi, T\u00e9o Lemane, Rapha\u00ebl Loll\u2010Krippleber, Merc\u00e8 Montoliu-Nerin, Brice Raffestin, ... Artem Babaian (31 authors)",
+      "year": 2024,
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "doi": "10.1101/2024.07.30.605881",
+      "pmid": "40950083",
+      "pmcid": "PMC12424806",
+      "openalex_id": "W4401180763",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "chambers_2026_cerberus",
+        "doron_2018_antiphage_pangenome"
+      ],
+      "mechanistic_summary": "Assembles >27 million public SRA sequencing runs (>27 Pbp) into planetary-scale unitigs/contigs (s3://logan-pub/c/) and non-human MMseqs2-50% complete proteins (logan50, ~2.89B clusters).",
+      "relevance_to_biobox": "Primary engine for W-44 Step 0 (Worker CPU-0, DEC-96): streaming HMM bait over logan50 + O(1) HTTP Range cluster resolution pulls unbinned/holobiont/plasmid Cerberus/Orthrus/NOGD contigs into stage LGCER1.",
+      "cited_by_count": 132,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "lemane_chikhi_2024_kmindex",
+      "title": "Indexing and real-time user-friendly queries in terabyte-sized complex genomic datasets with kmindex and ORA",
+      "authors": "T\u00e9o Lemane, Nolan Lezzoche, Julien Lecubin, \u00c9ric Pelletier, Magali Lescot, Rayan Chikhi, Pierre Peterlongo",
+      "year": 2024,
+      "venue": "Nature Computational Science 4:104-109",
+      "doi": "10.1038/s43588-024-00596-6",
+      "pmid": "38413777",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4392201117",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "chambers_2026_cerberus",
+        "makarova_2011_defense_islands"
+      ],
+      "mechanistic_summary": "Introduces kmindex and ORA Bloom-filter k-mer matrices enabling real-time sub-second nucleotide queries across terabyte-to-petabase unassembled and assembled metagenomic repositories (powering Logan-Search).",
+      "relevance_to_biobox": "Powers W-44 Step 0 Channel 0B nucleotide k-mer baiting to locate SRA runs carrying rare split [PF06114+AdnB+AdnA] precursors or conserved 50-bp CerA promoter sequences.",
+      "cited_by_count": 26,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "shiryev_agarwala_2024_pebblescout",
+      "title": "Indexing and searching petabase-scale nucleotide resources",
+      "authors": "Sergey A. Shiryev, Richa Agarwala",
+      "year": 2024,
+      "venue": "Nature Methods",
+      "doi": "10.1038/s41592-024-02280-z",
+      "pmid": "38755321",
+      "pmcid": "PMC11166510",
+      "openalex_id": "W4396948462",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "chambers_2026_cerberus",
+        "doron_2018_antiphage_pangenome"
+      ],
+      "mechanistic_summary": "Builds NCBI Pebblescout deterministic 25-mer petabase indices across >3.2 million metagenomic and whole-genome SRA runs, returning run accessions ranked by target k-mer coverage.",
+      "relevance_to_biobox": "Used in W-44 Step 0 Channel 0B (DEC-96) to query rare Cerberus/Orthrus/Subtilase-ATPase/PARP coding seeds across >3.2M SRA runs and pull matching non-human Logan contigs into LGCER1.",
+      "cited_by_count": 63,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "irber_brown_2022_branchwater",
+      "title": "Sourmash Branchwater Enables Lightweight Petabyte-Scale Sequence Search",
+      "authors": "Luiz C. Irber, N. Tessa Pierce\u2010Ward, C. Titus Brown",
+      "year": 2022,
+      "venue": "bioRxiv (Cold Spring Harbor Laboratory)",
+      "doi": "10.1101/2022.11.02.514947",
+      "pmid": "none (preprint/non-indexed)",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4308274242",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "chambers_2026_cerberus",
+        "millman_2022_expanded_arsenal"
+      ],
+      "mechanistic_summary": "Implements sourmash branchwater / mastiff inverted FracMinHash containment indices for rapid petabyte-scale nucleotide and translated protein k-mer search across >1 million SRA metagenomes.",
+      "relevance_to_biobox": "Complements Pebblescout and Logan-Search in W-44 Step 0 Channel 0B to enrich low-abundance environmental/holobiont metagenomes containing divergent defense-sensor islands.",
+      "cited_by_count": 42,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "karasikov_kahles_2025_metagraph",
+      "title": "Efficient and accurate search in petabase-scale sequence repositories",
+      "authors": "Mikhail Karasikov, Harun Mustafa, Daniel Danciu, Oleksandr Kulkov, Marc Zimmermann, Christopher Barber, Gunnar R\u00e4tsch, Andr\u00e9 Kahles",
+      "year": 2025,
+      "venue": "Nature 647:1036-1044",
+      "doi": "10.1038/s41586-025-09603-w",
+      "pmid": "41062695",
+      "pmcid": "PMC12657231",
+      "openalex_id": "W4414938270",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "chambers_2026_cerberus",
+        "doron_2018_antiphage_pangenome"
+      ],
+      "mechanistic_summary": "Constructs compressed annotated de Bruijn graph indices (MetaGraph) enabling alignment-based nucleotide and amino-acid sequence search across petabase-scale SRA archives.",
+      "relevance_to_biobox": "Provides sensitive graph-alignment search in W-44 Step 0 Channel 0B for short unbinned CerB/OrtB anti-sigma and viral anti-Cerberus inhibitor queries across public SRA.",
+      "cited_by_count": 55,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "lin_2023_esm_metagenomic_atlas",
+      "title": "Evolutionary-scale prediction of atomic-level protein structure with a language model",
+      "authors": "Zeming Lin, Halil Akin, Roshan Rao, Brian Hie, Zhongkai Zhu, ... Alexander W. Rives (15 authors)",
+      "year": 2023,
+      "venue": "Science 379:1123-1130",
+      "doi": "10.1126/science.ade2574",
+      "pmid": "36927031",
+      "pmcid": "none (no PMC deposit as of 2026-11-29)",
+      "openalex_id": "W4327550249",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "holm_2023_dali",
+        "abramson_2024_alphafold3"
+      ],
+      "mechanistic_summary": "Trains ESM-2 (up to 15B parameters) and predicts >617 million atomic-level metagenomic protein structures in the ESM Metagenomic Atlas from MGnify.",
+      "relevance_to_biobox": "Enables W-44 Step 0 Channel 0B Foldseek 3Di structural baiting across >617M environmental proteins to pull <15%-ID twilight-zone CerC/OrtC/NOGD contigs (ERZ/SRA) into LGCER1.",
+      "cited_by_count": 7678,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
+      "work_key": "richardson_finn_2023_mgnify",
+      "title": "MGnify: the microbiome sequence data analysis resource in 2023",
+      "authors": "Lorna Richardson, Ben Allen, Germana Baldi, Mart\u00edn Beracochea, Maxwell L. Bileschi, ... Robert D. Finn (21 authors)",
+      "year": 2022,
+      "venue": "Nucleic Acids Research 51:D753-D759",
+      "doi": "10.1093/nar/gkac1080",
+      "pmid": "36477304",
+      "pmcid": "PMC9825492",
+      "openalex_id": "W4310957810",
+      "category": "comparative_genomics_and_defense_island_methodology",
+      "related_to_keys": [
+        "payne_2021_padloc",
+        "doron_2018_antiphage_pangenome"
+      ],
+      "mechanistic_summary": "Curates the MGnify microbiome resource (~2.4 billion non-redundant protein sequences, biome-annotated metagenomic assemblies, and MAG catalogs across diverse marine, soil, and host ecosystems).",
+      "relevance_to_biobox": "Supplies biome-resolved ERZ assemblies and protein clusters cross-queried with ESMAtlas Foldseek in W-44 Step 0 to enrich unbinned defense contigs ahead of CPU-1.",
+      "cited_by_count": 555,
+      "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
+    },
+    {
       "work_key": "makarova_2013_defense_comparative",
       "title": "Comparative genomics of defense systems in archaea and bacteria",
       "authors": "Kira S. Makarova, Yuri I. Wolf, Eugene V. Koonin",
@@ -1466,7 +1614,7 @@
         "payne_2021_padloc"
       ],
       "mechanistic_summary": "Quantifies the distribution and environmental structuring of bacterial defense and regulatory systems across complex soil, marine, and host-associated metagenomes.",
-      "relevance_to_biobox": "Guides habitat-stratified enrichment analyses across r26.12.2+ environmental MAG cohorts (EXT2, JGIUG1, GBRMGD, GlobDB r232).",
+      "relevance_to_biobox": "Guides habitat-stratified enrichment analyses across r26.12.2+ environmental MAG cohorts and baited SRA contigs in LGCER1.",
       "cited_by_count": 88,
       "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
     },
@@ -1667,7 +1815,7 @@
         "mutte_2025_dna_repair_immune",
         "dillingham_kowalczykowski_2008_recbcd"
       ],
-      "mechanistic_summary": "Demonstrates in vivo that Gabija restricts phage DNA circularization and rolling-circle replication in interplay with linear phage DNA end processing.",
+      "mechanistic_summary": "Demonstrates in vivo that Gabija restricts phage circularization and rolling-circle replication in interplay with linear phage DNA end processing.",
       "relevance_to_biobox": "Explains why phage circularization/end-protection vs RecBCD inhibition creates shared linear-dsDNA substrates sensed by both Gabija and Cerberus.",
       "cited_by_count": 11,
       "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
@@ -2053,7 +2201,7 @@
         "millman_2022_expanded_arsenal"
       ],
       "mechanistic_summary": "Maps phage escape mutations across 54 bacterial immune systems, revealing widespread sensing of phage SSB, portal/capsid proteins, and RecBCD/nuclease inhibitors.",
-      "relevance_to_biobox": "Guides viral trigger/escape protein clustering in W-44 Worker GPU-3 across phage cohorts S1, V1..3, MV1..2, and PHG2.",
+      "relevance_to_biobox": "Guides viral trigger/escape protein clustering in W-44 Worker GPU-3 across phage cohorts S1, V1..3, MV1..2, PHG2, and LGCER1.",
       "cited_by_count": 196,
       "cited_by_label": "*measured* (2026-11-29, OpenAlex API https://api.openalex.org/works; PMID/PMCID cross-checked via NCBI PMC ID Converter & Europe PMC)"
     },
@@ -2247,7 +2395,7 @@
           "ATPase sensor",
           "Bub Ubl + DUB/E1 + E2 + DUF6527"
         ],
-        "expected_behavior": "Recovered by Worker CPU-2 Walk 2 NOGD screen (Hypothesis H1) as a serine-peptidase + ATPase displacement of CerC's metallopeptidase + SF1 helicase.",
+        "expected_behavior": "Recovered by Worker CPU-0/CPU-2 NOGD screen (Hypothesis H1) as a serine-peptidase + ATPase displacement of CerC's metallopeptidase + SF1 helicase.",
         "provenance_label": "*measured* from media-1.xlsx Table S1 (2026-11-29; 10 Subtilase/ATPase Bub loci)"
       }
     ],
@@ -2338,7 +2486,7 @@
     {
       "hypothesis_id": "H1",
       "title": "Non-orthologous DNA-damage sensor displacement (NOGD) upstream of CerAB/OrtAB and Bub/Bil/CBASS operons",
-      "biological_question": "Where CerC and OrtC are absent upstream of CerAB/OrtAB anti-sigma/ECF pairs or regulated Bub/Bil/CBASS/Pycsar cargos, which alternative DNA-repair sensors (AddAB, AdnAB, SbcCD, RecJQ, UvrD/PcrA, PriA, Ku, Subtilase+ATPase, or PARP) displace the sensor slot?",
+      "biological_question": "Where CerC and OrtC are absent upstream of CerAB/OrtAB anti-sigma/ECF pairs or regulated Bub/Bil/CBASS/Pycsar cargos across r26.12.2+ and baited petabase stage LGCER1, which alternative DNA-repair sensors (AddAB, AdnAB, SbcCD, RecJQ, UvrD/PcrA, PriA, Ku, Subtilase+ATPase, or PARP) displace the sensor slot?",
       "koonin_makarova_aravind_principle": "Bidirectional seed-and-walk Walk 2 (Makarova/Koonin/Shmakov) & Aravind domain-slot non-orthologous gene displacement (NOGD).",
       "biobox_tables_and_commands": [
         "bio-box search panel",
@@ -2406,7 +2554,7 @@
     {
       "hypothesis_id": "H5",
       "title": "Gene-calling blind-spot rescue of unannotated <70-200 aa Pfam-dark CerB anti-sigmas and truncated CerA sigma2 start codons",
-      "biological_question": "What fraction of apparent 'orphan' CerC/OrtC sensors or 'sigma4-only' CerA genes across r26.12.2+ are gene-calling artifacts (like the 17/520 incomplete IMG rows in Table S2 and E. coli WP_000185033.1) recoverable by 6-frame igr translation and per-residue pLM-BLAST alignment of the ARSY^KSDGK / AA^R cleavage loop?",
+      "biological_question": "What fraction of apparent 'orphan' CerC/OrtC sensors or 'sigma4-only' CerA genes across r26.12.2+ + LGCER1 are gene-calling artifacts (like the 17/520 incomplete IMG rows in Table S2 and E. coli WP_000185033.1) recoverable by 6-frame igr translation and per-residue pLM-BLAST alignment of the ARSY^KSDGK / AA^R cleavage loop?",
       "koonin_makarova_aravind_principle": "Exhaustive locus reconstruction across intergenic six-frame translations to eliminate Prodigal short-ORF and alternative-start blind spots.",
       "biobox_tables_and_commands": [
         "bio-box search panel",
@@ -2457,7 +2605,7 @@
     {
       "hypothesis_id": "H8",
       "title": "Accessory mobilization and phage-escape backup role of Cerberus-regulated SbcCD and DNA-repair operons",
-      "biological_question": "Are Bradyrhizobium-type CerABC-sbcCD loci (and other repair genes downstream of CerABC/OrtABC across r26.12.2+) patchy mobile-island backup nucleases in genomes that already encode a core chromosomal sbcCD/recBCD/addAB, induced when phage inhibitors stall host DSB repair?",
+      "biological_question": "Are Bradyrhizobium-type CerABC-sbcCD loci (and other repair genes downstream of CerABC/OrtABC across r26.12.2+ + LGCER1) patchy mobile-island backup nucleases in genomes that already encode a core chromosomal sbcCD/recBCD/addAB, induced when phage inhibitors stall host DSB repair?",
       "koonin_makarova_aravind_principle": "Core-housekeeping vs conflict-paralog separation via conspecific pangenome penetrance, GC/codon bias, and mobile-element neighborhood markers.",
       "biobox_tables_and_commands": [
         "bio-box sql",
@@ -2474,7 +2622,7 @@
     {
       "hypothesis_id": "H9",
       "title": "Phage & plasmid counter-defense arms race: Gam/Abc2/gp5.9 triggers vs end-capping (gp2/Mu-Gam) and anti-Cerberus inhibitors",
-      "biological_question": "Across viral and plasmid cohorts (S1, V1..3, MV1..2, GV1..2, PHG2, PROMGE1), do phages infecting Cerberus-rich genera (Vibrio, Bradyrhizobium, Pseudomonas, Burkholderia, Salmonella) deplete lambda-Gam/gp5.9-type RecBCD blockers in favor of T4-gp2/Mu-Gam DNA-end caps or encode small anti-CerC/CerA inhibitors?",
+      "biological_question": "Across viral and plasmid cohorts (S1, V1..3, MV1..2, GV1..2, PHG2, PROMGE1, and unbinned phage/plasmid contigs in LGCER1), do phages infecting Cerberus-rich genera (Vibrio, Bradyrhizobium, Pseudomonas, Burkholderia, Salmonella) deplete lambda-Gam/gp5.9-type RecBCD blockers in favor of T4-gp2/Mu-Gam DNA-end caps or encode small anti-CerC/CerA inhibitors?",
       "koonin_makarova_aravind_principle": "Host-virus co-evolutionary signature & anti-defense island colocalization (Wilkinson et al. 2016/2022; Antine et al. 2023; Niault et al. 2025).",
       "biobox_tables_and_commands": [
         "bio-box search panel",
@@ -2490,9 +2638,9 @@
     },
     {
       "hypothesis_id": "H10",
-      "title": "Evolutionary assembly path of CerC: 4-ORF [HExxH + AdnB + AdnA + CerAB] split intermediates and circular permutations",
-      "biological_question": "Did monomeric CerC evolve by gene fusion of an Orthrus/CapP-like PF06114 HExxH peptidase onto an AdnAB-like heterodimer, leaving extant split 4-ORF or 3-ORF intermediates ([HExxH] + [SF1A helicase] + [inactivated 4Fe-4S nuclease] + [ECF/anti-sigma]) or circularly permuted [SF1A-nuclease-HExxH] architectures in Actinomycetota, Alphaproteobacteria, or metagenomes?",
-      "koonin_makarova_aravind_principle": "Koonin/Makarova/Aravind fission-fusion parsimony and domain-order permutation grammar across prokaryotic conflict evolution.",
+      "title": "Evolutionary assembly path of CerC: 4-ORF [HExxH + AdnB + AdnA + CerAB] split intermediates and circular permutations enriched via Logan/SRA baiting",
+      "biological_question": "Did monomeric CerC evolve by gene fusion of an Orthrus/CapP-like PF06114 HExxH peptidase onto an AdnAB-like heterodimer, leaving extant split 4-ORF or 3-ORF intermediates ([HExxH] + [SF1A helicase] + [inactivated 4Fe-4S nuclease] + [ECF/anti-sigma]) or circularly permuted [SF1A-nuclease-HExxH] architectures in unbinned SRA/holobiont contigs (LGCER1) and r26.12.2+?",
+      "koonin_makarova_aravind_principle": "Koonin/Makarova/Aravind fission-fusion parsimony and domain-order permutation grammar across planetary metagenomic diversity (DEC-96).",
       "biobox_tables_and_commands": [
         "bio-box search panel",
         "bio-box sql",
@@ -2503,8 +2651,8 @@
         "partners_of",
         "loci_summary.parquet"
       ],
-      "statistical_test_and_null": "Adjacency co-occurrence test (slots <= 4) for split [PF06114] + [AdnB-like SF1A] + [AdnA-like 4Fe-4S] + [ECF] operons and permuted domain orders on non-truncated contigs (dist_to_contig_end_bp >= 1000, frameshift-checked via seq_get_circular) vs random slot-permutation null.",
-      "falsification_criterion": "Falsified if every split [HExxH + helicase + nuclease] locus in r26.12.2+ is explained by sequencing/assembly frameshifts of canonical 1-ORF CerC rather than intact multi-strain multi-ORF operons."
+      "statistical_test_and_null": "Adjacency co-occurrence test (slots <= 4) for split [PF06114] + [AdnB-like SF1A] + [AdnA-like 4Fe-4S] + [ECF] operons and permuted domain orders on non-truncated contigs (dist_to_contig_end_bp >= 1000, frameshift-checked via seq_get_circular) vs random slot-permutation null, comparing recovery rate in LGCER1 vs unbaited MAGs.",
+      "falsification_criterion": "Falsified if every split [HExxH + helicase + nuclease] locus across r26.12.2+ and LGCER1 is explained by sequencing/assembly frameshifts of canonical 1-ORF CerC rather than intact multi-strain multi-ORF operons."
     }
   ]
 }

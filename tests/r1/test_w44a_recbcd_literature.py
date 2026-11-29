@@ -373,6 +373,7 @@ def _make_synthetic_bundle() -> tuple[dict[str, Any], str, str, str]:
         "- Compares `RecBCD`, `AddAB`, and `AdnAB` against monomeric `CerC` and `Orthrus` (`OrtABC`).",
         "",
         "## 2. Koonin / Makarova / Aravind Exhaustive Discovery Playbook",
+        "- Step 0 (`DEC-96`): `Logan` / `Pebblescout` / `branchwater` / `MGnify` petabase contig enrichment staged as `LGCER1`.",
         "- Module-level domain decomposition (never whole-protein-only seeds).",
         "- Bidirectional seed-and-walk guilt-by-association cycles and non-orthologous gene displacement (`NOGD`).",
         "- Co-phylogeny tanglegram concordance of `CerA`/`CerB`/`CerC` vs downstream cargo swapping.",
@@ -400,8 +401,9 @@ def _make_synthetic_bundle() -> tuple[dict[str, Any], str, str, str]:
         "| [`design/recbcd_like_defense_discovery.md`](design/recbcd_like_defense_discovery.md) | Cerberus/Orthrus RecBCD-like defense discovery plan (`W-44a`, `DEC-94`) |\n"
     )
     tasks_md = (
-        "### W-44 Full-corpus `Cerberus` / RecBCD-like repair-guard & DNA-damage-regulated defense discovery campaign (`DEC-94`) — **DEFERRED until genome collection pauses**\n"
-        "**Future / Deferred Campaign (`M`)** · **DO NOT START until genome collection / rolling-release ingestion finishes (`DEC-94`)** · Depends: W-44a, target corpus release (`r26.12.2+`)\n"
+        "### W-44 Full-corpus `Cerberus` / RecBCD-like repair-guard & DNA-damage-regulated defense discovery campaign (`DEC-94`, `DEC-96`) — **DEFERRED until genome collection pauses**\n"
+        "**Future / Deferred Campaign (`M`)** · **DO NOT START until genome collection / rolling-release ingestion finishes (`DEC-94`)** · Depends: W-44a, target corpus release (`r26.12.2+`), `DEC-96`\n"
+        "Step 0 (`CPU-0`): `Logan` (`logan50`) + petabase contig bait-and-enrich staged as `LGCER1`.\n"
         "See `planning/design/recbcd_like_defense_discovery.md` for full controls and multi-worker CPU+GPU workflow.\n"
     )
     return registry, discovery_md, readme_md, tasks_md
@@ -647,6 +649,13 @@ def test_markdown_parity_tasks_deferred_guard_and_cli(tmp_path: Path):
     bad_tasks = _run("verify", *common_flags)
     assert bad_tasks.returncode == 1
     assert "DEFERRED" in bad_tasks.stderr or "r26.12.2+" in bad_tasks.stderr
+    tasks_path.write_text(tasks_md, encoding="utf-8")
+
+    # Dropping Step 0 Logan / LGCER1 enrichment from W-44 in TASKS.md fails verify
+    tasks_path.write_text(tasks_md.replace("LGCER1", "NO_STAGE"), encoding="utf-8")
+    bad_step0 = _run("verify", *common_flags)
+    assert bad_step0.returncode == 1
+    assert "LGCER1" in bad_step0.stderr
     tasks_path.write_text(tasks_md, encoding="utf-8")
 
     # Dropping README.md link fails verify
