@@ -137,12 +137,12 @@ def test_the_planned_releases_hold_their_members_and_states():
     assert {"V2", "PL2", "PL3", "CG1", "MGE1"} <= set(built_r4)
     assert [s["stage"] for s in r4[:len(built_r4)]] == built_r4  # wave-6 builds in strict chain prefix order
     assert all(s["state"] == "staged" for s in r4[len(built_r4):])
-    r5 = by_rel["r26.11.5"]
+    r5 = by_rel["r26.12.1"]
     assert [s["stage"] for s in r5] == _dec85_members()
     assert len(r5) == 24
     assert all(s["state"] == "staged" for s in r5)  # RMD1 and GBRMGD staged by C-83 and promoted by A-32
     assert all(s["bases"]["label"] in ("measured", "derived") for s in r5)
-    assert all(s["state"] == "planned" and s["bases"]["label"] == "estimate" for s in by_rel["r26.11.6"])
+    assert all(s["state"] == "planned" and s["bases"]["label"] == "estimate" for s in by_rel["r26.12.2"])
     assert data["r26_11_5_ownership"] == "planning/measurements/2026-11-27_release_diversity/r26_11_5_ownership.json"
     assert data["r26_11_5_upper_bound"] is False
     # the old r26.11.4 projection of NR50 families has no stated formula and is not drawn
@@ -207,10 +207,10 @@ def test_card_a29s_ownership_replaces_the_r26_11_5_new_bases(tmp_path):
     st = {s["stage"]: s for s in out["stages"]}
     assert st["GRARE1"]["bases"]["value"] == 11_000_000_000 and st["GRARE1"]["bases"]["label"] == "measured"
     assert st["RMD1"]["state"] == "staged" and st["RMD1"]["bases"]["value"] == 33_000_000_000
-    assert st["V2"]["bases"]["value"] == 8_199_089_073  # only r26.11.5 stages are replaced
+    assert st["V2"]["bases"]["value"] == 8_199_089_073  # only r26.12.1 stages are replaced
     assert st["GRARE2"]["bases"] == {s["stage"]: s for s in data["stages"]}["GRARE2"]["bases"]
     assert out["r26_11_5_upper_bound"] is False
-    assert m.table(out)["r26.11.5"]["total"] != m.table(data)["r26.11.5"]["total"]
+    assert m.table(out)["r26.12.1"]["total"] != m.table(data)["r26.12.1"]["total"]
     # the command reads it from the path the data file names
     data2 = json.loads(json.dumps(data))
     data2["r26_11_5_ownership"] = str(path)
@@ -277,6 +277,6 @@ def test_render_writes_a_png_and_an_svg_without_a_date(tmp_path):
     assert png.stat().st_size > 50_000
     text = svg.read_text(encoding="utf-8")
     assert "<dc:date>" not in text
-    assert "r26.11.6" in text and "Planned (estimate)" in text
+    assert "r26.12.2" in text and "Planned (estimate)" in text
     _, svg2 = m.render(data, tmp_path / "b" / "fig", tower)
     assert svg2.read_text(encoding="utf-8") == text

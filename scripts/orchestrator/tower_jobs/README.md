@@ -12,7 +12,7 @@ has been run.
 
 ## Order and state
 
-The prefix is the run order: first the release (DEC-79 puts `RMD1` and `O4` in `r26.11.6`; no decision row assigns
+The prefix is the run order: first the release (DEC-79 puts `RMD1` and `O4` in `r26.12.2`; no decision row assigns
 the other sets to a release, so they come after it, marked `later`), then the smallest list first. Bytes are the
 provider's where its record gives them. For NCBI assemblies only bases are known: the manifests give `base_count`, and
 gzip bytes are the worker's estimate. Efetch files land uncompressed.
@@ -42,7 +42,7 @@ manifests' `base_count` or the worker's `total_bp`. The 4.44 GB is an *estimate*
 | `17_later_b6b_ncbi_MARSUPIAL1.tsv` | 6b, NCBI manifest | 6,853 | 14,365,306,472 bases | not run |
 | `18_later_rescue.tsv` | 4 (`DSV70_mag.tar.gz`), 3 (`y1000p_genome_files.zip`) | 2 | 4,731,016,231 bytes + about 4.44 GB | not run; **not before card R-13 is merged** |
 | `19_later_batch6.tsv` | 6, `_batch6.tsv` | 690 | 119,469,480,803 bytes | not run |
-| `20_later_licence_released.tsv` | 6 and 6b: the 25 jobs R-12 held on licence, released by DEC-80 (card R-14) | 25 | 34,603,814,116 bytes for 12 of 25 jobs; no record of size for 13 (about 23.0 GB by the workers' statements, *estimate*, for 7 of them) | not run; its `RMD1` line is `r26.11.6`; licence fields unchanged; `redistributable: false` (DEC-80 (3)) |
+| `20_later_licence_released.tsv` | 6 and 6b: the 25 jobs R-12 held on licence, released by DEC-80 (card R-14) | 25 | 34,603,814,116 bytes for 12 of 25 jobs; no record of size for 13 (about 23.0 GB by the workers' statements, *estimate*, for 7 of them) | not run; its `RMD1` line is `r26.12.2`; licence fields unchanged; `redistributable: false` (DEC-80 (3)) |
 | `21_later_batch7_GPB_PHAGE.tsv` | 7, `_batch7_cngb_urls.tsv`, `GPB_PHAGE` (CNGBdb CNP0004979), released by DEC-81 (5) (card R-15) | 104 | 6,518,982 bases in 102 assemblies; no byte size recorded | not run; `ftp://` (no https route); licence field `CNGBdb-open` as listed; `redistributable: false` (DEC-80 (3)) |
 | `22_later_batch7_EEMC1.tsv` | 7, `_batch7_cngb_urls.tsv`, `EEMC1` (CNGBdb CNP0007106), released by DEC-81 (5) (card R-15) | 75,085 | 181,337,158,637 bases in 75,082 assemblies; no byte size recorded (about 52 GB by the batch-7 worker, *estimate*) | not run; `ftp://`; **75,085 files: run with `--pause 0`, and after lists 01 to 21**; licence field `CNGBdb-CC-BY-4.0` as listed; `redistributable: false` |
 | `23_r26_11_6_asg1_fna.tsv` | card C-85 (DEC-88, card C-82), `ASG1` `00_ThisStudy.tsv` mapped to GenBank (`PRJNA1112871`, `PRJNA692327`, `PRJNA743900`) | 403 | 1,262,845,012 bases (*derived* from NCBI `assembly_summary.txt` `genome_size`); `403/404` (`99.75%`) study bins mapped | not run; gentle queue (`--jobs 2 --pause 1`); `INSDC`, `redistributable: true` |

@@ -1,8 +1,8 @@
-# Extremophile and archaeal cohorts for `r26.11.6`: `ARC2`, `GHM1`, and `SEGC1A` + `SEGC1B` (card C-88, DEC-80, DEC-88)
+# Extremophile and archaeal cohorts for `r26.12.2`: `ARC2`, `GHM1`, and `SEGC1A` + `SEGC1B` (card C-88, DEC-80, DEC-88)
 
 - **Date and hosts:** 2026-11-27 to 2026-11-28 CST, `wilkcomp02` (the pod) and `tower` (NAS source read, then mirror). Every number carries an explicit provenance label (`AGENTS.md` §6): *measured* (host, date, command/report), *derived* (formula and inputs), *estimate*, or *published*.
 - **Script, tests, and templates:** `scripts/stress/build_stage_pod/c88_segc1_ghm1_arc2_inputs.py`; `tests/r1/test_c88_segc1_ghm1_arc2_inputs.py`; `scripts/stress/build_stage_pod/stages/templates/ARC2.conf`, `GHM1.conf`, `SEGC1A.conf`, and `SEGC1B.conf`.
-- **Read only:** relayed `tower` incoming archives (§1), card C-74's index `/tmp/if2453/c74/index/`, card C-75's GlobDB r226 archaeal reference set (`/stor/scratch/Wilke/if2453/bio-box-staging/GRARE/globdb_r226_archaea.fna.gz` and `/tmp/if2453/c75/meta/archaea/archaea_list.tsv`), the 13 root stages `S1..SPX1` in `/tmp/if2453/r10/root/l0seq/contig_index`, the 19 `r26.11.4` stages `V2..GART2` in `/tmp/if2453/s2/inputs/`, and the 24 `r26.11.5` stages `GRARE1..GBRMGD` in `a29_r26_11_5_chain.STAGING_DIRS` (`56` prior stages total = `13 + 19 + 24`, *derived*; `29,150,919` owned contigs in `/tmp/if2453/c88/logs/owners_56.json`, *measured*, `wilkcomp02`, 2026-11-27). Nothing was written to `/tmp/if2453/r10/root`, `/tmp/if2453/s2/inputs/`, or `/stor/work`; nothing on `/stor` or `tower` was deleted or overwritten (`AGENTS.md` §7.5).
+- **Read only:** relayed `tower` incoming archives (§1), card C-74's index `/tmp/if2453/c74/index/`, card C-75's GlobDB r226 archaeal reference set (`/stor/scratch/Wilke/if2453/bio-box-staging/GRARE/globdb_r226_archaea.fna.gz` and `/tmp/if2453/c75/meta/archaea/archaea_list.tsv`), the 13 root stages `S1..SPX1` in `/tmp/if2453/r10/root/l0seq/contig_index`, the 19 `r26.11.4` stages `V2..GART2` in `/tmp/if2453/s2/inputs/`, and the 24 `r26.12.1` stages `GRARE1..GBRMGD` in `a29_r26_11_5_chain.STAGING_DIRS` (`56` prior stages total = `13 + 19 + 24`, *derived*; `29,150,919` owned contigs in `/tmp/if2453/c88/logs/owners_56.json`, *measured*, `wilkcomp02`, 2026-11-27). Nothing was written to `/tmp/if2453/r10/root`, `/tmp/if2453/s2/inputs/`, or `/stor/work`; nothing on `/stor` or `tower` was deleted or overwritten (`AGENTS.md` §7.5).
 - **Written:** raw archives `>= 64 MiB` (`67,108,864` B) and staged BGZF FASTAs / `records.tsv` `>= 64 MiB` under `/stor/scratch/Wilke/if2453/bio-box-staging/{ARC2,GHM1,SEGC1,SEGC1A,SEGC1B}/` (`AGENTS.md` §7.3); smaller raw files (`< 64 MiB`) under `/tmp/if2453/c88/dl/{ARC2,GHM1}/`; staged metadata (`genomes.json`, `objects.json`, `objects_staging.json`, `r232_status.tsv`, `genetic_codes.tsv`, `repeated_records.tsv`, `shared_records.tsv`, `later_records.tsv`, `left_out.tsv`, `skipped_records.tsv`, small FASTAs `< 64 MiB`, and `SEGC_left_for_later.tsv.gz`) under `/tmp/if2453/c88/meta/{ARC2,GHM1,SEGC1A,SEGC1B}/`; logs and ANI reports under `/tmp/if2453/c88/logs/`; mirrored gently (`--streams 1`) to `tower:/mnt/user/research-bulk/bio-box/sources/{ARC2,GHM1,SEGC1A,SEGC1B}/`.
 
 ---
@@ -69,7 +69,7 @@ Across all four C-88 stages combined, net-new genomic span after `S1..GBRMGD` (`
 
 ---
 
-## 3. `skani` `>= 96%` ANI / `>= 50%` AF against `r26.11.5` prokaryote stages & `r226` archaea (recorded, none cut)
+## 3. `skani` `>= 96%` ANI / `>= 50%` AF against `r26.12.1` prokaryote stages & `r226` archaea (recorded, none cut)
 
 `c88_segc1_ghm1_arc2_inputs.py ani` (`--threads 4`, streaming `<= 2.5 GB` `.fna` sketch batches with immediate `.fna` cleanup so `/tmp` stayed `>= 280 GiB` free throughout, *measured*, `/tmp/if2453/c88/logs/{arc2,ghm1,segc1a,segc1b}_ani.json`):
 

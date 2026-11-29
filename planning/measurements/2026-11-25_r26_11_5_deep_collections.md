@@ -1,4 +1,4 @@
-# `r26.11.5+` Deep Non-Duplicate Collections Addendum (Giant Viruses, Phages, Novel Prokaryotes & Login-Gated Portals)
+# `r26.12.1+` Deep Non-Duplicate Collections Addendum (Giant Viruses, Phages, Novel Prokaryotes & Login-Gated Portals)
 
 - **Date:** 2026-11-25
 - **Companion to:** [`2026-11-25_r26_11_5_diversity_survey.md`](2026-11-25_r26_11_5_diversity_survey.md)

@@ -10,7 +10,7 @@
 # Last checked against the files on disk: 2026-11-28 (card R-26).
 version: 1
 sources:
-  # Card C-85 (DEC-88 (1), (2), DEC-80, 2026-11-27): next-wave gentle fetch queues on tower for r26.11.6+:
+  # Card C-85 (DEC-88 (1), (2), DEC-80, 2026-11-27): next-wave gentle fetch queues on tower for r26.12.2+:
   #   23_r26_11_6_asg1_fna.tsv         (Appler et al. 2026 Asgardarchaeota MAGs mapped from 00_ThisStudy.tsv to GenBank)
   #   24_r26_11_6_dsv70_prjna1244896.tsv (Global Deep-Sea Hydrothermal Vents MAGs in NCBI BioProject PRJNA1244896)
   #   25_r26_11_6_mgnify_nonhuman_reps.tsv (EMBL-EBI MGnify non-human prokaryotic species reps outside GTDB/GlobDB)
@@ -61,7 +61,7 @@ sources:
     approved: "by the PI, 2026-11-27 15:18 CST: \"return to card c-84 outputs, start preparing everything you can via  aworker\" and \"mostly stick these downloads on tower, but don't hammer it too much\" (DEC-88 (1), (2); DEC-80 (5))"
   - name: tower_r26_11_6_ncbi_fna
     what: >-
-      INSDC GenBank and RefSeq genomic nucleotide FASTA (`.fna.gz`) assemblies queued for `r26.11.6+` on `tower`:
+      INSDC GenBank and RefSeq genomic nucleotide FASTA (`.fna.gz`) assemblies queued for `r26.12.2+` on `tower`:
       (a) `ASG1` Appler, De Anda & Baker 2026 *Asgardarchaeota* MAGs mapped from `00_ThisStudy.tsv` (`PRJNA1112871`,
       `PRJNA692327`, `PRJNA743900`), (b) `DSV70` Global Deep-Sea Hydrothermal Vents MAGs in `PRJNA1244896` replacing
       EBI BioStudies' mid-stream-corrupt `DSV70_mag.tar.gz` (card R-24), and (c) `GTDB R232` and post-R232 RefSeq/GenBank
@@ -2454,7 +2454,7 @@ sources:
       R-11 (2026-11-26): Samples_name.pdf is a PDF. Card C-78 (2026-11-26, the headers read on tower): the three FASTA
       files are the isolate genome assemblies of one conjugation experiment (EPI005213 donor with pKJK5, 3 contigs,
       4,619,545 bp; EPI005211 recipient RHB23, 2 contigs, 4,970,005 bp; EPI005212 transconjugant, 117 contigs,
-      4,466,681 bp), not a catalogue of mobile elements: not staged, MGE4 leaves r26.11.5 (DEC-79 (1));
+      4,466,681 bp), not a catalogue of mobile elements: not staged, MGE4 leaves r26.12.1 (DEC-79 (1));
       planning/measurements/2026-11-26_c78_compact_inputs.md §2
     approved: "by the PI, 2026-11-25 15:47 CST: \"stage the nucleotides ... on tower\" (the audit of 2026-11-25)"
   - name: tower_o3_fungal
@@ -3209,7 +3209,7 @@ sources:
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/GBR_MGD/ (SOURCE_URLS.tsv and SHA256SUMS there)
     note: >-
       The job list's licence field is the literal {}: the record states none, and none is assumed. DEC-80 ended the
-      hold on it and DEC-85 put it in r26.11.5 as stage GBRMGD; redistributable: false (DEC-80 (3)). The archive holds
+      hold on it and DEC-85 put it in r26.12.1 as stage GBRMGD; redistributable: false (DEC-80 (3)). The archive holds
       the 5,283 prokaryote bins and nothing else: no quality or taxonomy table, no eukaryote or virus bins (card C-83)
     fetched_pod: >-
       1 of 1 files copied from tower:/mnt/user/research-bulk/bio-box/sources_incoming/GBR_MGD/ to wilkcomp02 by
@@ -3219,7 +3219,7 @@ sources:
     staged: >-
       card C-83, 2026-11-27: all 5,283 bins of prokaryote_bins/ (467,187 records, 466,872 distinct contigs,
       10,238,417,378 bp distinct; all code 11; no accession, so every bin is not visible to the r232 test; no contig
-      held by the root, the r26.11.4 stages or the r26.11.5 stages before it, RMD1 included) as stage GBRMGD in
+      held by the root, the r26.11.4 stages or the r26.12.1 stages before it, RMD1 included) as stage GBRMGD in
       /tmp/if2453/c83/meta/GBRMGD/ and /stor/scratch/Wilke/if2453/bio-box-staging/GBRMGD/gbrmgd_bins.fna.gz on
       wilkcomp02, then to tower:/mnt/user/research-bulk/bio-box/sources/GBRMGD/;
       planning/measurements/2026-11-27_coral_inputs.md
@@ -4565,7 +4565,7 @@ sources:
     note: >-
       the zenodo record 17844029 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-4.0; tables only (the job list says so); the genomes are _batch6b.tsv's RMDv1-genomes.tar.gz (entry
-      tower_batch6b_coral_rmd1). DEC-85 moved RMD1 into r26.11.5 after WET1
+      tower_batch6b_coral_rmd1). DEC-85 moved RMD1 into r26.12.1 after WET1
     approved: "by the PI, 2026-11-25 19:47 CST, in general words only: \"make sure to download everything per the plan above\" (the plan of 19:47 was batches 4 and 5). No PI message names batch 6 or a source in it: the orchestrator wrote _batch6.tsv at 20:54 CST from its scouts, after the PI asked at 20:05 (\"run even more diversity scouts ... really want to go deep on high quality data, no matter where you can find it\") and at 20:26 (\"... add those to the wish list as well\") for scouts and a wish list, not for a fetch (the Antigravity transcript, steps 7345 to 7461). Held for the PI by card R-11"
   - name: tower_oilv1
     what: >-
@@ -5747,7 +5747,7 @@ sources:
       the tarball)
     note: >-
       open-academic is the worker's label, not a licence; no provider record of the licence was kept. DEC-80 ended the
-      licence hold and DEC-85 put RMD1 in r26.11.5 after WET1; redistributable: false (DEC-80 (3))
+      licence hold and DEC-85 put RMD1 in r26.12.1 after WET1; redistributable: false (DEC-80 (3))
     approved: "by the PI, 2026-11-25 21:01 CST: \"1. y, 2. decide based on novelty, maybe coral\", in answer to the orchestrator's question of 20:58 CST \"Queue a small detached Batch 6b on tower? Fixes the / filename crash caught on Batch 3's RNA_VIROID, pulls the rescued CANDI1 bulk DB (gandi-classifier-db.tar.gz), and pulls the newly found open NCBI/ENA BioProjects (O4-PROT/O4-WEIRD organelles ..., MARSUPIAL1, TERMITE1, NHP-GUT1, AMD-CPRV1, CAVE-AERO1, GBAT-RNA, RMD1 coral genomes)\" (the Antigravity transcript, steps 7461 and 7462)"
   - name: tower_batch6b_rescue_candi1
     what: >-

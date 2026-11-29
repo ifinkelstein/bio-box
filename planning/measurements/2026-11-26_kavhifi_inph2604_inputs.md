@@ -10,7 +10,7 @@
   `/stor/scratch/Wilke/if2453/fragdef/db/inphared/7Apr2026/` (`7Apr2026_genomes.fa.gz` 714,521,461 B, sha256
   `331cb0487b5ed60863faab38c6be1496e5ec015a5c0f787dd9ce865212f110c9` per its `MANIFEST.json`/`SHA256SUMS`), the data root
   `/tmp/if2453/r10/root`, the staged inputs of the `r26.11.4` chain under `/tmp/if2453/s2/inputs/`, card C-74's index
-  `/tmp/if2453/c74/index/`, and the staged sets of `r26.11.5` stages before these two (`LR2`, `SAG1`, `NX1`, `GV1`,
+  `/tmp/if2453/c74/index/`, and the staged sets of `r26.12.1` stages before these two (`LR2`, `SAG1`, `NX1`, `GV1`,
   `MV2`, `MVEUKV`). Nothing was written to the root, to `/tmp/if2453/s2/inputs/` or to `/tmp/if2453/stages/`; nothing
   under `/stor` was overwritten or deleted.
 - **Written:** `/stor/scratch/Wilke/if2453/bio-box-staging/KAVHIFI/` (the two FASTA files and `deferred/euk-MAGs-fna.tar.gz`,
@@ -156,7 +156,7 @@ By build order (*measured*, `kav` and `inph`): the root's 13 stored stages `S1, 
 | `MV1` | 0 | 0 | 8 | 533,414 |
 | every other stage of the root and `r26.11.4` | 0 | 0 | 0 | 0 |
 
-Later in the `r26.11.5` chain (plan §5), for card A-29: `GV1`, `LR2`, `SAG1`, `NX1`, `MV2`, `MVEUKV` hold 0 contigs of
+Later in the `r26.12.1` chain (plan §5), for card A-29: `GV1`, `LR2`, `SAG1`, `NX1`, `MV2`, `MVEUKV` hold 0 contigs of
 `KAVHIFI` (so the NCLDV files and MAGs do not repeat `GV1` or `MVEUKV`'s giant viruses byte for byte) and 0 of `INPH2604`;
 `KAVHIFI` holds 0 of `INPH2604`. The sets of the staging cards C-75 to C-78 that are not yet on the pod
 (`GRARE1..3`, `EGV1`, `ECE2`, `MIR1`, `ASG1`, `SAG2`, `DPN1`, `SYM2`, `LRP1`, `MIR2`, `MGE4`) are card A-29's to test by

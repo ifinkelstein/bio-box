@@ -1,5 +1,5 @@
 """Card C-89 (DEC-65, DEC-80, DEC-84 (2), DEC-88): stage tower-landed MGE/plasmid (`PROMGE1`) and microfluidic
-single-cell (`BBSAG1`, or `BBSAG1A` + `BBSAG1B` if net-new bases exceed 40 Gbp) cohorts on `wilkcomp02` for `r26.11.6`.
+single-cell (`BBSAG1`, or `BBSAG1A` + `BBSAG1B` if net-new bases exceed 40 Gbp) cohorts on `wilkcomp02` for `r26.12.2`.
 
 Subcommands:
     python c89_promge1_bbsag1_inputs.py census PATH [PATH ...] [--out JSON]
@@ -2474,9 +2474,9 @@ def _add_common_stage_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--root-stages", default=",".join(ROOT_STAGES))
     p.add_argument("--chain-home", type=Path, default=None, help="r26.11.4 stage inputs home (/tmp/if2453/s2/inputs)")
     p.add_argument("--with-r26-11-5-defaults", action="store_true",
-                   help="include all 24 r26.11.5 stages (GRARE1..GBRMGD) in owner_inputs")
+                   help="include all 24 r26.12.1 stages (GRARE1..GBRMGD) in owner_inputs")
     p.add_argument("--with-c86-defaults", action="store_true",
-                   help="include merged C-86 r26.11.6 stages (O4, GV2, HROM1) in owner_inputs")
+                   help="include merged C-86 r26.12.2 stages (O4, GV2, HROM1) in owner_inputs")
     p.add_argument("--owner", action="append", default=[], metavar="NAME=DIR")
     p.add_argument("--later", action="append", default=[], metavar="NAME=DIR")
     p.add_argument("--inputs-home", type=Path, default=Path("/tmp/if2453/s2/inputs"))

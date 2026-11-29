@@ -2,7 +2,7 @@
 # <name> <file> <url> <md5 or -> <licence>. Built from read-only copies of tower's lists of 2026-11-25; nothing
 # was fetched to build it. See scripts/orchestrator/tower_jobs/README.md and
 # planning/measurements/2026-11-26_tower_job_lists.md.
-# Release: r26.11.6. Run order 4 of 19. Source: batch6b_ncbi chunk manifest.
+# Release: r26.12.2. Run order 4 of 19. Source: batch6b_ncbi chunk manifest.
 
 # O4_PROT_MT - nuccore records by E-utilities efetch, GET form of the POST that _fetch_batch6b_ncbi.sh would have sent
 #   (ids from batch6b_ncbi/O4_ORG/MANIFEST_O4_PROT_MT_CHUNKS.tsv on tower); 4017 records in 21 chunks of at most 200 ids, as FASTA (.fna) and GenBank

@@ -1,4 +1,4 @@
-# Hybrid `linclust NR90 + cascade NR50` Clustering & `r26.11.4`/`r26.11.5+` Scaling Brief (`DEC-75` Follow-Up)
+# Hybrid `linclust NR90 + cascade NR50` Clustering & `r26.11.4`/`r26.12.1+` Scaling Brief (`DEC-75` Follow-Up)
 
 - **Date:** 2026-11-24
 - **Decisions informed:** `DEC-24`, `DEC-29`, `DEC-38`, `DEC-53`, `DEC-54` (Q9), `DEC-72`, `DEC-73`, `DEC-74`, `DEC-75` (3)
@@ -18,11 +18,11 @@ Every number below carries a label per `AGENTS.md` §6: *measured* (host, date, 
 3. **Process cap kill (`CPU_MAX=280` / `AGENTS.md` §7.2 `300` CPU-min) on `createindex`:** `cluster.nr50.15.prefilter.cut` (`-s 2`) and `cluster.nr50.19.prefilter.cut` (`-s 3`) scale super-linearly (`targets^0.48`, card `B-68`, *measured*) -> **`560` CPU-min** and **`685` CPU-min** at `265M` (*derived*), with no `DEC-29` exemption in `r50_watch.py`.
 4. **Process cap kill (`CPU_MAX=280`) on `cluster` (`finish`):** Single-process table export scales at `1.64–1.85` CPU-min/M (*measured* `r26.11.2`: `94.65` CPU-min at `57.78M`) -> **`435–490` CPU-min** at `265M` (`410–555` across `250–300M`, *derived*), with no `DEC-29` exemption.
 
-**Recommended path (zero NR50 neighbour-fragmentation loss for `r26.11.4`, clear runway through `r26.11.5+`):**
+**Recommended path (zero NR50 neighbour-fragmentation loss for `r26.11.4`, clear runway through `r26.12.1+`):**
 - **Adopt Hybrid A (`linclust NR90 + 3-step cascade NR50`) — or Hybrid B1 (`linclust NR90 + 2-step -s 1,2 cascade NR50`) — PLUS dead-intermediate scratch pruning + `createindex`/`finish` budget fixes before cutting `r26.11.4`.**
   - **Hybrid A** eliminates Wall #1 (`nr90.11.prefilter` `25,681` CPU-min -> `0`), cuts total `r26.11.4` clustering CPU by **`35.7%`** (`119,400 -> 76,830` CPU-min = `16.0` h ideal / `~19–21` h effective at `80` night cores, *derived*), lowers single-process peak RAM from `322 GB` to `204 GB` (`ru_maxrss`), and with dead-intermediate pruning fits `/tmp` scratch at **`265–318 GB` (`247–296 GiB`)** (*estimate*) inside `~450 GiB` free, while keeping **100% of cascade NR50 sensitivity** (`+2.31%` NR90 clusters, `0.00%` discordant NR90 joins, `C-38c` *measured*).
   - **Hybrid B1** (dropping only NR50's final `-s 3` step `nr50.18..21`) cuts `r26.11.4` clustering CPU by **`69.4%`** (`119,400 -> 36,570` CPU-min = **`7.6` h ideal / `~9–11` h effective** at `80` night cores, *derived* — one overnight run!) and eliminates the `685` CPU-min `-s 3` `createindex` step, at a measured cluster-count delta of only **`+1.40%` (`r26.11.1`) / `+1.43%` (`r26.11.2`)** (*measured*) versus `+60.84%` for pure linclust (`C-38c`).
-  - **Hybrid B2 (full two-level `linclust`)** (`~7,670–8,085` CPU-min at `265M`, `~10,100–10,700` at `350M`, `~14,500–15,800` at `500M`, *derived*) should wait until **`400–500M+` proteins (`r26.11.6+`)** when even 2-step NR50 cascade outgrows `/tmp` scratch or overnight wall budgets, because `C-38c` measured `18.35×` mean fragmentation of `size >= 100` families and `20–42%` top-cluster locus dilution on divergent partners.
+  - **Hybrid B2 (full two-level `linclust`)** (`~7,670–8,085` CPU-min at `265M`, `~10,100–10,700` at `350M`, `~14,500–15,800` at `500M`, *derived*) should wait until **`400–500M+` proteins (`r26.12.2+`)** when even 2-step NR50 cascade outgrows `/tmp` scratch or overnight wall budgets, because `C-38c` measured `18.35×` mean fragmentation of `size >= 100` families and `20–42%` top-cluster locus dilution on divergent partners.
 
 ---
 
@@ -48,7 +48,7 @@ Key measured scaling rates used in all derivations below:
 
 ---
 
-## 3. Corpus Size Projection for `r26.11.4` (`32` Stages) and `r26.11.5+`
+## 3. Corpus Size Projection for `r26.11.4` (`32` Stages) and `r26.12.1+`
 
 From [`2026-11-24_a26_r26_11_4_confs.md`](../measurements/2026-11-24_a26_11_4_confs.md) §3 (*measured*):
 - `r26.11.3` (`13` built stages `S1..SPX1`): `119.89 Gbp` stored, `102.34M` distinct proteins (*measured*).
@@ -62,12 +62,12 @@ From [`2026-11-24_a26_r26_11_4_confs.md`](../measurements/2026-11-24_a26_11_4_co
 | **`r26.11.4` low** | `287.03` | `250.0M` | `180.0M` | `184.2M` | `58.0M` | `64.0M` / `60.0M` | *estimate* / *derived* |
 | **`r26.11.4` central** | **`287.03`** | **`265.0M`** | **`190.8M`** | **`195.2M`** | **`64.0M`** | **`70.0M` / `66.0M`** | *estimate* / *derived* |
 | **`r26.11.4` stress** | `287.03` | `300.0M` | `216.0M` | `221.0M` | `74.0M` | `81.0M` / `76.0M` | *estimate* / *derived* |
-| **`r26.11.5` (`LR2+NX1+SAG1+GV1+SPX2`)** | `~380–400` | **`350.0M`** | `252.0M` | `257.8M` | `85.0M` | `93.0M` / `88.0M` | *estimate* / *derived* |
-| **`r26.11.6+` (`G2..G10+SPX3..`)** | `~550–600` | **`500.0M`** | `360.0M` | `368.3M` | `120.0M` | `132.0M` / `124.0M` | *estimate* / *derived* |
+| **`r26.12.1` (`LR2+NX1+SAG1+GV1+SPX2`)** | `~380–400` | **`350.0M`** | `252.0M` | `257.8M` | `85.0M` | `93.0M` / `88.0M` | *estimate* / *derived* |
+| **`r26.12.2+` (`G2..G10+SPX3..`)** | `~550–600` | **`500.0M`** | `360.0M` | `368.3M` | `120.0M` | `132.0M` / `124.0M` | *estimate* / *derived* |
 
 ---
 
-## 4. Architecture Comparison on `r26.11.4` (`265M` Central; `250M–300M` Range) and `r26.11.5+`
+## 4. Architecture Comparison on `r26.11.4` (`265M` Central; `250M–300M` Range) and `r26.12.1+`
 
 Wall-clock hours show **ideal** (`CPU-h / cores`) and **effective** (in parentheses, accounting for `J=4 × 18 = 72` night / `J=2 × 18 = 36` day concurrency and serial `cut`/`join`/`finish` steps, `~80%` efficiency). Peak RAM is compared against `wilkcomp02`'s **`750G`** (`750 GiB` = `805.3 GB`, `DEC-73`) scope; peak `/tmp` scratch is compared against **`~450 GiB` (`~483 GB`)** free disk.
 
@@ -86,17 +86,17 @@ Wall-clock hours show **ideal** (`CPU-h / cores`) and **effective** (in parenthe
 - Hybrid B1 additionally removes NR50 step `-s 3` (`19.cut` `685` + `19.pf` `32,670` + `20.aln` `6,000`, `× 1.023` = `-40,260` CPU-min) -> `36,570` CPU-min.
 - Hybrid B2 scales `C-38c`'s `15.64` CPU-min/M (`4,145` linear to `4,560` `n log n`) plus `3,525` CPU-min for `plan` + `members` + `finish` -> `7,670–8,085` CPU-min.
 
-### 4.2 `r26.11.5+` Scaling Horizon (`350M`, `500M`, and `1B` Proteins, *derived* / *extrapolation*)
+### 4.2 `r26.12.1+` Scaling Horizon (`350M`, `500M`, and `1B` Proteins, *derived* / *extrapolation*)
 
 | Scale | Architecture | Total CPU-min | Wall @ `80` cores (ideal / eff) | Peak RAM (`ru_maxrss` / `J=2`) vs `750G` | Pruned `/tmp` Scratch vs `450 GiB` | Feasibility on `wilkcomp02` |
 |---|---|---:|---:|---:|---:|---|
-| **`350M`** (`r26.11.5`) | (a) Full Cascade | `169,809` (`N17`) | `35.4 h` / `~44 h` | `426 GB` single (`nr90.11`) | `~945 GB` unpruned (**FAIL**) | **Infeasible** (`nr90.11` `~44k` CPU-min; `/tmp` overflow) |
-| **`350M`** (`r26.11.5`) | (b) Hybrid A | `~113,000` | `23.5 h` / `~29 h` | `269 GB` `kmer` / `430 GB` `J=2` (**OK**) | `~350–420 GB` (**TIGHT**) | Marginal (`nr50.15/19.cut` `93M` targets hits `l2/cluster.py:1466` `90.96M` refusal; `createindex` `~890/1,090` CPU-min) |
-| **`350M`** (`r26.11.5`) | (c1) Hybrid B1 (`-s 1,2`) | **`~52,000`** | **`10.8 h` / `~14 h`** | `269 GB` `kmer` / `430 GB` `J=2` (**OK**) | **`~310–370 GB` (OK)** | **Sweet spot for `r26.11.5`** (with `createindex` cap fix + pruning) |
-| **`350M`** (`r26.11.5`) | (c2) Hybrid B2 (linclust) | `~10,100–10,700` | `2.1–2.2 h` / `~3.5 h` | `269 GB` (`251 GiB`) (**OK**) | `~280–330 GB` (**OK**) | Fast fallback (`+60.8%` NR50 fragmentation) |
-| **`500M`** (`r26.11.6+`) | (b) Hybrid A | `~188,000` | `39.2 h` / `~49 h` | `385 GB` `kmer` / `580 GB` `J=2` | `~500–600 GB` (**FAIL `/tmp`**) | Exceeds `/tmp` & wall budget |
-| **`500M`** (`r26.11.6+`) | (c1) Hybrid B1 (`-s 1,2`) | `~83,000` | `17.3 h` / `~22 h` | `385 GB` `kmer` (`J=1` for `nr50.15`) | `~440–520 GB` (**AT `/tmp` LIMIT**) | Borderline on `/tmp`; `nr50.11` `DEC-29` `~10k` CPU-min |
-| **`500M`** (`r26.11.6+`) | (c2) Hybrid B2 (linclust) | **`~14,500–15,800`** | **`3.1 h` / `~4.5 h`** | **`385 GB` (`358 GiB`) (OK)** | **`~400–475 GB` (TIGHT)** | **Recommended transition point (`>= 450–500M`)**; needs `/tmp` relief or streaming `finish` |
+| **`350M`** (`r26.12.1`) | (a) Full Cascade | `169,809` (`N17`) | `35.4 h` / `~44 h` | `426 GB` single (`nr90.11`) | `~945 GB` unpruned (**FAIL**) | **Infeasible** (`nr90.11` `~44k` CPU-min; `/tmp` overflow) |
+| **`350M`** (`r26.12.1`) | (b) Hybrid A | `~113,000` | `23.5 h` / `~29 h` | `269 GB` `kmer` / `430 GB` `J=2` (**OK**) | `~350–420 GB` (**TIGHT**) | Marginal (`nr50.15/19.cut` `93M` targets hits `l2/cluster.py:1466` `90.96M` refusal; `createindex` `~890/1,090` CPU-min) |
+| **`350M`** (`r26.12.1`) | (c1) Hybrid B1 (`-s 1,2`) | **`~52,000`** | **`10.8 h` / `~14 h`** | `269 GB` `kmer` / `430 GB` `J=2` (**OK**) | **`~310–370 GB` (OK)** | **Sweet spot for `r26.12.1`** (with `createindex` cap fix + pruning) |
+| **`350M`** (`r26.12.1`) | (c2) Hybrid B2 (linclust) | `~10,100–10,700` | `2.1–2.2 h` / `~3.5 h` | `269 GB` (`251 GiB`) (**OK**) | `~280–330 GB` (**OK**) | Fast fallback (`+60.8%` NR50 fragmentation) |
+| **`500M`** (`r26.12.2+`) | (b) Hybrid A | `~188,000` | `39.2 h` / `~49 h` | `385 GB` `kmer` / `580 GB` `J=2` | `~500–600 GB` (**FAIL `/tmp`**) | Exceeds `/tmp` & wall budget |
+| **`500M`** (`r26.12.2+`) | (c1) Hybrid B1 (`-s 1,2`) | `~83,000` | `17.3 h` / `~22 h` | `385 GB` `kmer` (`J=1` for `nr50.15`) | `~440–520 GB` (**AT `/tmp` LIMIT**) | Borderline on `/tmp`; `nr50.11` `DEC-29` `~10k` CPU-min |
+| **`500M`** (`r26.12.2+`) | (c2) Hybrid B2 (linclust) | **`~14,500–15,800`** | **`3.1 h` / `~4.5 h`** | **`385 GB` (`358 GiB`) (OK)** | **`~400–475 GB` (TIGHT)** | **Recommended transition point (`>= 450–500M`)**; needs `/tmp` relief or streaming `finish` |
 | **`1.0B`** (ceiling) | (c2) Hybrid B2 (linclust) | `~29,000–31,600` (`15.6k–18.3k` core) | `~6.3 h` / `~9 h` | **`769 GB` (`716 GiB`) `ru_maxrss` / `544 GB` (`507 GiB`) cgroup** | `~800–950 GB` (**FAIL `/tmp`**) | At `750G` RAM ceiling (`C-38c` §4); requires **2-pass hash-partitioned `linclust` pre-collapse** (`95%`/`90%`) + external scratch or TACC |
 
 *Note on chunked / two-pass `linclust` pre-collapse (`95%` -> `90%`):* Partitioning proteins deterministically by `protein_uid` hash prefix into `K` chunks (e.g. `K=4` at `1B` proteins -> `250M` per chunk, `~192 GB` peak RAM each), running `linclust 95%` or `90%` per chunk, and merging chunk representatives globally is **not needed below `~900M` proteins** (since single-pass `kmermatcher` fits `750G` up to `~950M` proteins) and should be deferred until `>750M` proteins because chunk boundaries slightly reduce first-pass collapse efficiency while adding orchestration complexity (though hash-prefix partitioning still satisfies `DEC-24` order-independence).
@@ -161,7 +161,7 @@ Wall-clock hours show **ideal** (`CPU-h / cores`) and **effective** (in parenthe
 | # | Question | Recommendation | Impact if Yes | Impact if No |
 |---|---|---|---|---|
 | **Q1** | Switch `r26.11.4` from full cascade to **Hybrid A** (`linclust NR90 + 3-step cascade NR50`)? | **YES** (or choose Q2 for Hybrid B1) | Saves `~44,200` CPU-min (`-35.7%`, `~16–20 h` wall @ 80 cores), eliminates `nr90.11` `25.7k > 20k` refusal, lossless NR50 (`+2.31%` NR90). | Must raise `cluster_cpu_min_max` to `>= 35,000` AND solve `~715 GB` `/tmp` overflow (`~31 h` wall @ 80 cores). |
-| **Q2** | Also drop NR50's final `-s 3` step (**Hybrid B1**: `linclust NR90 + 2-step -s 1,2 cascade NR50`) for `r26.11.4` & `r26.11.5`? | **YES** (optional fast-track; **NO** if strict 3-step NR50 parity is desired on `r26.11.4`) | Cuts `r26.11.4` clustering to `~36.6k` CPU-min (**`~7.6–10 h` wall @ 80 cores — one overnight cut!**), drops `685`-min `-s 3` `createindex`, at only **`+1.4%` NR50 clusters** (*measured* `r26.11.1/2`). | Keep 3-step NR50 (Hybrid A: `~16–20 h` wall @ 80 cores on `r26.11.4`; revisit at `r26.11.5` `350M`). |
+| **Q2** | Also drop NR50's final `-s 3` step (**Hybrid B1**: `linclust NR90 + 2-step -s 1,2 cascade NR50`) for `r26.11.4` & `r26.12.1`? | **YES** (optional fast-track; **NO** if strict 3-step NR50 parity is desired on `r26.11.4`) | Cuts `r26.11.4` clustering to `~36.6k` CPU-min (**`~7.6–10 h` wall @ 80 cores — one overnight cut!**), drops `685`-min `-s 3` `createindex`, at only **`+1.4%` NR50 clusters** (*measured* `r26.11.1/2`). | Keep 3-step NR50 (Hybrid A: `~16–20 h` wall @ 80 cores on `r26.11.4`; revisit at `r26.12.1` `350M`). |
 | **Q3** | Keep `params_hash("nr90")` semantic (unchanged) so ~97.7% of unchanged NR90 clusters preserve their `cluster_uid`, recording `"method": "hybrid-a"` in `cluster_plan` (`PLAN_FORMAT=2`) and ledger? | **YES** | Preserves `100%` `cluster_uid` stability on unchanged member sets across `r26.11.3 -> r26.11.4` (`c35_check.py` passes cleanly). | Rotates 100% of NR90 `cluster_uid`s once on `r26.11.4` (NR50 `cluster_uid`s unaffected). |
 | **Q4** | Extend `DEC-29`'s `cluster_cpu_min_max` one-process exemption to shared-index `createindex` (`.cut`, `560–685` CPU-min) AND either split `cluster finish` by level (`nr90`/`nr50`, `<250` CPU-min each) or exempt `finish` (`435–490` CPU-min)? | **YES** (exempt `createindex` under `cluster_cpu_min_max`; **split `finish` by level** so `finish` stays `<280` CPU-min) | Unblocks both `280` CPU-min process-cap walls cleanly with `<= 15` min wall per `createindex` and zero `finish` cap breach through `~400M` proteins. | `r26.11.4` will be killed by `r50_watch.py` at `280` CPU-min on `nr50.15.prefilter.cut` and `cluster`. |
 | **Q5** | Enable **dead-intermediate scratch pruning** in `l2/cluster.py` (`clean_consumed` + level-sequential `finish`) and raise `release_train.sh` `SCRATCH_MAX_GB` from `250` to `350`? | **YES** | Brings `r26.11.4` peak `/tmp` scratch to **`230–318 GB` (`214–296 GiB`)**, fitting safely inside `~450 GiB` free on `wilkcomp02`. | `r26.11.4` hits `SCRATCH_MAX_GB=250` and physically exhausts `/tmp` (`ENOSPC`). |

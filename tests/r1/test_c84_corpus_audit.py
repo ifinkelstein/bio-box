@@ -1,4 +1,4 @@
-"""Card C-84: three-tier corpus inventory and r26.11.6+ roadmap audit tests.
+"""Card C-84: three-tier corpus inventory and r26.12.2+ roadmap audit tests.
 
 Verifies `scripts/orchestrator/c84_corpus_audit.py` on synthetic fixtures (normal PATH and tools-hidden
 `PATH=/usr/bin:/bin`) and on the committed inventory `planning/measurements/2026-11-27_corpus_inventory_and_roadmap.json`
@@ -127,15 +127,15 @@ def _make_synthetic_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path, dic
             {"name": "S1", "kind": "root_stage", "disposition": "built", "release_or_wave": "r26.11.3", "notes": "built phage stage", "bases_bp": _num(1000)},
             {"name": "G1", "kind": "conf_and_root_stage", "disposition": "built", "release_or_wave": "r26.11.3", "notes": "built archaeal stage", "bases_bp": _num(4000)},
             {"name": "CG1", "kind": "conf_and_s2_input", "disposition": "building_or_queued_r26_11_4", "release_or_wave": "r26.11.4", "notes": "wave-6 building", "bases_bp": _num(2000)},
-            {"name": "GV1", "kind": "s2_input", "disposition": "staged_r26_11_5", "release_or_wave": "r26.11.5", "notes": "staged giant viruses", "bases_bp": _num(1500)},
-            {"name": "GRARE1", "kind": "conf_and_template", "disposition": "staged_r26_11_5", "release_or_wave": "r26.11.5", "notes": "staged rare phyla", "bases_bp": _num(3000)},
-            {"name": "GRARE", "kind": "biobox_staging_dir", "disposition": "staged_r26_11_5", "release_or_wave": "r26.11.5", "notes": "GRARE1..3 staging dir", "bytes": _num(900)},
+            {"name": "GV1", "kind": "s2_input", "disposition": "staged_r26_11_5", "release_or_wave": "r26.12.1", "notes": "staged giant viruses", "bases_bp": _num(1500)},
+            {"name": "GRARE1", "kind": "conf_and_template", "disposition": "staged_r26_11_5", "release_or_wave": "r26.12.1", "notes": "staged rare phyla", "bases_bp": _num(3000)},
+            {"name": "GRARE", "kind": "biobox_staging_dir", "disposition": "staged_r26_11_5", "release_or_wave": "r26.12.1", "notes": "GRARE1..3 staging dir", "bytes": _num(900)},
             {"name": "C1", "kind": "conf_only", "disposition": "staged_later_tranche", "release_or_wave": "deferred_strains", "notes": "DEC-70 deferred strain stage", "bases_bp": _num(800, "estimate", "fixture estimate")},
             {"name": "ET1", "kind": "template_only", "disposition": "staged_later_tranche", "release_or_wave": "unassigned_template", "notes": "C-68 placeholder template", "bases_bp": _num(0, "derived", "placeholder")},
         ],
         "tower_sources_incoming": [
-            {"dir": "EGV1", "disposition": "staged_r26_11_5", "files": _num(1), "bytes": _num(100), "summary": "staged in r26.11.5"},
-            {"dir": "GHM1_VHM1", "disposition": "landed_on_tower_unstaged", "files": _num(3), "bytes": _num(300), "summary": "ready to stage for r26.11.6"},
+            {"dir": "EGV1", "disposition": "staged_r26_11_5", "files": _num(1), "bytes": _num(100), "summary": "staged in r26.12.1"},
+            {"dir": "GHM1_VHM1", "disposition": "landed_on_tower_unstaged", "files": _num(3), "bytes": _num(300), "summary": "ready to stage for r26.12.2"},
             {"dir": "batch7_cngb/EEMC1", "disposition": "actively_fetching_on_tower", "files": _num(10), "bytes": _num(500), "summary": "list 22 running"},
             {"dir": "DSV70", "disposition": "failed_or_corrupt_archive", "files": _num(4), "bytes": _num(200), "summary": "DSV70_mag.tar.gz FAIL_GZIP"},
             {"dir": "ASG1", "disposition": "wrong_payload_non_dna", "files": _num(1), "bytes": _num(400), "summary": "Data.zip holds proteomes only"},

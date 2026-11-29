@@ -606,7 +606,7 @@ def test_a26_chain_ownership_and_objects_rewrite(tmp_path):
     assert rewritten[0]["redistributable"] is False
 
 
-# card A-29: the r26.11.5 chain, its promoted confs and its ownership run ----------------------------------------
+# card A-29: the r26.12.1 chain, its promoted confs and its ownership run ----------------------------------------
 #
 # The member list is the one ordered tuple `a29_r26_11_5_chain.R26_11_5_CHAIN`, which the ownership run, the conf
 # writer and these tests read (the orchestrating session, 2026-11-27: DEC-85 appends RMD1 and GBRMGD later). The
@@ -657,7 +657,7 @@ def test_a29_r26_11_5_is_one_strict_linear_chain_after_gart2():
     chain = mod.R26_11_5_CHAIN
     assert len(chain) == 24 and chain[0] == "GRARE1" and len(set(chain)) == len(chain)
     assert chain[-3:] == ("WET1", "RMD1", "GBRMGD")
-    assert not set(chain) & {"ASG1", "MGE4"}, "DEC-79 (1) members reported out of r26.11.5"
+    assert not set(chain) & {"ASG1", "MGE4"}, "DEC-79 (1) members reported out of r26.12.1"
     assert not set(chain) & set(mod.R26_11_4_CHAIN)
     pos = {s: i for i, s in enumerate(chain)}
     assert pos["GV1"] == pos["NX1"] + 1
@@ -849,9 +849,9 @@ def test_a29_write_confs_promotes_each_template_with_the_chains_after_and_expect
     assert c.after == ("BB1",) and c.expect == {"BB1": (1, A29_NOTE)}
     text = (stages / "CC1.conf").read_text()
     assert text.startswith("# Promoted by card A-29 from stages/templates/CC1.conf")
-    assert "# Held by the r26.11.5 stages before it, by exact contig_uid over the chain (card A-29; measured, here):\n" \
+    assert "# Held by the r26.12.1 stages before it, by exact contig_uid over the chain (card A-29; measured, here):\n" \
            f"EXPECT=held_by BB1 1 {A29_NOTE}\n# No least contig length.\n" in text
-    assert "# No r26.11.5 stage before it holds a contig of it (card A-29; measured, here).\n" in \
+    assert "# No r26.12.1 stage before it holds a contig of it (card A-29; measured, here).\n" in \
         (stages / "BB1.conf").read_text()
     with pytest.raises(ValueError, match="is not"):
         mod.write_confs(tree, doc, chain=("CC1", "BB1"))

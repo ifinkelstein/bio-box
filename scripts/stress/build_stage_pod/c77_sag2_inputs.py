@@ -14,7 +14,7 @@ inference, labelled so (a tie matches nothing; two cells never take one row).
 
 The accession test (card C-77, DEC-79 (3)) is C-74's `r232_index.lookup`: a matched cell whose accession is in GTDB R232
 (in full) or in GlobDB r232 (only the resources AMXMAG, GEM, GOMC and SPIRE carry INSDC accessions there) is STAGED
-all the same (the orchestrating session, 2026-11-26: no r232 genome is held here, and the r232 cut of r26.11.6 dedups
+all the same (the orchestrating session, 2026-11-26: no r232 genome is held here, and the r232 cut of r26.12.2 dedups
 against this release); its status is written for every genome in `r232_status.tsv`: in_gtdb_r232 (with representative
 and species), in_globdb_r232, in_gtdb_and_globdb_r232, not_in_r232, or not_visible (no ENA row to take an accession
 from). There is no ANI test and nothing is removed but what DEC-27 and `s2_check_inputs.py` require.
@@ -24,7 +24,7 @@ Staging (the method of card C-58's `stage_sag1`): the cells in id order; the gen
 carries the cell's id (`AM-100-A01_NODE_1` for `SCGC_AM-100-A01`) is kept, any other is given the member's stem and
 `|`; `kind="prokaryote"`, `assembly_quality="contig"`, whole contigs; DEC-27 repeated contig sets listed once
 (`repeated_records.tsv`); `shared_records.tsv` the contigs the root's stored stages or the `r26.11.4` stages hold (the
-template's `EXPECT=held_by` lines), `later_records.tsv` those that only another stage of the `r26.11.5` chain before
+template's `EXPECT=held_by` lines), `later_records.tsv` those that only another stage of the `r26.12.1` chain before
 this one holds (`--later`). One BGZF FASTA (written here, no tool), its metadata under META_OUT/SAG2/.
 """
 
@@ -478,7 +478,7 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--chain-home", type=Path, default=None,
                     help="the r26.11.4 stages' inputs, read in a26's chain order as owners")
     st.add_argument("--later", action="append", default=[], metavar="NAME=DIR",
-                    help="an r26.11.5-chain stage before SAG2 whose genomes.json is under DIR")
+                    help="an r26.12.1-chain stage before SAG2 whose genomes.json is under DIR")
     st.add_argument("--inputs-home", type=Path, default=Path("/tmp/if2453/s2/inputs"))
     st.add_argument("--retrieved-at", default="2026-11-25T23:15:40Z")
     st.add_argument("--work", type=Path, default=None)

@@ -93,7 +93,7 @@ Every `before` but the first is shared: 17.
 - **total: 777.3 min = 12.96 h**, if the wave runs without a resume. Each resume is a new wave and costs one more
   rehearsal of each kind still to come and one more full verification.
 
-**25 stages** (the wave of `r26.11.5`; its kinds are not fixed yet): saving = (25 - k) x R + 24 x V for k kinds. With
+**25 stages** (the wave of `r26.12.1`; its kinds are not fixed yet): saving = (25 - k) x R + 24 x V for k kinds. With
 four kinds, as in `r26.11.4`: 21 x 31.32 + 24 x 19.71 = 657.7 + 473.0 = **1,130.7 min = 18.85 h**. V will be larger by
 then: `r26.11.4` will be one more release to verify in each `before` (*estimate*: about 8 to 10 min more, as
 `r26.11.3`'s 8.33), which adds to the saving of each shared `before` by the same amount.

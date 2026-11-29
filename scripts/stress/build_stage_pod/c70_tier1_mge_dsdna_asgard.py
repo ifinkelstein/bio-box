@@ -1,6 +1,6 @@
 """Card C-70 (DEC-59, DEC-65, DEC-66, DEC-69, DEC-50, DEC-51, DEC-26, DEC-27):
 fetch, deduplicate, and stage Tier-1 compact high-yield MGE, divergent dsDNA virus,
-and post-GlobDB Asgardarchaeota datasets (< 2 Gbp total) for r26.11.5-r26.11.6:
+and post-GlobDB Asgardarchaeota datasets (< 2 Gbp total) for r26.12.1-r26.12.2:
 
   1. `ECE2` (kind="plasmid", genetic_code=11):
      - `Inocles` giant circular oral *Streptococcus* ECEs (Kiguchi et al. 2025 *Nat. Comms.* 16:7397,
@@ -166,7 +166,7 @@ def apply_dec65_metagenomic(seq: bytes) -> tuple[bytes, bool, str, int]:
 
 
 def _later_split(uids: list[bytes], owners: dict[bytes, str], later_inputs: dict[str, Path]) -> dict[bytes, str]:
-    """Holders among the `r26.11.5` stages before this one (card A-29 owns their EXPECT lines): only contigs the
+    """Holders among the `r26.12.1` stages before this one (card A-29 owns their EXPECT lines): only contigs the
     root, `r26.11.4`, `GV1` and `EGV1` do not hold already."""
     if not later_inputs:
         return {}
@@ -2134,7 +2134,7 @@ def _add_stage_args(p: argparse.ArgumentParser) -> None:
                    help="the r26.11.4 stages' inputs, owners in a26's chain order before --owner-inputs")
     p.add_argument("--owner-inputs", action="append", default=[], metavar="NAME=DIR")
     p.add_argument("--later", action="append", default=[], metavar="NAME=DIR",
-                   help="an r26.11.5 stage before this one (recorded in later_records.tsv, card A-29's EXPECT)")
+                   help="an r26.12.1 stage before this one (recorded in later_records.tsv, card A-29's EXPECT)")
     p.add_argument("--final-dir", type=Path, default=None)
     p.add_argument("--fasta-dir", type=Path, default=None, help="where the FASTA goes (/stor for 64 MB and more)")
     p.add_argument("--work", type=Path, default=None)

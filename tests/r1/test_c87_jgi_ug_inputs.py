@@ -413,7 +413,7 @@ def test_genetic_code_screening_iupac_validation_dec27_dedup_and_s2_check(tmp_pa
     s_arch_shared = synth_contig(101)  # shared with root P2
     s_arch_new = synth_contig(102)
     s_cpr_25 = synth_contig(103, uga_per_gene=8)  # UGA readthrough -> code 25
-    s_later_held = synth_contig(104)  # held by RMD1 (later r26.11.5 stage)
+    s_later_held = synth_contig(104)  # held by RMD1 (later r26.12.1 stage)
     s_bad_iupac = b"ACGT" * 200 + b"---" + b"ACGT" * 200  # gap bytes -> refused by DEC-84 (1)
 
     meta_zip = tmp_path / "meta.zip"
@@ -462,7 +462,7 @@ def test_genetic_code_screening_iupac_validation_dec27_dedup_and_s2_check(tmp_pa
         ],
     )
 
-    # Root stage P2 holds s_arch_shared; r26.11.4 stage V2 holds nothing; r26.11.5 stage RMD1 holds s_later_held
+    # Root stage P2 holds s_arch_shared; r26.11.4 stage V2 holds nothing; r26.12.1 stage RMD1 holds s_later_held
     root = tmp_path / "root"
     p2_dir = root / "l0seq" / "contig_index" / "stage=P2"
     p2_dir.mkdir(parents=True)

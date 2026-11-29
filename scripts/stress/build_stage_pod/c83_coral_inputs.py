@@ -1,4 +1,4 @@
-"""Card C-83 (DEC-85): stage the two coral-reef sets on `tower` for `r26.11.5`: the Great Barrier Reef genomes
+"""Card C-83 (DEC-85): stage the two coral-reef sets on `tower` for `r26.12.1`: the Great Barrier Reef genomes
 (`GBR_MGD`, stage `GBRMGD`) and Tara Pacific's Reef Microbiomics Database genomes (`RMD1`).
 
     python c83_coral_inputs.py census TAR OUT_TSV [--report-out F]

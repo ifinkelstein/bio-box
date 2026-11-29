@@ -10,7 +10,7 @@ End-to-end builds, verifications, search packs, worked-example invariant checks,
 
 | Date / File | Summary Heading |
 |---|---|
-| [`2026-11-27_release_diversity.md`](2026-11-27_release_diversity.md) | The release-diversity figure audited and brought to the planned releases `r26.11.4` to `r26.11.6` (card A-31) + [`release_diversity.png`](2026-11-27_release_diversity/release_diversity.png) |
+| [`2026-11-27_release_diversity.md`](2026-11-27_release_diversity.md) | The release-diversity figure audited and brought to the planned releases `r26.11.4` to `r26.12.2` (card A-31) + [`release_diversity.png`](2026-11-27_release_diversity/release_diversity.png) |
 | [`2026-11-24_release_r26.11.3.md`](2026-11-24_release_r26.11.3.md) | Release `r26.11.3` over the thirteen stages (wilkcomp02, 2026-11-23 to 2026-11-25) + [`source_diversity_r26.11.3.png`](2026-11-24_release_r26.11.3/source_diversity_r26.11.3.png) |
 | [`2026-11-21_release_r26.11.2.md`](2026-11-21_release_r26.11.2.md) | Release `r26.11.2` over the eleven stages (wilkcomp02, 2026-11-20 to 2026-11-22) |
 | [`2026-11-19_release_train.md`](2026-11-19_release_train.md) | Card C-46: Release train rehearsal and real-root dry-run (wilkcomp02, 2026-11-19) |
@@ -41,7 +41,7 @@ External sequence/metadata inventories, JGI/SPIRE/GlobDB/PlasmidScope/virus stag
 
 | Date / File | Summary Heading |
 |---|---|
-| [`2026-11-25_r26_11_5_diversity_survey.md`](2026-11-25_r26_11_5_diversity_survey.md) | `r26.11.5+` diversity expansion survey: cleanest × highest-diversity sources, OpenAlex citation chains & `OpenGenome2` audit |
+| [`2026-11-25_r26_11_5_diversity_survey.md`](2026-11-25_r26_11_5_diversity_survey.md) | `r26.12.1+` diversity expansion survey: cleanest × highest-diversity sources, OpenAlex citation chains & `OpenGenome2` audit |
 | [`2026-11-22_v2_gv1_dec65.md`](2026-11-22_v2_gv1_dec65.md) | Stage `V2` re-staged under DEC-65 and `V2.conf` / `GV1.conf` updated for build order after `G1` and `SPX1` (card C-53) |
 | [`2026-11-21_pl2_pl3_dec63.md`](2026-11-21_pl2_pl3_dec63.md) | Stages PL2 and PL3 under DEC-63 and DEC-65: circular flags, terminal repeats, and final staging (card C-52) |
 | [`2026-11-21_c51_deferred_list.md`](2026-11-21_c51_deferred_list.md) | The complete genomes that S2C phase 2's selection left out, by accession (card C-51, DEC-59) |

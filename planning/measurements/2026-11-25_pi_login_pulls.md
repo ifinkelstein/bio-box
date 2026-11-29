@@ -1,4 +1,4 @@
-# PI Login-Gated & Manual-Action Data Pull Checklist (`r26.11.5+`)
+# PI Login-Gated & Manual-Action Data Pull Checklist (`r26.12.1+`)
 
 *Created: 2026-11-25 | Scope: Every high-value `bio-box` source that requires a portal login, API token, ORCID OAuth, WAF whitelist, or author access-request click. Everything open-access — including **CNGBdb `EEMC1` (`75,082` assemblies, `51.99 GB`) & `GPB_PHAGE` (`102` complete isolated phages)** via anonymous `ftp://ftp.cngb.org/pub/CNSA/` — is already auto-chained detached onto `tower` across Batches 1–7 (`PID 3023133`).*
 

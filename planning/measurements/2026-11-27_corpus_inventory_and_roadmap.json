@@ -837,7 +837,7 @@
     },
     {
       "tier_id": "state_3_staged_r26_11_5",
-      "title": "Staged & conf-ready for r26.11.5 on pod + mirrored to tower (24 stages: 22 A-29 confs + RMD1 + GBRMGD)",
+      "title": "Staged & conf-ready for r26.12.1 on pod + mirrored to tower (24 stages: 22 A-29 confs + RMD1 + GBRMGD)",
       "stages_or_sets": {
         "value": 24,
         "label": "derived",
@@ -856,7 +856,7 @@
     },
     {
       "tier_id": "state_4_landed_unstaged_reserves",
-      "title": "Landed on tower or pod /stor, not yet staged into r26.11.5 (116 unstaged tower dirs + EMERGE slice + active EEMC1 + pod JGI/GlobDB reserves)",
+      "title": "Landed on tower or pod /stor, not yet staged into r26.12.1 (116 unstaged tower dirs + EMERGE slice + active EEMC1 + pod JGI/GlobDB reserves)",
       "stages_or_sets": {
         "value": 121,
         "label": "derived",
@@ -1313,7 +1313,7 @@
       "name": "GRARE1",
       "kind": "conf_and_template",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 10903208925,
         "label": "measured",
@@ -1325,7 +1325,7 @@
       "name": "GRARE2",
       "kind": "conf_and_template",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 9666039403,
         "label": "measured",
@@ -1337,7 +1337,7 @@
       "name": "GRARE3",
       "kind": "conf_and_template",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 9669412798,
         "label": "measured",
@@ -1349,7 +1349,7 @@
       "name": "LR2",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 11730417811,
         "label": "measured",
@@ -1361,7 +1361,7 @@
       "name": "SAG1",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 4624676985,
         "label": "measured",
@@ -1373,7 +1373,7 @@
       "name": "NX1",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 7772348283,
         "label": "measured",
@@ -1385,7 +1385,7 @@
       "name": "GV1",
       "kind": "conf_template_s2_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 6447972546,
         "label": "measured",
@@ -1397,7 +1397,7 @@
       "name": "EGV1",
       "kind": "conf_and_template",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 178028326,
         "label": "measured",
@@ -1409,7 +1409,7 @@
       "name": "ECE2",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 70089417,
         "label": "measured",
@@ -1421,7 +1421,7 @@
       "name": "MIR1",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 3552709876,
         "label": "measured",
@@ -1433,7 +1433,7 @@
       "name": "SAG2",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 6076038938,
         "label": "measured",
@@ -1445,7 +1445,7 @@
       "name": "DPN1",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 2745163360,
         "label": "measured",
@@ -1457,7 +1457,7 @@
       "name": "SYM2",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 2279207288,
         "label": "measured",
@@ -1469,7 +1469,7 @@
       "name": "LRP1",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 1073870062,
         "label": "measured",
@@ -1481,7 +1481,7 @@
       "name": "MIR2",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 1349354534,
         "label": "measured",
@@ -1493,7 +1493,7 @@
       "name": "MV2",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 2410386200,
         "label": "measured",
@@ -1505,7 +1505,7 @@
       "name": "MVEUKV",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 524455129,
         "label": "measured",
@@ -1517,7 +1517,7 @@
       "name": "KAVHIFI",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 3035326458,
         "label": "measured",
@@ -1529,7 +1529,7 @@
       "name": "INPH2604",
       "kind": "conf_and_template",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 105660394,
         "label": "measured",
@@ -1541,7 +1541,7 @@
       "name": "GWV1",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 2375177394,
         "label": "measured",
@@ -1553,7 +1553,7 @@
       "name": "SAG3",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 1783001616,
         "label": "measured",
@@ -1565,7 +1565,7 @@
       "name": "WET1",
       "kind": "conf_template_and_staging",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "bases_bp": {
         "value": 14366979706,
         "label": "measured",
@@ -1577,7 +1577,7 @@
       "name": "RMD1",
       "kind": "biobox_staging_dir",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5 (DEC-85 / C-83)",
+      "release_or_wave": "r26.12.1 (DEC-85 / C-83)",
       "bases_bp": {
         "value": 38301644358,
         "label": "measured",
@@ -1589,7 +1589,7 @@
       "name": "GBRMGD",
       "kind": "biobox_staging_dir",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5 (DEC-85 / C-83)",
+      "release_or_wave": "r26.12.1 (DEC-85 / C-83)",
       "bases_bp": {
         "value": 10238417378,
         "label": "measured",
@@ -1608,7 +1608,7 @@
       "name": "GRARE",
       "kind": "biobox_staging_dir",
       "disposition": "staged_r26_11_5",
-      "release_or_wave": "r26.11.5",
+      "release_or_wave": "r26.12.1",
       "notes": "Parent staging directory on /stor/scratch holding GRARE1, GRARE2, GRARE3 inputs."
     },
     {
@@ -1833,7 +1833,7 @@
     {
       "dir": "DPN1",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 7,
         "label": "measured",
@@ -1897,7 +1897,7 @@
     {
       "dir": "ECE2",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 32,
         "label": "measured",
@@ -1913,7 +1913,7 @@
     {
       "dir": "EGV1",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 3,
         "label": "measured",
@@ -2057,7 +2057,7 @@
     {
       "dir": "GBR_MGD",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 3,
         "label": "measured",
@@ -2153,7 +2153,7 @@
     {
       "dir": "GWV1",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 5,
         "label": "measured",
@@ -2185,7 +2185,7 @@
     {
       "dir": "LRP1",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 3,
         "label": "measured",
@@ -2313,7 +2313,7 @@
     {
       "dir": "MIR1",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 12,
         "label": "measured",
@@ -2329,7 +2329,7 @@
     {
       "dir": "MIR2",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 7,
         "label": "measured",
@@ -2585,7 +2585,7 @@
     {
       "dir": "SAG2",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 3,
         "label": "measured",
@@ -2601,7 +2601,7 @@
     {
       "dir": "SAG3",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 4,
         "label": "measured",
@@ -2665,7 +2665,7 @@
     {
       "dir": "SYM2",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 6,
         "label": "measured",
@@ -2697,7 +2697,7 @@
     {
       "dir": "WET1",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 4,
         "label": "measured",
@@ -3769,7 +3769,7 @@
     {
       "dir": "batch6_symbionts/RMD1",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 16,
         "label": "measured",
@@ -3833,7 +3833,7 @@
     {
       "dir": "batch6b_coral/RMD1",
       "disposition": "staged_r26_11_5",
-      "domain_group": "r26.11.5_staged",
+      "domain_group": "r26.12.1_staged",
       "files": {
         "value": 3,
         "label": "measured",
@@ -4243,7 +4243,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (DPANN archaeal MAGs; 2.75 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (DPANN archaeal MAGs; 2.75 Gbp)"
     },
     {
       "dir": "ECE1",
@@ -4273,7 +4273,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Extrachromosomal elements tranche 2; 70.1 Mbp)"
+      "stage_or_role": "Staged for r26.12.1 (Extrachromosomal elements tranche 2; 70.1 Mbp)"
     },
     {
       "dir": "EGV1",
@@ -4288,7 +4288,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Endogenous giant viral elements; 178.0 Mbp)"
+      "stage_or_role": "Staged for r26.12.1 (Endogenous giant viral elements; 178.0 Mbp)"
     },
     {
       "dir": "G1",
@@ -4348,7 +4348,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 by C-83 / DEC-85 (Great Barrier Reef Microbial Genomes DB; 10.24 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 by C-83 / DEC-85 (Great Barrier Reef Microbial Genomes DB; 10.24 Gbp)"
     },
     {
       "dir": "GRARE1",
@@ -4363,7 +4363,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (GlobDB r226 rare phyla part 1; 10.90 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (GlobDB r226 rare phyla part 1; 10.90 Gbp)"
     },
     {
       "dir": "GRARE2",
@@ -4378,7 +4378,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (GlobDB r226 rare phyla part 2; 9.67 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (GlobDB r226 rare phyla part 2; 9.67 Gbp)"
     },
     {
       "dir": "GRARE3",
@@ -4393,7 +4393,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (GlobDB r226 rare phyla part 3; 9.67 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (GlobDB r226 rare phyla part 3; 9.67 Gbp)"
     },
     {
       "dir": "GV1",
@@ -4408,7 +4408,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (GVMAGs v2 + giant virus species reps; 6.45 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (GVMAGs v2 + giant virus species reps; 6.45 Gbp)"
     },
     {
       "dir": "GWV1",
@@ -4423,7 +4423,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Global Wastewater Virome vOTUs; 2.38 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Global Wastewater Virome vOTUs; 2.38 Gbp)"
     },
     {
       "dir": "INPH2604",
@@ -4438,7 +4438,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (INPHARED 7Apr2026 delta phage genomes; 105.7 Mbp)"
+      "stage_or_role": "Staged for r26.12.1 (INPHARED 7Apr2026 delta phage genomes; 105.7 Mbp)"
     },
     {
       "dir": "KAVHIFI",
@@ -4453,7 +4453,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Kavagutti freshwater reservoir PacBio HiFi MAGs; 3.04 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Kavagutti freshwater reservoir PacBio HiFi MAGs; 3.04 Gbp)"
     },
     {
       "dir": "LGRT1",
@@ -4513,7 +4513,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Long-read MAG catalogs: EMERGE HiFi, WWTP ONT, rumen HiFi, MFD, eHOMD; 11.73 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Long-read MAG catalogs: EMERGE HiFi, WWTP ONT, rumen HiFi, MFD, eHOMD; 11.73 Gbp)"
     },
     {
       "dir": "LRP1",
@@ -4528,7 +4528,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Long-read ocean Nanopore phages; 1.07 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Long-read ocean Nanopore phages; 1.07 Gbp)"
     },
     {
       "dir": "LRV1",
@@ -4588,7 +4588,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Mirusviricota tranche 1; 3.55 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Mirusviricota tranche 1; 3.55 Gbp)"
     },
     {
       "dir": "MIR2",
@@ -4603,7 +4603,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Polinton-like viruses & virophages; 1.35 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Polinton-like viruses & virophages; 1.35 Gbp)"
     },
     {
       "dir": "MV2",
@@ -4618,7 +4618,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (MetaVR >=10 kb HQ uncultivated viral tranche 2; 2.41 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (MetaVR >=10 kb HQ uncultivated viral tranche 2; 2.41 Gbp)"
     },
     {
       "dir": "MVEUKV",
@@ -4633,7 +4633,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (MetaVR high-conf NCLDV/PLV/virophage eukaryotic DNA viruses; 524.5 Mbp)"
+      "stage_or_role": "Staged for r26.12.1 (MetaVR high-conf NCLDV/PLV/virophage eukaryotic DNA viruses; 524.5 Mbp)"
     },
     {
       "dir": "NX1",
@@ -4648,7 +4648,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Lost City, polar mats, rhizosphere, sponges/deep subsurface; 7.77 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Lost City, polar mats, rhizosphere, sponges/deep subsurface; 7.77 Gbp)"
     },
     {
       "dir": "O1",
@@ -4723,7 +4723,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 by C-83 / DEC-85 (Reef Microbiome DB v0.1; 38.30 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 by C-83 / DEC-85 (Reef Microbiome DB v0.1; 38.30 Gbp)"
     },
     {
       "dir": "SAG1",
@@ -4738,7 +4738,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (GORG-Tropics + GORG-Dark marine SAGs; 4.62 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (GORG-Tropics + GORG-Dark marine SAGs; 4.62 Gbp)"
     },
     {
       "dir": "SAG2",
@@ -4753,7 +4753,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Global Ocean & subsurface SAGs; 6.08 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Global Ocean & subsurface SAGs; 6.08 Gbp)"
     },
     {
       "dir": "SAG3",
@@ -4768,7 +4768,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Pelagic marine prokaryote SAGs; 1.78 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Pelagic marine prokaryote SAGs; 1.78 Gbp)"
     },
     {
       "dir": "SAT1",
@@ -4828,7 +4828,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Lichen/invertebrate symbiont proks & viruses; 2.28 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Lichen/invertebrate symbiont proks & viruses; 2.28 Gbp)"
     },
     {
       "dir": "V2",
@@ -4873,7 +4873,7 @@
         "label": "measured",
         "source": "tower 2026-11-27 find /mnt/user/research-bulk/bio-box/sources -printf '%P\\t%y\\t%s\\n'"
       },
-      "stage_or_role": "Staged for r26.11.5 (Global Wetland Microbiome dereplicated MAGs; 14.37 Gbp)"
+      "stage_or_role": "Staged for r26.12.1 (Global Wetland Microbiome dereplicated MAGs; 14.37 Gbp)"
     }
   ],
   "tower_job_lists": [
@@ -4945,7 +4945,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/07_later_b6b_ncbi_AZOAMIC_SYM.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "3/3 NCBI FTP jobs landed in batch6b_ncbi/AZOAMIC_SYM (ready for r26.11.6)."
+      "status_detail": "3/3 NCBI FTP jobs landed in batch6b_ncbi/AZOAMIC_SYM (ready for r26.12.2)."
     },
     {
       "file": "08_later_b6b_ncbi_BORG_ONT.tsv",
@@ -4955,7 +4955,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/08_later_b6b_ncbi_BORG_ONT.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "1/1 NCBI FTP job landed in batch6b_ncbi/BORG_ONT (ready for r26.11.6)."
+      "status_detail": "1/1 NCBI FTP job landed in batch6b_ncbi/BORG_ONT (ready for r26.12.2)."
     },
     {
       "file": "09_later_b6b_ncbi_PICJI_SAT.tsv",
@@ -4965,7 +4965,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/09_later_b6b_ncbi_PICJI_SAT.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "6/6 NCBI FTP jobs landed in batch6b_ncbi/PICJI_SAT (ready for r26.11.6)."
+      "status_detail": "6/6 NCBI FTP jobs landed in batch6b_ncbi/PICJI_SAT (ready for r26.12.2)."
     },
     {
       "file": "10_later_b6b_efetch_TICK_RNA_NUC.tsv",
@@ -4985,7 +4985,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/11_later_b6b_ncbi_CODE4_ACTINO1.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "35/35 NCBI FTP jobs landed in batch6b_ncbi/CODE4_ACTINO1 (ready for r26.11.6 with code screen)."
+      "status_detail": "35/35 NCBI FTP jobs landed in batch6b_ncbi/CODE4_ACTINO1 (ready for r26.12.2 with code screen)."
     },
     {
       "file": "12_later_batch6b_direct.tsv",
@@ -4995,7 +4995,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/12_later_batch6b_direct.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "1/1 job (RMDv0.1_Genomes.tar.gz, 11.57 GB) landed in batch6b_coral/RMD1 and staged into r26.11.5 as RMD1 by card C-83."
+      "status_detail": "1/1 job (RMDv0.1_Genomes.tar.gz, 11.57 GB) landed in batch6b_coral/RMD1 and staged into r26.12.1 as RMD1 by card C-83."
     },
     {
       "file": "13_later_b6b_ncbi_AMD_CPRV1.tsv",
@@ -5005,7 +5005,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/13_later_b6b_ncbi_AMD_CPRV1.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "1/1 NCBI FTP job landed in batch6b_ncbi/AMD_CPRV1 (ready for r26.11.6)."
+      "status_detail": "1/1 NCBI FTP job landed in batch6b_ncbi/AMD_CPRV1 (ready for r26.12.2)."
     },
     {
       "file": "14_later_b6b_ncbi_CAVE_AERO1.tsv",
@@ -5015,7 +5015,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/14_later_b6b_ncbi_CAVE_AERO1.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "1,457/1,457 NCBI FTP jobs landed in batch6b_ncbi/CAVE_AERO1 (1.40 GB, ready for r26.11.6)."
+      "status_detail": "1,457/1,457 NCBI FTP jobs landed in batch6b_ncbi/CAVE_AERO1 (1.40 GB, ready for r26.12.2)."
     },
     {
       "file": "15_later_b6b_ncbi_TERMITE1.tsv",
@@ -5025,7 +5025,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/15_later_b6b_ncbi_TERMITE1.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "2,312/2,312 NCBI FTP jobs landed in batch6b_ncbi/TERMITE1 (1.41 GB, ready for r26.11.6)."
+      "status_detail": "2,312/2,312 NCBI FTP jobs landed in batch6b_ncbi/TERMITE1 (1.41 GB, ready for r26.12.2)."
     },
     {
       "file": "16_later_b6b_ncbi_WWB_HIC.tsv",
@@ -5035,7 +5035,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/16_later_b6b_ncbi_WWB_HIC.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "552/552 NCBI FTP jobs landed in batch6b_ncbi/WWB_HIC (3.02 GB, ready for r26.11.6)."
+      "status_detail": "552/552 NCBI FTP jobs landed in batch6b_ncbi/WWB_HIC (3.02 GB, ready for r26.12.2)."
     },
     {
       "file": "17_later_b6b_ncbi_MARSUPIAL1.tsv",
@@ -5045,7 +5045,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/17_later_b6b_ncbi_MARSUPIAL1.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "6,853/6,853 NCBI FTP jobs landed in batch6b_ncbi/MARSUPIAL1 (4.30 GB, ready for r26.11.6)."
+      "status_detail": "6,853/6,853 NCBI FTP jobs landed in batch6b_ncbi/MARSUPIAL1 (4.30 GB, ready for r26.12.2)."
     },
     {
       "file": "18_later_rescue.tsv",
@@ -5075,7 +5075,7 @@
         "label": "measured",
         "source": "scripts/orchestrator/tower_jobs/2026-11-26_c72_part1.tsv non-comment line count (2026-11-27)"
       },
-      "status_detail": "15/15 jobs landed: GWV1, SAG3, WET1 staged into r26.11.5; GLOBDB_R232_TABLES & GTDB_R232_META relayed to pod for C-74."
+      "status_detail": "15/15 jobs landed: GWV1, SAG3, WET1 staged into r26.12.1; GLOBDB_R232_TABLES & GTDB_R232_META relayed to pod for C-74."
     },
     {
       "file": "20_later_licence_released.tsv",
@@ -5221,7 +5221,7 @@
       "name": "globdb_r226",
       "disposition": "built",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Archaea built in G1 (r26.11.3); GART1/GART2 queued in r26.11.4; GRARE1..3 staged in r26.11.5; 118,737 major-phylum bacteria (316.64 Gbp) remain on pod /stor/scratch."
+      "detail": "Archaea built in G1 (r26.11.3); GART1/GART2 queued in r26.11.4; GRARE1..3 staged in r26.12.1; 118,737 major-phylum bacteria (316.64 Gbp) remain on pod /stor/scratch."
     },
     {
       "name": "jgi_gold_downloads",
@@ -5275,7 +5275,7 @@
       "name": "gvmags_v2",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage GV1 (GVMAGs v2 + giant virus species reps, 6.45 Gbp)."
+      "detail": "Staged in r26.12.1 stage GV1 (GVMAGs v2 + giant virus species reps, 6.45 Gbp)."
     },
     {
       "name": "spire_pilot_assemblies",
@@ -5299,7 +5299,7 @@
       "name": "metavr",
       "disposition": "building_or_queued_r26_11_4",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "MV1 (11.17 Gbp) queued in r26.11.4; MV2 (2.41 Gbp) and MVEUKV (524.5 Mbp) staged in r26.11.5; full 143.22 GB archive on pod /stor/scratch holds 23.32M smaller/unclustered UViGs."
+      "detail": "MV1 (11.17 Gbp) queued in r26.11.4; MV2 (2.41 Gbp) and MVEUKV (524.5 Mbp) staged in r26.12.1; full 143.22 GB archive on pod /stor/scratch holds 23.32M smaller/unclustered UViGs."
     },
     {
       "name": "iceberg3",
@@ -5419,13 +5419,13 @@
       "name": "gorg_tropics_osf",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage SAG1 (GORG-Tropics + GORG-Dark SAGs, 4.62 Gbp)."
+      "detail": "Staged in r26.12.1 stage SAG1 (GORG-Tropics + GORG-Dark SAGs, 4.62 Gbp)."
     },
     {
       "name": "ena_gorg_sag_tables",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage SAG1."
+      "detail": "Staged in r26.12.1 stage SAG1."
     },
     {
       "name": "ncbi_eutils_c59a_lpl1",
@@ -5443,13 +5443,13 @@
       "name": "kavagutti_freshwater_hifi_phages",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Phages queued in r26.11.4 stage LRV1 and HiFi MAGs staged in r26.11.5 stage KAVHIFI (3.04 Gbp)."
+      "detail": "Phages queued in r26.11.4 stage LRV1 and HiFi MAGs staged in r26.12.1 stage KAVHIFI (3.04 Gbp)."
     },
     {
       "name": "inphared_7apr2026",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage INPH2604 (1,829 new phage genomes, 105.7 Mbp)."
+      "detail": "Staged in r26.12.1 stage INPH2604 (1,829 new phage genomes, 105.7 Mbp)."
     },
     {
       "name": "virion2_wec_marine_virome",
@@ -5467,7 +5467,7 @@
       "name": "emerge_stordalen_2019_hifi",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage LR2."
+      "detail": "Staged in r26.12.1 stage LR2."
     },
     {
       "name": "emerge_stordalen_v2_0_1",
@@ -5479,49 +5479,49 @@
       "name": "singleton_2021_wwtp_ont",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage LR2 (1,083 Nanopore HQ WWTP MAGs)."
+      "detail": "Staged in r26.12.1 stage LR2 (1,083 Nanopore HQ WWTP MAGs)."
     },
     {
       "name": "bickhart_2022_rumen_hifi",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage LR2 (sheep rumen PacBio HiFi MAGs)."
+      "detail": "Staged in r26.12.1 stage LR2 (sheep rumen PacBio HiFi MAGs)."
     },
     {
       "name": "microflora_danica_mags",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Dereplicated HQ subset staged in r26.11.5 stage LR2; full 20.79 GB archive landed on tower under MFD_LR."
+      "detail": "Dereplicated HQ subset staged in r26.12.1 stage LR2; full 20.79 GB archive landed on tower under MFD_LR."
     },
     {
       "name": "ehomd_v11_03_genomes",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage LR2 (oral reference genomes)."
+      "detail": "Staged in r26.12.1 stage LR2 (oral reference genomes)."
     },
     {
       "name": "lost_city_serpentinizing_mags",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage NX1."
+      "detail": "Staged in r26.12.1 stage NX1."
     },
     {
       "name": "polar_cyanobacteria_mats_mags",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage NX1."
+      "detail": "Staged in r26.12.1 stage NX1."
     },
     {
       "name": "rhizosphere_colombia_mags",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage NX1."
+      "detail": "Staged in r26.12.1 stage NX1."
     },
     {
       "name": "ena_c66_nx1_holobiont_subsurface",
       "disposition": "staged_r26_11_5",
       "reason_code": "built_or_staged_on_pod",
-      "detail": "Staged in r26.11.5 stage NX1."
+      "detail": "Staged in r26.12.1 stage NX1."
     },
     {
       "name": "logan50_nonhuman",
@@ -6477,7 +6477,7 @@
       "id": "GLOBDB_R232_GENOMES",
       "title": "GlobDB r232 new species-cluster genomes (total delta vs r226: 75,375 clusters; non-GTDB-R232-resource delta: 46,920 clusters)",
       "reason_category": "4_open_bulk_not_yet_fetched",
-      "why_not_grabbed_yet": "Tables fetched & audited in C-74 (2026-11-26), but globdb_r232_genome_fasta.tar.gz (299.1 GB compressed on GlobDB Vienna mirror) was intentionally deferred in C-72 part 1 so wave-6 and r26.11.5 small high-novelty sets could land first without saturating bandwidth/scratch.",
+      "why_not_grabbed_yet": "Tables fetched & audited in C-74 (2026-11-26), but globdb_r232_genome_fasta.tar.gz (299.1 GB compressed on GlobDB Vienna mirror) was intentionally deferred in C-72 part 1 so wave-6 and r26.12.1 small high-novelty sets could land first without saturating bandwidth/scratch.",
       "download_gb": {
         "value": 299.1,
         "label": "measured",
@@ -6769,7 +6769,7 @@
         "source": "highest immediate yield/cost: already on tower, zero external network fetch, zero pipeline changes"
       },
       "id": "P1_TOWER_DNA_READY_R26_11_6",
-      "title": "Stage ready prokaryotic, archaeal, viral, MGE, SAG & organellar DNA sets already on tower for r26.11.6 (95 incoming dirs + EMERGE novel slice = ~495.5 GB compressed)",
+      "title": "Stage ready prokaryotic, archaeal, viral, MGE, SAG & organellar DNA sets already on tower for r26.12.2 (95 incoming dirs + EMERGE novel slice = ~495.5 GB compressed)",
       "expected_gbp": {
         "value": 265.0,
         "label": "estimate",
@@ -6944,7 +6944,7 @@
       "expected_gbp": {
         "value": 0.0,
         "label": "derived",
-        "source": "0 Gbp recommended for r26.11.6+ discovery waves"
+        "source": "0 Gbp recommended for r26.12.2+ discovery waves"
       },
       "download_bytes": {
         "value": 0,

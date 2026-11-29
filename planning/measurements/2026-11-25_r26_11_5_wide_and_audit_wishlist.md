@@ -1,4 +1,4 @@
-# `r26.11.5+` Master Wide-Discovery & On-Disk Partial-Source Wish List
+# `r26.12.1+` Master Wide-Discovery & On-Disk Partial-Source Wish List
 
 - **Date:** 2026-11-25
 - **Companion to:** [`2026-11-25_r26_11_5_diversity_survey.md`](2026-11-25_r26_11_5_diversity_survey.md) and [`2026-11-25_r26_11_5_deep_collections.md`](2026-11-25_r26_11_5_deep_collections.md)

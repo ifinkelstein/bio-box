@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Card A-29, part 1: the `r26.11.5` chain, exact prefix ownership over every built and staged stage, the confs promoted.
+"""Card A-29, part 1: the `r26.12.1` chain, exact prefix ownership over every built and staged stage, the confs promoted.
 
     python a29_r26_11_5_chain.py ownership --root ROOT --tree TREE --out OUT.json [--inputs-home DIR] [--tmp DIR]
                                            [--workers N] [--meta STAGE=DIR ...]
@@ -15,19 +15,19 @@ or under `/tmp/if2453/<card>/`), each record's uid and length by `biobox.fasta.i
 `biobox.ids.contig_uid`, as ingest computes them. For each stage of the chain it also checks that the sha256 of
 `genomes.json`, `objects.json` and every object equals its template's `SUM` line, that `objects.json` names the
 objects under `/tmp/if2453/s2/inputs/<STAGE>/`, and it compares the template's `EXPECT=held_by` lines (written by the
-staging cards over the root and `r26.11.4`, some over earlier `r26.11.5` stages too) with the counts found: a
+staging cards over the root and `r26.11.4`, some over earlier `r26.12.1` stages too) with the counts found: a
 template line that differs, or an owner of the root or `r26.11.4` that holds contigs and has no line, is a
 discrepancy. The report is written under a temporary name and renamed; the exit status is 0 only when it has no
 problem and no discrepancy.
 
 `write-confs` writes `stages/<STAGE>.conf` for every stage of `R26_11_5_CHAIN` from `stages/templates/<STAGE>.conf`:
 a first comment line saying so, the `AFTER=` of the chain, this card's note as a `NOTE`, the comment corrections of
-`COMMENT_FIXES` (each must be found once), and, with `--ownership`, one `EXPECT=held_by` line for each `r26.11.5`
+`COMMENT_FIXES` (each must be found once), and, with `--ownership`, one `EXPECT=held_by` line for each `r26.12.1`
 stage before it that holds its contigs (the template's lines are kept as they are). It refuses an ownership report
 with a problem or a discrepancy. `GV1.conf` is written from its template too (card R-23's re-staged files).
 
 The member list is `R26_11_5_CHAIN`, one ordered tuple read by the ownership run, `write-confs` and the tests of
-`tests/r1/test_stage_driver.py`; a stage added to `r26.11.5` later is a line appended there, its metadata directory in
+`tests/r1/test_stage_driver.py`; a stage added to `r26.12.1` later is a line appended there, its metadata directory in
 `STAGING_DIRS` and its template.
 """
 from __future__ import annotations
@@ -99,14 +99,14 @@ STAGING_DIRS: dict[str, str] = {
 # LR2, NX1 and DPN1 templates carry the DEC-84 (3) deletion wording directly since card A-32.
 COMMENT_FIXES: dict[str, tuple[tuple[str, str], ...]] = {
     "SAG2": (("# Build order (plan §5): after ASG1.",
-              "# Build order (plan §5, card A-29): after MIR1; ASG1 is out of r26.11.5 (no genome sequence in what was\n"
+              "# Build order (plan §5, card A-29): after MIR1; ASG1 is out of r26.12.1 (no genome sequence in what was\n"
               "# fetched; card C-82)."),),
     "MV2": (("# Build order (plan 2026-11-26_r26_11_5_staging_plan.md §5): after MGE4 (or MIR2 if MGE4 is not kept, "
              "card A-29).",
              "# Build order (plan 2026-11-26_r26_11_5_staging_plan.md §5, card A-29): after MIR2; MGE4 is out of "
-             "r26.11.5\n# (not mobile elements)."),),
+             "r26.12.1\n# (not mobile elements)."),),
     "GV1": (("# Build order (DEC-71, DEC-72, cards A-24 and A-26): after the r26.11.4 chain, as stages/GV1.conf.",
-             "# Build order (DEC-71, DEC-72, plan 2026-11-26_r26_11_5_staging_plan.md §5, card A-29): in the r26.11.5\n"
+             "# Build order (DEC-71, DEC-72, plan 2026-11-26_r26_11_5_staging_plan.md §5, card A-29): in the r26.12.1\n"
              "# chain, after NX1."),),
 }
 STAGE_MEASURED: dict[str, str] = {
@@ -324,7 +324,7 @@ def compute(root: Path, tree: Path, inputs_home: Path, metas: dict[str, Path], t
 
 
 def added_expect(ownership: dict, stage: str, template_expect: dict) -> list[tuple[str, int]]:
-    """(owner, contigs) of each r26.11.5 stage before `stage` that holds its contigs and that the template lacks."""
+    """(owner, contigs) of each r26.12.1 stage before `stage` that holds its contigs and that the template lacks."""
     chain = ownership["chain"]
     by = ownership["stages"][stage]["held_by"]
     return [(o, by[o]) for o in chain[:chain.index(stage)] if by.get(o, 0) and o not in template_expect]
@@ -342,7 +342,7 @@ def promote(template_text: str, stage: str, *, after: str, note: str = CARD_NOTE
     lines = text.splitlines()
     if sum(1 for ln in lines if ln.startswith("AFTER=")) != 1:
         raise ValueError(f"{stage}: the template has no single AFTER= line")
-    out = [f"# Promoted by card A-29 from stages/templates/{stage}.conf: the AFTER= of the r26.11.5 chain, the chain's",
+    out = [f"# Promoted by card A-29 from stages/templates/{stage}.conf: the AFTER= of the r26.12.1 chain, the chain's",
            f"# EXPECT lines and this card's note ({note}) added;",
            "# every other line is the template's, but for corrected comments."]
     last_note = max(i for i, ln in enumerate(lines) if ln.startswith("NOTE="))
@@ -355,11 +355,11 @@ def promote(template_text: str, stage: str, *, after: str, note: str = CARD_NOTE
             out.append(f"NOTE={note}")
         if i == anchor and expect_lines is not None:
             if expect_lines:
-                out.append(f"# Held by the r26.11.5 stages before it, by exact contig_uid over the chain (card A-29; "
+                out.append(f"# Held by the r26.12.1 stages before it, by exact contig_uid over the chain (card A-29; "
                            f"{measured}):")
                 out += [f"EXPECT=held_by {o} {n} {note}" for o, n in expect_lines]
             else:
-                out.append(f"# No r26.11.5 stage before it holds a contig of it (card A-29; {measured}).")
+                out.append(f"# No r26.12.1 stage before it holds a contig of it (card A-29; {measured}).")
     return "\n".join(out) + "\n"
 
 

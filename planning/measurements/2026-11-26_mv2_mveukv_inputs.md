@@ -172,7 +172,7 @@ order; the first holder owns). These are the templates' `EXPECT=held_by` lines:
 | `GART2` | 1 | 36,281 | 0 | 0 |
 | **All** | **1,164** | **44,501,988** | **63** | **886,270** |
 
-Every other stage of the root and of `r26.11.4` holds 0 of either. **Later in the `r26.11.5` chain** (plan §5:
+Every other stage of the root and of `r26.11.4` holds 0 of either. **Later in the `r26.12.1` chain** (plan §5:
 `GV1` before `MV2`, `MV2` before `MVEUKV`), for card A-29: `GV1` holds 4,376 contigs (98,597,781 bp) of `MV2` and
 3,812 (55,488,128 bp) of `MVEUKV` that no earlier stage holds; `MV2` holds 0 of `MVEUKV`. They are listed in each
 stage's `later_records.tsv`. `MIR1` is not on the pod (plan §1); its overlap is card A-29's, by chain order.

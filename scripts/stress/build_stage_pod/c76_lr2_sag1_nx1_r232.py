@@ -5,9 +5,9 @@
                              [--no-check] [--work DIR] [--report-out FILE]
 
 Cards C-66 and C-58 staged the three stages against GTDB R226 and GlobDB r226. DEC-79 (3) makes GTDB R232 and
-GlobDB r232 the bases of the "absent from" tests of `r26.11.5`; the orchestrating session then decided (2026-11-26)
+GlobDB r232 the bases of the "absent from" tests of `r26.12.1`; the orchestrating session then decided (2026-11-26)
 that a genome r232 also lists is NOT removed: it is in hand, staged and verified, and the later r232 cut is
-deduplicated against what `r26.11.5` holds. So this script removes nothing and writes nothing but reports. For every
+deduplicated against what `r26.12.1` holds. So this script removes nothing and writes nothing but reports. For every
 genome of the stage it records its r232 status: the INSDC accession is read from the genome id
 (`ehomd:GCA_000406805.1`) or, for single cells, from an ENA assembly table by the assembly's name (`--names`); card
 C-74's `lookup` (`r232_index.py`) says whether GTDB R232 or GlobDB r232 holds it. A genome with no accession (a MAG
@@ -963,7 +963,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--names", type=Path, default=None)
     r.add_argument("--root", type=Path, default=None)
     r.add_argument("--chain-home", type=Path, default=None)
-    r.add_argument("--later", action="append", default=[], help="STAGE=DIR of an earlier r26.11.5 stage")
+    r.add_argument("--later", action="append", default=[], help="STAGE=DIR of an earlier r26.12.1 stage")
     r.add_argument("--no-check", action="store_true")
     r.add_argument("--work", type=Path, default=None)
     r.add_argument("--report-out", type=Path, default=None)

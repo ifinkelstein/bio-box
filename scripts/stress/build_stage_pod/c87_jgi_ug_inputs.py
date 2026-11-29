@@ -1776,7 +1776,7 @@ def stage_jgiug1(
 
     make_inputs._write_tsv(tmp / "left_out.tsv", LEFT_OUT_HEAD, left_out)
 
-    # Exact contig_uid ownership against root + r26.11.4 (owner_inputs) and r26.11.5 (later_inputs)
+    # Exact contig_uid ownership against root + r26.11.4 (owner_inputs) and r26.12.1 (later_inputs)
     owners = c58._owners_from_records(
         records_path,
         None if root is None else Path(root),
@@ -2092,7 +2092,7 @@ def write_conf_template(
         for ln in summary_comment.splitlines():
             lines.append(f"# {ln}")
     lines += [
-        "# PRE-BUILD TEMPLATE (promoted to stages/ when the r26.11.6 chain order is finalized).",
+        "# PRE-BUILD TEMPLATE (promoted to stages/ when the r26.12.2 chain order is finalized).",
         "# Read by stage_driver.sh through `stage_est.py conf`; every value is from the note below unless said.",
         f"STAGE={stage}",
         f"NOTE={note}",
@@ -2164,7 +2164,7 @@ def main(argv: list[str] | None = None) -> int:
     p_stg.add_argument("--root", type=Path, default=None)
     p_stg.add_argument("--root-stages", default=",".join(ROOT_STAGES))
     p_stg.add_argument("--chain-home", type=Path, default=None)
-    p_stg.add_argument("--use-a29-later", action="store_true", help="include all 22 A-29 r26.11.5 stages from STAGING_DIRS")
+    p_stg.add_argument("--use-a29-later", action="store_true", help="include all 22 A-29 r26.12.1 stages from STAGING_DIRS")
     p_stg.add_argument("--later", action="append", default=[])
     p_stg.add_argument("--inputs-home", type=Path, default=Path("/tmp/if2453/s2/inputs"))
     p_stg.add_argument("--retrieved-at", default=JGIUG_RETRIEVED)

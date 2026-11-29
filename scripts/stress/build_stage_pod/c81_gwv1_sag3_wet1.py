@@ -29,7 +29,7 @@ staged circular, `none` circular untrimmed, anything else linear untrimmed; ever
 HMM) linear and untrimmed. A record the table does not describe, a table row with no record, or a length that differs
 from the table's is refused. DEC-27: a repeated contig set is listed once (`repeated_records.tsv`).
 `shared_records.tsv` holds the contigs that the root's stored stages or the `r26.11.4` stages hold (the template's
-`EXPECT=held_by` lines), `later_records.tsv` those that only a stage of the `r26.11.5` chain before this one holds
+`EXPECT=held_by` lines), `later_records.tsv` those that only a stage of the `r26.12.1` chain before this one holds
 (`--later`, in chain order). `gwv1-ani` is card C-48c's vOTU threshold on a sample (every EVERY-th single-record,
 non-repeated genome in FASTA order) against whole held stages, one skani run per held stage, recorded and not cut.
 
@@ -81,7 +81,7 @@ from biobox import fasta, ids  # noqa: E402
 Refused = make_inputs.Refused
 
 ROOT_STAGES = ("S1", "P1", "P2", "P3", "P4", "P5", "P6", "H1", "PL1", "C5", "V1", "G1", "SPX1")
-# the r26.11.5 chain of the plan's §5, in order; a stage is read as a later holder only when its genomes.json is given
+# the r26.12.1 chain of the plan's §5, in order; a stage is read as a later holder only when its genomes.json is given
 R26_11_5_CHAIN = ("GRARE1", "GRARE2", "GRARE3", "LR2", "SAG1", "NX1", "GV1", "EGV1", "ECE2", "MIR1", "ASG1", "SAG2",
                   "DPN1", "SYM2", "LRP1", "MIR2", "MGE4", "MV2", "MVEUKV", "KAVHIFI", "INPH2604", "GWV1", "SAG3",
                   "WET1")
@@ -1493,7 +1493,7 @@ def _stage_args(p: argparse.ArgumentParser, retrieved: str) -> None:
     p.add_argument("--chain-home", type=Path, default=None,
                    help="the r26.11.4 stages' inputs, read in a26's chain order as owners")
     p.add_argument("--later", action="append", default=[], metavar="NAME=DIR",
-                   help="an r26.11.5-chain stage before this one whose genomes.json is under DIR (in chain order)")
+                   help="an r26.12.1-chain stage before this one whose genomes.json is under DIR (in chain order)")
     p.add_argument("--inputs-home", type=Path, default=Path("/tmp/if2453/s2/inputs"))
     p.add_argument("--retrieved-at", default=retrieved)
     p.add_argument("--work", type=Path, default=None)

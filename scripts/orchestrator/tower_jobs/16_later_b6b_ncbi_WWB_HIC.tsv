@@ -2,7 +2,7 @@
 # <name> <file> <url> <md5 or -> <licence>. Built from read-only copies of tower's lists of 2026-11-25; nothing
 # was fetched to build it. See scripts/orchestrator/tower_jobs/README.md and
 # planning/measurements/2026-11-26_tower_job_lists.md.
-# Release: none assigned by a decision row (after r26.11.6). Run order 16 of 19. Source: batch6b_ncbi manifest.
+# Release: none assigned by a decision row (after r26.12.2). Run order 16 of 19. Source: batch6b_ncbi manifest.
 
 # WWB_HIC - NCBI assemblies of PRJNA1295499, PRJNA974210 (manifest(s) batch6b_ncbi/WWB_HIC/MANIFEST_WWB_HIC_*.tsv on tower, written 2026-11-25 21:24 to
 #   21:26 CST); 552 assemblies, 10,007,995,396 bases by the manifests' base_count; about 2.9023 GB gzip by the worker's estimate

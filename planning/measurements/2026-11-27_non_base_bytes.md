@@ -326,7 +326,7 @@ nothing under `src/` changed):
 | Set | Files | Records | Would the check refuse? | Records refused | Bytes outside IUPAC | Byte values | The file now |
 |---|---:|---:|---|---:|---:|---|---|
 | R-19 §2: the 16 wave stages not yet started (`CG1` … `GART2`) | 44 | 9,414,041 | no | 0 | 0 | none | inputs of the wave |
-| R-19 §3: the staged `r26.11.5` members and `PL3`, less the three below | 31 | 9,407,708 | no | 0 | 0 | none | inputs (`PL3` built) |
+| R-19 §3: the staged `r26.12.1` members and `PL3`, less the three below | 31 | 9,407,708 | no | 0 | 0 | none | inputs (`PL3` built) |
 | `LR2`'s first file (C-66, `lr2_compendia.fna.gz`) | 1 | 575,827 | **yes** | 27,396 | 363,929,092 | compressed data, many values (R-19 §4) | superseded by card R-19 |
 | `NX1`'s first file (C-66, `nx1_compendia.fna.gz`) | 1 | 391,103 | **yes** | 69 | 17,393 | `0x2d` only | superseded by card R-20 |
 | `GV1`'s first file (C-48c, `gvmags_v2_all_18kgenomes.fna`) | 1 | 288,536 | **yes** | 3 | 6 | `0x2d` only | superseded here (§4) |

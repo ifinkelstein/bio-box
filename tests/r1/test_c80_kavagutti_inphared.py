@@ -97,7 +97,7 @@ S = {
     "M4": seq_of(15, 2_500),                              # MAG M4: accession in neither release
     "N1": seq_of(21, 6_000),                              # NCLDV, also held by an earlier stage (V2)
     "N2": UNIT + UNIT[:40],                               # NCLDV with an exact 40 bp terminal repeat
-    "N3": seq_of(22, 5_000),                              # NCLDV, held by a stage of r26.11.5 before this one
+    "N3": seq_of(22, 5_000),                              # NCLDV, held by a stage of r26.12.1 before this one
     "PHAGE": seq_of(23, 4_000), "EUK": seq_of(24, 3_000), "MITO": seq_of(25, 1_500), "TREE": seq_of(26, 100),
 }
 MAG_FILES = {
@@ -148,7 +148,7 @@ def run_kav(mod, tmp_path: Path, tag: str):
     if not support.exists():
         support.write_bytes(SUPPORT)
         owner_dir(tmp_path, "V2", [S["N1"]])    # an r26.11.4 stage holds N1
-        owner_dir(tmp_path, "GV1", [S["N3"]])   # a stage of r26.11.5 before KAVHIFI holds N3
+        owner_dir(tmp_path, "GV1", [S["N3"]])   # a stage of r26.12.1 before KAVHIFI holds N3
     return mod.stage_kavagutti(
         support, tmp_path / f"meta_{tag}", tmp_path / f"fasta_{tag}", root=None, root_stages=(),
         owner_inputs={"V2": tmp_path / "owners" / "V2"}, later_inputs={"GV1": tmp_path / "owners" / "GV1"},

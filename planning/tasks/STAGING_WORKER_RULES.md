@@ -1,4 +1,4 @@
-# Standing rules for a staging-card worker (r26.11.5), from the orchestrating session, 2026-11-26
+# Standing rules for a staging-card worker (r26.12.1), from the orchestrating session, 2026-11-26
 
 Read AGENTS.md in full first; it binds you. Then your card in `planning/tasks/TASKS.md`, the paragraph of common
 rules above card C-73 with its dated line on DEC-80, your stage's record and sections 2, 5, 6, 7 and 8 of
