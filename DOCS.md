@@ -17,7 +17,7 @@ Single entrypoint to every document in the repository. All documentation lives d
 
 | Path | What it holds |
 |---|---|
-| [`planning/DECISIONS.md`](planning/DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-96`)**: append-only log of architectural, operational, storage, and source-scope decisions |
+| [`planning/DECISIONS.md`](planning/DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-97`)**: append-only log of architectural, operational, storage, and source-scope decisions |
 | [`planning/CATALOG_GOAL.md`](planning/CATALOG_GOAL.md) | **Catalog roadmap & deferred-data register**: built stages, staged waves, reversible selection/filter registers, and queued viral, long-read, single-cell, integrative-MGE, niche, organellar, circular-RNA/Obelisk, and microbial-eukaryote sources |
 | [`sources.yaml`](sources.yaml) | Approved external data sources, URLs, licences, `redistributable` flags, and verified `sha256`/`md5` checksums |
 | [`refdb.yaml`](refdb.yaml), [`golden.yaml`](golden.yaml), [`golden.lock.yaml`](golden.lock.yaml) | Frozen reference libraries (Pfam 38.2, Rfam 15.1) and the 15-genome golden test set |
@@ -47,6 +47,7 @@ Single entrypoint to every document in the repository. All documentation lives d
     - Microbial eukaryotes & giant-virus hosts (`C-60`): [`planning/design/C-60_microbial_eukaryotes.md`](planning/design/C-60_microbial_eukaryotes.md)
     - Protein language model (pLM) / `3Di` remote homology & bake-off: [`planning/design/pLM_remote_system_search.md`](planning/design/pLM_remote_system_search.md), [`planning/design/W-38a_bakeoff_protocol.md`](planning/design/W-38a_bakeoff_protocol.md), [`planning/design/pLM_literature_and_citations.md`](planning/design/pLM_literature_and_citations.md)
     - `Cerberus` / `Orthrus` RecBCD-like defense discovery & literature (`W-44a` / `W-44`): [`planning/design/recbcd_like_defense_discovery.md`](planning/design/recbcd_like_defense_discovery.md)
+    - Tier D (`Mechanism, Unbinned-MGE & Multi-Modal Layer`, deferred behind active release train, `DEC-97`): [`planning/design/tier_d_mechanism_mge_roadmap.md`](planning/design/tier_d_mechanism_mge_roadmap.md)
 
 ## 4. Empirical Measurements, Stage Reports & Release Notes
 

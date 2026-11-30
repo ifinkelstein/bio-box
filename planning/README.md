@@ -6,8 +6,8 @@ This directory holds the **live governance, catalog roadmap, active architecture
 
 | File | Role |
 |---|---|
-| [`DECISIONS.md`](DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-96`)**: append-only record of PI and tier-`H` architectural, operational, and catalog-scope decisions |
-| [`CATALOG_GOAL.md`](CATALOG_GOAL.md) | **Corpus goal, build order, and deferred-data register (`DEC-59`, `DEC-60`, `DEC-69`, `DEC-79`..`DEC-95`)**: what is built, what is staged on disk, what selection filters left for later, and which external/niche sources are queued |
+| [`DECISIONS.md`](DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-97`)**: append-only record of PI and tier-`H` architectural, operational, and catalog-scope decisions |
+| [`CATALOG_GOAL.md`](CATALOG_GOAL.md) | **Corpus goal, build order, and deferred-data register (`DEC-59`, `DEC-60`, `DEC-69`, `DEC-79`..`DEC-97`)**: what is built, what is staged on disk, what selection filters left for later, and which external/niche/Tier-D sources are queued |
 | [`tasks/STATUS.md`](tasks/STATUS.md) | **Live operational status**: active release/stage builds on `wilkcomp02`, merged card table, and open PI items |
 | [`tasks/TASKS.md`](tasks/TASKS.md) | **Task cards (`A-*`, `B-*`, `C-*`, `D-*`, `E-*`, `F-*`, `W-*`)**: self-contained specifications for code, staging, measurement, and design work |
 
@@ -44,6 +44,7 @@ This directory holds the **live governance, catalog roadmap, active architecture
 | [`design/W-38a_bakeoff_protocol.md`](design/W-38a_bakeoff_protocol.md) | `W-38a` GPU pLM & `3Di` remote-homology bake-off gate protocol on `wilkcomp03` (`SD-21`) |
 | [`design/pLM_literature_and_citations.md`](design/pLM_literature_and_citations.md) | Verified bibliography, `PMCID`/`PMID`/`DOI`/`OpenAlex` registry (`pLM_literature_and_citations.json`), pipeline mechanics, and OpenAlex forward-citation map for pLM/gLM/`3Di`/residue-alignment discovery (`W-38f`, `DEC-90`) |
 | [`design/recbcd_like_defense_discovery.md`](design/recbcd_like_defense_discovery.md) | Dissection of `Cerberus` (`CerABC`) and `Orthrus` (`OrtABC`) RecBCD/AdnAB-like defense regulators, verified PubMed/PMC/OpenAlex registry (`recbcd_like_defense_literature.json`), Koonin/Makarova/Aravind modular seed-and-walk & `NOGD` discovery plan, and testable bioinformatic hypotheses for `r26.12.2+` (`W-44a`, `DEC-94`) |
+| [`design/tier_d_mechanism_mge_roadmap.md`](design/tier_d_mechanism_mge_roadmap.md) | Deferred **Tier D (`Mechanism, Unbinned-MGE & Multi-Modal Layer`, `DEC-97`)** roadmap (`ULR1`, `W-45` `PHROGs v4`/Defense/`BFVD`/`FitnessBrowser`, `B-76` host–MGE graph, `C-95` `LGDEF1` `logan50` super-bait with `W-40` single-subunit RNAPs, `B-77` `gv-dual`, `C-96` `EUK_MGE1`, `C-97` surgical niches, `C-50`/`C-60a` fast-paths, and explicit anti-targets) |
 | [`design/storage_decisions_draft.md`](design/storage_decisions_draft.md) | Working draft that led to `DEC-65`..`DEC-67` |
 
 *(Tier-`H` design proposals [`design/C-50_rna_viruses.md`](design/C-50_rna_viruses.md), [`design/C-60_microbial_eukaryotes.md`](design/C-60_microbial_eukaryotes.md), [`design/F-01_pair_stats.md`](design/F-01_pair_stats.md), [`design/A-28_bare_metal_compute.md`](design/A-28_bare_metal_compute.md), and [`design/W-38a_bakeoff_protocol.md`](design/W-38a_bakeoff_protocol.md) await PI sign-off in [`tasks/TASKS.md`](tasks/TASKS.md).)*
