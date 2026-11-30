@@ -6664,11 +6664,11 @@ sources:
     license: JGI Data Utilization Policy (Unrestricted datasets only; accepted by the PI in JGI Portal on 2026-11-18 and 2026-11-28)
     redistributable: false
     fetched: >-
-      in progress as of 2026-11-29 (jgi_bonus_portal_files.tsv search scan 100% complete across all 4,859 OIDs on tower at
-      2026-11-29T04:13:30Z, matching 4,812 OIDs and identifying 153 disk-resident RESTORED extreme_virome_post2024
-      assemblies = 153,456,662,101 B / 153.46 GB raw FASTA *measured*; 5 of 153 assembly .zips = 7.89 GB .zip / 25.84 GB raw
-      FASTA verified before JGI 12 h SSO cookie expiry at 2026-11-29T05:17:40Z, with 148 remaining in jgi_bonus_phase2_dl.sh
-      under DEC-92)
+      2026-11-29..2026-11-30 (153 of 153 disk-resident RESTORED extreme_virome_post2024 assembly .zips = 46,796,799,884 B /
+      46.80 GB compressed .zip = 153,456,662,101 B / 153.46 GB raw FASTA, UTC 2026-11-29T04:37:30Z..2026-11-30T09:01:24Z,
+      fail=0, SHA256SUMS sha256 7698f3a30c2cd87be2d11857deed570336c161556b014583be7668e22372d7f4, *measured* SOURCE_URLS.tsv +
+      SHA256SUMS on tower as of 2026-11-30T09:01:26Z; jgi_bonus_portal_files.tsv search scan 100% complete across all 4,859 OIDs
+      matching 4,812 OIDs, with non-RESTORED items on JGI tape; DEC-92)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_BONUS_POST2024/
     approved: "by the PI, 2026-11-28 17:00 CST: \"also anything esle useful from jgi? same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: biosino_node_bucket_b_sftp
