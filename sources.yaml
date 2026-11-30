@@ -2802,6 +2802,18 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-25 20:12
       CST
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/CFMD1/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      1 of 2 files (cFMD_mags.tar.gz 9,808,151,932 B) relayed single-stream from tower to
+      /stor/scratch/Wilke/if2453/bio-box-staging/SYMPLNT1/dl/CFMD1/ by scripts/orchestrator/relay_to_pod.sh --streams 1
+      (cards C-73, C-91), 2026-11-29, sha256 equal to tower's SHA256SUMS; cFMD_humann.tar.gz (1,418,741,688 B, 0 DNA)
+      omitted from relay and recorded in SYMPLNT1A/skipped_members.tsv
+    staged: >-
+      card C-91, 2026-11-29 (DEC-59, DEC-88 (2)): 1,011 skani >= 95% ANI prokaryotic species representatives
+      (2,754,528,780 bp) staged in symplnt1a_open.fna.gz (11,877,962,730 B, redistributable: true under cc-by-4.0)
+      inside stage SYMPLNT1A, mirrored 17/17 to tower:/mnt/user/research-bulk/bio-box/sources/SYMPLNT1A/; 9,101
+      conspecific prokaryotic strain MAGs recorded in SYMPLNT1A/SYMPLNT1_left_for_later.tsv.gz (sha256
+      c64d8e0fa62255ab8a559d3e02b87ee8decae547744b82e457725a1e7acc71f5) and 787 cFMD_mags_euk fungal/yeast MAGs
+      excluded to SYMPLNT1A/left_out.tsv for card C-60; planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       R-11 (2026-11-26): cFMD_humann.tar.gz holds HUMAnN functional profiles by its name, not sequences. The batch-3
       resolver (batch3_resolved.json) asked for record 10891046 and got two files of 13285428: the Zenodo API answers
@@ -2880,6 +2892,16 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-25 20:12
       CST
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/MACA1/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      all.MAGs.tar.gz (4,808,741,144 B) relayed single-stream from tower to
+      /stor/scratch/Wilke/if2453/bio-box-staging/HOLOB1/dl/MACA1/ by scripts/orchestrator/relay_to_pod.sh --streams 1
+      (cards C-73, C-91), 2026-11-29, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-27, DEC-59, DEC-88 (2)): 2,073 memberships.tsv species representatives -> 2,069
+      distinct genomes (after 4 exact DEC-27 repeats) staged in holob1b_genomes.fna.gz (10,358,937,213 B,
+      redistributable: true under cc-by-4.0) inside stage HOLOB1B, mirrored 16/16 to
+      tower:/mnt/user/research-bulk/bio-box/sources/HOLOB1B/, with 1,199 conspecific non-rep MAGs recorded in
+      HOLOB1A/HOLOB1_left_for_later.tsv.gz; planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     approved: "by the PI, 2026-11-25 16:51 CST: \"queubatch 3\" (the audit of 2026-11-25)"
   - name: tower_nx2_csmc
     what: >-
@@ -4159,6 +4181,17 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (1 file, 6,190,500,688 B, file sha256 41e341e58c9abe7164d9875ad1bd9ff1a98881731d9352afc2225e30575f919a, SHA256SUMS sha256 980af498d1cdb9f63238ec5c0f792255c4f4cea4d907a39ab9e992629e0b7ca2, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch5_proks/SYM3/
+    fetched_pod: >-
+      symgs_catalog_release1_fna.tar.gz (6,190,500,688 B) relayed single-stream from tower to
+      /stor/scratch/Wilke/if2453/bio-box-staging/SYMPLNT1/dl/SYM3/ by scripts/orchestrator/relay_to_pod.sh --streams 1
+      (cards C-73, C-91), 2026-11-29, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-60 (1), DEC-80 (2)-(3), DEC-88 (2)): all 14,070 SymGs symbiont genomes staged whole
+      without < 5 kb cuts (259,056 contigs < 5 kb), split by provenance into 6,910 INSDC GCA_*/GCF_* genomes in
+      symplnt1a_open.fna.gz (stage SYMPLNT1A, redistributable: true) and 7,160 JGI IMGM*/IMG* genomes in
+      symplnt1b_sym3_jgi.fna.gz (3,140,208,196 B, stage SYMPLNT1B, redistributable: false), mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/{SYMPLNT1A,SYMPLNT1B}/;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     approved: "by the PI, 2026-11-25 19:47 CST: \"draft a card re renting hardware ... make sure to download everything per the plan above ... launch more workers\" (the audit of 2026-11-25); not fetched yet"
   - name: tower_ehi1
     what: >-
@@ -4170,6 +4203,16 @@ sources:
     license: cc-zero   # as the job list states it
     fetched: 2026-11-27 (3 files, 13,390,126,468 B, SHA256SUMS sha256 46c7a6e0ec1897c78e846fb6dc4113c765d39c6f68f6ae0e23cfe4d8bd8aea98, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch5_proks/EHI1/
+    fetched_pod: >-
+      3 of 3 files (13,390,126,468 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-59, DEC-88 (2)): 3,988 skani >= 95% ANI wildlife gut species representatives
+      (10,273,301,286 bp; 25 code 4, 1 code 25) staged in holob1a_genomes.fna.gz (10,391,227,214 B, redistributable:
+      true under cc-zero) inside stage HOLOB1A, with 13,678 conspecific strain MAGs recorded in
+      HOLOB1A/HOLOB1_left_for_later.tsv.gz (sha256 6a27dc00f74cddc362480fac90c3325d46a677d781376a8fd955d54c4764c4d1);
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     approved: "by the PI, 2026-11-25 19:47 CST: \"draft a card re renting hardware ... make sure to download everything per the plan above ... launch more workers\" (the audit of 2026-11-25); not fetched yet"
   - name: tower_emerge
     what: >-
@@ -4268,6 +4311,14 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (2 files, 16,211,017 B, SHA256SUMS sha256 7a03c98bb822662523af554ade3035b4ae780c749d914bd999566c267a604ad7, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch5_proks/MBGG_TIT/
+    fetched_pod: >-
+      2 of 2 files (16,211,017 B) relayed single-stream from tower to /tmp/if2453/c91/dl/HOLOB1/MBGG_TIT/ by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-88 (2)): all 18 great/blue tit faecal MAGs (51,044,634 bp) staged across HOLOB1A (11)
+      and HOLOB1B (7), redistributable: true under cc-by-4.0;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     approved: "by the PI, 2026-11-25 19:47 CST: \"draft a card re renting hardware ... make sure to download everything per the plan above ... launch more workers\" (the audit of 2026-11-25); not fetched yet"
   - name: tower_acido_spg
     what: >-
@@ -4328,6 +4379,14 @@ sources:
     license: INSDC   # the licence column _fetch_batch4_ncbi.sh writes for every file
     fetched: 2026-11-26 (423 files, 403,545,667 B, SHA256SUMS sha256 b2795239df3ba26492cefa5d90321a5c517a65020813ec5ad58c31a0383e035b, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/PLNT1/assemblies/
+    fetched_pod: >-
+      423 of 423 .fna.gz assemblies (403,545,667 B) + MANIFEST_PRJEB93989.tsv relayed single-stream from tower to
+      /tmp/if2453/c91/dl/SYMPLNT1/PLNT1/ by scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91),
+      2026-11-29, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-60 (1), DEC-88 (2)): all 423 PRJEB93989 plant-microbiome MAGs (1,364,663,067 bp, code
+      11) staged whole in symplnt1a_open.fna.gz inside stage SYMPLNT1A, redistributable: true under INSDC;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       The manifest PLNT1/MANIFEST_PRJEB93989.tsv is the job list of _fetch_batch4_ncbi.sh (file
       <accession>_genomic.fna.gz, URL in its last column); it is not in the five-column form of fetch_to_tower.sh
@@ -4372,6 +4431,15 @@ sources:
     license: INSDC   # the licence column _fetch_batch4_ncbi.sh writes for every file
     fetched: 2026-11-26 (5,692 files, 7,034,691,056 B, SHA256SUMS sha256 2f9d10a5bdef81e48ff8179cfad060964d3af1b0be8358c221ed66e7a6d6d4e3, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/DTOL1/assemblies/
+    fetched_pod: >-
+      5,692 of 5,692 .fna.gz assemblies (7,034,691,056 B) + MANIFEST_PRJEB43743.tsv relayed single-stream from tower to
+      wilkcomp02 by scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to
+      tower's SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-27, DEC-88 (2)): 5,692 PRJEB43743 Darwin Tree of Life cobiont assemblies -> 5,690
+      distinct genomes (after 2 exact DEC-27 repeats; 24,073,853,426 bp; 5,675 code 11, 13 code 4, 4 code 25) staged in
+      symplnt1a_open.fna.gz inside stage SYMPLNT1A, redistributable: true under INSDC;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       The manifest DTOL1/MANIFEST_PRJEB43743.tsv is the job list of _fetch_batch4_ncbi.sh (file
       <accession>_genomic.fna.gz, URL in its last column); it is not in the five-column form of fetch_to_tower.sh
@@ -4408,6 +4476,15 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (2 files, 386,139,083 B, SHA256SUMS sha256 3c114bc13f341e5f595d118c9ca97ea2ff56675874c36f27ea3b55ecc0292b94, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/HIBC/
+    fetched_pod: >-
+      2 of 2 files (386,139,083 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-88 (2)): all 340 HiBC gut bacterial isolates (1,278,272,938 bp) and 3 standalone
+      plasmids not already inside *.combined.fa.gz staged across HOLOB1A (329) and HOLOB1B (14), redistributable: true
+      under cc-by-4.0 (263 duplicate plasmid records recorded in HOLOB1A/skipped_records.tsv);
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the zenodo record 12180083 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-4.0; the zenodo record 12187897 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the
@@ -4704,6 +4781,14 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (39 files, 128,825,226 B, SHA256SUMS sha256 9aa36397ae9fe922e97a8a4b3286e07f270a0a38b016aae4f715165deca3a0b6, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_symbionts/PROT_FUNG_SYM1/
+    fetched_pod: >-
+      39 of 39 .fasta files (128,825,226 B) relayed single-stream from tower to /tmp/if2453/c91/dl/SYMPLNT1/PROT_FUNG_SYM1/
+      by scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-60 (1), DEC-88 (2)): all 39 Mycetohabitans endofungal endosymbiont MAGs (126,327,922
+      bp, code 11) staged whole without < 5 kb cuts in symplnt1a_open.fna.gz inside stage SYMPLNT1A, redistributable:
+      true under cc-by-4.0; planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the zenodo record 18216013 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-4.0
@@ -4760,6 +4845,14 @@ sources:
     license: CC BY 4.0   # as the job list states it
     fetched: 2026-11-27 (2 files, 193,294,015 B, SHA256SUMS sha256 0a1adcc09fbc718efe025e2f311ca3862cfd396560bd1e3ccbf6617fac1afea7, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/RPGUTDB/
+    fetched_pod: >-
+      2 of 2 files (193,294,015 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-88 (2)): all 254 red-panda gut representative MAGs (636,285,168 bp; 253 code 11, 1 code
+      4) staged in holob1b_genomes.fna.gz inside stage HOLOB1B, redistributable: true under CC BY 4.0;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the figshare record 31136686 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence CC
       BY 4.0
@@ -4849,6 +4942,14 @@ sources:
     license: CC BY 4.0   # as the job list states it
     fetched: 2026-11-27 (1 file, 376,344,464 B, file sha256 17b7cfbdf106bebee839014b46a78ee031e0925c39d330e8617e4906da96686a, SHA256SUMS sha256 a901c23b6220e66736502cfe3050bf37087503f1e88e43f7e804a811d3005883, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/FELMGDB_CULT/
+    fetched_pod: >-
+      felMGDB_species_genomes.tar.gz (376,344,464 B) relayed single-stream from tower to
+      /stor/scratch/Wilke/if2453/bio-box-staging/HOLOB1/dl/FELMGDB_CULT/ by scripts/orchestrator/relay_to_pod.sh
+      --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-88 (2)): all 514 feline gut species-resolved isolate genomes (1,265,216,929 bp, code
+      11) staged in holob1a_genomes.fna.gz inside stage HOLOB1A, redistributable: true under CC BY 4.0;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the figshare record 31841092 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence CC
       BY 4.0
@@ -4901,6 +5002,14 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (2 files, 607,585,010 B, SHA256SUMS sha256 1064c91e6f9d305a8005902c966d63107cea5adbb9bd9c458791522ca0f60963, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_symbionts/WILDBOAR1/
+    fetched_pod: >-
+      2 of 2 files (607,585,010 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-88 (2)): all 968 wild-boar faecal SGBs (2,085,495,342 bp) staged across HOLOB1A (87)
+      and HOLOB1B (881), redistributable: true under cc-by-4.0;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the zenodo record 17935607 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-4.0
@@ -5529,6 +5638,15 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (4 files, 2,422,708,736 B, SHA256SUMS sha256 f37e941a5e0a1023f83273d32bff7b04162d35cc3dc24b8fcdebebdb951b78e4, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/AWIGEN2_AFR/
+    fetched_pod: >-
+      4 of 4 files (2,422,708,736 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-65, DEC-88 (2)): all 2,613 representative gut MAGs (kind=prokaryote) and 44,122 phage
+      vOTUs (kind=virus, 8,526 exact DEC-65 DTR trims; 387 phage records sharing contig_uid with a prokaryote skipped in
+      HOLOB1A/skipped_records.tsv) staged across HOLOB1A (29,729) and HOLOB1B (17,006), redistributable: true under
+      cc-by-4.0; planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the zenodo record 14929430 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-4.0
@@ -5617,6 +5735,17 @@ sources:
     license: CC BY 4.0   # as the job list states it
     fetched: 2026-11-27 (2 files, 11,392,221,131 B, SHA256SUMS sha256 e20a08da8ded1aff0d9a61dc8eaca14c796980f2b44cda0d0d7d70095c7d9e22, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_symbionts/WRGM1/
+    fetched_pod: >-
+      2 of 2 files (11,392,221,131 B: wgs.tar.gz 348,107,092 B and metagenome.gz 11,044,114,039 B) relayed single-stream
+      from tower to /stor/scratch/Wilke/if2453/bio-box-staging/HOLOB1/dl/WRGM1/ by scripts/orchestrator/relay_to_pod.sh
+      --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-27, DEC-59, DEC-88 (2)): all 281 cultured ruminant isolates + 5,911 skani >= 95% ANI
+      ruminant MAG species representatives -> 6,191 distinct genomes (after 1 exact DEC-27 repeat; 23 code 4) staged
+      across HOLOB1A (1,742) and HOLOB1B (4,449), redistributable: true under CC BY 4.0, with 10,944 conspecific MAGs
+      recorded in HOLOB1A/HOLOB1_left_for_later.tsv.gz and 1 > 20 Mbp eukaryotic scaffold (SRR13490894.bin.15,
+      22,209,303 bp) excluded to HOLOB1A/left_out.tsv for card C-60;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the figshare record 28752050 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence CC
       BY 4.0
@@ -5831,6 +5960,18 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (4 files, 9,160,668,732 B, SHA256SUMS sha256 1415a39daf272a2d7506d218a2fc1bde1b1495232222705c1c49fbab91c3bfd0, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6b_plant/CRBC_ISO/
+    fetched_pod: >-
+      4 of 4 files (9,160,668,732 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91), 2026-11-29, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-27, DEC-65, DEC-80 (3), DEC-88 (2)): all 6,699 crop root bacterial isolates
+      (kind=prokaryote; 6,698 code 11, 1 code 4) and 8,659 distinct root phage vOTUs (9,397 input minus 738 exact DEC-27
+      repeats; kind=virus, 737 exact DEC-65 DTR trims; 339 prophage records sharing contig_uid with bacterial isolates
+      recorded in SYMPLNT1A/skipped_records.tsv) staged in symplnt1b_crbc_iso.fna.gz (9,268,144,560 B, redistributable:
+      false under DEC-80 (3)) inside stage SYMPLNT1B, mirrored 17/17 to
+      tower:/mnt/user/research-bulk/bio-box/sources/SYMPLNT1B/;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       not named in the question the PI answered at 21:01 CST; added by the batch-6b worker after it
     approved: "by the PI, 2026-11-25 21:01 CST: \"1. y, 2. decide based on novelty, maybe coral\", in answer to the orchestrator's question of 20:58 CST \"Queue a small detached Batch 6b on tower? Fixes the / filename crash caught on Batch 3's RNA_VIROID, pulls the rescued CANDI1 bulk DB (gandi-classifier-db.tar.gz), and pulls the newly found open NCBI/ENA BioProjects (O4-PROT/O4-WEIRD organelles ..., MARSUPIAL1, TERMITE1, NHP-GUT1, AMD-CPRV1, CAVE-AERO1, GBAT-RNA, RMD1 coral genomes)\" (the Antigravity transcript, steps 7461 and 7462). CRBC_ISO is not named in that question"
@@ -5920,6 +6061,14 @@ sources:
     license: INSDC   # the licence column _fetch_batch6b_ncbi.sh writes for every file
     fetched: 2026-11-26 (3 files, 281,857 B, SHA256SUMS sha256 5ccd41b1370a8309a3764d9d32c4078423d9c78b10e701640aadb1d236f46385, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6b_ncbi/AZOAMIC_SYM/assemblies/
+    fetched_pod: >-
+      3 of 3 .fna.gz assemblies (281,857 B) + MANIFEST_AZOAMIC_SYM_PRJNA1073475.tsv relayed single-stream from tower to
+      /tmp/if2453/c91/dl/SYMPLNT1/AZOAMIC_SYM/ by scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91),
+      2026-11-29, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-60 (1), DEC-88 (2)): all 3 miniature ciliate endosymbiont chromosomes (1,011,055 bp,
+      code 11) staged whole in symplnt1a_open.fna.gz inside stage SYMPLNT1A, redistributable: true under INSDC;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the manifest is the job list of _fetch_batch6b_ncbi.sh (file <accession>_genomic.fna.gz, URL in its last
       column); it is not in the five-column form of fetch_to_tower.sh and has no md5
@@ -6043,6 +6192,14 @@ sources:
     license: INSDC   # the licence column _fetch_batch6b_ncbi.sh writes for every file
     fetched: 2026-11-26 (2,312 files, 1,410,933,201 B, SHA256SUMS sha256 ff1fae9ec164689cb5461013efdc55ea237b73b9d0acd97c09ac776dd47bc8dd, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6b_ncbi/TERMITE1/assemblies/
+    fetched_pod: >-
+      2,312 of 2,312 .fna.gz assemblies (1,410,933,201 B) + 2 manifests relayed single-stream from tower to
+      /tmp/if2453/c91/dl/HOLOB1/TERMITE1/ by scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-91),
+      2026-11-29, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-60 (1), DEC-88 (2)): all 2,312 termite gut & miniature CPR/endosymbiont MAGs
+      (4,758,152,229 bp; 33 code 4, 8 code 25) staged whole without < 5 kb cuts across HOLOB1A (2,293) and HOLOB1B (19),
+      redistributable: true under INSDC; planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the manifest is the job list of _fetch_batch6b_ncbi.sh (file <accession>_genomic.fna.gz, URL in its last
       column); it is not in the five-column form of fetch_to_tower.sh and has no md5
@@ -6056,6 +6213,14 @@ sources:
     license: INSDC   # the licence column _fetch_batch6b_ncbi.sh writes for every file
     fetched: 2026-11-26 (6,853 files, 4,299,638,095 B, SHA256SUMS sha256 8348301eb5913d844f7547f3b8d8dcab7138bdfa8ec5b02cf4969bfebdbd2365, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6b_ncbi/MARSUPIAL1/assemblies/
+    fetched_pod: >-
+      6,853 of 6,853 .fna.gz assemblies (4,299,638,095 B) + MANIFEST_MARSUPIAL1_PRJEB89408.tsv relayed single-stream
+      from tower to /tmp/if2453/c91/dl/HOLOB1/MARSUPIAL1/ by scripts/orchestrator/relay_to_pod.sh --streams 1 (cards
+      C-73, C-91), 2026-11-29, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-91, 2026-11-29 (DEC-88 (2)): all 6,853 PRJEB89408 marsupial gut MAGs (14,365,306,472 bp, code 11) staged
+      across HOLOB1A (3,441) and HOLOB1B (3,412), redistributable: true under INSDC;
+      planning/measurements/2026-11-28_c91_holob1_symplnt1_inputs.md
     note: >-
       the manifest is the job list of _fetch_batch6b_ncbi.sh (file <accession>_genomic.fna.gz, URL in its last
       column); it is not in the five-column form of fetch_to_tower.sh and has no md5

@@ -1701,7 +1701,7 @@ On the laptop, read the copy's sha256 from `tower` (`BIOBOX_TOWER` as in "Mirror
 ssh "${BIOBOX_TOWER:-root@tower}" grep "$TAR_NAME" /mnt/user/research-bulk/bio-box/root_backups/SHA256SUMS
 ```
 
-Then on the pod:
+Then on the pod (pass `--keep-latest 1` when retiring the second-newest rolling release before a release train under DEC-83 (3), leaving only the newest published release hot during the cut):
 
 ```bash
 bio-box release retire --root "$ROOT" --release rM.2 --tar "$TAR_PATH=$TAR_SHA" --copy "tower:/mnt/user/research-bulk/bio-box/root_backups/$TAR_NAME=$TOWER_SHA" --profile "$PROFILE"
