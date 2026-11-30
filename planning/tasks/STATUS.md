@@ -5,7 +5,63 @@ The running record of the cards in [`TASKS.md`](TASKS.md). Updated at every merg
 by an agent on its own branch `task/<ID>`, audited by the orchestrating session, and merged after its
 tests passed on the merged tree.
 
-## Handoff, 2026-11-27 07:15 CST (read this first; written by the orchestrating session at the PI's word "update all docs and handoff too in case i switch to diff orchestrator"; it supersedes the sections below where they differ)
+## Handoff, 2026-11-30 06:47 CST (read this first; written by the orchestrating session at the PI's word "make sure to update all handoff docs now, including current state"; supersedes the handoff of 2026-11-27 and sections below where they differ)
+
+Whoever takes over needs this section, [`AGENTS.md`](../../AGENTS.md), rows `DEC-77` to `DEC-97` of [`planning/DECISIONS.md`](../DECISIONS.md), [`planning/CATALOG_GOAL.md`](../CATALOG_GOAL.md), [`planning/design/tier_d_mechanism_mge_roadmap.md`](../design/tier_d_mechanism_mge_roadmap.md), and [`STAGING_WORKER_RULES.md`](STAGING_WORKER_RULES.md). **Everything currently running on `wilkcomp02` and `tower` is 100% detached from the laptop (`Linger=yes` systemd user units on `wilkcomp02`; `PPID=1` `setsid` chains on `tower`; `0` active laptop relays or subagents).**
+
+**A0. Live state & how to inspect it (`2026-11-30 06:47:10 CST` pod clock, *measured*).**
+
+- **Pod (`if2453@wilkcomp02.ccbb.utexas.edu`, `loginctl` `Linger=yes` / `State=active`):**
+  - **Active units:** `c46-train-r26-11-4.service` (`MainPID=2405320`, `release_train.sh` driver) -> `c46-train-rel-1.service` (`MainPID=2439556`), launched `2026-11-29 20:40:26 CST` from frozen mirror `/tmp/if2453/ci/rel1129a` (`71b0590` — **frozen: never `rsync` to `rel1129a` again**), cutting rolling release **`r26.11.4`** across **`32` stages** (`13` root `S1..SPX1` + `19` wave stages `V2..GART2` = **`287.034 Gbp` cumulative**, `310,002,845` genes, `265,093,821` `protein_seq` rows, **`245,081,508` distinct proteins**, `CLUSTER_METHOD=hybrid-b1`, `T=18 J=2 CPUS=18 Q=40`, `MemoryMax=750G`, `nice 19`, *measured*).
+  - **Exact step & guard state at `06:47:08 CST`:**
+    - Completed cleanly: earlier-release `verify` across all `9` releases `rN.1a..r26.11.3` (`exit 0`), all `10 / 10` `NR90` linclust module steps, `cluster.rep90`, `cluster.finish.nr90` (`scratch_peak_gb` peaked at **`259.69 GB`** vs `SCRATCH_MAX_GB=350`, then `clean_consumed` pruned `tmp90/` per `DEC-77 (4)`), and `NR50` step-0 linclust (`00.kmermatcher`..`10.createsubdb`, condensing `245.08M` proteins to **`88,730,940` `NR50` cascade targets**) + `11.prefilter.cut` (`48` published records, `30` judged: **`3,889.43` CPU-min actual vs `4,083.64` estimated = `0.952x`**, `over_20pct: []`, `2` small steps in `recorded_over_20pct` at `1.295x` & `1.288x`, *measured*/*derived*, `rates.jsonl`).
+    - Running now: **`cluster.nr50.11.prefilter`** (`DEC-29` `1`-process `-s 1` sensitivity prefilter, `1,082.46 / 2,940.91` CPU-min = `36.8%` *derived* at `06:47:08 CST`; `tmp_free_gb: 203.8` / `~190 GiB` free, `scratch_gb: 180.44`, `reasons: []`, *measured*, `guard.jsonl`), followed automatically inside `c46-train-r26-11-4.service` by `nr50.12.align`..`14.mergeclusters`, `-s 2` (`15.prefilter.cut`..`19.mergeclusters`), `cluster.finish.nr50`, `tokens`, `pack build`, `release_saturation` (`A-33`), worked examples (`rnap` + `crispr_cas_neighbourhoods`, `AGENTS.md` §5.7), `train_check`, and `/tmp/if2453/c46/train_r26_11_4/DONE` (expected **`~14:30–17:00 CST` Monday `2026-11-30`** *estimate*).
+  - **Commands to inspect:**
+    - `ssh if2453@wilkcomp02.ccbb.utexas.edu "systemctl --user list-units --type=service --state=active"`
+    - `ssh if2453@wilkcomp02.ccbb.utexas.edu "tail -n 25 /tmp/if2453/c46/train_r26_11_4/driver.log /tmp/if2453/c46/train_r26_11_4/logs/c46-train-rel-1.log"`
+    - `ssh if2453@wilkcomp02.ccbb.utexas.edu "tail -n 5 /tmp/if2453/c46/train_r26_11_4/run/c46-train-rel-1/guard.jsonl"`
+    - `ssh if2453@wilkcomp02.ccbb.utexas.edu "tail -n 2 /tmp/if2453/c46/train_r26_11_4/run/c46-train-rel-1/rates.jsonl"`
+    - `ssh if2453@wilkcomp02.ccbb.utexas.edu "ls -la /tmp/if2453/c46/train_r26_11_4/DONE /tmp/if2453/c46/train_r26_11_4/FAILED"`
+  - **Hard rules on `wilkcomp02`:** Never resume a guard stop without the PI's explicit word (`DEC-82 (7)`). Keep `/tmp/if2453/c46/rh_hybrid_1129` until its rehearsal output is recorded in `2026-11-30_release_r26.11.4.md` (`DEC-82 (4)`). Live searchable release remains **`r26.11.3`** (`r26.11.2` retired on `2026-11-29` under `DEC-83 --keep-latest 1`, recorded in `H8` below) until `r26.11.4` passes worked examples (`AGENTS.md` §5.7).
+- **`tower` (`root@tower`, `14,926 GiB` free on `/mnt/user/research-bulk`, `55%` used, *measured*):**
+  - **Completed & verified (`100%` stamped in `sources.yaml` + `CATALOG_GOAL.md` at `1af5792`):**
+    1. All **`19 / 19` `r26.11.4` stage backup tars (`added_v2..gart2.tar`)** sha256-verified on both `wilkcomp02` (`/stor/work/Wilke/if2453/all-the-data/root_backups/` + `/tmp/if2453/stages/root_backups_small/` for `< 64 MiB` `lpl1`/`lgrt1`) and `tower:/mnt/user/research-bulk/bio-box/root_backups/SHA256SUMS` (`32` total verified lines, *measured*).
+    2. All **`5 / 5` `C-85` Stream-2 HTTPS queues** (`41,134 / 41,134` files = `333.55 GB` compressed in `sources_incoming_s2/`: `ASG1_FNA`, `DSV70_NCBI`, `GTDB_R232_DELTA`, `MGNIFY_REPS`, `GLOBDB_R232` `292.07 GB`, `fail=0`, *measured*).
+    3. **All `3` PI-authenticated portal harvests + `DEC-92` bonus queues (`100%` DONE):** `JGI_LR532` (`172/172` assemblies = `47.75 GB` `.zip` / `157.71 GB` raw FASTA), `JGI_BONUS_POST2024` (`153/153` `RESTORED` `extreme_virome_post2024` assemblies = `46.80 GB` `.zip` / `153.46 GB` raw FASTA, `SHA256SUMS` `7698f3a3…`, finished `2026-11-30 03:01:26 CST`), `Biosino NODE` initial HTTPS + Bucket A (`654` files = `3.77 GB`), and `Dryad` (`PEONY_PIGEON3` `4/4` = `17.17 GB` + `DRYAD_BONUS` `139/139` = `12.27 GB`).
+  - **Running now (`1` detached chain, `PPID=1`, `TTY=?`):** `PID 1901150` (`fetch_logs/chain_r22.sh`) -> `PID 2031408` (`EEMC1` `--jobs 4 --pause 0`, `63,260` lines in `fetch_logs/2026-11-27_chain_r22.log` = **`~62,783 / 75,085` files [`83.6%`]** at `~610 files/h`, ETA **`~03:00 CST` Tuesday `2026-12-01`** *derived*) -> `PID 2106634` (`fetch_logs/after_chain_retry20.sh`, retrying `SMAGs` `713` files).
+
+**A1. Repository & Corpus State (`plan/task-cards`, `0` open worktrees, `0` active workers).**
+
+- **Git:** Primary checkout `/Users/ilya/Work/25 projects/all-the-data` is clean on `plan/task-cards`, pushed to `origin/plan/task-cards`, with GitHub Actions `ci` green on `1af5792` (`1h7m48s` *measured*) and `r26_sync_sources_ledger.py verify` passing (`OK: sources=240 url_forms=1095 conf_stages=71 remainders_checked=12`).
+- **Staged release horizon (`75` built/staged `.conf` stages = `1,006.58 Gbp` *derived*, plus `~1.08–1.22 Tbp` *estimate* landed/streaming reserves):**
+  1. **`r26.11.3` (`13` stages, `119.90 Gbp` *measured*):** Live `--release latest`.
+  2. **`r26.11.4` (`32` stages, `+167.14 Gbp` -> `287.03 Gbp` *measured*):** All `19` new stages built & backed up; release train in `NR50` clustering now.
+  3. **`r26.12.1` (`56` stages, `+151.205 Gbp` across `24` promoted stages `GRARE1..GBRMGD` -> `438.238 Gbp` *derived*):** `100%` staged on pod (`220.67 GB` *measured*) and mirrored to `tower`; all `24` `.conf`s promoted (`A-29` Part 1 + `A-32`).
+  4. **`r26.12.2+` already staged (`75` stages, `+568.342 Gbp` across `19` merged templates `C-86..C-91` -> `1,006.58 Gbp` *derived*):** `O4, GV2, HROM1` (`8.318 Gbp`), `JGIUG1` (`34.447 Gbp`), `ARC2, GHM1, SEGC1A, SEGC1B` (`156.786 Gbp`), `PROMGE1, BBSAG1` (`72.137 Gbp`), `LR3A, LR3B, LR4WWA, LR4WWB, LR4WWC` (`159.461 Gbp`), and `HOLOB1A, HOLOB1B, SYMPLNT1A, SYMPLNT1B` (`137.193 Gbp`) — all `s2_check_inputs.py` + `stage_est.py conf` clean and mirrored to `tower:sources/`.
+
+**A2. Next Steps, in Strict Order.**
+
+1. **Close out `r26.11.4` as soon as `/tmp/if2453/c46/train_r26_11_4/DONE` appears (`RUNBOOK.md` release closeout):**
+   - Confirm worked examples (`rnap` + `crispr_cas_neighbourhoods`, `AGENTS.md` §5.7) passed inside `$WORK` and commit their per-release `recorded/` outputs.
+   - Write durable `/stor/work/Wilke/if2453/all-the-data/root_backups/added_r26_11_4.tar` (`>= 64 MiB`, read-back sha256) and mirror (`relay_to_tower.sh --streams 1`) to `tower:/mnt/user/research-bulk/bio-box/root_backups/`.
+   - Author `planning/measurements/2026-11-30_release_r26.11.4.md` (including `/tmp/if2453/c46/rh_hybrid_1129` rehearsal evidence per `DEC-82 (4)`, then clean `rh_hybrid_1129`), update `release_diversity.json` + `release_saturation_history.json` + `planning/measurements/README.md`, and **only after worked examples hold** announce `r26.11.4` across `README.md`, `GUIDE.md`, `AGENT_GUIDE.md`, `DOCS.md`, and `STATUS.md`.
+2. **Evaluate `r26.12.1`'s two gates from `r26.11.4`'s measured numbers, then run `A-29` Part 2 & `r26.12.1`:**
+   - *Gate 1 (`/tmp` space, `A-28`):* verify `r26.12.1` (`438.24 Gbp`, `~400–430M` distinct proteins *estimate*) fits inside `wilkcomp02`'s `1,099 GiB` `/tmp` (retiring `r26.11.3` under `DEC-83 --keep-latest 1` before the `r26.12.1` cut if needed); if `/tmp` cannot hold `r26.12.1`, stop and put `A-28` to the PI (`DEC-81 (2)`).
+   - *Gate 2 (`CPU_MAX=280` on `cluster.finish.{nr90,nr50}`):* scale `r26.11.4`'s measured `cluster.finish` CPU-minutes to `~412M` proteins; if projected `> 240–280` CPU-min, cut a small `B-*` card sharding `cluster.finish` (or extending `DEC-77 (3)`) before launching `r26.12.1`.
+   - Run **`A-29` Part 2** (`~61.2 GB` copy into `/tmp/if2453/s2/inputs/`, plus deleting `/stor/.../MIR2/mir2_bulzu_2025_plv_virophage.fna` `28 MB` once copied per `DEC-84 (3)`) and launch the `24`-stage `r26.12.1` wave (`SMALL_BACKUP_DIR=/tmp/if2453/stages/root_backups_small`, `R-25`).
+3. **Un-hold `C-92` (`EXT2`/`PHG2`) & continue `r26.12.2+` staging once `r26.11.4` clustering clears `/tmp` scratch:**
+   - Launch card **`C-92`** (`35` landed `tower` extreme/phage dirs, `<= 4` threads, `--streams 1`), followed by staging landed `C-85` Stream-2 (`ASG1_FNA`, `DSV70_NCBI`, `GTDB_R232_DELTA`, `MGNIFY_REPS`, `GLOBDB_R232`), `PEONY_PIGEON3` (`V4`), `DRYAD_BONUS`, `BIOSINO`, `JGI_LR532`, `JGI_BONUS_POST2024`, and (once `chain_r22` finishes & is stamped) `EEMC1`.
+4. **Items Explicitly Held / Deferred (`DO NOT START` without PI's word):**
+   - **Tier D (`DEC-97`, [`planning/design/tier_d_mechanism_mge_roadmap.md`](../design/tier_d_mechanism_mge_roadmap.md), cards `C-94..C-97, W-45, B-76, B-77, C-50, C-60a`):** **all execution deferred until later (`DEC-97 (6)`)**; `B-76` (`mge_host_links`) is deferred further behind the rest of Tier D (`DEC-97 (2)`); **`C-95` (`LGDEF1` `100%` `logan50` multi-panel super-bait with `W-40` single-subunit RNAPs) is gated on asking the PI for any final custom HMM additions before streaming `logan50` (`DEC-97 (3)`)**.
+   - **`C-93` (`Biosino Bucket B` `20.19 GB` SFTP):** held until PI pulls via `sftp://fms.biosino.org:44398` (`DEC-93`).
+   - **`W-43` (`prok-rt` campaign, `DEC-91`) & `W-44` (`Cerberus`/`Orthrus` RecBCD-like defense campaign, `DEC-94`, `DEC-96`):** held until genome collection pauses and GPU venue (`W-38b`) is approved.
+
+**A3. Decisions recorded since `2026-11-27` (`DEC-86`..`DEC-97` in [`planning/DECISIONS.md`](../DECISIONS.md)).**
+`DEC-86` (`A-33` release saturation tracker + `C-84` three-tier inventory), `DEC-87` (UniProt release-notes URL in `sources.yaml`), `DEC-88` (`C-85..C-92` `r26.12.2+` queues & staging), `DEC-89` (parallel `tower` Stream 2 + PI-authenticated JGI/Biosino/Dryad harvests), `DEC-90` (`W-38f` pLM/`3Di` verified citations & OpenAlex graph), `DEC-91` (deferred `W-43` `prok-rt` CPU+GPU campaign), `DEC-92` (`DRYAD_BONUS` + `BIOSINO_BONUS` + `JGI_BONUS_POST2024` harvests), `DEC-93` (deferred `C-93` Biosino Bucket B SFTP), `DEC-94` (`W-44a`/`W-44` `Cerberus`/`Orthrus` RecBCD-like defense dissection & deferred campaign), `DEC-95` (`R-27` December release naming `r26.12.1..3`), `DEC-96` (`W-44` Step 0 `Logan` petabase enrichment `LGCER1`), and **`DEC-97`** (Tier D `Mechanism, Unbinned-MGE & Multi-Modal Layer` roadmap & deferred cards `C-94..C-97, W-45, B-76, B-77, C-50, C-60a`).
+
+---
+
+## Handoff, 2026-11-27 07:15 CST (superseded by the 2026-11-30 06:47 CST handoff above where they differ; kept for history)
 
 Whoever takes over needs this section, AGENTS.md, rows DEC-77 to DEC-85 of `planning/DECISIONS.md`, and
 `STAGING_WORKER_RULES.md` beside this file. Everything that is running runs without a session.

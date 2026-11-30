@@ -2,12 +2,10 @@
 
 **Documentation map:** **[`DOCS.md`](DOCS.md)** indexes every user guide, operator runbook, catalog register, design note, measurement report, and archived spec in one place.
 
-**Status, 2026-11-25:** the 119.90 Gbp rolling release `r26.11.3` (thirteen stages `S1`, `P1` to `P6`, `H1`, `PL1`, `C5`,
+**Status, 2026-11-30:** the 119.90 Gbp rolling release `r26.11.3` (thirteen stages `S1`, `P1` to `P6`, `H1`, `PL1`, `C5`,
 `V1`, `G1` `annotated` Pfam 38.2, and `SPX1` `called`; *measured*,
 [`2026-11-24_release_r26.11.3.md`](planning/measurements/2026-11-24_release_r26.11.3.md)) is **the live release to
-search** (`--release latest` resolves to `r26.11.3`), with `r26.11.2` (74.16 Gbp) live beside it (`DEC-66` `S-4`;
-pre-rolling releases `rN.1a`..`rM.2` are durably archived on `/stor/work` and `tower` via `bio-box release retire`,
-card C-54). `r26.11.3` holds `3,121,518` genomes, `4,338,167` contigs, `119,876,311` genes, `102,337,875` distinct
+search** (`--release latest` resolves to `r26.11.3`, while the 32-stage `287.03 Gbp` `r26.11.4` release train finishes clustering on `wilkcomp02`; earlier releases `rN.1a`..`r26.11.2` are durably archived on `/stor/work` and `tower` via `bio-box release retire`, cards `C-54` and `DEC-83`). `r26.11.3` holds `3,121,518` genomes, `4,338,167` contigs, `119,876,311` genes, `102,337,875` distinct
 proteins, `71,208,987` NR90 and `22,155,373` NR50 clusters, and verified search pack `2c94c11d…` (`89.01 GB`, *measured*).
 No release has been signed yet. The running record is [`planning/tasks/STATUS.md`](planning/tasks/STATUS.md); where this
 file and that one differ, that one is newer.
