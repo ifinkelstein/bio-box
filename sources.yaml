@@ -2928,6 +2928,17 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-25 20:12
       CST
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/WWV1/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      4 of 9 files (AS_MAGs.fa 12,034,337,742 B, AS_vOTUs.fa 1,043,217,624 B, WVDB_v1.0.fasta 98,081,755 B, and
+      WVDB_v1.0_annotations.tsv 10,759,902 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's
+      SHA256SUMS; 3 protein FASTAs and 2 .xlsx files omitted from relay and recorded in LR4WWA/skipped_members.tsv
+    staged: >-
+      card C-90, 2026-11-29 (DEC-88 (2)): 3,925 AS_MAGs prokaryotic MAGs and 85,011 distinct AS_vOTUs DNA phages (1,754
+      exact DEC-65 DTR trims) staged in lr4wwc_genomes.fna.gz (10,559,882,520 B, redistributable: true under cc-by-4.0)
+      inside stage LR4WWC, mirrored 15/15 to tower:/mnt/user/research-bulk/bio-box/sources/LR4WWC/; all 21,015
+      WVDB_v1.0.fasta RNA viral records held in LR4WWA/left_out.tsv for card C-50;
+      planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       R-11 (2026-11-26): the files mix realms: WVDB_v1.0.fasta RNA viruses, AS_MAGs.fa prokaryotic MAGs, AS_vOTUs.fa
       DNA phages, and AS_vPCs.fa and the two RdRp .faa files proteins; split by realm before ingestion (the audit wish
@@ -2964,6 +2975,16 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-25 20:12
       CST
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/MFD_LR/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      MFD-LR-drep.tar.gz (20,792,044,056 B) relayed single-stream from tower to
+      /stor/scratch/Wilke/if2453/bio-box-staging/LR4WWA/dl/MFD_LR/ by scripts/orchestrator/relay_to_pod.sh --streams 1
+      (cards C-73, C-90), 2026-11-28, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-90, 2026-11-29 (DEC-88 (2)): all 15,640 Microflora Danica long-read species-rep MAGs (0 skani >= 99.5% ANI
+      / >= 95% AF containment duplicates against LR2 + MIDAS_LR; 67.536 Gbp) staged across LR4WWA (3,765), LR4WWB
+      (7,958), and LR4WWC (3,917), redistributable: true, mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/{LR4WWA,LR4WWB,LR4WWC}/;
+      planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     approved: "by the PI, 2026-11-25 16:51 CST: \"queubatch 3\" (the audit of 2026-11-25)"
   - name: tower_midas_lr
     what: >-
@@ -2982,6 +3003,17 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-26 07:33
       CST (card R-11)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/MIDAS_LR/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      2 of 5 files (midas_core_genera_hqmag.tar.gz 13,639,211,486 B and midas_core_genera_hqmag_summary.tsv 210,487 B)
+      relayed single-stream from tower to wilkcomp02 by scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73,
+      C-90), 2026-11-28, sha256 equal to tower's SHA256SUMS; proteome .faa and 2 KEGG TSVs omitted and recorded in
+      LR4WWA/skipped_members.tsv
+    staged: >-
+      card C-90, 2026-11-29 (DEC-59, DEC-88 (2)): 3,868 intra-genus skani >= 95% ANI HQ species representatives staged
+      in lr4wwa_genomes.fna.gz (10,617,792,976 B, redistributable: true) inside stage LR4WWA, with 6,103 non-rep
+      conspecific HQ strain MAGs recorded in LR4WWA/LR4WW_left_for_later.tsv.gz (sha256
+      6ef52d5db59aa26c9ba88a546afcd4440794fa0d1a2cdef8fbab9d19cce5feb2), mirrored 16/16 to
+      tower:/mnt/user/research-bulk/bio-box/sources/LR4WWA/; planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       .midas_core_genera_hqmag.tar.gz.partial (7,353,286,656 bytes at 2026-11-25 20:11 CST, measured on tower with
       find) is a download in progress and not a landed file; curl was running on it
@@ -3009,6 +3041,16 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-26 07:33
       CST (card R-11)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/LR_ARC/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      MAGs_sequences.zip (446,157,591 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's
+      SHA256SUMS; 2 redundant unbinned co-assemblies and 3 .xlsx/.docx files omitted and recorded in LR3A/left_out.tsv
+      and skipped_members.tsv
+    staged: >-
+      card C-90, 2026-11-29 (DEC-88 (2)): all 500 Arctic tundra permafrost HiFi/ONT MAGs (1.496 Gbp) staged across LR3A
+      (336) and LR3B (164), redistributable: true, mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/{LR3A,LR3B}/;
+      planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     approved: "by the PI, 2026-11-25 16:51 CST: \"queubatch 3\" (the audit of 2026-11-25)"
   - name: tower_lr_revio
     what: >-
@@ -3024,6 +3066,14 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-26 07:33
       CST (card R-11)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/LR_REVIO/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      2 of 2 files (638,917,310 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-90, 2026-11-29 (DEC-88 (2)): all 588 sludge MAGs (447 LR + 141 SR; 1.817 Gbp; 580 code 11 + 8 code 25)
+      staged in lr3b_open.fna.gz inside stage LR3B, redistributable: true, mirrored 15/15 to
+      tower:/mnt/user/research-bulk/bio-box/sources/LR3B/; planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     approved: "by the PI, 2026-11-25 16:51 CST: \"queubatch 3\" (the audit of 2026-11-25)"
   - name: tower_euk_y1000
     what: >-
@@ -3392,6 +3442,16 @@ sources:
       default User-Agent); bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-26 07:33
       CST (card R-11)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/LR_COMPOST/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      3 of 4 files (genomes_MQplus.tar.gz 6,138,174,422 B, checkm2.quality_report.tsv, gtdbtk_r220.summary.tsv) relayed
+      single-stream from tower to wilkcomp02 by scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90),
+      2026-11-28, sha256 equal to tower's SHA256SUMS; redundant contigs.fasta.gz (17,140,020,923 B) omitted and recorded
+      in LR3A/left_out.tsv
+    staged: >-
+      card C-90, 2026-11-29 (DEC-80 (3), DEC-88 (2)): all 5,598 MQ/HQ ONT compost MAGs (20.465 Gbp; 5,595 code 11, 2
+      code 25, 1 code 4) staged in lr3a_compost.fna.gz (6,224,904,378 B, redistributable: false under DEC-80 (3)) inside
+      stage LR3A, with 3,853 LQ bins recorded in LR3A/left_out.tsv, mirrored 17/17 to
+      tower:/mnt/user/research-bulk/bio-box/sources/LR3A/; planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       R-11 (2026-11-26): ONT-Open-Data is the job list's name for the bucket's terms, not a licence; no provider
       record of a licence was kept
@@ -4120,6 +4180,16 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (2 files, 41,845,352,681 B, SHA256SUMS sha256 919b22eba1da5dc184dc3215fdd1668b46eb39cfc9c390b477f2c168123dadf3, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch5_proks/EMERGE/
+    fetched_pod: >-
+      Emerge_MAGs_v2.tar.gz (41,784,272,395 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-90, 2026-11-29 (DEC-59, DEC-88 (2)): 5,887 novel MIMAG HQ and long-read MQ Stordalen Mire MAGs -> 5,598
+      distinct genomes (after 289 exact DEC-27 repeats) staged in lr3a_open.fna.gz (7,528,172,353 B, redistributable:
+      true) inside stage LR3A, with 10,212 Illumina MQ novel MAGs recorded in LR3A/LR3_left_for_later.tsv.gz (sha256
+      9ce4de33d11145fe133ef753633bf7ddc80cc37d1ea10d11e2db4b81164813f8);
+      planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     approved: "by the PI, 2026-11-25 19:47 CST: \"draft a card re renting hardware ... make sure to download everything per the plan above ... launch more workers\" (the audit of 2026-11-25); not fetched yet"
   - name: tower_asg2
     what: >-
@@ -4504,6 +4574,14 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (30 files, 67,175,215 B, SHA256SUMS sha256 4eff32ba246aeacba0badcb94510a31d1b5dbb3543a5bb3f2a26d463664a748a, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/BBMO_HIFI/
+    fetched_pod: >-
+      30 of 30 files relayed single-stream from tower to /tmp/if2453/c90/dl/LR3/BBMO_HIFI/ by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-90, 2026-11-29 (DEC-88 (2)): all 30 Blanes Bay marine HiFi MAGs (63.91 Mbp, 8 circular) staged in
+      lr3b_open.fna.gz inside stage LR3B, redistributable: true, mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/LR3B/; planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       the zenodo record 21517772 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-4.0
@@ -4533,6 +4611,10 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (1 file, 69,713,703 B, file sha256 cfb0653c897c0733630f1bff86d32687e9ea00c738fe022d3a43b1dd1271a28c, SHA256SUMS sha256 bc91d176aab205e3312fea749f3c6269707e4a48cf288235e3edf66285291878, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/WWB_HIC/
+    staged: >-
+      card C-90, 2026-11-29: ALL_CITIES_anonymized.csv (table only, 69,713,703 B) recorded in
+      LR4WWA/skipped_members.tsv; the 552 INSDC assemblies are staged via entry tower_batch6b_ncbi_wwb_hic inside stage
+      LR4WWC; planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       the zenodo record 21381023 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-4.0; a CSV table only (ALL_CITIES_anonymized.csv); the MAGs are fetched by _fetch_batch6b_ncbi.sh (entry
@@ -4602,6 +4684,14 @@ sources:
     license: CC BY 4.0   # as the job list states it
     fetched: 2026-11-27 (3 files, 98,169,911 B, SHA256SUMS sha256 ed6d06e3c00f55ea36698bec2173bc081901bae736fb0f28e75b8f1abf23db7d, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/EMCG_MAR/
+    fetched_pod: >-
+      3 of 3 files (98,169,911 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-90, 2026-11-29 (DEC-88 (2)): all 2,487 marine single-amplified genomes (2,297 prokaryote cSAGs/emSAGs + 190
+      virus vSAGs; 330.80 Mbp; 2 code 25, 5 code 4) staged in lr3b_open.fna.gz inside stage LR3B, redistributable: true;
+      planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       the figshare record 29087720 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence CC
       BY 4.0
@@ -5330,6 +5420,15 @@ sources:
     license: cc-by-sa-4.0   # as the job list states it
     fetched: 2026-11-27 (3 files, 1,240,879,375 B, SHA256SUMS sha256 178446f9ba7af5129fadcb1b9dc15d72a8d1a8c5543c0800e39f4fe9092f4d5f, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/SOIL_TBP_ONT/
+    fetched_pod: >-
+      2 of 3 files (563_contiguous_metagenomic_genomes.tar.gz 744,074,135 B and genomes_of_30_isolates.tar.gz 55,390,227
+      B) relayed single-stream from tower to wilkcomp02 by scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73,
+      C-90), 2026-11-28, sha256 equal to tower's SHA256SUMS; antiSMASH 338_NRPS_assemblies.zip omitted and recorded in
+      LR3A/skipped_members.tsv
+    staged: >-
+      card C-90, 2026-11-29 (DEC-88 (2)): all 594 soil ONT contiguous MAGs (563) and isolate assemblies (31) (2.624 Gbp)
+      staged in lr3b_open.fna.gz inside stage LR3B, redistributable: true;
+      planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       the zenodo record 16782139 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-sa-4.0
@@ -5390,6 +5489,13 @@ sources:
     license: cc-zero   # as the job list states it
     fetched: 2026-11-27 (2 files, 1,635,151,644 B, SHA256SUMS sha256 a7148dec1de34df68eeef954b6ccfa03c2889f582aa0bfbda4fae7f381624cf4, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/SCHONBUCH_ONT/
+    fetched_pod: >-
+      MAGs.zip (1,635,060,683 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-90, 2026-11-29 (DEC-88 (2)): all 837 Schonbuch forest-soil ONT MAGs (5.133 Gbp) staged in lr3b_open.fna.gz
+      inside stage LR3B, redistributable: true; planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       the zenodo record 15866786 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-zero
@@ -5402,6 +5508,15 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (4 files, 1,809,532,994 B, SHA256SUMS sha256 033f024b5277a1da62f81e36af4f3bc7e5aa30b8651a3ff379d9e79acddb4ab3, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/MLW_CMAG/
+    fetched_pod: >-
+      4 of 4 files (1,809,532,994 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-90, 2026-11-29 (DEC-27, DEC-88 (2)): 5,030 distinct circular cMAGs and contigs (3,820 prokaryote [95 code
+      25, 26 code 4] + 1,210 standalone viral circular contigs via Table_S30, after collapsing 840 exact DEC-27
+      duplicates between the two archives) staged in lr3b_open.fna.gz inside stage LR3B, redistributable: true;
+      planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       the zenodo record 15327299 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-4.0
@@ -5470,6 +5585,14 @@ sources:
     license: cc-by-4.0   # as the job list states it
     fetched: 2026-11-27 (5 files, 7,736,393,326 B, SHA256SUMS sha256 65a4906b04c4c86a04a5504ffca42aab9875b123324ac3574a2dce74b7b8ce96, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_longread_sags/RHIZO_HIFI/
+    fetched_pod: >-
+      3 of 5 files (2-03_bacterial_MAGs_6505_by_sample.tar.gz 7,732,536,056 B, 4-03_ani95_representative_metadata.tsv,
+      2-02_mag_metadata.tsv) relayed single-stream from tower to wilkcomp02 by scripts/orchestrator/relay_to_pod.sh
+      --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's SHA256SUMS
+    staged: >-
+      card C-90, 2026-11-29 (DEC-59, DEC-88 (2)): all 4,032 ANI95 species-rep HiFi rhizosphere MAGs staged in
+      lr3b_open.fna.gz inside stage LR3B (redistributable: true), with 2,473 non-rep conspecific strain MAGs recorded in
+      LR3A/LR3_left_for_later.tsv.gz; planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       the zenodo record 22077545 (read by the batch-6 worker on 2026-11-25, batch6_probe.json) states the licence
       cc-by-4.0
@@ -5884,6 +6007,15 @@ sources:
     license: INSDC   # the licence column _fetch_batch6b_ncbi.sh writes for every file
     fetched: 2026-11-26 (552 files, 3,015,702,504 B, SHA256SUMS sha256 35ab852a9e43c25b8f5b7e263c25d9f44fe99189d9634df89bd1e2032361a811, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6b_ncbi/WWB_HIC/assemblies/
+    fetched_pod: >-
+      552 of 552 INSDC .fna.gz files + 2 manifests (3,115,982,175 B) relayed single-stream from tower to wilkcomp02 by
+      scripts/orchestrator/relay_to_pod.sh --streams 1 (cards C-73, C-90), 2026-11-28, sha256 equal to tower's
+      SHA256SUMS
+    staged: >-
+      card C-90, 2026-11-29 (DEC-60 (1), DEC-65 (2), DEC-88 (2)): all 525 PRJNA974210 proximity-guided wastewater MAGs
+      kept whole + 207,498 distinct >= 5,000 bp contigs from PRJNA1295499 unbinned HiFi wastewater metagenomes staged in
+      lr4wwc_genomes.fna.gz inside stage LR4WWC (redistributable: true; 3,080,572 < 5 kb unbinned contigs summarized in
+      LR4WWA/left_out.tsv); planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
     note: >-
       the manifest is the job list of _fetch_batch6b_ncbi.sh (file <accession>_genomic.fna.gz, URL in its last
       column); it is not in the five-column form of fetch_to_tower.sh and has no md5

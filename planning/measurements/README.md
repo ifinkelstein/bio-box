@@ -39,12 +39,13 @@ Stage build records, runtime/rate measurements, `stage_check.py` audits, and `/s
 | [`2026-11-15_stage_H1.md`](2026-11-15_stage_H1.md) | Stage H1, the huge phages, built into the data root (card C-24 as amended on 2026-11-15) |
 | [`2026-11-10_build_stage_pod.md`](2026-11-10_build_stage_pod.md) | First real build with `build-stage` on the pod (card C-10, wilkcomp02, 2026-11-10) |
 
-## Source Surveys, Crosswalks, Staging & Storage Relays (76)
+## Source Surveys, Crosswalks, Staging & Storage Relays (77)
 
 External sequence/metadata inventories, JGI/SPIRE/GlobDB/PlasmidScope/virus staging, `DEC-65` terminal-repeat trims, deferred-accession registers, and `tower` NAS mirroring.
 
 | Date / File | Summary Heading |
 |---|---|
+| [`2026-11-28_c90_lr3_lr4ww_inputs.md`](2026-11-28_c90_lr3_lr4ww_inputs.md) | Staging `tower`-landed `r26.12.2` long-read environmental (`LR3A`, `LR3B`) and wastewater (`LR4WWA`, `LR4WWB`, `LR4WWC`) cohorts (`159.461 Gbp` net new, card C-90, `DEC-88`) |
 | [`2026-11-28_biosino_bucket_b_sftp.md`](2026-11-28_biosino_bucket_b_sftp.md) | Biosino `NODE` Bucket B (`> 200 MiB` SFTP-only public catalogs) — deferred grab dossier (card C-93, `DEC-93`) |
 | [`2026-11-28_r26_sources_ledger_sync.md`](2026-11-28_r26_sources_ledger_sync.md) | Card R-26 — synchronize `sources.yaml`, `planning/CATALOG_GOAL.md`, and `STAGING_WORKER_RULES.md` |
 | [`2026-11-27_c89_promge1_bbsag1_inputs.md`](2026-11-27_c89_promge1_bbsag1_inputs.md) | Staging `tower`-landed `r26.12.2` cohorts `PROMGE1` and `BBSAG1` on `wilkcomp02` (card C-89, `DEC-88`) |
