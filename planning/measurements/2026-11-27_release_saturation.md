@@ -217,3 +217,39 @@ per-Gbp rates are *derived* (stage classes from `planning/measurements/release_d
   *measured*), cleaned `/tmp/if2453/a33/rh/rh/train/tmp/saturation`, and emitted the `- **Saturation
   (\`release_saturation.py\`):**` bullet in `announcement.md`. Temporary scratch `/tmp/if2453/a33` was removed after
   inspection.
+
+## Amendment (2026-12-01, card A-36, DEC-100): figure plotted by release
+
+Under `DEC-100` (PI, 2026-12-01), `planning/measurements/release_saturation_history.json` retains all per-stage
+`stage_curve` entries for auditability (and §5 above remains the per-stage record of `r26.11.3`), while
+`release_saturation.py`'s `build_figure` (`render`) now plots all four panels **by release** rather than per stage so the
+figure scales cleanly across multi-stage rolling releases (`32` stages in `r26.11.4`, `56` in `r26.12.1`, *derived* stage
+counts from `DEC-100`):
+
+1. **Panels `a` and `b` (collector curves and Good-Turing coverage across releases):** Ordered monotonically by each
+   release's `totals.stored_gbp`, panel `a` plots cumulative NR50 family curves from `(0, 0)` through `r26.11.2`
+   (`74.165 Gbp`, *derived*: `74,164,810,323 / 1e9`, *measured* bases in §4) and `r26.11.3` (`119.896 Gbp`, *derived*:
+   `119,895,942,057 / 1e9`, *measured* bases in §4), reaching `22.16M` all-ORF NR50 (`22,155,373`, *measured*), `20.74M`
+   complete-ORF NR50 (`20,743,842`, *measured*; bias-corrected `Chao1 = 53.19M` = `53,194,664.8`, *derived* in §4),
+   `4.50M` `k >= 3` (`4,496,154`, *measured*), and `2.65M` `k >= 5` (`2,650,704`, *measured*). Panel `b` plots one
+   release point per series with top secondary release ticks (`r26.11.2`, `r26.11.3`), moving from `90.9%` -> `87.6%`
+   complete-ORF `C_hat` (`0.909354` -> `0.875747`, *derived*), `90.9%` -> `87.4%` all-ORF `C_hat` (`0.909345` ->
+   `0.873510`, *derived*), and `75.4%` -> `68.6%` syntenic-pair `C_hat_pairs` (`0.754223` -> `0.685524`, *derived*).
+2. **Panels `c` and `d` (one horizontal stacked bar per release):** Each release bar plots `since_earlier` marginal
+   `k >= 3` yield per new stored Gbp (`brand_new` + `promoted`; when the first release in `releases` has
+   `since_earlier == null`, baseline yield is derived as `totals.*.ge3 / totals.stored_gbp` in `brand_new` with `0`
+   `promoted`):
+
+| Release (`since_earlier`) | New sequence (`Gbp`) | Brand-new `k >= 3` NR50 (`/ Gbp`) | Promoted `k >= 3` NR50 (`/ Gbp`) | Net `k >= 3` NR50 / Gbp (`%` prom.) | Brand-new `k >= 3` pairs (`/ Gbp`) | Promoted `k >= 3` pairs (`/ Gbp`) | Net `k >= 3` pairs / Gbp (`%` prom.) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `r26.11.2` (vs `r26.11.1`: `C5, V1`) | `+14.288` | `257,827` (`18,045.3`) | `109,212` (`7,643.8`) | `25,689.1` (`29.8%`) | `466,701` (`32,664.5`) | `195,707` (`13,697.6`) | `46,362.0` (`29.5%`) |
+| `r26.11.3` (vs `r26.11.2`: `G1, SPX1`) | `+45.731` | `1,272,949` (`27,835.5`) | `622,217` (`13,606.0`) | `41,441.5` (`32.8%`) | `1,595,475` (`34,888.2`) | `718,610` (`15,713.8`) | `50,602.0` (`31.1%`) |
+
+- **Sources and labels (`AGENTS.md` §6):** Integer `brand_new_*` and `promoted_to_*` counts are *measured* (`wilkcomp02`,
+  2026-11-27, units `a33-meas-r2-v2` and `a33-meas-r3` recorded in `release_saturation_history.json`); new stored Gbp
+  (`14,287,727,834 / 1e9 = 14.288` and `45,731,131,734 / 1e9 = 45.731`), per-Gbp rates (`count / new_stored_gbp`), net
+  totals (`brand_new + promoted`), and promotion shares (`100 * promoted / net_new`) are *derived*. Figure height scales
+  dynamically with `len(releases)` (`9.65` in for `2` releases at `top_in = 1.12`, `11.20` to `11.34` in for `5` releases
+  at `top_in = 1.12` or `1.26`, *derived* from `build_figure` layout formula `top_in + 4.25 + 1.18 + max(2.20, 1.05 +
+  0.54 * n_rel) + 0.90`). Re-rendered on `wilkcomp02` on 2026-12-01 (`1` thread, `MemoryMax=8G`, `nice -n 19`,
+  `bio-box-test_faec1f4.sif`).

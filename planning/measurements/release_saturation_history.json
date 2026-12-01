@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "description": "Release-level protein-family and syntenic-pair saturation history (card A-33, DEC-86 (1)). Every numeric entry carries value, label (measured, derived, or estimate; AGENTS.md section 6), and source.",
-  "figure_title": "bio-box NR50 family and syntenic-pair saturation across stages and releases",
+  "figure_title": "bio-box NR50 family and syntenic-pair saturation across releases",
   "footnote": "Complete ORFs exclude linear-contig edge fragments (dist_to_contig_end_bp == 0) and retain all circular-contig CDS; incidences count distinct contig_dim.genome_uid per NR50 cluster or strand-canonical adjacent NR50 pair.",
   "class_colors": {
     "isolate": "#8C96A0",
