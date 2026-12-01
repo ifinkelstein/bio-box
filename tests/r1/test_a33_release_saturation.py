@@ -1156,6 +1156,353 @@ def test_a33_history_render_and_minimal_path_subprocess(tmp_path):
         assert rs.main(["history", "--data", str(HISTORY_JSON), "--check"]) == 0
 
 
+@pytest.mark.covers("A-36")
+def test_a36_build_figure_plots_by_release_and_respects_since_earlier():
+    pytest.importorskip("matplotlib")
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    rs = _load_module("release_saturation", SAT_SCRIPT)
+    rs._style()
+
+    hist = json.loads(HISTORY_JSON.read_text(encoding="utf-8"))
+    assert hist["figure_title"] == "bio-box NR50 family and syntenic-pair saturation across releases"
+    assert rs.check_history(hist) == []
+
+    # Pass releases in reversed order to verify monotonic stored_gbp ordering in build_figure
+    hist_rev = json.loads(json.dumps(hist))
+    hist_rev["releases"] = list(reversed(hist["releases"]))
+
+    fig = rs.build_figure(hist_rev)
+    try:
+        ax_a, ax_b, ax_c, ax_d = fig.axes[:4]
+
+        r2, r3 = hist["releases"][0], hist["releases"][1]
+        assert r2["release"] == "r26.11.2" and r3["release"] == "r26.11.3"
+        x_exp = [float(r2["totals"]["stored_gbp"]["value"]), float(r3["totals"]["stored_gbp"]["value"])]
+
+        # Panel a: 1 origin (0, 0) + 2 release points = 3 vertices per collector curve; no stage clutter
+        title_a = ax_a.get_title(loc="left") or ax_a.get_title()
+        assert "across releases" in title_a
+        assert "stages" not in title_a.lower()
+        lines_a = {ln.get_label(): ln for ln in ax_a.get_lines() if not ln.get_label().startswith("_")}
+        for key_lbl, sec, metric in (
+            ("All ORFs (incl. edge fragments)", "all_orf", "s_obs"),
+            ("Complete ORFs (k >= 1 genome)", "complete_orf", "s_obs"),
+            ("Complete ORFs, k >= 3 genomes", "complete_orf", "ge3"),
+            ("Complete ORFs, k >= 5 genomes", "complete_orf", "ge5"),
+        ):
+            assert key_lbl in lines_a, list(lines_a)
+            xd = list(lines_a[key_lbl].get_xdata())
+            yd = list(lines_a[key_lbl].get_ydata())
+            assert len(xd) == 3
+            assert xd == pytest.approx([0.0, *x_exp], rel=1e-9)
+            y_exp = [
+                0.0,
+                float(r2["totals"][sec][metric]["value"]) / 1e6,
+                float(r3["totals"][sec][metric]["value"]) / 1e6,
+            ]
+            assert yd == pytest.approx(y_exp, rel=1e-9)
+
+        a_texts = "\n".join(t.get_text() for t in ax_a.texts)
+        assert "r26.11.3" in a_texts and "Chao1" in a_texts
+        for st_name in ("SPX1", "PL1", "P4"):
+            assert st_name not in a_texts
+
+        # Panel b: Good-Turing C_hat across releases (2 points per series) + top secondary release ticks
+        title_b = ax_b.get_title(loc="left") or ax_b.get_title()
+        assert "across releases" in title_b
+        assert "stage" not in title_b.lower()
+        lines_b = {ln.get_label(): ln for ln in ax_b.get_lines() if not ln.get_label().startswith("_")}
+        for key_lbl, sec, metric in (
+            ("Complete-ORF NR50 families", "complete_orf", "c_hat"),
+            ("All-ORF NR50 families (with edge fragments)", "all_orf", "c_hat"),
+            ("Strand-canonical adjacent NR50 pairs", "syntenic_pairs", "c_hat_pairs"),
+        ):
+            assert key_lbl in lines_b, list(lines_b)
+            xd = list(lines_b[key_lbl].get_xdata())
+            yd = list(lines_b[key_lbl].get_ydata())
+            assert len(xd) == 2
+            assert xd == pytest.approx(x_exp, rel=1e-9)
+            assert yd == pytest.approx(
+                [100.0 * float(r2["totals"][sec][metric]["value"]), 100.0 * float(r3["totals"][sec][metric]["value"])],
+                rel=1e-9,
+            )
+
+        assert ax_b.child_axes, "expected top secondary release axis on panel b"
+        sec_b = ax_b.child_axes[0]
+        top_ticks_b = [t.get_text() for t in sec_b.get_xticklabels()]
+        assert top_ticks_b == ["r26.11.2", "r26.11.3"]
+        b_all_text = "\n".join([*(t.get_text() for t in ax_b.texts), *top_ticks_b])
+        for st_name in ("S1", "P2", "SPX1"):
+            assert st_name not in b_all_text
+
+        # Panel c: ONE horizontal stacked bar per release (brand_new + promoted k>=3 NR50 families / Gbp)
+        title_c = ax_c.get_title(loc="left") or ax_c.get_title()
+        assert "by release" in title_c
+        assert "by stage" not in title_c.lower()
+        assert len(ax_c.containers) == 2
+        bn_bars_c, pr_bars_c = ax_c.containers[0], ax_c.containers[1]
+        assert len(bn_bars_c) == 2 and len(pr_bars_c) == 2
+        yt_c = [t.get_text() for t in ax_c.get_yticklabels()]
+        assert len(yt_c) == 2
+        assert "r26.11.2" in yt_c[0] and "+14.3 Gbp" in yt_c[0]
+        assert "r26.11.3" in yt_c[1] and "+45.7 Gbp" in yt_c[1]
+        for st_name in ("S1", "P1", "SPX1"):
+            assert all(st_name not in lbl for lbl in yt_c)
+
+        d2 = float(r2["since_earlier"]["new_stored_gbp"]["value"])
+        d3 = float(r3["since_earlier"]["new_stored_gbp"]["value"])
+        assert [p.get_width() for p in bn_bars_c] == pytest.approx(
+            [
+                float(r2["since_earlier"]["brand_new_ge3"]["value"]) / d2 / 1e3,
+                float(r3["since_earlier"]["brand_new_ge3"]["value"]) / d3 / 1e3,
+            ],
+            rel=1e-9,
+        )
+        assert [p.get_width() for p in pr_bars_c] == pytest.approx(
+            [
+                float(r2["since_earlier"]["promoted_to_ge3"]["value"]) / d2 / 1e3,
+                float(r3["since_earlier"]["promoted_to_ge3"]["value"]) / d3 / 1e3,
+            ],
+            rel=1e-9,
+        )
+        assert [p.get_x() for p in pr_bars_c] == pytest.approx([p.get_width() for p in bn_bars_c], rel=1e-9)
+
+        # Panel d: ONE horizontal stacked bar per release (brand_new + promoted k>=3 syntenic NR50 pairs / Gbp)
+        title_d = ax_d.get_title(loc="left") or ax_d.get_title()
+        assert "by release" in title_d
+        assert "by stage" not in title_d.lower()
+        assert len(ax_d.containers) == 2
+        bn_bars_d, pr_bars_d = ax_d.containers[0], ax_d.containers[1]
+        assert len(bn_bars_d) == 2 and len(pr_bars_d) == 2
+        yt_d = [t.get_text() for t in ax_d.get_yticklabels()]
+        assert len(yt_d) == 2
+        assert "r26.11.2" in yt_d[0] and "r26.11.3" in yt_d[1]
+        assert [p.get_width() for p in bn_bars_d] == pytest.approx(
+            [
+                float(r2["since_earlier"]["brand_new_pairs_ge3"]["value"]) / d2 / 1e3,
+                float(r3["since_earlier"]["brand_new_pairs_ge3"]["value"]) / d3 / 1e3,
+            ],
+            rel=1e-9,
+        )
+        assert [p.get_width() for p in pr_bars_d] == pytest.approx(
+            [
+                float(r2["since_earlier"]["promoted_to_pairs_ge3"]["value"]) / d2 / 1e3,
+                float(r3["since_earlier"]["promoted_to_pairs_ge3"]["value"]) / d3 / 1e3,
+            ],
+            rel=1e-9,
+        )
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.covers("A-36")
+def test_a36_baseline_first_release_without_earlier_and_multi_release_scaling(tmp_path):
+    pytest.importorskip("matplotlib")
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    rs = _load_module("release_saturation", SAT_SCRIPT)
+    rs._style()
+
+    base_hist = json.loads(HISTORY_JSON.read_text(encoding="utf-8"))
+    fig_2 = rs.build_figure(base_hist)
+    h_2 = float(fig_2.get_size_inches()[1])
+    plt.close(fig_2)
+
+    def _mk_rel(
+        rid: str,
+        earlier: str | None,
+        gbp: float,
+        all_s: int,
+        comp_s: int,
+        comp_f1: int,
+        comp_f2: int,
+        comp_ge3: int,
+        comp_ge5: int,
+        comp_inc: int,
+        pair_s: int,
+        pair_f1: int,
+        pair_f2: int,
+        pair_ge3: int,
+        pair_ge5: int,
+        pair_inc: int,
+        *,
+        delta_gbp: float | None = None,
+        bn3: int = 0,
+        pr3: int = 0,
+        pbn3: int = 0,
+        ppr3: int = 0,
+        include_rate_keys: bool = False,
+    ) -> dict:
+        h, d, c = "wilkcomp02", "2026-12-01", f"release_saturation.py measure --release {rid}"
+        bases = int(round(gbp * 1_000_000_000))
+        all_blk = rs._coverage_and_chao1(all_s, comp_f1 + 1000, comp_f2 + 500, comp_ge3 + 200, comp_ge5 + 50, comp_inc + 2000)
+        comp_blk = rs._coverage_and_chao1(comp_s, comp_f1, comp_f2, comp_ge3, comp_ge5, comp_inc)
+        pair_blk = rs._pair_dict_from_stats(rs._coverage_and_chao1(pair_s, pair_f1, pair_f2, pair_ge3, pair_ge5, pair_inc))
+        se = None
+        if earlier is not None and delta_gbp is not None:
+            db = int(round(delta_gbp * 1_000_000_000))
+            se = {
+                "earlier": earlier,
+                "earlier_stages": ["S1"],
+                "new_stages": ["SX"],
+                "new_stored_bases": rs._deriv(db, "tot - prev", "test"),
+                "new_stored_gbp": rs._deriv(db / 1e9, "db / 1e9", "test"),
+                "brand_new_ge3": rs._meas(bn3, h, d, c, "test"),
+                "promoted_to_ge3": rs._meas(pr3, h, d, c, "test"),
+                "net_new_ge3": rs._deriv(bn3 + pr3, "bn + pr", "test"),
+                "net_new_ge3_per_gbp": rs._deriv((bn3 + pr3) / (db / 1e9), "net / gbp", "test"),
+                "brand_new_pairs_ge3": rs._meas(pbn3, h, d, c, "test"),
+                "promoted_to_pairs_ge3": rs._meas(ppr3, h, d, c, "test"),
+                "net_new_pairs_ge3": rs._deriv(pbn3 + ppr3, "pbn + ppr", "test"),
+                "net_new_pairs_ge3_per_gbp": rs._deriv((pbn3 + ppr3) / (db / 1e9), "pnet / gbp", "test"),
+            }
+            if include_rate_keys:
+                se["brand_new_ge3_per_gbp"] = rs._deriv(bn3 / (db / 1e9), "bn / gbp", "test")
+                se["promoted_to_ge3_per_gbp"] = rs._deriv(pr3 / (db / 1e9), "pr / gbp", "test")
+                se["brand_new_pairs_ge3_per_gbp"] = rs._deriv(pbn3 / (db / 1e9), "pbn / gbp", "test")
+                se["promoted_to_pairs_ge3_per_gbp"] = rs._deriv(ppr3 / (db / 1e9), "ppr / gbp", "test")
+        stage_entry = {
+            "stage": rid,
+            "stage_index": 0,
+            "class": "other",
+            "stored_contigs": rs._meas(1000, h, d, c, "test"),
+            "stored_bases": rs._meas(bases, h, d, c, "test"),
+            "stored_gbp": rs._deriv(bases / 1e9, "stored_bases / 1e9", "test"),
+            "cum_stored_contigs": rs._deriv(1000, "sum", "test"),
+            "cum_stored_bases": rs._deriv(bases, "sum", "test"),
+            "cum_stored_gbp": rs._deriv(bases / 1e9, "cum / 1e9", "test"),
+            "protein_occurrences_all": rs._meas(120_000, h, d, c, "test"),
+            "protein_occurrences_complete": rs._meas(115_000, h, d, c, "test"),
+            "protein_occurrences_edge_truncated": rs._deriv(5_000, "all - comp", "test"),
+            "all_orf": rs._wrap_stats_block(all_blk, h, d, c, "test st all"),
+            "complete_orf": rs._wrap_stats_block(comp_blk, h, d, c, "test st comp"),
+            "syntenic_pairs": rs._wrap_stats_block(pair_blk, h, d, c, "test st pair", pair_keys=True),
+            "marginal": {
+                "new_all_orf_ge1": rs._meas(all_s, h, d, c, "test"),
+                "new_complete_orf_ge1": rs._meas(comp_s, h, d, c, "test"),
+                "brand_new_ge3": rs._meas(comp_ge3, h, d, c, "test"),
+                "promoted_to_ge3": rs._meas(0, h, d, c, "test"),
+                "net_new_ge3": rs._deriv(comp_ge3, "bn + pr", "test"),
+                "net_new_ge3_per_gbp": rs._deriv(comp_ge3 / (bases / 1e9), "net / gbp", "test"),
+                "brand_new_ge3_per_gbp": rs._deriv(comp_ge3 / (bases / 1e9), "bn / gbp", "test"),
+                "promoted_to_ge3_per_gbp": rs._deriv(0.0, "pr / gbp", "test"),
+                "new_pairs_ge1": rs._meas(pair_s, h, d, c, "test"),
+                "brand_new_pairs_ge3": rs._meas(pair_ge3, h, d, c, "test"),
+                "promoted_to_pairs_ge3": rs._meas(0, h, d, c, "test"),
+                "net_new_pairs_ge3": rs._deriv(pair_ge3, "pbn + ppr", "test"),
+                "net_new_pairs_ge3_per_gbp": rs._deriv(pair_ge3 / (bases / 1e9), "pnet / gbp", "test"),
+                "brand_new_pairs_ge3_per_gbp": rs._deriv(pair_ge3 / (bases / 1e9), "pbn / gbp", "test"),
+                "promoted_to_pairs_ge3_per_gbp": rs._deriv(0.0, "ppr / gbp", "test"),
+            },
+        }
+        return {
+            "release": rid,
+            "earlier": earlier,
+            "tape_version": TV,
+            "gene_call_version": GCV,
+            "stages": [rid],
+            "totals": {
+                "stages_count": rs._meas(1, h, d, c, "test"),
+                "stored_contigs": rs._meas(1000, h, d, c, "test"),
+                "stored_bases": rs._meas(bases, h, d, c, "test"),
+                "stored_gbp": rs._deriv(bases / 1e9, "stored_bases / 1e9", "test"),
+                "distinct_genomes_contig_dim": rs._meas(500, h, d, c, "test"),
+                "nr50_members": rs._meas(100_000, h, d, c, "test"),
+                "protein_occurrences_all": rs._meas(120_000, h, d, c, "test"),
+                "protein_occurrences_complete": rs._meas(115_000, h, d, c, "test"),
+                "protein_occurrences_edge_truncated": rs._deriv(5_000, "all - comp", "test"),
+                "all_orf": rs._wrap_stats_block(all_blk, h, d, c, "test all"),
+                "complete_orf": rs._wrap_stats_block(comp_blk, h, d, c, "test comp"),
+                "syntenic_pairs": rs._wrap_stats_block(pair_blk, h, d, c, "test pair", pair_keys=True),
+            },
+            "since_earlier": se,
+            "run_stats": None,
+            "stage_curve": [stage_entry],
+        }
+
+    rels_5 = [
+        # Baseline release with since_earlier=None!
+        _mk_rel("r26.11.1", None, 60.0, 8_100_000, 8_000_000, 5_000_000, 1_000_000, 2_100_000, 1_300_000, 55_000_000,
+                19_000_000, 14_000_000, 2_000_000, 3_000_000, 1_600_000, 58_000_000),
+        _mk_rel("r26.11.2", "r26.11.1", 74.0, 10_100_000, 10_000_000, 6_100_000, 1_350_000, 2_550_000, 1_570_000, 68_000_000,
+                24_000_000, 17_600_000, 2_740_000, 3_660_000, 1_950_000, 72_000_000,
+                delta_gbp=14.0, bn3=260_000, pr3=190_000, pbn3=460_000, ppr3=200_000),
+        _mk_rel("r26.11.3", "r26.11.2", 120.0, 22_100_000, 20_700_000, 13_400_000, 2_790_000, 4_510_000, 2_650_000, 108_000_000,
+                47_500_000, 36_100_000, 5_400_000, 6_000_000, 3_000_000, 115_000_000,
+                delta_gbp=46.0, bn3=1_280_000, pr3=680_000, pbn3=1_600_000, ppr3=740_000, include_rate_keys=True),
+        _mk_rel("r26.11.4", "r26.11.3", 287.0, 49_000_000, 46_000_000, 29_000_000, 6_500_000, 10_500_000, 6_100_000, 250_000_000,
+                105_000_000, 78_000_000, 12_000_000, 15_000_000, 7_800_000, 260_000_000,
+                delta_gbp=167.0, bn3=3_800_000, pr3=2_190_000, pbn3=5_400_000, ppr3=3_600_000, include_rate_keys=True),
+        _mk_rel("r26.12.1", "r26.11.4", 438.0, 71_000_000, 66_500_000, 41_000_000, 9_500_000, 16_000_000, 9_400_000, 385_000_000,
+                155_000_000, 113_000_000, 18_000_000, 24_000_000, 12_600_000, 395_000_000,
+                delta_gbp=151.0, bn3=3_200_000, pr3=2_300_000, pbn3=5_100_000, ppr3=3_900_000, include_rate_keys=True),
+    ]
+    # Shuffle order intentionally (r26.11.4, r26.11.1, r26.12.1, r26.11.3, r26.11.2)
+    shuffled = [rels_5[3], rels_5[0], rels_5[4], rels_5[2], rels_5[1]]
+    hist_5 = {
+        "schema_version": 1,
+        "description": "synthetic 5-release saturation test",
+        "figure_title": "bio-box NR50 family and syntenic-pair saturation across releases",
+        "footnote": base_hist["footnote"],
+        "class_colors": base_hist["class_colors"],
+        "collector_release": "r26.12.1",
+        "releases": shuffled,
+    }
+
+    fig_5 = rs.build_figure(hist_5)
+    try:
+        h_5 = float(fig_5.get_size_inches()[1])
+        assert h_5 > h_2, (h_5, h_2)
+
+        ax_a, ax_b, ax_c, ax_d = fig_5.axes[:4]
+        data_lines_a = [ln for ln in ax_a.get_lines() if not ln.get_label().startswith("_")]
+        assert len(data_lines_a) == 4
+        assert all(len(ln.get_xdata()) == 6 for ln in data_lines_a)  # origin + 5 releases
+        assert "r26.12.1" in "\n".join(t.get_text() for t in ax_a.texts)
+
+        sec_b = ax_b.child_axes[0]
+        assert [t.get_text() for t in sec_b.get_xticklabels()] == [
+            "r26.11.1", "r26.11.2", "r26.11.3", "r26.11.4", "r26.12.1",
+        ]
+
+        bn_c, pr_c = ax_c.containers[0], ax_c.containers[1]
+        assert len(bn_c) == 5 and len(pr_c) == 5
+        # First bar (r26.11.1, since_earlier=None): baseline ge3 / stored_gbp in brand_new, 0.0 in promoted!
+        assert bn_c[0].get_width() == pytest.approx((2_100_000 / 60.0) / 1e3, rel=1e-9)
+        assert pr_c[0].get_width() == pytest.approx(0.0, abs=1e-12)
+        yt_c = [t.get_text() for t in ax_c.get_yticklabels()]
+        assert "r26.11.1" in yt_c[0] and "+" not in yt_c[0]
+        assert "r26.12.1" in yt_c[-1] and "+151.0 Gbp" in yt_c[-1]
+
+        bn_d, pr_d = ax_d.containers[0], ax_d.containers[1]
+        assert bn_d[0].get_width() == pytest.approx((3_000_000 / 60.0) / 1e3, rel=1e-9)
+        assert pr_d[0].get_width() == pytest.approx(0.0, abs=1e-12)
+    finally:
+        plt.close(fig_5)
+
+    hist_5_path = tmp_path / "hist_5.json"
+    hist_5_path.write_text(json.dumps(hist_5, indent=2) + "\n", encoding="utf-8")
+    out_5 = tmp_path / "render_5" / "release_saturation"
+    env_min = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(REPO / "src"), "HOME": str(tmp_path)}
+    proc = subprocess.run(
+        [sys.executable, str(SAT_SCRIPT), "render", "--data", str(hist_5_path), "--out", str(out_5)],
+        env=env_min, capture_output=True, text=True, check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    svg_5 = Path(f"{out_5}.svg").read_text(encoding="utf-8")
+    assert "<dc:date>" not in svg_5 and "—" not in svg_5 and "–" not in svg_5
+    for rid in ("r26.11.1", "r26.11.2", "r26.11.3", "r26.11.4", "r26.12.1"):
+        assert rid in svg_5
+
+
+
 def test_a33_release_train_invokes_release_saturation_and_passes_summary_to_train_check(tmp_path):
     """Verify release_train.sh step 8 runs release_saturation.py (clamped <= 4 threads), copies saturation.json,
     cleans $WORK/tmp/saturation, and passes --saturation-summary to train_check.py."""
