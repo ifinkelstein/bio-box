@@ -36,6 +36,7 @@ import json
 import math
 import re
 import sys
+import tarfile
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import NamedTuple
@@ -194,44 +195,116 @@ def _argv_threads(argv: list | None) -> int | None:
     return None
 
 
+def _norm_tar_path(name: str) -> str:
+    while name.startswith("./"):
+        name = name[2:]
+    return name
+
+
+def _load_archived_plan_docs(root: Path, release: str) -> dict[str, dict]:
+    """Stream `l2/cluster_plan/release=<release>/*.json` from `archived/release=<release>.json`'s tars (card A-34)."""
+    apath = root / "archived" / f"release={release}.json"
+    if not apath.is_file():
+        return {}
+    arch = _load_json(apath)
+    if not isinstance(arch, dict):
+        return {}
+    prefix = f"l2/cluster_plan/release={release}/"
+    wanted: set[str] = set()
+    for item in arch.get("removed_plan_files") or ():
+        raw_p = item.get("path") if isinstance(item, dict) else None
+        if not isinstance(raw_p, str):
+            continue
+        norm = _norm_tar_path(raw_p)
+        if norm.startswith(prefix) and norm.endswith(".json"):
+            fname = norm[len(prefix):]
+            if fname and "/" not in fname:
+                wanted.add(norm)
+    if not wanted:
+        return {}
+    found: dict[str, dict] = {}
+    seen: set[str] = set()
+    for t in arch.get("tars") or ():
+        tar_raw = t.get("path") if isinstance(t, dict) else (t if isinstance(t, str) else None)
+        if not isinstance(tar_raw, str) or not tar_raw.strip():
+            continue
+        tp = Path(tar_raw)
+        if not tp.is_file():
+            continue
+        try:
+            with open(tp, "rb") as fh, tarfile.open(fileobj=fh, mode="r|*") as tf:
+                while True:
+                    m = tf.next()
+                    if m is None:
+                        break
+                    tf.members.clear()
+                    name = _norm_tar_path(m.name)
+                    if name not in wanted or name in seen or not m.isreg():
+                        continue
+                    mf = tf.extractfile(m)
+                    if mf is None:
+                        continue
+                    data = mf.read()
+                    try:
+                        doc = json.loads(data.decode("utf-8"))
+                    except (UnicodeDecodeError, ValueError):
+                        doc = {}
+                    found[name[len(prefix):]] = doc if isinstance(doc, dict) else {}
+                    seen.add(name)
+                    if seen >= wanted:
+                        break
+        except (tarfile.TarError, OSError, EOFError, ValueError):
+            continue
+        if seen >= wanted:
+            break
+    return found
+
+
 def calibrate_earlier(root: Path, release: str) -> dict:
     """Summarize an earlier release's clustering calls and other release steps from its run records."""
     runs = root / "runs" / f"stage={release}"
     plans = root / "l2" / "cluster_plan" / f"release={release}"
-    plan = _load_json(plans / "cluster.plan.json") or {}
+    disk_jsons = sorted(p for p in plans.glob("*.json") if p.is_file()) if plans.is_dir() else []
+    plan_docs: dict[str, dict] = {}
+    if disk_jsons:
+        for jf in disk_jsons:
+            doc = _load_json(jf)
+            plan_docs[jf.name] = doc if isinstance(doc, dict) else {}
+    else:
+        plan_docs = _load_archived_plan_docs(root, release)
+    plan = plan_docs.get("cluster.plan.json") or {}
     seen: set[str] = set()
     calls = []
     part_rows: dict[str, list[dict]] = {}
-    if plans.is_dir():
-        for cutf in sorted(plans.glob("*.cut.json")):
-            call = cutf.name[:-len(".cut.json")]
-            cut = _load_json(cutf) or {}
-            parts = cut.get("parts") or []
-            rows = []
-            for p, part in enumerate(parts):
-                name = f"{call}.part-{p:05d}" if len(parts) > 1 else call
-                r = _load_json(runs / f"{name}.json")
-                seen.add(name)
-                row = {"part": p, "estimate": round(part["cpu_min"], 3), "units": part.get("units"),
-                       "keys": part.get("keys")}
-                if r is not None:
-                    row["cpu_min"] = round(r["cpu_min"], 3)
-                    row["peak_rss_gb"] = round((r.get("peak_rss_bytes") or 0) / 1e9, 2)
-                rows.append(row)
-            meas = [x["cpu_min"] for x in rows if "cpu_min" in x]
-            est = sum(x["estimate"] for x in rows)
-            part_rows[call] = rows
-            calls.append({
-                "call": call,
-                "parts": len(parts),
-                "overhead_estimate": cut.get("overhead_cpu_min"),
-                "keys_sum": sum(x["keys"] or 0 for x in rows),
-                "units_sum": sum(x["units"] or 0 for x in rows),
-                "estimate_sum": round(est, 2),
-                "measured_sum": round(sum(meas), 2),
-                "max_part_cpu_min": max(meas) if meas else None,
-                "max_peak_rss_gb": max((x["peak_rss_gb"] for x in rows if "peak_rss_gb" in x), default=None),
-            })
+    for cut_name in sorted(k for k in plan_docs if k.endswith(".cut.json")):
+        call = cut_name[:-len(".cut.json")]
+        cut = plan_docs[cut_name] or {}
+        parts = cut.get("parts") or []
+        rows = []
+        for p, part in enumerate(parts):
+            name = f"{call}.part-{p:05d}" if len(parts) > 1 else call
+            r = _load_json(runs / f"{name}.json")
+            seen.add(name)
+            row = {"part": p, "estimate": round(part["cpu_min"], 3), "units": part.get("units"),
+                   "keys": part.get("keys")}
+            if r is not None:
+                row["cpu_min"] = round(r["cpu_min"], 3)
+                row["peak_rss_gb"] = round((r.get("peak_rss_bytes") or 0) / 1e9, 2)
+            rows.append(row)
+        meas = [x["cpu_min"] for x in rows if "cpu_min" in x]
+        est = sum(x["estimate"] for x in rows)
+        part_rows[call] = rows
+        calls.append({
+            "call": call,
+            "parts": len(parts),
+            "overhead_estimate": cut.get("overhead_cpu_min"),
+            "keys_sum": sum(x["keys"] or 0 for x in rows),
+            "units_sum": sum(x["units"] or 0 for x in rows),
+            "estimate_sum": round(est, 2),
+            "measured_sum": round(sum(meas), 2),
+            "max_part_cpu_min": max(meas) if meas else None,
+            "max_peak_rss_gb": max((x["peak_rss_gb"] for x in rows if "peak_rss_gb" in x), default=None),
+        })
     others = []
     if runs.is_dir():
         for f in sorted(runs.glob("*.json")):

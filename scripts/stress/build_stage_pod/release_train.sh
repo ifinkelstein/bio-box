@@ -45,6 +45,7 @@ TESTIMAGE=${TESTIMAGE:-/stor/home/if2453/bio-box/images/bio-box-test_faec1f4.sif
 PYPATH=$TREE/src
 PFAMDIR=${PFAMDIR:-/stor/scratch/Wilke/if2453/all-the-data/l0/refdb/pfam/38.2}
 PFAM=${PFAM:-$PFAMDIR/Pfam-A.hmm.gz}
+BACKUP_DIR=${BACKUP_DIR:-/stor/work/Wilke/if2453/all-the-data/root_backups}
 REAL_ROOT=${REAL_ROOT:-/tmp/if2453/r10/root}
 
 T=${T:-18}
@@ -122,6 +123,7 @@ bb_ro() {
   [ -d "$ROOT" ] && ro_binds+=(--bind "$ROOT:$ROOT:ro")
   [ -d "$REAL_ROOT" ] && [ "$ROOT" != "$REAL_ROOT" ] && ro_binds+=(--bind "$REAL_ROOT:$REAL_ROOT:ro")
   [ -d "$PFAMDIR" ] && ro_binds+=(--bind "$PFAMDIR:$PFAMDIR:ro")
+  [ -d "$BACKUP_DIR" ] && [ "$BACKUP_DIR" != "$ROOT" ] && ro_binds+=(--bind "$BACKUP_DIR:$BACKUP_DIR:ro")
   systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p "CPUQuota=$quota" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env "OMP_NUM_THREADS=$omp" --env PYTHONUNBUFFERED=1 \
     --bind /tmp/if2453 "${ro_binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$img" "$@"
@@ -780,6 +782,7 @@ do_run() {
   [ "$ok" = 1 ] || fail "post-build release verify failed or earlier hash changed"
   bb_ro cli releases --root "$ROOT" --profile "$PROF_COPY" > "$WORK/after/releases.txt" 2>&1 \
     || fail "bio-box releases failed (see $WORK/after/releases.txt)"
+  rm -rf "$WORK/tmp/scratch" "$WORK/tmp/staging" "$WORK/tmp/est"
 
   # 6. Search pack in parts (W-35) + pack verify (card A-20: reuse already-verified pack on resume; promote to host
   # profile pack directory when ROOT == REAL_ROOT)
@@ -865,6 +868,8 @@ do_run() {
       fi
       bb_ro cli releases --root "$ROOT" --profile "$REALPROF" > "$WORK/after/releases.txt" 2>&1 \
         || fail "bio-box releases with $REALPROF failed (see $WORK/after/releases.txt)"
+      ex_prof="$REALPROF"
+      rm -rf "$WORK/tmp/scratch"
     fi
   fi
 
@@ -886,6 +891,9 @@ do_run() {
   log "examples: release_examples.sh $rel exit $rc: $(tail -n 1 "$WORK/examples.log" | cut -c1-400)"
   if [ "$rc" != 0 ] && [ "$ALLOW_EXAMPLES_FAIL" != 1 ]; then
     fail "release_examples.sh failed with exit $rc (see $WORK/examples.log)"
+  fi
+  if [ "$ROOT" = "$REAL_ROOT" ] && [ -n "$real_packs" ] && [ "$real_packs" != "$WORK/tmp/packs" ] && [ -n "$pack_id" ] && [ -d "$real_packs/release=$rel/$pack_id" ]; then
+    rm -rf "$WORK/tmp/packs/release=$rel" "$WORK/tmp/scratch"
   fi
 
   # 8. Saturation curve tracker (card A-33, DEC-86 (1)), post-release check, root_added.tsv, and announcement draft
