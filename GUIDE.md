@@ -36,8 +36,9 @@ host profile's pack directory `/tmp/if2453/bio-box/packs`, card W-22):
 - Everything runs on the pod, in `bash`, inside the project's container image. Paste the block of RUNBOOK
   section 0 once per shell, with every value marked `real:`. It defines `bio-box` (one short command in its own
   memory-capped scope) and `$TREE`, `$IMAGE`, `$DIGEST`, `$PYTHONPATH_POD`, `$PROFILE`, `$BBTMP`.
-- `$TREE` must contain card W-21 (merged into `plan/task-cards` on 2026-11-11); `main` and `~/bio-box` on the pod
-  are older. Ask the operator which tree is current.
+- `$TREE` is a current checkout on the pod (`main` is kept current with `plan/task-cards` via pull request under
+  DEC-99; `~/bio-box` on the pod updates only when the PI runs `git push pod`, so ask the operator which mirrored tree
+  is current).
 - The pod is shared: a search goes through `scripts/pod_run.sh` with at most a few threads (4 below). The 40
   threads by day and 80 at night are a total over everything we run (RUNBOOK section 10).
 

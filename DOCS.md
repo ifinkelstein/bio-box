@@ -17,11 +17,11 @@ Single entrypoint to every document in the repository. All documentation lives d
 
 | Path | What it holds |
 |---|---|
-| [`planning/DECISIONS.md`](planning/DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-98`)**: append-only log of architectural, operational, storage, and source-scope decisions |
+| [`planning/DECISIONS.md`](planning/DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-99`)**: append-only log of architectural, operational, storage, branch/release, and source-scope decisions |
 | [`planning/CATALOG_GOAL.md`](planning/CATALOG_GOAL.md) | **Catalog roadmap & deferred-data register**: built stages, staged waves, reversible selection/filter registers, and queued viral, long-read, single-cell, integrative-MGE, niche, organellar, circular-RNA/Obelisk, and microbial-eukaryote sources |
 | [`sources.yaml`](sources.yaml) | Approved external data sources, URLs, licences, `redistributable` flags, and verified `sha256`/`md5` checksums |
 | [`refdb.yaml`](refdb.yaml), [`golden.yaml`](golden.yaml), [`golden.lock.yaml`](golden.lock.yaml) | Frozen reference libraries (Pfam 38.2, Rfam 15.1) and the 15-genome golden test set |
-| [`planning/tasks/STATUS.md`](planning/tasks/STATUS.md) | **Operator handoff (updated `2026-11-30`) & live status** of active builds, rolling releases, merged cards, and open items |
+| [`planning/tasks/STATUS.md`](planning/tasks/STATUS.md) | **Operator handoff (updated `2026-12-01`) & live status** of active builds, rolling releases, merged cards, and open items |
 | [`planning/tasks/TASKS.md`](planning/tasks/TASKS.md) | Full specification of every completed and queued task card |
 
 ## 3. Active Architecture, Search & Design Documents

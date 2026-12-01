@@ -224,27 +224,33 @@ The specification and plan behind these are [`00-spec.md`](docs/archive/00-spec.
   4,392 genes, *measured*), and its additions (`43,744,563,200` B) are backed up onto
   `/stor/work/Wilke/if2453/all-the-data/root_backups/added_r26_11_3.tar` and mirrored to `tower` (2026-11-25).
 - Staged inputs are built into the DuckDB/Parquet corpus through `stage_queue.sh` and `release_train.sh` (cards A-12,
-  C-46); the 19 stages of `r26.11.4` are building since 2026-11-25. New sources are fetched only from URLs listed in
-  `sources.yaml` (AGENTS.md §8, DEC-69, DEC-70); the fetches of 2026-11-25 to `tower` are recorded by card R-08.
-- GitHub Actions `ci` failed on every push from 2026-11-24 09:26 UTC to 2026-11-25 (four tests; the audit note
-  [`2026-11-25_audit.md`](planning/measurements/2026-11-25_audit.md), card R-01).
-- Tests, builds and searches on the server run in the images built from `main` at pull request 5 (cards C-29, C-32).
+  C-46). All 19 stages of **`r26.11.4`** (`+167.14 Gbp` -> `287.03 Gbp` cumulative across 32 stages, `245,081,508`
+  distinct proteins, `172,244,440` NR90 and `60,321,927` NR50 clusters, *measured* `2026-12-01`) have completed stage
+  builds and clustering and are finishing post-cluster packaging (`r26.11.3` stays `--release latest` until `r26.11.4`'s
+  worked examples pass, AGENTS.md §5.7). New sources are fetched only from URLs listed in `sources.yaml` (AGENTS.md §8,
+  DEC-69, DEC-70, DEC-88..DEC-93) and synchronized with [`planning/CATALOG_GOAL.md`](planning/CATALOG_GOAL.md) (`R-26`).
+- `main` catches up with `plan/task-cards` via pull request (`PR #6` on `2026-12-01` and at rolling-release boundaries,
+  DEC-99), building fresh `ghcr.io/ifinkelstein/bio-box` images on each merge while active `wilkcomp02` builds remain
+  pinned by digest to `bio-box_faec1f4.sif` (cards C-29, C-32) until quiescent between-release cutover.
 - The synthetic world's seed-stability and null-module positive-control adjustments wait on open item 12 for the PI
   (STATUS handoff), holding the statistics track (`F-01` to `F-03`).
 
 **Next, in order**
 
-1. Build the 19 stages of rolling release **`r26.11.4`** in one chain (`V2`, `PL2`, `PL3`, `CG1`, `MGE1`, `SAT1`,
-   `ECE1`, `O1`, `O2`, `LPL1`, `SYM1`, `LRV1`, `LGRT1`, `MGE2`, `MV1`, `V3`, `LR1`, `GART1`, `GART2`; `GV1` deferred;
-   DEC-71, DEC-72, card A-26), then cut the release with hybrid clustering after the PI's review (DEC-77 (5)).
-2. Jump directly after `r26.11.4` to **public long-read (`PACBIO_SMRT` / `OXFORD_NANOPORE`) metagenome assemblies**
-   (`LR1`.., card C-56) and high-diversity viral, satellite, integrative-MGE, single-cell `GORG` SAG, organellar, and
-   `SPIRE` `>= 5 kb` metagenome waves (cards C-55, C-57, C-58, C-59, `SPX2`..), deferring strain-rich `C1` to `C4` and
-   `C6` to the later strain-completion pass (`DEC-69`, `DEC-70`, [`planning/CATALOG_GOAL.md`](planning/CATALOG_GOAL.md)).
-3. Fast multi-tool query indexes alongside the search pack (MMseqs2/Foldseek/pLM representative search) and on-hit
-   annotation rounds (`domain_rounds`, cards C-38e to C-38g) on `--depth called` metagenomic stages.
+1. Finish packaging and worked-example verification of **`r26.11.4`** (`287.03 Gbp`, 32 stages), mirror
+   `added_r26_11_4.tar` to `tower`, retire `r26.11.3` and `r26.11.4` (`--keep-latest 0`, DEC-98 (1), card A-34) to free
+   `/tmp` scratch, then build **`r26.12.1`** (`24` promoted stages `GRARE1`..`GBRMGD`, `+151.205 Gbp` -> `438.238 Gbp`
+   across 56 stages, *derived*, [`2026-11-27_a29_r26_11_5_confs.md`](planning/measurements/2026-11-27_a29_r26_11_5_confs.md),
+   DEC-95).
+2. Cold-tier completed stages' `>= 64 MiB` files onto `/stor/work` + `tower` (card A-35, DEC-98 (2)) and advance
+   **`r26.12.2+`** across the 19 already-staged diversity cohorts (`+568.342 Gbp` -> `1,006.58 Gbp` across 75 stages,
+   *derived*, cards C-86..C-91) plus landed `tower` reserves (`C-85`, `C-92`, `C-93`, `EEMC1`,
+   [`planning/CATALOG_GOAL.md`](planning/CATALOG_GOAL.md)).
+3. Deferred **Tier D** (`Mechanism, Unbinned-MGE & Multi-Modal Layer`, [`planning/design/tier_d_mechanism_mge_roadmap.md`](planning/design/tier_d_mechanism_mge_roadmap.md),
+   DEC-97) and full-corpus discovery campaigns (`W-43` `prok-rt`, DEC-91; `W-44` `Cerberus`/`Orthrus`, DEC-94, DEC-96),
+   plus fast multi-tool representative indexes (`W-38`) and on-hit annotation rounds (`C-38f`..`C-38g`).
 4. ncRNA annotation of the built stages with `prok-2`, plus RNA viruses/Obelisks/viroid-like cccRNAs (card C-50) and
-   microbial eukaryotes (card C-60).
+   microbial eukaryotes (card C-60 / C-60a).
 5. The statistics phase: the `pair_stats` design, the synthetic-world sessions that remain, then calibration on null
    worlds (cards F-01 to F-03). No enrichment statistic exists today.
 6. The first signed release, `rS0.1` (card E-06), after which locked schema columns can only be appended to (AGENTS
@@ -260,12 +266,14 @@ Several of these wait on decisions; they are listed under "Open items for the PI
 Work is split into task cards ([`planning/tasks/TASKS.md`](planning/tasks/TASKS.md)), each naming the only files it
 may change, the commands that must pass and when to stop. Cards tagged **H** are design questions or decisions for
 the PI, recorded in [`planning/DECISIONS.md`](planning/DECISIONS.md), which outranks every plan document. LLM agents
-take one card each, on a branch of its own, under the rules in [`AGENTS.md`](AGENTS.md): write the test first and see
+take one card each, on an isolated branch of its own using small atomic commits, under the rules in
+[`AGENTS.md`](AGENTS.md): write the test first and see
 it fail, check against an independent oracle (an external tool, a separately written brute-force loop or a published
 table, never the function's own earlier output), run tests on the server in the pinned image, and label every number.
 An orchestrating session audits each report, merges it into `plan/task-cards`, reruns the affected tests on the merged
 tree, checks GitHub Actions and records the card in [`planning/tasks/STATUS.md`](planning/tasks/STATUS.md). `main`
-takes `plan/task-cards` by pull request, and each push to `main` builds the container images.
+takes `plan/task-cards` by pull request at rolling-release boundaries (DEC-99), each merge to `main` builds the
+container images, and merged feature/task branches are pruned once landed in `main`.
 
 ## Repository map
 
