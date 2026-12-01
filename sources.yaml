@@ -116,7 +116,7 @@ sources:
       compares it before the file is kept); none for the 3 metadata tables; our sha256 is taken after the fetch
     license: CNGBdb-CC-BY-4.0   # as the job list states it
     redistributable: false   # DEC-80 (3): no record states a licence
-    fetched: in progress as of 2026-11-28T18:06:34Z (27,587 of 75,085 files, 20,624,910,975 B landed 2026-11-27..2026-11-28, *measured* SOURCE_URLS.tsv on tower; active streaming under DEC-81 (5) / DEC-89)
+    fetched: 2026-11-27..2026-12-01 (75,085 files, 55,844,941,070 B, top SHA256SUMS sha256 f146be5ab678fb9c963ac73afda171d518c41d97c4ed762485a25defa4f42d0a; 257 subdirs SHA256SUMS tree sha256 d79e5c1d9c5c1f81d197c01527a26f6b0fbb42dd293b53d9ceef6bc35193f6c1, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-12-01T09:55:52Z; 0 partials, fail=0)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch7_cngb/EEMC1/
     note: >-
       CNGBdb-CC-BY-4.0 is the batch-7 worker's label; no provider record of the licence was kept, and card R-15
