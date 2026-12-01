@@ -6691,6 +6691,9 @@ sources:
     limits: 1 SFTP stream (`ionice -c 3 nice -n 19`); SFTP credentials never stored in git or logs
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: deferred to card C-93 until the PI pulls Bucket B via SFTP fms.biosino.org:44398 (DEC-93)"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BUCKET_B/
+    fetched: >-
+      11 of 11 files across 10 subdirectories (20,187,827,836 B = 20.19 GB *measured*, 0 partials, fail=0; provider MD5s,
+      archive/FASTA format checks, and per-directory SHA256SUMS verified; top-level SHA256SUMS sha256
+      d8224f7e22987078f2703f7e577b03354a96c966c029c6c1b706b347a3bad647 on tower as of 2026-12-01T20:45:58Z; DEC-93)
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BUCKET_B/
     approved: "by the PI, 2026-11-28 17:25 CST: \"and rmake a card/memory about biosino bucket b. i will grab it later\" (DEC-93)"
