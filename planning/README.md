@@ -6,8 +6,8 @@ This directory holds the **live governance, catalog roadmap, active architecture
 
 | File | Role |
 |---|---|
-| [`DECISIONS.md`](DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-97`)**: append-only record of PI and tier-`H` architectural, operational, and catalog-scope decisions |
-| [`CATALOG_GOAL.md`](CATALOG_GOAL.md) | **Corpus goal, build order, and deferred-data register (`DEC-59`, `DEC-60`, `DEC-69`, `DEC-79`..`DEC-97`)**: what is built, what is staged on disk, what selection filters left for later, and which external/niche/Tier-D sources are queued |
+| [`DECISIONS.md`](DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-98`)**: append-only record of PI and tier-`H` architectural, operational, and catalog-scope decisions |
+| [`CATALOG_GOAL.md`](CATALOG_GOAL.md) | **Corpus goal, build order, and deferred-data register (`DEC-59`, `DEC-60`, `DEC-69`, `DEC-79`..`DEC-98`)**: what is built, what is staged on disk, what selection filters left for later, and which external/niche/Tier-D sources are queued |
 | [`tasks/STATUS.md`](tasks/STATUS.md) | **Live operational status**: active release/stage builds on `wilkcomp02`, merged card table, and open PI items |
 | [`tasks/TASKS.md`](tasks/TASKS.md) | **Task cards (`A-*`, `B-*`, `C-*`, `D-*`, `E-*`, `F-*`, `W-*`)**: self-contained specifications for code, staging, measurement, and design work |
 
@@ -28,7 +28,8 @@ This directory holds the **live governance, catalog roadmap, active architecture
 | Design Note | Topic |
 |---|---|
 | [`design/C-38_import_depths.md`](design/C-38_import_depths.md) | Three stage import depths (`stored`, `called`, `annotated`), `--min-contig-len`, `domain_state`, and on-hit annotation rounds (`DEC-54`) |
-| [`design/C-49_tiers.md`](design/C-49_tiers.md) | Storage tiers across `wilkcomp02` `/tmp`, `/stor/work`, and the `tower` NAS (`DEC-66`, `bio-box release retire`) |
+| [`design/C-49_tiers.md`](design/C-49_tiers.md) | Storage tiers across `wilkcomp02` `/tmp`, `/stor/work`, and the `tower` NAS (`DEC-66`, `DEC-83`, `bio-box release retire`) |
+| [`design/A-35_cold_stage_tiering.md`](design/A-35_cold_stage_tiering.md) | Cold-tiering completed stages' `>= 64 MiB` files onto pod `/stor/work` (mirrored to `tower`) via `archived/stage=<S>.json` (`DEC-98 (2)`, card `A-35`) |
 | [`design/C-48b_sample_env_dim.md`](design/C-48b_sample_env_dim.md) | Joining GOLD, IMG/M, SPIRE, ENA, and GlobDB environmental/biome metadata into DuckDB dimension tables |
 | [`design/B-37_split_clustering.md`](design/B-37_split_clustering.md) | Splitting MMseqs2 NR90/NR50 clustering into bounded `< 300` CPU-minute part processes (`DEC-29`, `DEC-38`) |
 | [`design/hybrid_linclust_nr90_cascade_nr50.md`](design/hybrid_linclust_nr90_cascade_nr50.md) | Hybrid `linclust NR90 + cascade NR50` (`hybrid-b1`) clustering architecture and `r26.11.4` / `r26.12.1+` scaling envelope (`DEC-77`, `DEC-82`) |

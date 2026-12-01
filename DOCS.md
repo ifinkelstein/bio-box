@@ -17,7 +17,7 @@ Single entrypoint to every document in the repository. All documentation lives d
 
 | Path | What it holds |
 |---|---|
-| [`planning/DECISIONS.md`](planning/DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-97`)**: append-only log of architectural, operational, storage, and source-scope decisions |
+| [`planning/DECISIONS.md`](planning/DECISIONS.md) | **Highest authority (`DEC-01`..`DEC-98`)**: append-only log of architectural, operational, storage, and source-scope decisions |
 | [`planning/CATALOG_GOAL.md`](planning/CATALOG_GOAL.md) | **Catalog roadmap & deferred-data register**: built stages, staged waves, reversible selection/filter registers, and queued viral, long-read, single-cell, integrative-MGE, niche, organellar, circular-RNA/Obelisk, and microbial-eukaryote sources |
 | [`sources.yaml`](sources.yaml) | Approved external data sources, URLs, licences, `redistributable` flags, and verified `sha256`/`md5` checksums |
 | [`refdb.yaml`](refdb.yaml), [`golden.yaml`](golden.yaml), [`golden.lock.yaml`](golden.lock.yaml) | Frozen reference libraries (Pfam 38.2, Rfam 15.1) and the 15-genome golden test set |
@@ -34,7 +34,7 @@ Single entrypoint to every document in the repository. All documentation lives d
   - **Source surveys**: [`planning/sources_metagenomic_survey.md`](planning/sources_metagenomic_survey.md), [`planning/sources_from_s41467-026-79223-z.md`](planning/sources_from_s41467-026-79223-z.md)
   - **Focused design notes (`planning/design/`)**:
     - Import depths & on-hit rounds: [`planning/design/C-38_import_depths.md`](planning/design/C-38_import_depths.md)
-    - Pod `/tmp` + `/stor/work` + `tower` NAS storage tiers: [`planning/design/C-49_tiers.md`](planning/design/C-49_tiers.md)
+    - Pod `/tmp` + `/stor/work` + `tower` NAS storage tiers & cold-stage tiering (`DEC-66`, `DEC-83`, `DEC-98`): [`planning/design/C-49_tiers.md`](planning/design/C-49_tiers.md), [`planning/design/A-35_cold_stage_tiering.md`](planning/design/A-35_cold_stage_tiering.md)
     - Environmental metadata dimensions: [`planning/design/C-48b_sample_env_dim.md`](planning/design/C-48b_sample_env_dim.md)
     - Split clustering & hybrid `linclust NR90 + cascade NR50` scaling: [`planning/design/B-37_split_clustering.md`](planning/design/B-37_split_clustering.md), [`planning/design/hybrid_linclust_nr90_cascade_nr50.md`](planning/design/hybrid_linclust_nr90_cascade_nr50.md)
     - External bare-metal & UT TACC burst compute: [`planning/design/A-28_bare_metal_compute.md`](planning/design/A-28_bare_metal_compute.md)
