@@ -25,15 +25,15 @@ Paste this once per shell. Lines marked `real:` give the value for a real build.
 
 ```bash
 export TREE=/tmp/if2453/ci/C-06                      # real: the checkout that `git push pod` updated
-export IMAGE="$HOME/bio-box/images/bio-box_64f1bf0.sif"
-export DIGEST=sha256:cb7353f85316981be5268c2212100322b5fbf1086c32b07e2f9b47802b6afba3
+export IMAGE="$HOME/bio-box/images/bio-box_faec1f4.sif"
+export DIGEST=sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
 export PYTHONPATH_POD="$TREE/src"                    # the tree is newer than the image: its source is bound in (section 11)
 export PROFILE=/tmp/if2453/c06/profile.yaml          # real: "$TREE/profiles/wilkcomp02.yaml"
-export MEM=8G                                        # real: 200G (the profile's mem_scope)
+export MEM=8G                                        # real: 750G (the profile's mem_scope)
 export WORK=/tmp/if2453/c06                          # your scratch directory for inputs and outputs
 export BBTMP=/tmp/if2453/c06/tmp                     # the profile's tmp (real: /tmp/if2453/bio-box)
 export ROOT=/tmp/if2453/c06/root                     # the data root you build into
-export DURABLE=/tmp/if2453/w28/one/durable           # the profile's durable (real: /stor/work/Wilke/if2453/all-the-data)
+export DURABLE=/tmp/if2453/w28/one/bulk              # the profile's bulk (real: /stor/scratch/Wilke/if2453/all-the-data; card W-33)
 SCOPE=(systemd-run --user --scope --quiet -p MemoryMax="$MEM" -p MemorySwapMax=0 nice -n 19)
 SING=(singularity exec --cleanenv --env PYTHONPATH="$PYTHONPATH_POD" --env OMP_NUM_THREADS=2 --bind /tmp/if2453 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro)
 bio-box() { "${SCOPE[@]}" "${SING[@]}" "$IMAGE" python -m biobox.cli "$@"; }
@@ -43,21 +43,26 @@ biopy() { "${SCOPE[@]}" "${SING[@]}" "$IMAGE" python "$@"; }
 `bio-box` and `biopy` run a short command in its own capped scope at nice 19 (AGENTS 7.2). Do not
 use them for a long job: use `scripts/pod_run.sh` (sections 2 and 7).
 
-The image (card C-29). `bio-box_64f1bf0.sif` is the runtime image built from `main` at `64f1bf0`,
-pulled by digest from `ghcr.io/ifinkelstein/bio-box@sha256:2faf4b8de020430d3c5c9dace5569445fdb0eb0057088972793874a799e25bea`.
-`DIGEST` is the sha256 of the `.sif` file, which is what `pod_run.sh --digest` compares (measured with
-`sha256sum` on the pod, 2026-11-13). Its test image, `bio-box-test_64f1bf0.sif`, runs the test suite
-(section 8). The image holds the locked Python environment (`uv.lock`: numpy, matplotlib, zombi2 and
-the rest), MMseqs2 18.8cc5c, HMMER 3.4, Infernal 1.1.5 and skani 0.4.0. Only the tree's `src` goes on
-the path: a dependency directory put before it would shadow the locked packages. Both `.sif` files
-are in `$HOME/bio-box/images/` and in `/tmp/if2453/images/`.
+The image (card C-32). `bio-box_faec1f4.sif` is the runtime image built from `main` at `faec1f4`,
+pulled by digest from `ghcr.io/ifinkelstein/bio-box@sha256:029aab5d8e6e5b28721a5454ee5f3a45031373ab818766f4dfc303e1e934deb4`
+(Actions run 43523543525). `DIGEST` is the sha256 of the `.sif` file, which is what `pod_run.sh --digest`
+compares (measured with `sha256sum` on the pod, 2026-11-13). Its test image, `bio-box-test_faec1f4.sif`,
+runs the test suite (section 8). The image holds the locked Python environment (`uv.lock`: numpy,
+matplotlib, zombi2 and the rest), MMseqs2 18.8cc5c, HMMER 3.4, Infernal 1.1.5, samtools 1.25, skani
+0.4.0 and MinCED 0.4.2 (with OpenJDK 25.0.2, which MinCED runs on). Every tool and Python package other
+than MinCED and its Java has the version it had in the image of `64f1bf0` (measured, card C-32,
+`planning/measurements/2026-11-13_image_faec1f4.md`). Only the tree's `src` goes on the path: a
+dependency directory put before it would shadow the locked packages. Both `.sif` files are in
+`$HOME/bio-box/images/` and in `/tmp/if2453/images/`.
 
-Until card C-29 the pod ran everything in the test image `bio-box-test_74b3e05.sif` (built
-2026-10-30; sha256 `c30be58557d756095346308c58cc3098af4bbe66404f67ab87be3f64f147c898`), which has
-no numpy: the dependency directory `/tmp/if2453/pilot_s1/pydeps` supplied numpy 2.5.4, the
-version `uv.lock` pins. The 50 Gbp build (unit `r50-driver`) runs in that image until it is done: a
-release must not mix image digests in its run records, so do not change its driver, its tree or its
-image while it runs. The next build takes the new image in its driver
+Before card C-32 the default was `bio-box_64f1bf0.sif` (card C-29; `DIGEST`
+`sha256:cb7353f85316981be5268c2212100322b5fbf1086c32b07e2f9b47802b6afba3`), which has no MinCED. Until
+card C-29 the pod ran everything in the test image `bio-box-test_74b3e05.sif` (built 2026-10-30;
+sha256 `c30be58557d756095346308c58cc3098af4bbe66404f67ab87be3f64f147c898`), which has no numpy: the
+dependency directory `/tmp/if2453/pilot_s1/pydeps` supplied numpy 2.5.4, the version `uv.lock` pins.
+The 50 Gbp build (unit `r50-driver`) runs in that image until it is done: a release must not mix image
+digests in its run records, so do not change its driver, its tree or its image while it runs (cards
+C-29 and C-32 left it as it was). The next build takes the image of `faec1f4` in its driver
 (`scripts/stress/build_stage_pod/r50_driver.sh` or its copy): set `IMAGE` and `DIGEST` to the two
 values above, and `PYPATH` to `$TREE/src` alone, with no `pydeps` directory after it.
 
@@ -114,7 +119,20 @@ The card calls this `bio-box doctor`. There is no such subcommand; the command i
 clustering, tokens, postings, `contig_dim`, manifest and catalog. Each step is a `run-step`. The
 two input files are JSON lists: `--genomes` (fields of `GenomeInput`, contig uids as hex) and
 `--objects` (fields of `SourceObject`). `--library` takes a name, a version, an HMM file and a
-cutoff, and repeats. Appendix B makes fixture inputs.
+cutoff, and repeats. `--depth` (`stored`, `called` or `annotated`; card C-38a, DEC-54) chooses how far
+the stage is built: `stored` runs `inputs` and `ingest` only (refused with `--library`, `--ncrna-cm`,
+`--crispr` or `--release`: a `stored` stage has no tapes and cannot enter a release); `called` adds
+gene calling, optional default `--crispr`, IGRs and tapes (refused with `--library` or `--ncrna-cm`);
+`annotated` adds the `--library` domain scans, optional `--ncrna-cm`, and the filtered CRISPR step when
+`--crispr` and Pfam are given (refused without `--library`). When `--depth` is omitted it defaults to
+`annotated` if a `--library` is given, else `called`. Omit `--release` to build the stage alone without
+running the release steps; a stage built `--depth called` and later resumed with `--depth annotated
+--library ...` produces the same files byte for byte as one built `annotated` at once. `--min-contig-len L`
+(also on `bio-box stage ingest` and `make_inputs.py`; card C-38d, DEC-54) drops FASTA records shorter than `L`
+bases at ingest before the held-contig check, refuses a `genome_input` that disagrees with `L` before anything
+is written, and records the dropped records and bases under `below:<L>` with `n_bases_in` and `n_bases_rejected`
+in the ingest ledger (omitted by default, leaving both base columns null). Appendix B makes
+fixture inputs.
 
 Launch it once, detached. Use a new unit name for every launch.
 
@@ -191,7 +209,7 @@ shards run at once, each its own `run-step`:
 - `--scan-cpus C`: threads per shard. Default 4.
 - `--scan-jobs J`: shards at once. Default: the allowance when `build-stage` starts, divided by C,
   rounded down.
-- The cap is the thread count `run-step` allows one process: 40 by day; 56 at night and at weekends,
+- The cap is the thread count `run-step` allows one process: 40 by day; 80 at night and at weekends,
   only while no other user computes (card C-28: other users' processes, not root's or a system
   account's, use more than half a core together over a 5 s window; a reading that fails gives 40).
 - J × C above the cap when `build-stage` starts is refused before any step (exit 2). The
@@ -214,7 +232,7 @@ shards run at once, each its own `run-step`:
 - The output is the same, byte for byte, for any J and C, and whenever the allowance changes.
 
 The unit's CPU quota is `pod_run.sh --threads`, which defaults to the profile's night cap
-(`max_threads_night`, 56), the most any hour allows. It is only a ceiling, fixed at launch:
+(`max_threads_night`, 80), the most any hour allows. It is only a ceiling, fixed at launch:
 `build-stage` holds the limit of the hour itself, before each step and before each shard launch.
 This fixture launch runs two shards of one thread at once; the scratch profile allows 2 threads:
 
@@ -222,7 +240,7 @@ This fixture launch runs two shards of one thread at once; the scratch profile a
 bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" --threads 2 c11-build build-stage --profile "$PROFILE" --root "$ROOT" --stage S0 --release rC6.1 --stages S0 --genomes "$WORK/inputs/genomes-S0.json" --objects "$WORK/inputs/objects-S0.json" --library test 1 "$WORK/inputs/lib.hmm" gathering --scan-jobs 2 --scan-cpus 1
 ```
 
-For a real Pfam scan, with the real profile, do not take the whole cap. The cap (40 threads by day, 56 at
+For a real Pfam scan, with the real profile, do not take the whole cap. The cap (40 threads by day, 80 at
 night and at weekends, section 10) is a total over everything of ours on the pod: your build, other
 agents' builds and tests, searches, and the PI's work, all together (AGENTS 7.2). Since card C-28
 `build-stage` subtracts what ours elsewhere use at each launch, but it cannot see what will start
@@ -241,6 +259,71 @@ will start during the build. A worked example (derived, from the formula; the 40
 floor((40 - 16) / 4) = 6, so `--scan-jobs 6 --scan-cpus 4`, 24 threads, 40 in all. With nothing else
 running, the same formula gives J = 10, which is the whole cap: leave a margin if anything may start
 during the hours the scan runs. A smaller J only makes the scan take longer; the output is the same.
+
+**Annotation rounds (card C-38f, DEC-54).** `bio-box annotate round` scans a list of proteins (for example the
+neighbours of a search hit on a release containing `called` stages) with one domain library, filtering out any
+protein whose `domain_state` in `--release` is already settled (`measured`, `inferred`, or `none`) and copying
+rows already measured on disk by any stage or earlier round with equal HMM sha256, cutoff, Z and tool versions
+(`domains.COMPARED`, card B-47b). The round id is content-derived (`r-<16 hex>` over library name/version, HMM
+sha256, cutoff, Z and sorted filtered protein uids), so asking for the same round twice is a no-op and overlapping
+rounds built in either order produce byte-identical `round_domains` and `round_coverage` files. With `--profile`
+(or `$BIOBOX_PROFILE`), plan, shards and merge each run as a `run-step` under `runs/stage=<round_id>/`, each shard
+within 80% of `cpu_min_per_process` (AGENTS §7.2):
+
+```bash
+bio-box annotate round --root "$ROOT" --release rN.1 \
+  --library pfam 38.2 /stor/scratch/Wilke/if2453/all-the-data/l0/refdb/pfam/38.2/Pfam-A.hmm.gz gathering \
+  --proteins "$WORK/tniq_window_proteins.txt" --profile "$PROFILE" --scan-jobs 1 --scan-cpus 1
+```
+
+`bio-box search hmm --annotate NAME VERSION HMM CUTOFF` collects the `not scanned` window proteins after the search
+closes, writes them to `<out>/round_proteins.txt`, and runs the round when `--root` is writable or prints the exact
+`bio-box annotate round` command without modifying `--root` when it is read-only (W-03). Measured on `wilkcomp02`
+(2026-11-19, 1 CPU thread, scratch view over `rN.1` `called` for the TniQ ±10-gene window of 11,029 proteins /
+3,704,126 residues, round `r-59dbafe2223f9970`): 24.86 CPU-min for the scan shard (25.00 CPU-min total including
+plan 0.10 and merge 0.04; peak RSS 548.9 MiB), 15,673 domain rows (matching `rN.3`'s measured `l1_domains`
+exactly), 3,096 zero-hit proteins, against 28.13 CPU-min *derived* from §3.8's formula (`7.18` per million residues
++ `1.533` per process; ratio 0.884).
+
+**Gene calling in batches (card B-48; `--genecall-mode`, card B-67, DEC-71).** When the build reaches gene calling (no run record yet), it
+estimates the step from the stage's inputs and says so in one line, `<stage>.genecall: N genomes ...
+estimated at X CPU-minutes in one process`: every genome at the rate of the mode the code calls it in
+(with `--genecall-mode default`, policy p2: viruses gv-meta; plasmids, and prokaryote genomes under 100 kb, meta; other prokaryotes single;
+with `--genecall-mode gv-meta`, used on unbinned metagenome stages such as `LR1`.. and `SPX2`.. under DEC-71 so TAG/TGA-recoded jumbophage and CPR contigs are called with `pyrodigal-gv` meta models, every genome is called and priced as `gv-meta`, and `"genecall_mode": "gv-meta"` is recorded in `plan.json`, omitted on `default`;
+with `--genecall-mode gv-meta-c25`, card B-69, the same and, where the `pyrodigal-gv` meta models call a contig in code 4, a test of its Trp codon use decides between code 4 and code 25 of the CPR, `UGA` read as Gly: `CODE25_*` in `src/biobox/l1/genecall.py`; `LR1.conf` uses it) and the
+topology of each contig, per base the caller reads (a circular contig is read with up to 50 kb of its other
+end on each side), times the step's overhead, plus a process's own 15 s (rates and sources in section 10).
+A genome all of whose contigs another stage (or another genome of the stage) owns is not called; its skip is
+in the ledger as before.
+
+- Within 80% of `cpu_min_per_process`: one process, the same command and run record as before.
+- Above it: the genomes, in `genome_uid` order, are cut into the fewest batches of equal estimated cost
+  that each fit 80% of the budget (a genome is never split), and the line lists each batch's estimate and
+  the merge's. Every piece is a `run-step` step of the stage with its run record (card B-50), as ingest's
+  batches are. First `genecall.plan` publishes the plan as `l1/genecall_plan/stage=<S>/plan.json`. Then
+  each batch is the step `genecall.batch-<j>`, its own `bio-box run-step` process with `--scan-cpus`
+  workers, up to `--scan-jobs` at once within the allowance, `STOP` checked before each launch. A batch
+  writes its rows into its plan's work directory,
+  `$BBTMP/scratch/genecall/<stage>.<root key>/<plan key>/batch-<j>/`, and publishes only a small record,
+  `l1/genecall_plan/stage=<S>/batch-<j>.json` (its genes, modes, skipped contigs, the digest of its
+  genomes and its estimate), with its run record `runs/stage=<S>/genecall.batch-<j>.json` (CPU-minutes,
+  wall time, peak memory, image and code). The records are a build's own and never in a manifest, as
+  `l0seq/ingest_plan/` is. Then the merge runs as the step `genecall`: its files, ledger and printed result
+  are those of the one-process call, byte for byte, so every later step reads it as before. The step's cost
+  is the sum of the `cpu_min` of `genecall.plan`, every `genecall.batch-<j>` and `genecall`. The work
+  directory is removed once the merge is published.
+- Refused (exit 2) before any batch: a genome estimated over 80% of the budget alone, or a merge over it.
+- Resume: a call after a kill or a `STOP` resumes the published plan and runs only the batches without a
+  run record, then the merge; a stage with every batch recorded and no `genecall.json` runs only the merge.
+  A batch killed by SIGKILL leaves a dot-named directory, which the next call removes. Lost scratch (a
+  reboot): each recorded batch whose rows are gone is made again outside `run-step`
+  (`genecall.batch-<j>.redo` in the log) and must reproduce its published record (counts and genome
+  digest), else the build stops before the merge with exit 2 naming the batch: tell the PI.
+- To see the plan without building (it writes the plan into the directory given, nothing into the root):
+
+```bash
+bio-box stage genecall plan --root "$ROOT" --stage S0 --seq-stages S0 --runs-tmp "$BBTMP/scratch" --batch-cpu-min 240
+```
 
 **Non-coding RNA (card E-07, DEC-28).** `--ncrna-cm <Rfam.cm.gz>` puts the ncRNA producer in the
 `features` slot, as a step named `ncrna-<producer>`. The producer scans the model set `--ncrna-set`
@@ -287,6 +370,77 @@ the same with or without `--ncrna-cm`. The step counts as one step in `all N ste
 
 The library must be the `refdb.yaml` file for the name to say `rfam-15.1`; another file is named by its
 sha256, which the release's C-08 check reports as differing from the lock.
+
+**CRISPR arrays (card E-12).** `--crispr` adds a step named `crispr-<producer>` after the `features`
+slot: MinCED 0.4.2 (`biobox.l1.crispr`) on every contig the stage owns, with its default parameters given
+explicitly (at least 3 repeats of 23 to 47 bases, spacers of 26 to 50, search window 8). The producer is
+`minced-0.4.2-w8-nr3-r23x47-s26x50`. It writes one `feature` row of kind `crispr_array` per array (strand
++1: MinCED gives no orientation), one `l1_crispr` row per repeat and per spacer (with its bases), and a
+ledger whose tool versions name MinCED, the JVM and the arguments. An array across the origin of a
+circular contig is found once, with end past the contig's length. Off by default; the step counts as one
+step in `all N steps done` (14 with one library). The arrays are not put on the tape: the IGR, tape, token
+and posting steps get no `--producers` for it, so the tape version is the one without `--crispr`.
+
+- Threads: `--scan-cpus` MinCED processes at once (default 4, at most `--threads`), each a JVM with a fixed
+  512 MiB heap. The largest process of the step peaked at 338 to 531 MB on stages P1, P2 and S1, and four
+  processes together at 1.6 to 1.9 GB (measured, wilkcomp02, 2026-11-13,
+  `planning/measurements/2026-11-13_crispr_arrays.md`): a 16G unit is ample.
+- Budget: no shards. The step is refused (exit 2, `refused before ...crispr-...`, `no shards`) when the
+  bases MinCED scans (the stage's stored genome bases plus circular wrap flanks) at 168.1 CPU-seconds per
+  Gbp (fitted over nine built stages, section 10) pass 80% of `cpu_min_per_process`: about 85.7 Gbp scanned
+  (about 42 Gbp stored for circular plasmids like `PL1`, derived). Split such a stage.
+- A contig another stage owns is skipped and named in the ledger (`owned_by:<stage>`), as gene calling
+  skips it (DEC-26). The step reads sequences only, no gene calls.
+
+**Two-repeat arrays beside Cas genes (card E-15, DEC-40).** With `--crispr` and a `--library` named
+`pfam`, a second CRISPR step follows the last domain scan step: `crispr-<filtered producer>`, which runs
+`bio-box stage crispr --near-cas --library pfam --library-version V`. The producer is
+`minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2` for Pfam 38.2: MinCED at a minimum of 2 repeats,
+a call kept only when it overlaps no array of the default producer, lies within 1,000 bases of a gene with a
+Cas domain (one of the 31 Pfam families of `src/biobox/l1/cas_families/cas-pfam-1.tsv`, in the stage's Pfam
+scan) and lies not wholly inside a called gene; the rules are stated in `src/biobox/l1/crispr.py`. Its files
+are `feature` and `l1_crispr` rows under its own `producer=` partitions and its own ledger, whose rows say
+for each contig the calls rejected by each rule (`overlaps_default`, `far_from_cas`, `inside_gene`) and name
+MinCED, the JVM, the arguments, the gene-call version, the domain library, the family list, the filter and
+the default producer. The default producer's files are read, never rewritten. With `--crispr` and no `pfam`
+library only the default step runs, and the build says so in one line when it starts (`--crispr without a
+--library named pfam: only the default CRISPR producer runs; ...`); the step counts in `all N steps done`
+(15 with one `pfam` library and `--crispr`). Run alone, the step needs the default producer's files, the
+stage's gene calls and its Pfam scan in the root, and refuses (exit 2) without any of them.
+
+- Threads and memory: as the default step (`--scan-cpus` MinCED processes), plus one DuckDB connection of one
+  thread capped at 2 GB for the filter (section 10).
+- Budget: no shards. Its estimate is the default step's times `CRISPR_NEAR_CAS_COST` (section 10); refused as
+  the default step is, above 80% of `cpu_min_per_process`.
+
+**Label files of a stage built before card B-27 (card C-34).** Ingest writes a stage's `contig_label` table
+(`l0seq/contig_label/stage=<S>/`) since card B-27. A stage ingested before has none (S1, P1 and P2 of the data root
+until 2026-11-15), and lookups by accession read its `contig_occurrence` instead (card W-36). `bio-box stage labels`
+gives such a stage its label files later, as new files: no step of `build-stage` runs it, so run it once per stage,
+alone, as a `run-step` step named `labels`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 8G --threads 2 --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" c34-s1 run-step --profile "$PROFILE" --root "$ROOT" --stage S1 --step labels --threads 2 -- python -m biobox.cli stage labels --root "$ROOT" --stage S1 --cpus 2 --tmp "$BBTMP/scratch/S1.labels"
+```
+
+- What it writes: `l0seq/contig_label/stage=<S>/part-<k>.parquet` from the stage's own `contig_occurrence`, with
+  ingest's code (`biobox.l0seq.store.write_labels`), so the bytes are those a re-ingest of the same objects writes
+  (checked by sha256 on the fixture and on S1, card C-34), and the ledger `ledger/stage=<S>/step=labels` (per source
+  object: records in, records that are their contig's first label row, the rest). Every record of the stage is
+  labelled, a contig another stage owns included, as ingest labels it.
+- It refuses (exit 2, `refused: ... the contig_label table of stage S already has ...`) a stage that has label files
+  or the step's ledger, and a stage whose `contig_occurrence` holds another number of records than its ingest ledger
+  counts. Under `run-step` a second call is a resume (exit 0, nothing run).
+- Cost: seconds. On S1, P1 and P2 the step took 2.8 to 3.3 s of wall time in the rehearsal and 2.4 to 2.8 s in the
+  data root, about 0.05 CPU-minutes and about 325 MiB at its peak (measured, wilkcomp02, 2026-11-15, the run records,
+  `planning/measurements/2026-11-15_label_files_old_stages.md`); each unit, with `run-step`'s start-up and its 5 s CPU
+  reading, about 23 s. `--cpus` sets DuckDB's threads; the files do not depend on it.
+- A release published before the files existed does not list them, and `release verify` ignores them: a
+  `contig_label` file of a stage is a release's concern only when its manifest lists a `contig_label` file of that
+  stage (`catalog.STAGE_ADDED_TABLES`). Such a release reads exactly as before (its readers take the manifest's
+  lists): `rM.2` still shows `partial(not S1,P1,P2)` in `bio-box releases`. A release defined afterwards over those
+  stages lists the files and shows `contig_label yes`. A release that lists a stage's label files still fails on a
+  missing, changed or extra one.
 
 **Clustering's CPU budget (DEC-29).** Clustering in one process has no exemption from the 300
 CPU-minute rule any more: DEC-25 exempted it until clustering was split, and card B-42 ended that once
@@ -359,6 +513,31 @@ NR50 step 0 (derived, DEC-29). Then:
   targets, and whether this release can reach that. `release cluster step --name <call>.cut` prints the
   cut's `one_process` when it is one.
 - This ends when an MMseqs2 without the abort is pinned (card B-44).
+
+**A release over the same proteins takes the earlier clustering (card B-49, DEC-45 (2)).** Before the
+cluster step, `build-stage` looks for an earlier release of the root whose clustering in parts is finished
+(all its plan records, and the run record of its step `cluster`) and whose plan record equals the one this
+release's clustering would write, but for the release's name: the same stages in the same order, the same
+`protein_seq` files by path and size, the same distinct protein uids (read from the files' uid column; a uid
+is the hash of its sequence), the same MMseqs2, and the same cut (`--cluster-parts N`, or the default, and the
+profile's `cluster_cpu_min_max`). Its clustering ledger must name today's MMseqs2 and pyarrow. When one is
+found the log says `release <R1> has a finished clustering whose plan equals this release's` and the cluster
+step is `bio-box release cluster reuse --from <R1>`, under the step name `cluster`: no MMseqs2 call; R1's
+`cluster_member`, `cluster_member_aln` and `member_cluster` files are copied to the release's own
+`release=<R2>` directories (each checked by sha256 against R1's run record; never a link; R1's files are
+only read), R1's plan records are written again for R2, and `l2/cluster_plan/release=<R2>/cluster.reuse.json`
+and the clustering ledger (rows `reused:<R1>:<hash>`) name the source. Tokens, postings and the rest then run
+as for any release.
+- Several releases qualify: the first by name is taken. A release clustered in one process records no plan,
+  so it is never a source. A release over more stages than R1 (one stage added), or with one protein changed,
+  takes nothing and is clustered.
+- `--no-reuse` clusters the release anyway. A release whose own clustering has begun (a plan record or a
+  table of its own) is finished as it began.
+- By hand: `bio-box run-step --stage <R2> --step cluster -- python -m biobox.cli release cluster reuse
+  --root R --release R2 --stages S1,... [--from R1] --parts 24 --one-process-cpu-min-max 20000.0 --tmp D`
+  (the cut options must be R1's: `release cluster reuse` refuses, exit 2, naming the plan field that differs).
+- The copies need the source's table bytes again in the root, and twice that while `run-step` publishes them
+  from staging (about 10.6 GB and 21.2 GB for `rM.2`'s, derived from its run record's sizes).
 
 A shard that fails stops new launches. Shards already running go on to their own end and publish if
 no `STOP` file exists then, and `build-stage` exits with the failed shard's code. A `STOP` file is
@@ -482,6 +661,16 @@ names. Fields:
 | `image_digest`, `host` | the image sha256 that `pod_run.sh --digest` passed in, and the host |
 | `outputs` | each published file: `path`, `bytes`, `sha256` |
 
+A step that runs in pieces has a record per piece, each with its own `cpu_min`: ingest in batches
+(`ingest.pass1-<k>`, `ingest.plan`, `ingest.batch-<j>`, `ingest`), a scan in shards
+(`domains-<lib>-<ver>.plan`, `.shard-<k>`, the scan's own name), clustering in parts, and gene calling in
+batches (card B-50): `genecall.plan`, `genecall.batch-<j>` and the merge `genecall`. Gene calling's cost
+is the sum of those records' `cpu_min`. A batch's record lists one output,
+`l1/genecall_plan/stage=<S>/batch-<j>.json`, which holds its genes, wrapping genes, modes, skipped
+contigs, the digest of its genome uids, its estimate (`estimate_cpu_min`, from the plan) and the plan's
+sha256; its rows were in scratch and are not in the root. A batch made again after a reboot
+(`.redo` in the log) has no run record of its own: its published record stays the one of the first run.
+
 These commands run `$WORK/rb.py`, a script file saved from Appendix B. It is a Python file and not a
 `python -c` string, so a command survives one level of quoting, such as `ssh host 'bash -c "..."'`; a
 `python -c` string with quotes inside it does not (`unexpected EOF`, found in card C-14).
@@ -526,10 +715,18 @@ is a pass, 1 a failure (a missing manifest is one).
 
 Files that a later step adds to the release's stages for a library, producer or step the release
 does not use there are not its concern (card C-19): a Pfam scan of a stage after the release was
-built does not fail it. A second part beside a file the release lists still does. If the release
-has a library's domain files for some of its stages only, `verify` prints a `warning:` line naming
-the stages on each side; the exit code is unchanged. That release's family tokens cover only the
-first stages' genes; a release built after the other stages are scanned covers them all.
+built does not fail it. A second part beside a file the release lists still does. After `built by:`,
+`verify` prints one information line, `depths: ...` (`catalog.stage_depths`, card C-38a, DEC-54,
+replacing card C-19's partial-library warning), naming each stage's depth derived from the manifest's
+file list (`called`, or `annotated <libraries>`): a release may mix `called` and `annotated` stages
+(never `stored`, which `release` and `build-stage` refuse with exit 2), and its family tokens cover the
+annotated stages' genes. A release whose
+manifest lists `contig_label` files for some of its stages only (stages ingested before card B-27) gets a
+`warning:` line naming the stages without them (card W-36); the exit code is unchanged, and readers take those
+stages' labels from their `contig_occurrence` (section 11). Label files that `bio-box stage labels` gives such a
+stage later (card C-34, section 2) are not that release's concern: a `contig_label` file of a stage is checked only
+by a release whose manifest lists a `contig_label` file of that stage, and for it a missing, changed or extra one
+still fails. The warning stays, since the release's manifest is as it was.
 
 ```bash
 bio-box release verify --root "$ROOT" --release rC6.2
@@ -583,6 +780,510 @@ into `planning/measurements/`, and copy each `$OUT/<example>/recorded_new.tsv` t
 `examples/<example>/recorded/<release>.tsv` in the same commit. A recorded value that `differs` on a new release is
 expected; on a rerun of the same release it means the code or the release changed.
 
+## Building a stage
+
+One driver builds every stage into the data root as a stage only (no release; card A-12):
+`scripts/stress/build_stage_pod/stage_driver.sh STAGE MODE`, with `stage_est.py` (the conf, the estimates, the rate
+guard, the completeness check, the rehearsal's fixture), `stage_check.py` (the check after the build) and
+`stage_queue.sh STAGE` (every mode in order, unattended). It replaces the copy per stage (`c47_driver.sh`,
+`c48c_v1_driver.sh` and the seven before them); those stay for the stages they built.
+
+What differs between stages is in `scripts/stress/build_stage_pod/stages/<STAGE>.conf`, one `KEY=VALUE` per line,
+`#` comments: `STAGE`; `NOTE` (the measurement note each value comes from, one or more); `INPUTS` (the staged inputs
+directory); `SUM=<sha256> <file>` for `genomes.json`, `objects.json` and the FASTA objects, as the note recorded them;
+`DEPTH` (`called` or `annotated`); `LIBRARY=pfam 38.2 <cutoff>` (annotated only; the driver knows Pfam 38.2's HMM file
+and no other); `CRISPR=yes|no`; optionally `MIN_CONTIG_LEN`, `GENECALL_MODE=default|gv-meta|gv-meta-c25` (cards B-67 and B-69, DEC-71: passes `--genecall-mode <mode>` to `build-stage` and prices `estimate`/`rates` with `gv-meta` rates), `AFTER` (the stages this one waits for),
+`JUDGE=<ingest|genecall> <CPU-minutes> <note>` (a figure the note says that step's records are judged against, beside
+the code's own estimate, as the group `<step>.note`), `EXPECT=held_by <STAGE> <n> <note>` (the contigs of this stage
+that an earlier stage holds, as the note counted them: `estimate` stops when the root says otherwise) and
+`ACCEPTED=<step> <CPU-minutes> <estimate> <DEC-n>` (a record a decision row accepts, by name and value, a
+`<step>.note` group included: only the PI or an H card adds one; a new stage has none). Nothing else is accepted, and
+no value may hold a space where none belongs or a shell character; every note a line names must be a file of the tree
+and every `DEC-n` a row of `planning/DECISIONS.md`. A stage whose note leaves a value open has no conf, and the driver
+refuses it. Confs written by card A-12 (2026-11-21): `V2.conf` (S1, H1 and PL1 hold 64, 1,677 and 68 of its contigs,
+its note §4) and `GV1.conf` (after `V2`; `V2` and `H1` hold 17,664 and 6 of its contigs, its note §3; its gene
+calling also judged against 236 CPU-minutes, the note's figure). Confs written by card A-17 (2026-11-21): `G1.conf`
+(annotated, Pfam 38.2 in full, CRISPR, by the orchestrator's decision in STATUS open item 22; `P2`, `P4` and `H1` hold
+1, 6 and 1 of its contigs, `2026-11-18_globdb_inputs.md` §4.2) and `SPX1.conf` (called, `MIN_CONTIG_LEN=5000`, no
+library, CRISPR, after `G1`, which then holds 12,052 of its contigs, `2026-11-20_spire_tranche_1.md` §5; no `JUDGE`
+line). Confs written by card A-18 (2026-11-21, DEC-62): `C1.conf`, `C2.conf`, `C3.conf`, `C4.conf` and `C6.conf`
+(annotated, Pfam 38.2 in full, CRISPR, no `AFTER` and no `JUDGE` line; `P1` to `P6` and `PL1` hold 1,045, 3,232,
+2,261, 1,932 and 2,301 of their contigs respectively, `2026-11-21_a18_c_stage_confs.md` §1). Confs written by card C-52
+(2026-11-22, DEC-63, DEC-65): `PL2.conf` and `PL3.conf`. Conf written by card C-61 (2026-11-23, DEC-71, DEC-65): `CG1.conf`
+(called, no library, CRISPR, after `PL3`; 0 contigs held by `S1..SPX1, V2, PL2, PL3`, `2026-11-23_cg1_inputs.md`).
+
+The modes, in the order `stage_queue.sh` runs them. Each exits with its own status, writes `<stage dir>/<mode>/DONE`
+(holding the sha256 of the conf it was made for) only when it passed, after withdrawing its own marker and those of
+the modes after it, and refuses without the markers of the modes before it or with a marker made for another conf. A
+refusal writes `<mode>/REFUSED`, a failure `<mode>/FAILED`, a STOP file `<mode>/STOPPED` (exit 3). In the data root
+(compared after `realpath`) the conf is the tree's own `stages/<STAGE>.conf`, `MEM` is at most 750G, and `TMP_MIN_GB`,
+`START_MIN_GB` and `SCRATCH_MAX_GB` cannot be loosened.
+
+| Mode | What it runs | What it refuses or stops on |
+|---|---|---|
+| `estimate` | `sha256sum -c` of the conf's sums in `INPUTS`; `stage_est.py before`: the code's estimates from the inputs (ingest as `build-stage` plans it, card A-17: `stage.ingest_cpu_min` with card B-61's terms, the bytes out of `.gz` objects and those in records under the least length, counted in the one read `stage.object_sizes` makes of the objects, written to `before.json` as `gz_bytes` and `below_bytes` when not 0; whether ingest runs in batches and, if so, its first-pass cut; gene calling and its batches, both CRISPR producers), bounded in memory but for `genomes.json`, read whole as the inputs step reads it. `rates` judges the ingest group against that figure, read from `before.json` | inputs that differ from the conf; a contig owned by a stage with no gene calls (a parked stage), or by two; a source object or genome build-stage would refuse; an `EXPECT` line that differs |
+| `rehearse` | the fixture of Appendix B in scratch under the stage's directory: stage `E` and a release `rRH.1` over it in a scratch root (`E` with `cpu_min_per_process: 1`, so that its scan has the shard plan a source of copies needs, card B-47b), then a stage of the conf's depth, length, library and CRISPR choice through this driver's own `estimate` to `backup` (the backup into scratch), then a relaunch that must publish nothing; an earlier rehearsal's logs are moved to `rh-logs.<n>/` | any of those failing; returns at once when `rehearse/DONE` is there for this conf; a new rehearsal withdraws the markers of `run` and after |
+| `before` | `release verify` of every release the root has a manifest for (`manifests/release=<R>.json`, read from the root at the time); the root's listing without the stage's own files; the sha256 of every other stage's files | an active build unit in the root; no published release; a verify that fails |
+| `run` | `build-stage --profile <dir>/profile.yaml --root <root> --stage S --depth D [--min-contig-len N] [--genecall-mode gv-meta] --genomes ... --objects ... [--library pfam 38.2 <hmm> <cutoff>] [--crispr] --threads 6 --scan-cpus 4` through `pod_run.sh` in the image by digest, unit `<stage>-<n>`, after the inputs' sums again; the unit's `CPUQuota` is the profile's cap of the hour (`runstep.launch_cap`, by the profile's day window and weekday rule) less 2 for the driver's helpers, set again with `systemctl --user set-property --runtime` when the hour's cap changes; every 60 s `r50_watch.py` (a process at 280 CPU-minutes, `/tmp` under 200 GB, scratch over 100 GB), and at each new run record `stage_est.py rates` (DEC-43, DEC-53, DEC-64: a judged step over 1.50 of its estimate, or of a `JUDGE` figure, stops the unit; over 1.20 and at or under 1.50 it is listed under `recorded_over_20pct` and the build goes on); the unit counts as ended only on its exit line or a real inactive answer of systemd (a failed `systemctl` call is not an answer), and a trap stops it if the driver itself exits; at the end the unit's exit 0 and the stage complete at its depth (`stage.stage_incomplete`) | `run/FAILED` of an earlier launch; a missing or other conf's marker (`estimate`, `rehearse`, `before`), inputs that changed, a stage of `AFTER` without `backup/DONE`, an active build unit, `/tmp` under 205 GB, a thread count above the profile's; a guard (any exit but 0) stops the unit, waits to see it gone, and writes `run/FAILED`; a STOP that appears ends the build at a step boundary and the records published are judged before `run/STOPPED` |
+| `after` | the listing and sha256 again; the same releases verified with the same manifest hashes; `bio-box releases` | a release added or gone since `before`, a hash that changed, a verify or listing that fails |
+| `check` | `stage_check.py` on the two snapshots, each run's report kept in `check/<n>/`; writes `root_added.tsv` (every added file with size and sha256). A stage stores a contig when its `contig_index` holds the contig's default variant; a non-default row (new raw bytes of a contig another stage stores, as ingest writes them) is allowed and counted as `variants_of_contigs_held_by_other_stages`, while every contig of the index must have exactly one default variant among all stages and no `(contig_uid, raw_digest)` of another stage (card R-17) | any assertion of the check (it says which; with a library, a missing scan plan; with CRISPR, a producer whose record lists no ledger, or no feature file without a ledger that found no array; a record of 24 CPU-minutes or more that no estimate names); a list that differs from the one a backup was made from |
+| `backup` | one tar of exactly the added files to `$BACKUP_DIR/added_<stage>.tar` (or, when under `TAR_FLOOR_BYTES` and `SMALL_BACKUP_DIR` names a non-`/stor` directory, to `$SMALL_BACKUP_DIR/added_<stage>.tar` if at least `SMALL_TAR_FLOOR_BYTES`): a dot-temporary name, `dd conv=fsync`, read back, sha256 equal, `mv -n`, a line in `backup.tsv` | a tar or dot-temporary file that exists (never overwritten); a file under 64 MiB onto `/stor`, or `SMALL_BACKUP_DIR` under `/stor` (AGENTS 7.3); a tar under `TAR_FLOOR_BYTES` with `SMALL_BACKUP_DIR` unset, or under `SMALL_TAR_FLOOR_BYTES`; a copy that fails or reads back different (the temporary file is left for a person) |
+
+A stage run by itself (by hand, or by `stage_queue.sh` outside a wave) runs every row above in full. Inside a wave
+(`STAGE_WAVE` set by `stage_wave.sh`, next section), `rehearse` may take another stage's rehearsal and `before` another
+stage's verification, each only on equal recorded facts (card A-30, DEC-81 (3)); `after` always verifies in full.
+
+The real backup directory is the default of `BACKUP_DIR`, `/stor/work/Wilke/if2453/all-the-data/root_backups`; the
+rehearsal sets its own under its scratch directory. When `SMALL_BACKUP_DIR` is unset (the default), a stage whose tar
+is under `TAR_FLOOR_BYTES` (`67108864` bytes, 64 MiB, AGENTS 7.3) fails in `backup` without writing to `/stor`. When
+`SMALL_BACKUP_DIR` names a directory outside `/stor` (for example `/tmp/if2453/stages/root_backups_small`; `/stor` and
+any path resolving under `/stor` are refused before `dd`, card R-25), a tar under `TAR_FLOOR_BYTES` and at least
+`SMALL_TAR_FLOOR_BYTES` (default `10240` bytes, one 20-block GNU tar record, *derived*: `20 × 512`) is written to
+`$SMALL_BACKUP_DIR/added_<stage>.tar` by the same dot-temporary `dd conv=fsync`, read-back sha256 and `mv -n` sequence
+and recorded in `backup.tsv`, leaving `$BACKUP_DIR` untouched, while tars at or above `TAR_FLOOR_BYTES` still go to
+`$BACKUP_DIR`; mirror every tar written to `SMALL_BACKUP_DIR` to `tower` with
+`scripts/orchestrator/relay_to_tower.sh` ("Mirror to tower", DEC-66 `S-1`). A guard's stop is never lifted by the driver: `run` refuses while
+`run/FAILED` is there; a person reads it, and if a decision row accepts the record, adds its `ACCEPTED` line to the
+conf and moves `run/FAILED` aside (`run/FAILED.<unit>`). Any edit of a conf, a comment included, changes its sha256
+and so withdraws every marker made for it: after that procedure the stage needs `estimate`, `rehearse` and `before`
+again before `run` resumes (the queue runs them). A step that has no estimate in the code and reaches 24 CPU-minutes
+fails the check (`not_judged_of_judged_size`). A `JUDGE` line names `ingest` or `genecall` only, and a figure under 24
+is never judged (DEC-43) while it takes its step out of that list, so a note's figure of a few CPU-minutes for `igr`
+or `tapes` gets no line (card A-17: `SPX1`'s note gives 5.2 and 7.6). Two figures for such a stage, from card A-12 (2026-11-21): no
+built stage has run its ingest in batches (every stage directory of `$ROOT/runs` holds one `ingest.json` and no
+`ingest.pass1-*` or `ingest.batch-*`, *measured*, `find /tmp/if2453/r10/root/runs -maxdepth 2 -name 'ingest*.json'`,
+wilkcomp02), so `SPX1`'s will be the first ingest judged as one group of pieces, against the one-process estimate
+(card A-17, from the code: the pieces are the one-process ingest's two passes cut across processes, `store.ingest_pass1`
+the first pass, `ingest_batch` the second, `ingest_plan` and `ingest_merge` its decisions and tables, plus one more
+sha256 of each object in its batch and a process start of about 0.07 CPU-minutes per piece, so the group is expected
+within a few per cent of a one-process ingest, not at a multiple of it); and `estimate`'s reading of `SPX1`'s
+`genomes.json` (2,829,368 genomes, 404,599,625 bytes, loaded whole as the inputs step loads it) peaked at 1,944.9 MiB
+in 26.3 s (*measured*, wilkcomp02, 2026-11-21, `stage_est.write_genomes` in a 16G scope at 2 CPUs, unit `a12-mem`). The thread counts come from the profile: `--threads` and
+`--scan-cpus` at most its smaller cap, the unit's quota the cap of the hour less the helpers' 2 (build-stage also holds
+the cap of the hour inside, section 2); `T`, `CPUS` and `Q` may lower them. `systemctl --user set-property --runtime
+<unit> CPUQuota=300%` lowered a running transient service of `pod_run.sh` from 400% (`CPUQuotaPerSecUSec` 4s to 3s,
+the cgroup's `cpu.max` `300000 100000`; *measured*, wilkcomp02, 2026-11-21, unit `zx1-rh-e`).
+
+Run a mode by hand in a small unit of its own, or the whole stage with the queue (it waits for the stages of `AFTER`
+and for every build unit of ours in the root to end, stops at once on the stage's `run/FAILED`, then runs the seven
+modes and stops at the first that fails or leaves no marker). Its log is `queue.out`, the driver's `driver.log`, both in `/tmp/if2453/stages/<stage>/`:
+
+```bash
+mkdir -p /tmp/if2453/stages/v2
+systemd-run --user --unit=v2-drv-estimate --collect -p MemoryMax=4G -p MemorySwapMax=0 \
+  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_driver.sh" V2 estimate
+systemd-run --user --unit=v2-queue --collect -p MemoryMax=4G -p MemorySwapMax=0 -p TimeoutStopSec=300 \
+  -p StandardOutput=append:/tmp/if2453/stages/v2/queue.out -p StandardError=append:/tmp/if2453/stages/v2/queue.out \
+  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_queue.sh" V2
+```
+
+`TimeoutStopSec=300`: a stop of the queue (or of a driver's own unit) sends TERM, and the driver's trap then stops its
+build unit and waits up to about 120 s to see it gone; systemd's default of 90 s would SIGKILL the driver first. A
+SIGKILL of the driver or of the queue leaves the build unit running with no guard (no 280 CPU-minute stop, no rate
+guard). See whether one runs with `systemctl --user list-units '<stage>-[0-9]*'` (for `V2`: `'v2-[0-9]*'`); if one
+does and its driver does not, write a `STOP` file in the data root (build-stage ends at the next step boundary and
+publishes nothing of the step it was in), then, if it must end at once, `systemctl --user stop <unit>`. If the user
+bus stops answering, the driver gives up after 15 minutes without one readable answer about its unit and writes
+`run/FAILED` saying the unit's state is unknown and that it may still be running: look as above.
+
+To cut a release by itself when the stage has passed, `scripts/orchestrator/rel_wait.sh /tmp/if2453/stages/v2 <suite>`
+waits for the unit `v2-queue` to end and for every marker of the stage's directory, and holds while a unit `v2-*` or
+the build unit of any stage of `stages/*.conf` is active, looking again just before the dry run and just before the
+run; `release_train.sh`'s own lock knows those units too.
+
+## A wave of stages
+
+A wave is several stages built one after another. Which stages, and in what order, is the argument list of one script
+in the tree (card R-07, audit of 2026-11-25 section 2.1 (2): the first two waves were a loop typed into `systemd-run`,
+and when the unit was collected the loop was nowhere):
+`scripts/stress/build_stage_pod/stage_wave.sh [--resume-at STAGE --from-mode MODE] LOG STAGE...`. It runs
+`stage_queue.sh STAGE` for each stage in the order given (the queue waits for the stages of `AFTER` and runs the seven
+modes of "Building a stage"), writes one dated line to `LOG` at each start and end, and reads the data root's `STOP`
+file before each stage. It launches nothing through systemd, and it keeps no guard of its own: the guards are the
+driver's.
+
+It ends the wave at once, with a non-zero status and one last line that names the stage, the mode and the status, on
+any of these, and starts no later stage: a stage or mode that exits non-zero (the wave exits with that status); a stage
+that exits 0 but has no `backup/DONE`, or a resumed mode that exits 0 and leaves no `DONE` (status 6); a `STOP` file of
+the data root (status 3). A list with a name that is not a stage, a stage twice, no stage, or a `--resume-at` stage that
+is not the first of the list is refused with status 2 before anything runs. The directories come from the variables of
+the two stage scripts: `STAGE_BIN` (the directory of the scripts), `STAGES_HOME` (`/tmp/if2453/stages`) and
+`STAGE_ROOT` (the data root, `/tmp/if2453/r10/root`, whose `STOP` is read).
+
+Launch it in one unit of its own at `nice 19`, the log beside the stages' (the unit name is the wave's name; the stage
+names after the log are the whole plan, so put them in a file of the tree or in the note that orders the wave):
+
+```bash
+systemd-run --user --unit=r26-11-4-wave-3 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p TimeoutStopSec=300 \
+  -p StandardOutput=append:/tmp/if2453/stages/r26-11-4-wave-3.out -p StandardError=append:/tmp/if2453/stages/r26-11-4-wave-3.out \
+  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" /tmp/if2453/stages/r26-11-4-wave-3.log PL2 PL3 CG1
+```
+
+When it stops, read in this order: the last line of the wave's log (stage, mode, status; `systemctl --user status
+<unit>` shows the unit's exit status, the wave's own); then `/tmp/if2453/stages/<stage>/queue.out`, the stage's
+`driver.log`, and the `FAILED`, `REFUSED` or `STOPPED` file in the mode's directory under `/tmp/if2453/stages/<stage>/`.
+A `run/FAILED` stays a stop until a person moves it aside ("Building a stage"); a `STOP` in the data root is removed by
+a person, after reading why it was written.
+
+To resume, fix the cause, then launch the wave again from the stage that stopped. The stages already built are left out
+of the list (their `backup/DONE` is there). If the stopped stage finished some modes (`ls /tmp/if2453/stages/<stage>/*/DONE`),
+name the first mode without a marker: `--resume-at STAGE --from-mode MODE` runs `stage_driver.sh STAGE <mode>` for that
+mode and each mode after it, needing each mode's `DONE` before the next, and then goes on to the rest of the list through
+the queue. For `V2` stopped after `estimate`, `rehearse` and `before`, with `PL2` and `PL3` still to build:
+
+```bash
+systemd-run --user --unit=r26-11-4-wave-4 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p TimeoutStopSec=300 \
+  -p StandardOutput=append:/tmp/if2453/stages/r26-11-4-wave-4.out -p StandardError=append:/tmp/if2453/stages/r26-11-4-wave-4.out \
+  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" --resume-at V2 --from-mode run /tmp/if2453/stages/r26-11-4-wave-4.log V2 PL2 PL3
+```
+
+A mode run this way still refuses without the markers before it and with a marker made for another conf; the wave does
+not lift that.
+
+When a wave includes a curated replicon or organelle stage whose added files total under 64 MiB (for example `LPL1`,
+whose `added_lpl1.tar` was `2,150,400` bytes, *measured*, `wilkcomp02`, 2026-11-28,
+`/tmp/if2453/stages/lpl1/driver.log`; card R-25), pass `--setenv=SMALL_BACKUP_DIR=/tmp/if2453/stages/root_backups_small`
+to `systemd-run`: the wave passes it to every queue and driver, stages at or above 64 MiB still write to `BACKUP_DIR` on
+`/stor/work`, and stages under 64 MiB write `added_<stage>.tar` to `SMALL_BACKUP_DIR` without stopping the wave or
+writing under 64 MiB onto `/stor` (AGENTS 7.3); mirror any tar in `SMALL_BACKUP_DIR` to `tower` ("Mirror to tower",
+DEC-66 `S-1`).
+
+### What the stages of one wave share (card A-30, DEC-81 (3))
+
+Each wave makes itself a new name (`w` and 16 hex digits from `/dev/urandom`, in its start line; a `STAGE_WAVE` in the
+environment is never taken) and passes it as `STAGE_WAVE` to every queue and driver it runs. Only stages run under the
+same name share, and only these two checks; every comparison is of recorded facts, a share is logged in the stage's
+`driver.log` with what was taken, from which stage and on which equality, and any difference, missing marker or value
+that cannot be read runs the full check instead (the log says `not shared` and why):
+
+- `rehearse`: the rehearsal of an earlier stage of the wave is taken when its `rehearse/DONE` says `rehearsal=full`
+  and the facts it lists are byte-equal to this stage's: the wave's name; the tree (`realpath`); the code's sha256 (the
+  sha256 of the sorted list of `sha256sum` lines of every file under `src/` and `tests/fixtures/micro_s0/` but
+  `__pycache__` and `*.pyc`, every file directly in `scripts/stress/build_stage_pod/` (not `stages/`), and `scripts/pod_run.sh`,
+  kept in `<stage>/tmp/code.sha256`); the image path and its digest; the profile's sha256; the conf's kind (`DEPTH`,
+  `MIN_CONTIG_LEN`, `GENECALL_MODE`, `LIBNAME`, `LIBVER`, `LIBCUT`, `CRISPR`); and the rehearsal's limits (`RH_T`,
+  `RH_Q`, `CPU_MAX`, `TMP_MIN_GB`, `START_MIN_GB`, `SCRATCH_MAX_GB`, `MEM`). The taking stage's `rehearse/DONE` holds
+  its own conf's sha256 (what `run` checks), `rehearsal=shared from stage <S> (<path>)` and the same facts; a shared
+  marker is never taken by a third stage. The code's sha256 is taken again at the end of a full rehearsal: if it
+  changed, the marker serves its own stage only.
+- `before`: in a wave the snapshot is taken first. The verification of the releases is then taken from the newest
+  `<stage>/after/verified.share` or `<stage>/before/verified.share` of this wave (written only after a full
+  verification, beside that mode's `listing.all.tsv`, `earlier.sha256` and `manifests.sha256`) when all of these hold:
+  that mode's `DONE` is there for the conf the record names; the same root, tree, code sha256, image and digest; its
+  `listing.all.tsv` and `earlier.sha256` still have the sha256 it recorded; this `before`'s `listing.all.tsv` (path,
+  size and mtime of every file of the root) is byte-equal to it; every line of its `earlier.sha256` (the sha256 of
+  every other stage's file) is in this `before`'s; no file of the root is newer than the record; the root has the
+  same releases, each manifest with the sha256 recorded. Each `before/verify-<R>.log` then says `not verified here`,
+  names the source and carries the manifest hash, which `after` compares as before.
+- `after` always verifies every release in full; in a wave it writes the record the next stage's `before` reads.
+
+Not shared, in a wave or not: the inputs' sums, `estimate`, every guard of `run` (280 CPU-minutes, the rate guard,
+`/tmp`, scratch), `check`, `backup`, and `FAILED`, `REFUSED`, `STOPPED` and `STOP`. What a shared `before` no longer
+proves: that a file outside the stages' partitions (a release's own `release=` files, an archived record) still has
+its content when its name, size and mtime are unchanged since the earlier stage's `after`; the stages' files are
+hashed again by every `before`.
+
+A resumed wave is a new wave: its first stage rehearses and verifies in full. To turn every share off, launch the wave
+with `STAGE_SHARE=0` (`systemd-run ... --setenv=STAGE_SHARE=0 ...`; the wave passes it to every stage); the start line then says `sharing off (STAGE_SHARE=0)` and each stage's log `share: off`. Any value but `1` turns it off.
+
+## Cutting the next release
+
+Releases are rolling (DEC-52, card C-46): a new release is cut whenever at least one stage has been
+completed since the last release and no release or stage build is active. One driver,
+`scripts/stress/build_stage_pod/release_train.sh` (with helpers `train_plan.py`, `train_est.py`,
+`release_saturation.py`, `train_check.py`, and `r50_watch.py`), runs the whole release train from the pod host without a
+per-release script.
+
+The two selection rules:
+
+1. **Name (DEC-52):** `r<YY>.<MM>.<n>` from the pod's date and every release already defined under
+   `$ROOT/release_def/`, with `n` counted from 1 within the month (`r26.11.1`, `r26.11.2`,
+   `r26.12.1`). An explicit `--release` that already exists in `release_def` or `manifests` (or
+   `latest`) is refused with exit 2.
+2. **Stages (DEC-52, DEC-54):** the latest defined release's stage list (`catalog.release_order`),
+   in its exact recorded `release_def` order, followed by every other stage under `$ROOT/runs/stage=*`
+   that is complete at its built depth (`called` or `annotated`), ordered by the timestamp of its
+   `inputs.json` record. Completeness is checked by `biobox.stage.stage_incomplete` against
+   `build-stage`'s own step list (never a copy of it). Any `stored`-only stage (DEC-54) or
+   incomplete stage (missing step record, non-zero exit, size-mismatched output, or unfinished
+   `.publishing.json` intent file) is named with its reason and left out, never waited for.
+
+Always run `--dry-run` first. It binds the root read-only, writes nothing, and prints the next
+release name, the ordered stage list, any excluded stages, one "Clustering:" line (the earlier
+release whose clustering card B-49 will reuse, or the estimate and the cut), and the thread plan by the hour:
+
+```bash
+ROOT=/tmp/if2453/r10/root WORK=/tmp/if2453/c46/train_next TREE="$TREE" \
+  bash "$TREE/scripts/stress/build_stage_pod/release_train.sh" --dry-run
+```
+
+What the dry run does not print (card R-16, found by reading `train_plan.py` `format_plan`, 2026-11-26): the
+clustering method, and the cost of a hybrid method. Its "Clustering:" figure is `stage.cluster_cpu_min`, the cascade's
+cost law applied to the protein count, whatever `CLUSTER_METHOD` is, so at 265 M proteins it prints a number of about
+120,000 CPU-minutes (*derived* by the review of 2026-11-26, section 6.7) that the hybrid train does not run; do not
+compare it with the 36,570 CPU-minutes the hybrid plan is priced at (DEC-77, *derived*). The method is passed to the
+planner (`--cluster-method`) and is stored in `$WORK/plan.json` (key `cluster_method`); the hybrid estimate is
+`$WORK/estimate/before.json` (key `cluster_method` again), which `run` writes after the plan and the verification of
+the earlier releases, so it can be read only once the launch is under way. What the dry run does print and what to read
+in it, before a launch:
+
+- `Next release:` the name you expect (`r26.12.<n>` in December, DEC-81 (7)).
+- `Stages (<k>):` the earlier release's stages in their recorded order, then the new ones; `<k>` is the number you
+  expect. `Excluded stages: none`; any stage named there is left out of the release (stop and ask the PI).
+- `Action:` a first launch (`cut`). Stop at `resume`, `refused` or `noop`: a `WORK` that is not fresh, a release left
+  unfinished, or nothing new to cut.
+- The `Clustering:` line: for a first release with a hybrid method no `REUSE`, and in `cut=` the keys `part_cpu_min`
+  (240.0) and `one_process_cpu_min_max` (20000.0) and no `parts` key. A `parts` key means a forced count (below): stop.
+
+If zero new stages are complete since the latest release, `release_train.sh run` exits cleanly
+without cutting a duplicate release. Pass `--same-stages` to cut a release over the same stages after adding a feature
+producer or library (DEC-52 (3)); clustering is then reused automatically via card B-49, and only when the new plan's
+cut equals the earlier release's, so give `--parts` only if that release was cut with a forced count (`r26.11.3` was
+not):
+
+```bash
+ROOT=/tmp/if2453/r10/root WORK=/tmp/if2453/c46/train_next TREE="$TREE" \
+  bash "$TREE/scripts/stress/build_stage_pod/release_train.sh" --dry-run --same-stages
+```
+
+**No `--parts` for a release of real size (DEC-82 (5), (7)).** `--parts K` (or `PARTS=K`) is handed to `build-stage` as
+`--cluster-parts K`, which forces K parts for every call in place of the part budget: the plan's cut then holds `parts`
+and no `part_cpu_min` (`stage.py` `_cut_args`, lines 2429 and 2430; `l2/cluster.py` `_plan_cut`, line 1443). Both
+exemptions read `part_cpu_min` and find none: DEC-29's one-process call is decided against it (`l2/cluster.py` lines
+1785 to 1787, "A forced count is never DEC-29's case") and DEC-77's shared-index `createindex` is exempt only under it
+(line 1719, which returns nothing without it). With `--parts 24` the 24 parts of NR50 step 1 would each rebuild the
+k-mer table of about 95 M targets, about 330 CPU-minutes each (*derived* by the review, section 6.6), over the 280
+CPU-minute guard, and the one-process `createindex` would be ended at 280 (*inferred* from the code by the same review). A
+forced count is for fixtures and trials only (the rehearsal forces `--parts 2` on three small genomes); a value below 1
+is refused. `r26.11.3` was launched without it, and so is every launch below.
+
+**The order before a launch of the release train** (DEC-82 (4), (5), (6)):
+
+1. The rehearsal with the method you will launch is in hand. For `hybrid-b1` it passed on `wilkcomp02` on 2026-11-26
+   (*measured*: unit `train-rh-hybrid`, `WORK=/tmp/if2453/c46/rh_hybrid`, the lines "rehearsal: OK ..." and "checks: all
+   pass"); it is run again only if the code changed since. Command, for the record:
+   `WORK=/tmp/if2453/c46/rh_hybrid TREE="$TREE" CLUSTER_METHOD=hybrid-b1 bash "$TREE/scripts/stress/build_stage_pod/release_train.sh" rehearse`
+   (small units of at most 4 threads and 8 GB; needs a quiet pod). It proves that a hybrid release is cut after a cascade
+   one, verified, packed and reused; it never reaches DEC-29, DEC-77, pruning at size or the space guards.
+2. A fresh `WORK`: a directory that does not exist (the dry run and the launch name the same one; a `WORK` that has a
+   `plan.json` is a resume, above):
+
+   ```bash
+   test ! -e /tmp/if2453/c46/train_next
+   ```
+
+3. `--dry-run` with that `WORK` (the command above), read as listed there.
+4. The space check. `/tmp` carries the scratch, the release files and the pack on one disk, and the pack build has no
+   free-space guard (`release_train.sh` lines 824 to 835, run outside `r50_watch.py`), so a shortage there is `ENOSPC`
+   and not a clean stop:
+
+   ```bash
+   df -B1G /tmp
+   ```
+
+   The review's figures for `r26.11.4` (`planning/measurements/2026-11-26_dec77_review.md` section 6.5), all its
+   estimates and not measurements: scratch 230 to 280 GB above `TMP_MIN_GB=100`, so 330 to 380 GB free at the start
+   (*estimate*); release files about 113 GB (*derived*: `r26.11.3`'s 43.7 GB times 2.59); the pack about 210 to 230 GB
+   (*derived*: 89.0 GB times 2.39 to 2.59). The release files and the pack come after the clustering has pruned its
+   scratch, so the scratch and those two need not be on disk together, but do not start where the free space is below
+   the scratch figure, and the train itself refuses below `START_MIN_GB=250`. Free was 426 GiB at 13:20 on 2026-11-26
+   (*measured*, `df -B1G`, by the review) before the stages still to build, which add perhaps 100 GB (*estimate*).
+5. If the space is short, retire eligible rolling releases oldest first through `bio-box release retire` only, with the
+   tar and `tower` checks of "Retiring an old release" (section 9), never a signed `rS` release (DEC-66, DEC-83,
+   DEC-98 (1), card A-34); record each retirement in `STATUS.md` with the command, the tar and both sha256 values.
+   `--keep-latest 1` (DEC-83 (3)) retires the second-newest rolling release before a release train while leaving the
+   newest published release hot; `--keep-latest 0` (DEC-98 (1)) retires even the newest published rolling release during
+   stage-build waves once its worked examples (`AGENTS.md` section 5.7) have passed and its `added_<release>.tar` is
+   sha256-verified on both `/stor/work` and `tower` (`train_est.py` streams `removed_plan_files` from
+   `archived/release=<R>.json`'s recorded tar via read-only `BACKUP_DIR` when calibrating the next train). Check
+   `df -B1G /tmp` again.
+6. Only then launch.
+
+To cut the release on the pod, launch `release_train.sh run` in a small host-side driver unit. It
+checks `$ROOT/STOP`, active build units, and `/tmp` free space; verifies every earlier release and
+snapshots the root listing; estimates the release; runs the release steps through `build-stage` and
+`run-step` inside the pinned runtime image by digest with the 280 CPU-minute process guard, free-space
+and scratch guards, and the DEC-43 / DEC-53 / DEC-64 rate guard (steps estimated at 24 CPU-minutes or
+more: over 1.50 of the estimate stops the unit at once; over 1.20 and at or under 1.50 is recorded under
+`recorded_over_20pct` without stopping, as more than 20% under is; the ratio compared with 1.50 is the reported
+three-decimal one); runs
+`release verify` on the new release and every earlier release (checking unchanged manifest hashes);
+builds and verifies the search pack in parts (card W-35); runs `scripts/release_examples.sh`; runs `scripts/stress/build_stage_pod/release_saturation.py measure`
+(card A-33, DEC-86 (1): complete-ORF NR50 family and strand-canonical syntenic adjacent NR50 pair
+saturation curves, Good–Turing coverage `C_hat`, Chao1 richness, and `k >= 3` / `k >= 5` marginal yields
+at up to 4 threads in a 16 GB read-only scope, writing `$WORK/saturation.json` and
+`$WORK/saturation/saturation.txt`); and writes `$WORK/root_added.tsv` (size and sha256 of every file
+added to the root, for the `/stor/work` durable tar backup) and `$WORK/announcement.md` (including the
+concise saturation summary line via `train_check.py --saturation-summary`). It never deletes or moves
+anything of an earlier release.
+
+**The clustering method (DEC-77; cards B-71, B-72, A-27).** `release_train.sh` clusters with
+`CLUSTER_METHOD` (or `--cluster-method`), whose default in the train is `hybrid-b1`: for NR90 the linclust step
+of `mmseqs cluster` (its ten calls, with `--spaced-kmer-mode 1`, `--alignment-mode 3` and `--comp-bias-corr 0`;
+not a plain `mmseqs linclust` call, DEC-78), then a two-step cascade (`-s 1,2`) for NR50. The other methods are `cascade` (the method of every release up to
+`r26.11.3`, and the default of `bio-box build-stage --cluster-method` and `bio-box release cluster plan`),
+`hybrid-a` and `linclust`. The method is in the plan (`PLAN_FORMAT = 2`, key `method`); a resumed train keeps
+the method of its first launch, and a release never reuses the clustering of a release made with another
+method. `--dry-run` does not print the method (card R-16, above); it is in `$WORK/plan.json` and `$WORK/estimate/before.json`
+once `run` has started. With a hybrid method the finish is two steps
+(`cluster.finish.nr90`, `cluster.finish.nr50`), and intermediates of MMseqs2 that no later step reads are
+removed from the scratch as soon as the step after them is recorded (`clean_consumed`; the removals are
+listed in `<work dir>/.pruned.json`). The train's guards default to `TMP_MIN_GB=100`, `SCRATCH_MAX_GB=350`
+and `START_MIN_GB=250`. A `cluster_uid` is made from a cluster's members and the level's parameters and does
+not contain the method: a cluster whose members are the same keeps its `cluster_uid` across methods, and the
+share of clusters whose members change with the method is measured in
+`planning/measurements/2026-11-24_c38c_linclust_vs_cascade.md`. The first release train with a hybrid method
+(`r26.11.4`) was held for the PI's review of the three cards (DEC-77 (5)); he signed it on 2026-11-26 (DEC-82), on the
+conditions that the rehearsal has passed, the dry run shows what is listed above and `df` shows the space.
+
+Launch, once the steps above are done. No `--parts`; the thread defaults of DEC-82 (5) are `T=18 J=2 CPUS=18 Q=40`
+(`release_train.sh` lines 50 to 53) and are not set here: do not pass 80 threads for clustering (the parts then pass
+280 CPU-minutes, STATUS W1, W3). With them the clustering is planned at about 15 to 19 h (*derived*, DEC-82 (5)). The
+`WORK` is the one the dry run used; the log directory is made first because `systemd-run` does not make it:
+
+```bash
+mkdir -p /tmp/if2453/c46/train_next
+```
+
+```bash
+systemd-run --user --unit=c46-driver-run --collect -p MemoryMax=4G -p MemorySwapMax=0 \
+  -p StandardOutput=append:/tmp/if2453/c46/train_next/driver.out \
+  -p StandardError=append:/tmp/if2453/c46/train_next/driver.out \
+  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/release_train.sh" run \
+  --root /tmp/if2453/r10/root --work /tmp/if2453/c46/train_next
+```
+
+Use another `--unit` name if `c46-driver-run` is still known to `systemctl --user`. To watch it: `systemctl --user status
+c46-driver-run`; `tail -n 20 /tmp/if2453/c46/train_next/driver.log` (the driver's lines, with `FAILED:` on a stop);
+`ls /tmp/if2453/c46/train_next/run/*/` for each unit's `rates.jsonl` and `guard.jsonl`; and in the first hours
+`/tmp/if2453/c46/train_next/estimate/before.json` (the hybrid estimate and its method), the first `.cut` run records
+and `scratch_peak`, which the dry run and the rehearsal cannot show (the review, section 7). `$WORK/DONE` is the success
+marker. `df -B1G /tmp` shows the space as the clustering runs.
+
+**After a guard stop.** When the rate guard stops the unit (`FAILED: rate guard >20% over estimate` in
+`$WORK/driver.log`; each check's line is in `$WORK/run/<unit>/rates.jsonl`), the root is left at its last published
+step and nothing is resumed until the PI decides. Report the records in `over_20pct` (step, CPU-minutes, estimate,
+ratio) as an open item in `planning/tasks/STATUS.md`. A guard stop is lifted only by the PI's word, written as a
+decision row in `planning/DECISIONS.md`; a general "continue" is not that word. If the PI accepts the records, the
+orchestrator's one commit adds the row and an entry to `ACCEPTED` in `train_est.py` (card A-13):
+`Accept("<release>", "<step pattern>", <greatest ratio>, "DEC-<n>")`, where the release is named exactly, the step
+pattern is matched with `fnmatchcase` on the step's whole name (for example `cluster.nr50.20.align.part-*`), and the
+greatest ratio is over 1.50 and at most 1.60 (DEC-55's, the largest the PI has accepted); since DEC-64 a step at or
+under 1.50 goes on without an entry, and DEC-61's entry, made before it with a bound of 1.50, is kept as its record
+(the one entry allowed that bound; it accepts nothing the rule does not already pass). The record is then
+reported under `accepted_over_20pct` with the row's name, stays in `outside_20pct` for the measurement note, and does
+not stop the train; any record above the bound still stops it, its row naming the entry under
+`accepted_bound_exceeded`. Where two entries match one step, the tighter bound decides. A malformed table (a bound
+outside that range, an empty or wildcard-only pattern, a decision not written `DEC-<n>`, a release and pattern named
+twice) makes `rates` exit 3, so the train stops rather than run unguarded. No flag, shell variable or file adds an
+entry; `tests/r1/test_a13_train_accepted.py` checks that every entry's row exists. Run
+`train_est.py rates` by hand, read-only, as `release_train.sh` runs it, to see that the stopped release now exits 0,
+then resume with the same `release_train.sh run` from a tree that carries the commit: the published steps are skipped.
+
+Resuming (cards A-15, A-20). Rerun `release_train.sh run` with the same `WORK`, `ROOT`, profile and options (`--parts`, `T`,
+`J`, `CPUS`) as the first launch, after `--dry-run` with the same ones says
+`Action: resume <release> (<k> run records published; unit <n>)` and "the same as the first launch's". The train
+treats a run as a resume when `$WORK/plan.json` names a release that (1) has run records (or a run-step intent) under
+`runs/stage=<release>/` and no manifest, and the plan names it again with the same stages and earlier releases (or,
+once the cluster step has written its `release_def`, names the next release with that one as the latest and nothing
+new), or (2) already has its manifest published but `$WORK/DONE` does not record that release (for example after a
+post-build failure in `pack`, `release_examples.sh` or `train_check.py`) and no new complete stage has appeared since
+(if a new stage has appeared, the train refuses until that release is finished in `$WORK`). A resume keeps the first
+launch's `before/listing.tsv`, `before/verify-*.log` and `estimate/before.json` (they
+were taken before anything of the release was written: `root_added.tsv` is computed from that listing, and the rate
+guard judges against that estimate), verifies every earlier release again into `$WORK/resume-<n>/` and fails unless
+each manifest hash equals the first launch's, and launches the first launch's `build-stage` command, checked against
+its `launch` line in `$WORK/driver.log`, with the same profile copy. On a resume, if a verified search pack
+(`pack_verified.json`) already exists on disk for the release and `pack verify` passes, `pack build` is skipped. When
+cutting into the real root (`ROOT == REAL_ROOT`), once the pack verifies under `$WORK/tmp/packs`, the train publishes
+it into the host profile's pack directory (`<profile.tmp>/packs/release=<R>/<pack_id>`, via `cp -al` into a dot-temp
+sibling and `mv -n`, never overwriting an existing pack), verifies it with `--profile "$REALPROF"`, and refreshes
+`$WORK/after/releases.txt` with `--profile "$REALPROF"`. It refuses, launching nothing, when any of those
+files is missing, when the command or the profile copy would differ, and when the plan names another release or other
+stages while this `$WORK`'s release is unfinished (both are named); a fresh `$WORK` is refused while the root holds
+run records of a release with no `release_def` and no manifest. The unit is `<prefix>-rel-<n>` and the pack
+`<prefix>-pack-<n>`, numbered past every unit recorded under `$WORK/run/` and `$WORK/logs/`: `pod_run.sh` appends to a
+unit's log, so a reused name would show the watch the old unit's exit line. The resumed unit's guard state is its own
+`$WORK/run/<unit>/` (its `since`, `scratch_peak`, `rates.jsonl`, `guard.jsonl`); the scratch it measures is the same
+`$WORK/tmp/scratch`, which a resume needs: the clustering's finished steps are read from there. A first launch that
+published nothing is launched again as a first launch, under a new unit name.
+
+### Release diversity figure (required at every release closeout)
+
+At every release closeout, once the new release passes `release verify`, `c35_check.py`, and worked examples:
+
+1. Update [`planning/measurements/release_diversity.json`](planning/measurements/release_diversity.json) (schema 3; card
+   A-31's note `planning/measurements/2026-11-27_release_diversity.md` §7 says how): the release's stages move to
+   `state: "released"`, its record gets `status: "released"` with `stored_bases`, `proteins`, `nr50`, `nr90`, each with
+   its label and source; run `plot_release_diversity.py root --root /tmp/if2453/r10/root --out <audit.json>` read-only on
+   the pod and copy its values into the `audit` section; add the stages' `c35_check.py` yields to `stage_novelty`.
+2. On the pod, in the image, one thread, with the tree mirrored to `$TREE`: `python $TREE/scripts/plot_release_diversity.py
+   fill`, then `check` (exit 0 with `checks: all pass`), then
+
+```bash
+python $TREE/scripts/plot_release_diversity.py render \
+  --out $TREE/planning/measurements/<YYYY-MM-DD>_release_<REL>/source_diversity_<REL>
+```
+
+   and copy the `.png` and `.svg` back with `scp`. Nothing is rendered on the laptop (AGENTS §5.5).
+3. Visually inspect the rendered `.png` for label clarity and zero overlaps, then link/embed it in
+   `planning/measurements/<YYYY-MM-DD>_release_<REL>.md` and present it with the release announcement.
+4. Update the saturation curve history and figure (card A-33, DEC-86 (1)): `release_train.sh` already wrote
+   `$WORK/saturation/saturation.json` and `$WORK/saturation/stats.json`. On the pod, in the image, one thread,
+   insert the release's labelled numbers into [`planning/measurements/release_saturation_history.json`](planning/measurements/release_saturation_history.json),
+   verify every label, source, and derived formula (`checks: all pass`), and render the 4-panel saturation figure:
+
+```bash
+python $TREE/scripts/stress/build_stage_pod/release_saturation.py history \
+  --data $TREE/planning/measurements/release_saturation_history.json \
+  --add $WORK/saturation/saturation.json --stats $WORK/saturation/stats.json \
+  --host wilkcomp02 --date <YYYY-MM-DD> \
+  --command "release_saturation.py measure --root /tmp/if2453/r10/root --release <REL> --earlier <PREV>" \
+  --set-collector --check
+python $TREE/scripts/stress/build_stage_pod/release_saturation.py render \
+  --data $TREE/planning/measurements/release_saturation_history.json \
+  --out $TREE/planning/measurements/<YYYY-MM-DD>_release_<REL>/release_saturation_<REL>
+```
+
+   Copy the `.png`, `.svg`, and updated `release_saturation_history.json` back, visually inspect the `.png` for
+   zero overlapping labels, and link it in the release measurement note alongside the diversity figure.
+
+## Mirror to tower
+
+The durable tars, and later source archives, get a second copy on the PI's NAS `tower` (card C-49; the design and
+what may live there: `planning/design/C-49_tiers.md`). The pod cannot reach `tower`, so this runs **on the laptop**, at
+home, and streams each file pod to laptop to `tower` with nothing landing on the laptop.
+`scripts/orchestrator/relay_to_tower.sh` takes the source directory on the pod, the destination on `tower`, and a list
+of `<path><TAB><sha256>` lines or a `SHA256SUMS` file. A file already in place on `tower` is skipped and never
+overwritten; each copy goes to `.<name>.partial`, `tower` hashes the stream as it arrives, and the file is moved into
+place only when that hash equals the list's and its size the pod's. It ends by writing or extending `SHA256SUMS` on
+`tower` and exits 1 if any file failed. Nothing on the pod is written. Hosts and the key come from `BIOBOX_POD`,
+`BIOBOX_POD_JUMP` (off campus, as section 8), `BIOBOX_TOWER` (default `root@tower`) and `BIOBOX_TOWER_IDENTITY`
+(default the laptop's `~/.ssh/id_ed25519`); `--help` lists the rest.
+
+Each backup tar is mirrored the day it is written, with the line of its sha256 (the release train's or the stage
+driver's record). Look first, then run it under `caffeinate` so the laptop does not sleep:
+
+```bash
+export BIOBOX_POD_JUMP=if2453@wilkcomp03.ccbb.utexas.edu
+printf '%s\t%s\n' added_r26_11_1.tar 34db81c42aee3f832620375cebaf79ded57b2bdc20a9103faec9b2b97b7a04a4 > "$HOME/relay_r26_11_1.tsv"
+bash scripts/orchestrator/relay_to_tower.sh --dry-run /stor/work/Wilke/if2453/all-the-data/root_backups /mnt/user/research-bulk/bio-box/root_backups "$HOME/relay_r26_11_1.tsv"
+caffeinate -i bash scripts/orchestrator/relay_to_tower.sh /stor/work/Wilke/if2453/all-the-data/root_backups /mnt/user/research-bulk/bio-box/root_backups "$HOME/relay_r26_11_1.tsv"
+```
+
+To check, read the log's last lines (`~/.local/state/bio-box/relay_to_tower.log` unless `--log` names another): `DONE:`
+or `ENDED WITH FAILURES:`, and one `OK:` line per file with its bytes, seconds and MB/s. To check a file already on
+`tower` again, run the same command with `--reverify`: it reads each file back on `tower` (about 10 MB/s per file,
+measured while two copies ran, card C-49) and adds the ones that match to `SHA256SUMS`. After a stop or a failure run
+the same command again: files in place are skipped, a `.partial` is removed and its file copied again from the start.
+
+How long: one stream measured 9.70 MB/s (821,764,096 bytes in 84.75 s; laptop, 2026-11-20, card C-49), so about 2.9
+hours per 100 GB (*derived*). Two streams shared the link at about 8.3 MB/s together (*derived* from the first
+mirror's log), so `--streams` stays at 1. The first mirror, the root's seven tars (106,785,105,920 bytes), ran with
+the script's predecessor (`scp -3`, then a read-back on `tower`; its log: `planning/measurements/2026-11-20_tower_relay.md`);
+the script itself, hashing on arrival, has not yet been run on the real hosts (its tests run in section 8's image with
+stub `ssh`: `tests/r1/test_relay_to_tower.py`), so record its first rate in that note.
+
 ## 7. Search
 
 The search path writes nothing under the data root (card W-03): a user who can read a release may
@@ -624,6 +1325,33 @@ when it ends (card W-22).
 bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" w13-pack pack build --root "$ROOT" --release rC6.1 --model test-1="$WORK/inputs/lib.hmm" --profile "$PROFILE"
 bio-box pack verify --root "$ROOT" --release rC6.1 --profile "$PROFILE"
 ```
+
+**A large release: the pack in parts** (card W-35). Before any work `pack build` prints its estimate in
+one process (a line `release <R>: estimate ... CPU-minutes in one process for ... genome bases`), from
+the release's genome bases and `protein_seq` rows at the rates in `src/biobox/search/pack.py`. Above 80%
+of the profile's `cpu_min_per_process` (240 of 300) it is refused, exit 2, and the message names the
+`--parts` that fits: `rN.3` (12,276,916,069 genome bases) fits one process at an estimate of 93.0
+CPU-minutes, `rM.2` (52,132,698,276 bases) does not at 386.9 (the counts measured and the estimates
+derived by `pack build` on wilkcomp02, 2026-11-14; `planning/measurements/2026-11-14_pack_build_in_parts.md`). With `--parts N` the build runs as separate processes, each estimated and
+checked against the same 240 before any work: `unique` (all proteins), N ranges of contigs for each of
+`igr` and `dark_orf`, then one last process that merges their sorted runs into the pack. The pack is the
+one-process pack byte for byte (same pack id). At most `--jobs J` parts run at once, one thread each,
+and each launch waits while the thread allowance of the hour (section 10) is smaller; every part runs
+under the unit's memory cap at nice 19. Count J against the account's total cap.
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 48G --threads 16 --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" w35-pack pack build --root "$ROOT" --release rM.2 --model pfam-38.2="$PFAM" --profile "$PROFILE" --parts 8 --jobs 16
+```
+
+The log has one line per part as it ends (`part <name> done: ... CPU-minutes (estimate ...), wall ...,
+peak RSS ...`). The parts' runs are in `$BBTMP/scratch/pack/release=<R>/<key>/` (`--work` names another
+base, outside the data root and on the pack directory's file system); the pack directory sees only the
+last process's rename. `STOP` in the data root stops launches between parts (exit 75). The same command
+again runs only the parts without output, then the last process, and removes the work directory once the
+pack is in place. A part stopped by a signal removes its own temporary directory; what a killed part
+(SIGKILL) left, a dot-named `.<part>.tmp-*` or `.building-*` there, the next call removes. To give up on
+a build in parts, remove `$BBTMP/scratch/pack/release=<R>/<key>/` by exact path when no `pack build` of
+that release runs.
 
 **Recipe.** A YAML file; its format is in the docstring of `src/biobox/search/recipe.py`. A recipe
 without a positive control is refused. Appendix B writes a fixture recipe.
@@ -707,9 +1435,9 @@ and takes no `--profile`. Every one of these given `--out` prints one stderr lin
 directory of locus tables; card W-23).
 
 **What a root holds, one sequence, and SQL** (card W-23). `releases` prints one line per release
-of the root (a manifest or only a `release_def`): stages, genomes, contigs, distinct proteins, domain
-libraries, ncRNA producers, whether it has the lookup tables of cards B-27 and B-39, and with
-`--profile` (or `--pack-dir`) its pack. `seq` prints proteins by uid (`--protein`, several, or
+of the root (a manifest or only a `release_def`): stages, depths (`catalog.stage_depths`, card C-38a),
+genomes, contigs, distinct proteins, domain libraries, ncRNA producers, whether it has the lookup tables
+of cards B-27 and B-39, and with `--profile` (or `--pack-dir`) its pack. `seq` prints proteins by uid (`--protein`, several, or
 `--proteins-file`) or one stretch of a contig (`--contig` by accession or contig uid, `--strand -1`)
 as FASTA, read by key, never by exporting the release. `sql` runs SELECT statements on the release's
 catalog through `open_catalog` on a read-only connection (external access off, only the release's and
@@ -769,10 +1497,23 @@ says so in a line that begins `note`. A run that ends other than `ok` exits 1 an
 `recipe.yaml` in `DIR`. When the release has no pack, the command exits 2 and prints the
 `pack build` command to run; it does not build the pack.
 
+**Multi-HMM panel search** (card W-39). `search panel` screens a multi-profile HMM panel (with optional
+`--decoy-hmm` / `--decoy-library`, `--cutoffs-tsv`, `--stages`, and incremental `--carry-from`) in one
+streaming pass per sub-step (`<= 200` CPU-min), writing `models.parquet`, `protein_hits.parquet`,
+`orf_hits.parquet`, `loci_summary.parquet`, `loci/*.tsv`, `controls.tsv`, `coverage.json`, and `RUN`.
+Saved panel directories mount read-only into `bio-box sql` via repeatable `--panel NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" w39-panel search panel --root "$ROOT" --release latest --profile "$PROFILE" --hmm "$WORK/anchors.hmm" --cutoff gathering --positive "$POSITIVE" --min-models 2 --max-gap-genes 10 --out "$WORK/panel" --cpus 4
+bio-box sql --root "$ROOT" --release latest --profile "$PROFILE" --panel p="$WORK/panel" -e "SELECT count(*) FROM p_loci"
+```
+
 **Keep the results** (card W-28, DEC-33). The runs directory and every `--out` are on `/tmp`, which
-a reboot may clear. `results` keeps a closed run on the profile's durable storage, in the results
-area `$DURABLE/results` (real: `/stor/work/Wilke/if2453/all-the-data/results`), with no file under
-64 MB on `/stor` (AGENTS 7.3) and nothing there overwritten or deleted (AGENTS 7.5):
+a reboot may clear. `results` keeps a closed run under the profile's `bulk` area (DEC-42, card W-33),
+in the results area `$DURABLE/results` (`$DURABLE` here is the profile's `bulk`; real:
+`/stor/scratch/Wilke/if2453/all-the-data/results`; the profile's `durable` key is not read), with no file
+under 64 MB on `/stor` (AGENTS 7.3) and nothing there overwritten or deleted (AGENTS 7.5). `bulk` itself
+is made by the PI; `flush` makes the one directory `results` in it and nothing else outside it:
 
 - `results archive RUN --with DIR ...` writes the run's directory (its record and tables) and each
   output named with `--with` (the `search hmm` DIR, the `nbr --format tsv` DIR, an `nbr flanks` DIR,
@@ -780,8 +1521,10 @@ area `$DURABLE/results` (real: `/stor/work/Wilke/if2453/all-the-data/results`), 
   local disk. Since card W-29 an output directory written from a run holds a `RUN` file (the run id and
   the release), and `--under DIR` finds every such directory up to four levels below DIR, so naming each
   one is needed only for single files and for directories written before that card; a DIR whose `recipe.yaml` is not the run's recipe is another
-  run's and is refused. The same run archived again is a no-op (exit 0, said on stderr); with other
-  files or outputs it is refused (exit 2), naming both sha256. The tar has sorted names, mtime 0, no
+  run's and is refused. The same run archived again is a no-op (exit 0, said on stderr); archived
+  again with other files or outputs (DEC-42: a run may be archived again later) it is a second archive
+  of the run, written beside the first, which is never changed; an archive is told apart by its sha256.
+  The tar has sorted names, mtime 0, no
   owner, no host or path, and the run's own date (`submitted_at`) in its manifest line: the same run
   gives the same bytes on any host.
 - `results flush` packs every spooled run into one bundle, `results-<first day>-<last day>-<hash>.tar`,
@@ -792,16 +1535,17 @@ area `$DURABLE/results` (real: `/stor/work/Wilke/if2453/all-the-data/results`), 
   bundle; it breaks AGENTS 7.3 and needs the PI's agreement. A bundle is copied to a dot-named
   `.results-*.part-*` file there, read back, then renamed; a flush killed before the rename leaves
   that file, which no command reads and `results list` names: only the PI removes it.
-- `results list` prints one line per kept run, flushed or spooled, with where it is, from the
-  manifests only (a bundle's first member). `results get RUN --out DIR` restores the run into a new
-  or empty DIR (`FILES.tsv`, `run/`, `outputs/<name>/`) and checks every file's sha256; a mismatch
-  exits 1 and writes no DIR.
+- `results list` prints one line per kept archive, flushed or spooled, with where it is, from the
+  manifests only (a bundle's first member); a run archived twice has two lines. `results get RUN --out DIR`
+  restores the run into a new or empty DIR (`FILES.tsv`, `run/`, `outputs/<name>/`) and checks every
+  file's sha256; a mismatch exits 1 and writes no DIR. A run with several archives: `get RUN` takes the
+  one with the most files (then the most bytes, then the smallest sha256) and says so on stderr, naming
+  all of them; `get RUN:SHA256PREFIX` takes the one whose sha256 starts so.
 
-The image sees the durable storage only when it is bound, so these run through `pod_run.sh` with
-`--bind "$DURABLE"`. Until the PI has made `/stor/work/Wilke/if2453/all-the-data` (it is not on the
-pod as of 2026-11-12), every `results` command with the real profile fails: without the bind it exits
-2 with `the profile's durable storage ... does not exist`, and with it the image cannot start, since
-it cannot bind a missing directory. The first flush onto `/stor` is the PI's step.
+The image sees `bulk` only when it is bound, so these run through `pod_run.sh` with
+`--bind "$DURABLE"` (the profile's `bulk`; the image cannot start when the bound directory is missing).
+`archive` needs only the local spool, so it runs without `bulk`; `flush`, `list` and `get` exit 2 with
+`the profile's bulk area ... does not exist` when `bulk` is missing.
 
 ```bash
 bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 8G --threads 1 --bind /tmp/if2453 --bind "$DURABLE" --env PYTHONPATH="$PYTHONPATH_POD" w28-archive results archive "$RUN" --profile "$PROFILE" --with "$WORK/hmm" --with "$WORK/nbr"
@@ -829,16 +1573,27 @@ The shard count must fit the account's thread cap (AGENTS section 7.2, a total o
 runs), so 8 shards do not fit by day beside a build. An exit code 5 with `no tests
 ran` only means the selection matched nothing.
 
-The image is the test image built from `main` at `64f1bf0`,
-`$HOME/bio-box/images/bio-box-test_64f1bf0.sif` (sha256 of the file
-`3d77df6b7f0b894b5371e42eaf077dfda09ebc97b1f78f2ed1d2cfc5fa9fbda4`, pulled from
-`ghcr.io/ifinkelstein/bio-box-test@sha256:cb7cd0f1e7146350576e4658de39290647d1cbba39494ce81ba072f3041707bb`),
-with the tree's `src` alone on `PYTHONPATH` (section 0). `BIOBOX_POD_IMAGE` names another image and
+Off campus the pod refuses SSH on port 22 (since the maintenance of 2026-11-17) and is reached through
+`wilkcomp03`. Set `BIOBOX_POD_JUMP=if2453@wilkcomp03.ccbb.utexas.edu` (one `user@host`) and
+`scripts/pod_pytest.sh`, `scripts/orchestrator/watch_until.sh` and `watch_ladder.sh` pass it as `-J` to every
+`ssh` call and inside `rsync -e` (card A-09); on campus, leave it unset and nothing changes. A value with a
+character other than letters, digits and `. _ @ : -` is refused with exit 2.
+
+The image is the test image built from `main` at `faec1f4` (card C-32),
+`$HOME/bio-box/images/bio-box-test_faec1f4.sif` (sha256 of the file
+`70263973ed38dd782bc2d4e59dd3bc934f8f2769facd3c20c361b694cfc2ddf4`, pulled from
+`ghcr.io/ifinkelstein/bio-box-test@sha256:aeb6d241e22c01971a530fb388f875aa9fbe84be62bc56e8da87e1dd6fcf7f08`),
+with the tree's `src` alone on `PYTHONPATH` (section 0). Before card C-32 it was `bio-box-test_64f1bf0.sif`
+(card C-29), which has the same Python packages and tools but no MinCED. `BIOBOX_POD_IMAGE` names another image and
 `BIOBOX_POD_PYDEPS` adds directories after `src`, for an image that lacks a package; give neither
 for the image above. A suite that must survive a dropped connection runs as detached units on the
 pod: sync the tree with the first command above, then, on the pod,
 `bash "$TREE/scripts/orchestrator/detached_suite.sh" <name> 2` (the script's header says how to
 poll it).
+
+The `peak-evidence` workflow (card A-10b) repeats the four C-16 memory-peak tests on Actions to see how often an OOM-killed search or step records a sampled peak (cards A-10, A-10a).
+Dispatch it by hand: `gh workflow run peak-evidence.yml --ref <branch> -f repeats=60` (1 to 200). GitHub allows that only once the file is on the default branch; until then a push to a branch named `peak-evidence/<anything>` runs it with 60 iterations (`git push origin HEAD:refs/heads/peak-evidence/run-1`; the `ci` and `cross-host` workflows run on that push too).
+It prints every iteration's `C16PeakEvidence` lines and totals, uploads the log, and fails the job if any iteration failed.
 
 The image check. Before a new image is used, run its own suite on the pod: the source and tests
 built into the image (`/opt/bio-box`), no `PYTHONPATH`, as the `image` workflow runs it on Actions
@@ -846,24 +1601,36 @@ built into the image (`/opt/bio-box`), no `PYTHONPATH`, as the `image` workflow 
 (section 1):
 
 ```bash
-BIOBOX_POD_IMAGE="$HOME/bio-box/images/bio-box-test_64f1bf0.sif" BIOBOX_PEER_MANIFEST=/tmp/if2453/ci-peer/right.json bash "$TREE/scripts/orchestrator/detached_suite.sh" --own image-64f1bf0 2
-systemctl --user is-active ci-image-64f1bf0-0 ci-image-64f1bf0-1
-tail -n 1 /tmp/if2453/ci-tmp/image-64f1bf0-detached/log.0 /tmp/if2453/ci-tmp/image-64f1bf0-detached/log.1
+BIOBOX_POD_IMAGE=/tmp/if2453/images/bio-box-test_faec1f4.sif BIOBOX_PEER_MANIFEST=/tmp/if2453/ci-peer/right.json bash "$TREE/scripts/orchestrator/detached_suite.sh" --own image-faec1f4 2
+systemctl --user is-active ci-image-faec1f4-0 ci-image-faec1f4-1
+tail -n 1 /tmp/if2453/ci-tmp/image-faec1f4-detached/log.0 /tmp/if2453/ci-tmp/image-faec1f4-detached/log.1
 ```
 
-Add the two summary lines and compare with the Actions run that built the image. For `64f1bf0`:
-Actions ran 1,720 passed, 22 skipped (measured, run 43380434543); the pod ran 1,722 passed, 20
-skipped, no failure (measured, wilkcomp02, 2026-11-13, card C-29: shards of 894 passed, 14 skipped
-in 53 min and 828 passed, 6 skipped in 80 min, beside the 50 Gbp build). The two that pass only
-here are `test_d05_cross_host_manifest_hash_equal` (`tests/r3/test_cross_host.py`: the peer file
-was given, and the fixture's manifest hash was `f6126b00d45e9284d2799c3a699c992c` on both hosts)
-and `test_c07_detects_the_real_cap_it_runs_under` (`tests/r1/test_runstep_units.py`: it needs a
-cgroup memory cap, which a unit on the pod has and `docker run` on Actions has not). That pair is
-derived: the Actions log prints counts, not skip reasons.
+Add the two summary lines and compare with the Actions run that built the image. For `faec1f4`:
+Actions ran 2,028 passed, 25 skipped (measured, run 43523543525); the pod ran 2,030 passed, 23
+skipped, no failure (measured, wilkcomp02, 2026-11-13, card C-32: shards of 842 passed, 7 skipped
+in 93 min and 1,188 passed, 16 skipped in 57 min, beside the 50 Gbp build's Pfam scan). The two that
+pass only here are, as for `64f1bf0`, `test_d05_cross_host_manifest_hash_equal`
+(`tests/r3/test_cross_host.py`: the peer file was given, and the fixture's manifest hash was
+`f6126b00d45e9284d2799c3a699c992c` on both hosts) and `test_c07_detects_the_real_cap_it_runs_under`
+(`tests/r1/test_runstep_units.py`: it needs a cgroup memory cap, which a unit on the pod has and
+`docker run` on Actions has not); both passed on the pod (JUnit files). That pair is derived: the
+Actions log prints counts, not skip reasons. For `64f1bf0` (card C-29): Actions 1,720 passed, 22
+skipped (run 43380434543); the pod 1,722 passed, 20 skipped, the same two the difference.
 `BIOBOX_PEER_MANIFEST` is a file holding the `cross-host` workflow's manifest hash for the commit
 (card D-04, `tests/r3/test_cross_host.py` says how to make it); without it that test skips.
 
-The tree's suite in the new image. `plan/task-cards` with card C-29, in `bio-box-test_64f1bf0.sif`
+The tree's suite in the new image. `plan/task-cards` with card C-32, in `bio-box-test_faec1f4.sif` (the new
+default) with the tree's `src` alone on the path: shards of 854 passed, 11 skipped in 65 min and 1 failed, 1,192
+passed, 11 skipped in 90 min (measured, wilkcomp02, 2026-11-13 22:03 to 23:33, card C-32, `detached_suite.sh` with 2
+shards beside the 50 Gbp build's Pfam scan). The one failure is a wall-time bound under load:
+`tests/r2/test_synthworld_fusions.py::test_micro_fusions_runtime_within_budget` took 6.85 s against its bound of
+6.0 s; the same test passed in the image's own suite (5.53 s), and alone on the same tree in the new image and in
+`bio-box-test_64f1bf0.sif` (4.96 s in each), with the same world digest each time (card C-32's measurement note): it
+is the load, not the image. The 22 skips name what the pod lacks (the golden set,
+Rfam, Pfam's HMM file, a real git, rsync in the image, a scope with an enforced `MemoryMax`).
+
+For `64f1bf0` (card C-29): `plan/task-cards` with card C-29, in `bio-box-test_64f1bf0.sif`
 with the tree's `src` alone on the path: 1,740 passed, 19 skipped, no failure; the same tree in
 `bio-box-test_74b3e05.sif` with `/tmp/if2453/pilot_s1/pydeps` after `src`: 1,696 passed, 63
 skipped (both measured, wilkcomp02, 2026-11-13, card C-29, `detached_suite.sh` with 2 shards). The
@@ -920,7 +1687,39 @@ Never delete:
   (`*.publishing.json`) and no run record (section 4);
 - the pending record or work directory of a search whose `bio-box search status` says `running`,
   and a pack while any search runs;
-- any file of a data root: a root is append-only. If a root is wrong, tell the PI.
+- any file of a data root by hand: a root is append-only (except retiring an older release's large `release=` files through `bio-box release retire`, DEC-66 `S-4`, below). If a root is wrong, tell the PI.
+
+### Retiring an old release
+
+Under DEC-66 (`S-4`, card C-54), `--keep-latest` defaults to `2`, keeping the newest two rolling releases (`r<YY>.<MM>.<n>`) and any signed milestone release (`rS<k>.<n>`, which can never be retired) live on `/tmp`. Under DEC-83 (3), `--keep-latest 1` retires the second-newest rolling release before a release train; under DEC-98 (1) (card A-34), once a rolling release's worked examples (`AGENTS.md` section 5.7) have passed and its `added_<release>.tar` is sha256-verified on both `/stor/work` and `tower`, `--keep-latest 0` may retire even the newest published rolling release during stage-build waves (`--keep-latest < 0` is refused). A release whose durable backup `.tar` is verified on both `/stor/work` and `tower` is retired with `bio-box release retire`:
+
+- It verifies the release in full (`verify_manifest`), then reads each local `--tar <PATH>=<SHA256>` once, as a stream (card R-04): the tar's sha256 must be the one given, and every file it is about to remove must be a regular-file member of the tars, named as `tar -C "$ROOT"` stores it (`l2/...` or `./l2/...`), with the manifest's size and sha256 (a plan file: its size and sha256 on disk), and no tar may hold it with other bytes. A release's files may be spread over several tars (`l1_and_records.tar`, `l2.tar`, `l3.tar`): give each with its own `--tar`. A tar of another release, a partial tar, or one with another version of a file is refused (`exit 2`) and nothing is written or removed. One pass over each tar gives both its sha256 and every member's, so a tar is read once.
+- At least one `--copy <LOCATION>=<SHA256>` is required, and each sha256 must equal one of the `--tar`s'. The pod cannot reach `tower`, so read the sha256 from `tower`'s `SHA256SUMS` (on the laptop, as in "Mirror to tower") and type it: `bio-box` does not check the copy, and the record stores it as the operator's statement (`{"location": ..., "sha256": ..., "stated_by": "operator"}`). Records written before card R-04 hold each copy as one string and still verify.
+- Only then it writes `archived/release=<R>.json` atomically and unlinks only the eight large `release=<R>` data tables (`cluster_member`, `cluster_member_aln`, `member_cluster`, `token_dict`, `tape_tokens`, `token_postings`, `contig_dim`, `genome_dim`) plus `l2/cluster_plan/release=<R>/*.json` (and `<profile.tmp>/packs/release=<R>/` when `--profile` is given). Run again on a retired release, with the same `--tar`s, it reads the tars again before removing any file left behind.
+- Every stage's files and the release's `manifests/release=<R>.json`, `catalog/release=<R>.duckdb`, `release_def/release=<R>/`, `ledger/release=<R>/`, and `runs/stage=<R>/` stay on disk.
+- `bio-box release verify --root "$ROOT" --release <R>` still exits 0 with the unchanged manifest hash (`verified (archived: <k> release files, stages ..., manifest hash <h>)`), `bio-box releases` shows `archived` in the `manifest` column, `--release latest` and clustering reuse (card B-49) skip it, and readers (`sql`, `find`, `seq`, `export`, `search`, `nbr`) exit 2 with the restore command.
+
+On the laptop, read the copy's sha256 from `tower` (`BIOBOX_TOWER` as in "Mirror to tower"); it must be the line of the same tar the pod's `--tar` names:
+
+```bash
+ssh "${BIOBOX_TOWER:-root@tower}" grep "$TAR_NAME" /mnt/user/research-bulk/bio-box/root_backups/SHA256SUMS
+```
+
+Then on the pod (pass `--keep-latest 1` when retiring the second-newest rolling release before a release train under DEC-83 (3), or `--keep-latest 0` when retiring even the newest rolling release during stage-build waves under DEC-98 (1) after its worked examples and `/stor/work` + `tower` tar checks pass):
+
+```bash
+bio-box release retire --root "$ROOT" --release rM.2 --tar "$TAR_PATH=$TAR_SHA" --copy "tower:/mnt/user/research-bulk/bio-box/root_backups/$TAR_NAME=$TOWER_SHA" --profile "$PROFILE"
+bio-box release verify --root "$ROOT" --release rM.2
+bio-box release retire --root "$ROOT" --release r26.11.4 --keep-latest 0 --tar "$TAR_PATH=$TAR_SHA" --copy "tower:/mnt/user/research-bulk/bio-box/root_backups/$TAR_NAME=$TOWER_SHA" --profile "$PROFILE"
+```
+
+To restore a retired release, extract its files from the recorded tar(s) and remove its archive record, then verify again:
+
+```bash
+tar -C "$ROOT" -xf "$TAR_PATH"
+rm "$ROOT/archived/release=rM.2.json"
+bio-box release verify --root "$ROOT" --release rM.2
+```
 
 Before you remove anything, check that none of the units you launched is still running, and look
 for intent files.
@@ -956,26 +1755,31 @@ a profile value is missing from this table.
 | Limit | Value | Source |
 |---|---|---|
 | Threads by day | 40 | profile `max_threads_day`; AGENTS 7.2 |
-| Threads at night and weekends | 56, only when no other compute runs | profile `max_threads_night`; AGENTS 7.2 |
+| Threads at night and weekends | 80, only when no other compute runs | profile `max_threads_night`; DEC-74; AGENTS 7.2 |
 | Day window | 08:00 to 20:00, Monday to Friday | profile `day_start_hour` 8, `day_end_hour` 20. An estimate until the PI confirms it with the pod owner (AGENTS 7.2) |
 | "Other compute" | other users' processes (uid above 999 and not ours; root's and system accounts' are daemons, never counted) above 0.5 of a core together, over a 5 s window (two reads of every `/proc/<pid>/stat`); a failed reading counts as busy. Estimates: other login users together used 0.01 cores and root's daemons about 0.3 (ps, wilkcomp02, 2026-11-13, measured); one single-threaded job uses 1. The load average is reported, not used: our own scan holds it near 42 | `OTHERS_BUSY_CPUS`, `CPU_WINDOW_S`, `SYSTEM_UID_MAX`, `measure_cpu` in `src/biobox/runstep.py`; card C-28 |
 | Allowance of a launch | the cap (above) less ours elsewhere: this account's processes outside the build's unit (its cgroup) and process tree, to the nearest CPU, at least 0. At night a launch of T threads counts against the day cap when 300 / T minutes from now reach the day window | `allowance`, `launch_cap` in `src/biobox/runstep.py`; card C-28 |
-| Memory per process or unit | 200G, swap 0 | profile `mem_scope`; AGENTS 7.2; `MemorySwapMax=0` in `scripts/pod_run.sh` |
+| Memory per process or unit | 750G, swap 0 | profile `mem_scope`; DEC-73; AGENTS 7.2; `MemorySwapMax=0` in `scripts/pod_run.sh` |
 | Memory cap required | true: `run-step` and the search runner refuse to start uncapped | profile `require_mem_cap` |
-| Nice | 19 (one big process), 15 (many small ones) | profile `nice_monolithic`, `nice_fanout`; AGENTS 7.2 says 19 |
+| Nice | 19 (monolithic and fan-out) | profile `nice_monolithic`, `nice_fanout`; DEC-74; AGENTS 7.2 |
 | CPU-minutes per process | 300 | profile `cpu_min_per_process`; AGENTS 7.2 |
 | CPU-minutes of one clustering call run as one process | 20000, estimated before launch; refused above it. The one exemption from the 300 (DEC-29): a call that no number of parts fits (the NR90 step's prefilter from about 74 M proteins, NR50 step 0 from about 108 M, derived). Set by the PI on 2026-11-10 for the 50 Gbp build: about nine times the 2,195.91 measured for 10,620,684 proteins (wilkcomp02, 2026-11-10). Without the key such a call is refused. Clustering in one process has no exemption since card B-42 (DEC-25's ended): above 80% of the budget a release clusters in parts | profile `cluster_cpu_min_max`; DEC-29 (narrowing DEC-25); `cluster_refusal`, `one_process_refusal` in `src/biobox/stage.py`; cards B-36, B-45, B-42 |
+| A release's clustering taken from an earlier release | only when the earlier release's plan record equals this release's but for the name (stages, `protein_seq` files by path and size, protein uids, MMseqs2, cut) and its ledger names today's MMseqs2 and pyarrow; no MMseqs2 call, the step is copies in 8 MiB blocks (section 2). `--no-reuse` clusters instead | `reuse`, `reuse_source` in `src/biobox/l2/cluster.py`; `_reuse_source` in `src/biobox/stage.py`; DEC-45 (2); card B-49 |
 | ncRNA scan shard size | `prok-2` (the default): 111,734,541 genome bases, 80% of `cpu_min_per_process` (300) at 358.0 CPU-hours per 10 Gbp (derived: 304.0 × 299.7 / 254.5, the set's cost relative to `prok-1` from `planning/measurements/2026-11-12_rfam_sample.md`). `prok-1`: 131,578,947 at 304.0, the slower of the two shards of card E-07's pod check (derived in `planning/measurements/2026-11-11_ncrna_producer.md`; the design note's 247.4 gave 161,681,487). Shards at once: at most the unit's `MemoryMax` / (6.4 GiB per two `cmsearch` threads) | `NCRNA_CPU_H_PER_10GBP`, `NCRNA_SET_COST`, `NCRNA_JOB_GIB` in `src/biobox/stage.py`; cards E-07, E-08, E-09 |
+| CRISPR step | one process, `--scan-cpus` MinCED processes of a 512 MiB heap each; refused above 80% of `cpu_min_per_process` (300) at 168.1 CPU-seconds per Gbp scanned (stored genome bases plus `2 × min(100,000, contig_len)` per circular contig stored) plus 0.50 CPU-seconds per 1,000 stored contigs (85.7 Gbp scanned at 0 contigs, derived: `0.8 × 300 × 60 / 168.1`; 8.33 CPU-min per million contigs). The base rate: least-squares relative-error fit over nine built stages (`S1`, `P1` to `P6`, `H1`, `PL1`; 153.0 to 183.4 CPU-s per Gbp scanned, measured, wilkcomp02, 2026-11-15 to 16, `planning/measurements/2026-11-17_crispr_genecall_estimates.md`). The per-contig term: fitted on post-fix `G1` 1-in-20 and `SPX1` 1-in-40 scratch arms after O(1)-stage `SeqStore.get` (measured, wilkcomp02, 2026-11-22, `planning/measurements/2026-11-22_b66_seqstore_and_crispr_contigs.md`) | `CRISPR_CPU_S_PER_GBP`, `CRISPR_CPU_S_PER_K_CONTIGS`, `stage_contigs`, `crispr_flank_bases`, `crispr_refusal` in `src/biobox/stage.py`; `JAVA_HEAP` in `src/biobox/l1/crispr.py`; cards E-12, B-53, B-66 |
+| CRISPR step of two-repeat arrays beside Cas genes | one process, as the CRISPR step, plus one DuckDB connection of one thread capped at `DUCK_MEMORY_LIMIT` for the filter; its estimate is the scanned-base term times 1.15 plus the same 0.50 CPU-seconds per 1,000 stored contigs (per-contig sequence/FASTA I/O is identical in both producers), refused above 80% of `cpu_min_per_process` (300): 74.5 Gbp scanned at 0 contigs (derived: `0.8 × 300 × 60 / (168.1 × 1.15)`). The factor: least-squares relative-error fit over the nine built stages' filtered CRISPR run records at 168.1 CPU-s per Gbp scanned (stage filtered-to-default ratios 1.08 to 1.20, measured, wilkcomp02, 2026-11-15 to 16, `planning/measurements/2026-11-17_crispr_genecall_estimates.md`); peak RSS of one process 1.02 GB on P2 (measured, 2026-11-14) | `CRISPR_NEAR_CAS_COST`, `CRISPR_CPU_S_PER_K_CONTIGS`, `crispr_refusal` in `src/biobox/stage.py`; `run_near_cas` in `src/biobox/l1/crispr.py`; cards E-15, B-53, B-66 |
+| Gene-call step | one process when its estimate is at most 80% of `cpu_min_per_process` (300), else batches of whole genomes in `genome_uid` order, each estimated at most 240 CPU-minutes, its own run-step `genecall.batch-<j>` (card B-50; after the run-step `genecall.plan`) with `--scan-cpus` workers, at most `--scan-jobs` at once within the allowance, then the merge as the run-step `genecall`; each piece has its run record, and the step's cost is their sum; the rows stay in scratch, the root gains per batch one record in `l1/genecall_plan/` and one run record (370 to 393 bytes and 1,401 bytes on the fixture, measured, wilkcomp02, 2026-11-15, `ls -l` of a test root, card B-50); refused when one genome alone or the merge is over 240. Rates, CPU-seconds per Mbp read by the caller (a circular contig with its wrap flanks), the calls alone, one thread: single 0.7941 (stage P6), gv-meta 4.2019 linear (S1) and 4.3762 circular (778 circular virus genomes of stage V1, 34.56 Mbp contig, 88.40 Mbp read, 386.87 CPU-s, measured, wilkcomp02, 2026-11-16, card C-39; card B-53), meta 2.9450 linear and 4.4205 circular (PLSDB records of stage PL1); each measured on every 30th genome or contig (measured, wilkcomp02, 2026-11-15 to 16, cards B-48, C-26, C-39, B-53); circular single 1.5011 times linear (derived from meta mode's ratio; an estimate). The step is the calls times 1.23, the largest record-to-calls ratio of the eight built stages (derived from their run records), plus 15 s a process (estimate); the merge 15 s plus 5.5 µs a gene (derived from stage S1's merge, 0.432 CPU-minutes for 2,398,087 genes). Every built stage's record is within 0 to 16% under its estimate (S1 143.6 against 142.8, H1 169.2 against 146.1, P1 to P6 3% to 9%); S1 in 4 batches: 30.70 to 31.87 CPU-minutes a batch against 36.09 (measured, wilkcomp02, 2026-11-15). Stage PL1: 872.6 CPU-minutes in one process, 4 batches of 218.3 and a merge of 0.8 (derived, `b48_pl1_plan.py`) | `CALL_S_PER_MBP`, `STEP_OVERHEAD`, `PROCESS_S`, `PUBLISH_S_PER_GENE`, `cut_plan` in `src/biobox/l1/genecall.py`; `_genecall`, `genecall_refusal`, `_genecall_in_batches`, `_redo_lost_batches` in `src/biobox/stage.py`; `genecall_plan` in `src/biobox/registry/schemas.py`; cards B-48, B-50, B-53 |
 | Scan shard size | 30,150,753 residues: 80% of `cpu_min_per_process` (300) at 7.96 CPU-minutes per million residues (derived: 300 × 0.8 / 7.96 × 10^6; the rate of the Pfam scan of stage P1 in card C-10, measured on wilkcomp02, 2026-11-10: 2,343.74 CPU-minutes for 294.5 M residues). The 80% leaves room for a scan 25% slower per residue (derived: 1 / 0.8) | `SHARD_MARGIN` and `SCAN_CPU_MIN_PER_M` in `src/biobox/stage.py`; cards C-11, C-13 |
-| Scan shards at once | `--scan-jobs` J × `--scan-cpus` C at most the cap `run-step` allows when `build-stage` starts (40 by day, 56 at night when no other user computes); defaults C = 4, J = cap // C (10 by day, 14 at night). The cap is a total over everything of ours on the pod: `build-stage` subtracts what ours elsewhere use at each launch, not what starts later, so choose J = floor((cap - other threads) / C) (section 2). The allowance is read again before each step and before each shard launch; a launch that would pass it waits | `scan_slots` and `_launch` in `src/biobox/stage.py`; cards C-11, C-12, C-28 |
-| Unit CPU quota | the night cap, 56: a ceiling fixed at launch; `build-stage` holds the limit of the hour | `scripts/pod_run.sh --threads`, profile `max_threads_night`; card C-12 |
+| Scan shards at once | `--scan-jobs` J × `--scan-cpus` C at most the cap `run-step` allows when `build-stage` starts (40 by day, 80 at night when no other user computes); defaults C = 4, J = cap // C (10 by day, 20 at night). The cap is a total over everything of ours on the pod: `build-stage` subtracts what ours elsewhere use at each launch, not what starts later, so choose J = floor((cap - other threads) / C) (section 2). The allowance is read again before each step and before each shard launch; a launch that would pass it waits | `scan_slots` and `_launch` in `src/biobox/stage.py`; cards C-11, C-12, C-28 |
+| Unit CPU quota | the night cap, 80: a ceiling fixed at launch; `build-stage` holds the limit of the hour | `scripts/pod_run.sh --threads`, profile `max_threads_night`; DEC-74; card C-12 |
 | Smallest data file | 64 MiB (67108864 bytes), except tables the registry marks `small_ok` | profile `small_file_floor_bytes`; AGENTS 7.3 says 64 MB |
 | Work directory | `/tmp/if2453/bio-box` | profile `tmp`; AGENTS 7.3 |
+| Search pack build | one process when its estimate is at most 80% of `cpu_min_per_process` (300), else refused (exit 2) unless `--parts N`: then `unique`, N ranges of contigs for each of `igr` and `dark_orf` and a last process, each estimated and refused above the same 240 before any work, at most `--jobs` at once (one thread each) within the allowance of the hour. Rates (CPU-minutes): 0.25 per million `protein_seq` rows (unique), 0.70 and 5.45 per Gbp (igr, dark_orf), the last process 0.25 per million rows + 0.70 per Gbp + 2.6 per library, fitted to the parts of `rN.3` (measured, wilkcomp02, 2026-11-14, `planning/measurements/2026-11-14_pack_build_in_parts.md`) | `one_process_refusal`, `parts_refusal`, `build_in_parts` in `src/biobox/search/pack.py`; `SHARD_MARGIN` in `src/biobox/stage.py`; card W-35 |
 | Search pack directory | `<tmp>/packs` (`/tmp/if2453/bio-box/packs`), the host's one, outside the data root; with `--profile`, else `--pack-dir`. Only a `pack build` that makes a pack writes into it: it may be read-only for all but its builder | profile `tmp`; `default_pack_base` in `src/biobox/search/runner.py`; cards W-03, W-22 |
 | Search runs and work directories | `<tmp>/search/<user>/runs` and `<tmp>/search/<user>/work`, one per user, outside the data root; with `--profile`, else `--runs` and `--work` | profile `tmp`; `default_runs_dir`, `default_work_base` in `src/biobox/search/runner.py`; card W-03 |
 | `search run` in a `pod_run.sh` unit | only with `--wait`; without it, refused (exit 2) | `BIOBOX_POD_UNIT` in `scripts/pod_run.sh` and `src/biobox/cli.py`; card W-13 |
-| Durable results | `/stor/work/Wilke/if2453/all-the-data` | profile `durable` |
-| Results area | `<durable>/results` (`/stor/work/Wilke/if2453/all-the-data/results`), or `--results` inside `durable` (decided on the resolved path and the file system's device, never the spelling); only bundles of at least `small_file_floor_bytes`, never overwritten or deleted; `--below-floor` only with the PI's agreement | profile `durable`, `small_file_floor_bytes`; DEC-33; `biobox.search.results`; card W-28 |
+| Durable directory (`durable`) | `/stor/work/Wilke/if2453/all-the-data`: never existed on the pod (2026-11-12); `results` does not read it (DEC-42) | profile `durable` |
+| Results area | `<bulk>/results` (`/stor/scratch/Wilke/if2453/all-the-data/results`), or `--results` inside `bulk` (decided on the resolved path and the file system's device, never the spelling); only bundles of at least `small_file_floor_bytes`, never overwritten or deleted; a run archived again with other outputs is a second archive; `--below-floor` only with the PI's agreement | profile `bulk`, `small_file_floor_bytes`; DEC-33, DEC-42; `biobox.search.results`; cards W-28, W-33 |
 | Results spool | `<tmp>/results/spool` (`/tmp/if2453/bio-box/results/spool`), local disk: archived runs wait there until a flush reaches the floor | profile `tmp`; card W-28 |
 | Bulk results | `/stor/scratch/Wilke/if2453/all-the-data` | profile `bulk` |
 | Results reach the data root | one `rsync`, then an atomic rename | AGENTS 7.3 |
@@ -996,19 +1800,20 @@ exemption; the fixture's clustering is far under 300 CPU-minutes). Appendix B li
 | Limit | What happens | Card |
 |---|---|---|
 | Clustering's budget | above 80% of the budget a release's clustering runs in parts (card B-41, section 2); in one process there is no exemption (card B-42). In parts only a call run as one process is checked: refused over the profile's `cluster_cpu_min_max` (20000) or without the key, exit 2 (cards B-45, B-42). The one-process estimate that chooses parts is a fit by protein count, extrapolated above 10.6 M proteins. From about 74 M proteins a part of the NR90 step's prefilter would spend 240 CPU-minutes or more on its own k-mer table of the whole target (derived, section 2), so no part fits the budget; that call then runs as one process under `cluster_cpu_min_max` (DEC-29), or is refused without the key | B-36, B-37, B-41, B-45, B-42 |
-| Ingest of a stage over about 60 Gbp | `build-stage` refuses before any step (exit 2): one ingest process runs at about 3.7 Mbp/s (measured, wilkcomp02), so it would pass 300 CPU-minutes. Split the stage into smaller stages | B-30 |
+| Ingest of a stage over about 73 Gbp | `build-stage` refuses before any step (exit 2): one ingest process stores about 4.1 Mbp/s (derived: 10^9 / (4.11 × 60), the rate of 4.11 CPU-minutes per Gbyte of FASTA not held by another stage fitted on the ingest records of nine stages, wilkcomp02, 2026-11-16, `planning/measurements/2026-11-16_ingest_estimate.md`), so it would pass 300 CPU-minutes. Split the stage into smaller stages. Card B-61 adds two terms the estimate and the first-pass cut price: 0.26 CPU-minutes more per Gbyte of FASTA out of `.gz` objects, and 0.14 per Gbyte in records under `--min-contig-len` (read and dropped, not stored), both fitted on the ingest arms of cards B-58 and B-61, wilkcomp02, 2026-11-21 (`planning/measurements/2026-11-21_ingest_terms.md`). With a least length `build-stage` counts the records' lengths in the read it makes of every `.gz` object anyway, before any step | B-30, B-52, B-61 |
 | Shard size is Pfam's | shards are cut at 80% of the budget at Pfam's rate (7.96 CPU-minutes per million residues, measured in C-10). A library more than 1.25 times slower per residue than that (derived: 1 / 0.8; above 9.95 CPU-minutes per million residues, derived) passes 300 CPU-minutes per shard, and the run record says `over_cpu_budget`. Lower `--scan-cpus` does not help, since the budget counts CPU-minutes | C-11, C-13 |
 | `pod_run.sh` CPU quota | the unit's quota is `--threads` of `pod_run.sh` (default the night cap, 56), fixed at launch, whatever `--scan-jobs` × `--scan-cpus` is. By day it is above the day cap: the day cap is held by `build-stage` and `run-step`, not by the quota. A `run-step` launched alone keeps the thread count it chose at its start until it ends (at most 300 CPU-minutes) | C-07, C-11, C-12 |
 | What the allowance sees | each reading is 5 s of CPU by owner, taken once per launch: work of ours that starts after a shard is launched is subtracted only at the next launch (a shard runs about an hour), a process born and ended inside the window is not seen, and `run-step` does not refuse `--threads` above the allowance (only above the cap). So the total can pass the cap until the build's next launch; leave a margin (section 2). The reading costs 5 s of wall time per launch and per `run-step` | C-28 |
-| The tree is newer than the image | the images on the pod are built from `main` at `64f1bf0` (2026-11-13), which holds the locked environment; `plan/task-cards` has cards since, so the tree's source is bound in with `PYTHONPATH`, with no dependency directory (section 0). A new image is checked with its own suite before use (section 8). The 50 Gbp build (`r50-driver`) keeps the old image `bio-box-test_74b3e05.sif` until it is done (section 0) | 0-02, C-29 |
+| The tree is newer than the image | the default images on the pod are built from `main` at `faec1f4` (2026-11-13, card C-32), which holds the locked environment and MinCED; `plan/task-cards` has cards since, so the tree's source is bound in with `PYTHONPATH`, with no dependency directory (section 0). A new image is checked with its own suite before use (section 8). The 50 Gbp build (`r50-driver`) keeps the old image `bio-box-test_74b3e05.sif` until it is done (section 0) | 0-02, C-29, C-32 |
 | `rL.*` releases on `/stor` | they are in the pre-B-17 layout: current readers and `verify_manifest` may not read them. `rL.1` and `rL.2` also fail verification on one file, `l0/l0_manifest.parquet` | B-17, B-22 |
 | Search packs and runs inside an old root | a root written before card W-03 may hold `search_pack/` and `search/` (the pack and runs were then written into the root). Nothing reads or writes them now; the manifest leaves them out (`catalog.EXCLUDED_TREES`). Build the pack again into the pack directory (section 7) | W-03, W-13 |
 | No detached search in a unit | `search run` without `--wait` in a `pod_run.sh` unit is refused (exit 2): the unit would stop the detached runner when the command returns (section 7). Use `--wait`; `search status` and `search cancel` work on a `--wait` run from another shell | W-13 |
 | `pod_run.sh` and the profile | `pod_run.sh --profile` sets the unit's limits only; it does not pass the profile to `bio-box` (no `BIOBOX_PROFILE` in the image). Give `bio-box` its own `--profile`, or the pack, runs and work directories (section 7) | W-03, W-13 |
 | Older outputs are named by hand | An output directory written before card W-29 has no `RUN` file, and neither has a lone file such as `hits.tsv`: give those to `results archive` with `--with` (a DIR whose `recipe.yaml` is not the run's is refused). Directories written since are found with `--under`, and the run's record holds the user's command line (`limits_json`, key `command`) | W-28, W-29 |
-| The durable storage is not there yet | `/stor/work/Wilke/if2453/all-the-data` (profile `durable`) does not exist on the pod (2026-11-12); `results` with the real profile exits 2 until the PI makes it. The image sees it only with `--bind` | W-28 |
+| The bulk area is not there | `results flush`, `list` and `get` exit 2 when the profile's `bulk` (`/stor/scratch/Wilke/if2453/all-the-data`) does not exist; `archive` still spools. Since card W-33 (DEC-42) `results` does not use the profile's `durable` (`/stor/work/Wilke/if2453/all-the-data`, which has never existed). The image sees `bulk` only with `--bind` | W-28, W-33 |
 | Spooled runs are on `/tmp` | until a flush reaches the 64 MiB floor, a run's archive is only in the spool on local disk, which a reboot may clear, as it clears the run itself | W-28 |
 | `search hmm --positive` reads all contig labels | the accession or header of the positive control is looked up in every row group of `contig_label`: no table is sorted by accession, and a header substring cannot prune. The contig's genes are then read from its tape by contig uid, which prunes. Not measured on a large release | W-07 |
+| Stages without label files | a release over stages ingested before card B-27 and after it (`rM.2`: S1, P1 and P2 have no `contig_label` files, P3 to P6 have them) reads the labels of the first from their `contig_occurrence`, which is sorted by source record, so a lookup by contig there scans every row group of those stages; the labelled stages still prune. `release verify` warns, naming the stages, and `bio-box releases` shows `partial(not S1,P1,P2)`. Before card W-36 the contigs of those stages had no accession, and `find --accession` refused them. Since 2026-11-15 S1, P1 and P2 have label files (`bio-box stage labels`, card C-34, section 2), so a release defined over them now is fully labelled; `rM.2` and the older releases do not list those files and read as before (limit unchanged for them), and `rM.1` (defined, no manifest) reads its stages' directories and shows `contig_label yes` | W-18, W-36, C-34 |
 
 Found while writing this runbook, no card yet (reported to the PI):
 
@@ -1028,7 +1833,10 @@ section 0.
 Rows dated before 2026-11-13 ran in the image that section 0 named then, `bio-box-test_74b3e05.sif`,
 with the dependency directory `/tmp/if2453/pilot_s1/pydeps` after the tree's `src`. The rows marked
 C-29 were run on 2026-11-13 by card C-29 with the images of sections 0 and 8, the tree of the C-29
-branch (`TREE=/tmp/if2453/ci/C-29`) and the real profile, in units named `c29-*` and `ci-*`.
+branch (`TREE=/tmp/if2453/ci/C-29`) and the real profile, in units named `c29-*` and `ci-*`. The rows
+marked C-32 were run on 2026-11-13 between 20:25 and 23:50 (pod local time) by card C-32 with the images of
+`faec1f4` (sections 0 and 8), the tree of the C-32 branch (`TREE=/tmp/if2453/ci/C-32`) and the real profile,
+in units and scopes named `c32-*` and `ci-C-32-*`.
 
 The rows of section 7, and the rows marked W-13, were run on 2026-11-10 between 15:35 and 15:42 (pod
 local time) by card W-13, in `/tmp/if2453/w13` (`WORK`; `ROOT=$WORK/root`, `BBTMP=$WORK/tmp`,
@@ -1049,6 +1857,37 @@ its outputs in `/tmp/if2453/w25` (bound read-only), with two scratch profiles: t
 `singularity exec` as `pod_run.sh`, waiting for the unit), and `results list` once through
 `pod_run.sh` as written in section 7.
 
+The rows marked C-33 were run on 2026-11-15 between 01:29 and 02:08 (pod local time) by card C-33 part 1 with the
+image of `faec1f4` (section 0), the tree of the C-33 branch (`TREE=/tmp/if2453/ci/C-33`), the real profile (the
+rehearsal: a copy with its own `tmp`) and the real data root, through `scripts/stress/build_stage_pod/c33_driver.sh`
+in units named `c33-*`.
+
+The rows marked C-24 were run on 2026-11-15 between 07:29 and 14:37 (pod local time) by card C-24 with the image of
+`faec1f4` (section 0), the tree of the C-24 branch (`TREE=/tmp/if2453/ci/C-24`), the real profile with its own `tmp`
+(`/tmp/if2453/c24/tmp`; the rehearsal: Appendix B's profile at 4 threads) and the real data root, through
+`scripts/stress/build_stage_pod/c24_driver.sh` in units named `c24-*`.
+
+The rows marked C-26 were run between 2026-11-15 20:24 and 2026-11-16 10:33 (pod local time) by card C-26 part 2 with the image of `faec1f4`
+(section 0), the tree of the C-26-2 branch (`TREE=/tmp/if2453/ci/C-26-2`), the real profile with its own `tmp`
+(`/tmp/if2453/c26/tmp`; the rehearsal: a scratch profile with the real thread caps and `cpu_min_per_process: 1`, so that
+gene calling runs in batches) and the real data root, through `scripts/stress/build_stage_pod/c26_driver.sh` in units
+named `c26-*`.
+
+The rows marked C-48c were run on 2026-11-20 between 08:35 and 17:08 (pod local time) by card C-48c part 1 (stage `V1`)
+with the image of `faec1f4` (section 0), a copy of the `task/C-48c-1` tree at `6c36633` (`TREE=/tmp/if2453/c48c/tree`),
+the real profile with its own `tmp` (`/tmp/if2453/c48c/tmp`; the rehearsal: a scratch profile with the real caps and
+`cpu_min_per_process: 300`) and the real data root, through `scripts/stress/build_stage_pod/c48c_v1_driver.sh` in units
+named `c48c-*` (`planning/measurements/2026-11-20_stage_V1.md`).
+
+The rows marked A-12 were run on 2026-11-21 (pod local time) by card A-12 with the image of `faec1f4` (section 0), a copy
+of the `task/A-12` tree (`TREE=/tmp/if2453/a12/tree`), the real profile (each rehearsal: a copy with its own `tmp`,
+`durable` and `bulk` under the stage's scratch directory and `small_file_floor_bytes: 1000`), `STAGES_HOME=/tmp/if2453/a12/stages`,
+through `scripts/stress/build_stage_pod/stage_driver.sh` in units named `v2-rh-*` and `zx1-rh-*`. Nothing was written in
+the data root; each rehearsal's backup went to its own scratch directory. `ZX1` is a conf made for the rehearsal only
+(`SPX1`'s shape: depth `called`, `MIN_CONTIG_LEN=5000`, no library, `CRISPR=yes`), not a stage; on the final tree it
+was given through `STAGE_CONF` (only `rehearse` may take a conf that is not the tree's own) and each rehearsal unit
+ran at a quota of 3 (`RH_Q=3`) beside the release train.
+
 | Section | Command | Date run | Last line |
 |---|---|---|---|
 | 1 | `ls -d "$ROOT/STOP"` | 2026-11-10 | `ls: cannot access '/tmp/if2453/c06/root/STOP': No such file or directory` |
@@ -1061,6 +1900,7 @@ its outputs in `/tmp/if2453/w25` (bound read-only), with two scratch profiles: t
 | 1 | C-29: `biopy -m biobox.doctor --profile "$PROFILE"` in `bio-box_64f1bf0.sif` | 2026-11-13 | `}` (the JSON shows `"cgroup_memory_max": "8 GiB"`, `mmseqs` `18.8cc5c`, `HMMER 3.4`, `INFERNAL 1.1.5`, `pyrodigal` `3.7.1`) |
 | 2 | `pod_run.sh ... c06-build build-stage ...` | 2026-11-10 | `pod_run: log /tmp/if2453/c06/tmp/logs/c06-build.log; watch: systemctl --user status c06-build` (the first launch ran without `--digest`; the same command with `--digest` ran as `c06-rebuild`, below) |
 | 2 | C-29: `pod_run.sh --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 2G --threads 1 ... c29-digest --help` (section 0's new image and digest) | 2026-11-13 | `pod_run: c29-digest exited 0` (before it, `pod_run: image ... sha256:cb7353f8...afba3` at launch) |
+| 2 | C-32: `pod_run.sh --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 2G --threads 1 --log ... c32-digest --help` (section 0's image of `faec1f4` and its digest) | 2026-11-13 | `pod_run: c32-digest exited 0` (before it, at launch, `pod_run: image /stor/home/if2453/bio-box/images/bio-box_faec1f4.sif sha256:d67300aa...f098a`) |
 | 2 | `systemctl --user status c06-build --no-pager` | 2026-11-10 | `└─2081436 /opt/bio-box/.venv/bin/python -m biobox.cli stage inputs --root /tmp/if2453/c06/root --gene-call-version pyrodigal-3.7.1-gv-0.3.2-p2 --stage S0 --genomes /tmp/if2453/c06/inputs/genomes-S0.json` |
 | 2 | `tail -n 3 "$BBTMP/logs/c06-build.log"` | 2026-11-10 | `pod_run: c06-build exited 0` |
 | 2 | `grep "steps done" "$BBTMP/logs/c06-build.log"` | 2026-11-10 | `build-stage: stage S0 and release rC6.1: all 13 steps done` (run on the `c06-rebuild` log) |
@@ -1116,10 +1956,63 @@ its outputs in `/tmp/if2453/w25` (bound read-only), with two scratch profiles: t
 | 8 | C-29: the image check, `detached_suite.sh --own image-64f1bf0 2` (pod) | 2026-11-13 | the full suite ran through a script with the same units, binds and test split before `--own` was added to `detached_suite.sh`: shard lines `894 passed, 14 skipped, 59 warnings in 3195.94s (0:53:15)` and `828 passed, 6 skipped, 24 warnings in 4777.45s (1:19:37)`. `--own` itself, on a two-test selection (`-k 'test_the_runbook_has_commands or test_d05_cross_host_manifest_hash_equal'`): `1 passed, 907 deselected in 6.98s` and `1 passed, 1 skipped, 832 deselected, 1 warning in 12.34s` |
 | 8 | C-29: `sh scripts/pod_pytest.sh C-29 tests/r0/test_runbook.py -k c29` (laptop) | 2026-11-13 | `5 failed, 2 passed, 38 deselected in 3.97s` (before the change, in the old image: the card's tests failing first) |
 | 8 | C-29: `sh scripts/pod_pytest.sh C-29 tests/r0` (laptop; the new default image) | 2026-11-13 | `203 passed in 7.72s` |
+| 2 | E-12: `pod_run.sh --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --bind /tmp/if2453/r10/root:/tmp/if2453/r10/root:ro --env PYTHONPATH="$PYTHONPATH_POD" --mem 16G --threads 4 e12-p1 run-step ... --stage P1 --step crispr-minced-0.4.2-w8-nr3-r23x47-s26x50 --threads 4 -- python -m biobox.cli stage crispr ... --cpus 4 ...` (image `bio-box_faec1f4.sif`, into a scratch view of the read-only root; units `e12-p2`, `e12-s1` the same for P2 and S1) | 2026-11-13 | `pod_run: e12-p1 exited 0` (before it, `run-step: P1.crispr-minced-0.4.2-w8-nr3-r23x47-s26x50 published 3 files`; P2 and S1 also exited 0) |
+| 2 | E-15: `pod_run.sh --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --bind /tmp/if2453/r10/root:/tmp/if2453/r10/root:ro --env PYTHONPATH="$PYTHONPATH_POD" --mem 16G --threads 3 e15-near-p1 run-step ... --stage P1 --step crispr-minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2 --threads 3 -- python -m biobox.cli stage crispr --near-cas --library pfam --library-version 38.2 ... --cpus 3 ...` (image `bio-box_faec1f4.sif`, into a scratch view of the read-only root after the default step `e15-nr3-p1`; units `e15-near-p2`, `e15-near-s1` the same for P2 and S1) | 2026-11-14 | `pod_run: e15-near-p1 exited 0` (before it, `run-step: P1.crispr-minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2 published 3 files`; P2 and S1 also exited 0) |
+| 2 | C-33 rehearsal: `scripts/stress/build_stage_pod/c33_driver.sh rehearse` (a scratch root `/tmp/if2453/c33/rehearsal` of symlinks, a scratch profile; units `c33-rh-nr3-s1`, `c33-rh-near-s1`: `pod_run.sh --profile ... --image "$IMAGE" --digest "$DIGEST" --mem 16G --threads 4 --bind /tmp/if2453 --env PYTHONPATH="$TREE/src" --log ... <unit> run-step ... --root /tmp/if2453/c33/rehearsal --stage S1 --step crispr-<producer> --threads 4 -- python -m biobox.cli stage crispr [--near-cas --library pfam --library-version 38.2] --root /tmp/if2453/c33/rehearsal --stage S1 --cpus 4 --tmp ... --seq-stages S1,P1,P2,P3,P4,P5,P6`) | 2026-11-15 | `rehearsal: OK` (before it, `rehearsal: S1 near: 3 files byte-identical to /tmp/if2453/e15/view`; both units `exited 0`) |
+| 6 | C-33: `bio-box release verify --root "$ROOT" --release rM.2` and `--release rN.3` (the real root, bound read-only; before the first write and after the last) | 2026-11-15 | `release rN.3: verified (stages S1,P1,P2, 60 files, 34 artifacts, manifest hash eee598acd16324d1dd73349cfd6d931f)` both times (and `release rM.2: verified (..., 158 files, 154 artifacts, manifest hash 2239df7b92ec775058fb9c2ddae3609e)` both times) |
+| 2 | C-34 rehearsal: `scripts/stress/build_stage_pod/c34_driver.sh rehearse` (a scratch root `/tmp/if2453/c34/rehearsal` of symlinks to S1's, P1's and P2's `contig_occurrence` and ingest ledgers, a scratch profile; units `c34-rh-s1`, `c34-rh-p1`, `c34-rh-p2`: `pod_run.sh --profile ... --image "$IMAGE" --digest "$DIGEST" --mem 8G --threads 2 --bind /tmp/if2453 --env PYTHONPATH="$TREE/src" --log ... <unit> run-step ... --root /tmp/if2453/c34/rehearsal --stage S1 --step labels --threads 2 -- python -m biobox.cli stage labels --root /tmp/if2453/c34/rehearsal --stage S1 --cpus 2 --tmp ...`), then `release verify` of the six releases on a view of the root with those files in place, by the code before the card and by the card's | 2026-11-15 | `rehearsal: OK` (before it, `release rM.2: verified (..., manifest hash 2239df7b92ec775058fb9c2ddae3609e)` with the card's code; the code before the card: 6 of 6 releases `not in manifest: l0seq/contig_label/stage=<S>/part-0.parquet`) |
+| 2 | C-34 oracle: `c34_driver.sh oracle` (unit `c34-oracle-s1`: `pod_run.sh ... c34-oracle-s1 stage ingest --root /tmp/if2453/c34/oracle/root --stage S1 --objects /tmp/if2453/r10/inputs/S1/objects.json --tmp ...`, then `c34_oracle.py`) | 2026-11-15 | `oracle: same` (the label files' sha256 `a297d983…` equal) |
+| 6 | C-34: `bio-box release verify --root "$ROOT" --release R` for `rN.1a`, `rN.1b`, `rN.1`, `rN.2`, `rN.3`, `rM.2` (the real root, bound read-only; before the first write and after the last) | 2026-11-15 | `release rM.2: verified (stages S1,P1,P2,P3,P4,P5,P6, 158 files, 154 artifacts, manifest hash 2239df7b92ec775058fb9c2ddae3609e)` both times, and the other five `verified` with their manifest hashes unchanged |
+| 2 | C-34: `c34_driver.sh run`: the step command of the rehearsal with `--root /tmp/if2453/r10/root` and a copy of the real profile whose `tmp` is `/tmp/if2453/c34/tmp-real`, on S1, P1, P2, one unit at a time (units `c34-s1`, `c34-p1`, `c34-p2`; `planning/measurements/2026-11-15_label_files_old_stages.md`) | 2026-11-15 | `pod_run: c34-p2 exited 0` (each unit `exited 0` after `published 2 files`) |
+| 2 | C-33: `c33_driver.sh run`: the step command of the rehearsal with `--root /tmp/if2453/r10/root` and the real profile, the default producer on S1, P1 to P6, then the filtered one, at most 5 units of 4 threads at once (units `c33-nr3-<s>-<n>`, `c33-near-<s>-<n>`; card C-33 part 1, `planning/measurements/2026-11-15_crispr_arrays_on_built_stages.md`) | 2026-11-15 | `pod_run: c33-near-p6-14 exited 0` (every one of the 14 units `exited 0` after `published 3 files`) |
+| 2 | C-24 rehearsal: `c24_driver.sh rehearse` (the fixture in `/tmp/if2453/c24/rh/root`: stage S0 and `rC24.1` built whole, then unit `c24-rh-s1`: `pod_run.sh ... build-stage --profile ... --root ... --stage S1 --release rC24.3 --stages S0,S1,PLX --genomes ... --objects ... --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 4` and one scan job of 4 threads, a release over a stage with no files) | 2026-11-15 | `pod_run: c24-rh-s1 exited 2` (before it, `build-stage: refused before rC24.3.cluster: release rC24.3: stage PLX has no gene-call run record (runs/stage=PLX/genecall.json), so its clustering cannot be estimated before launch (AGENTS §7.2)`, after the 8 stage steps); `release define --stages S0,S1,PLX`: `refused: stages ['PLX'] have no contig_index under /tmp/if2453/c24/rh/root: not ingested` |
+| 6 | C-24: `bio-box release verify --root "$ROOT" --release R` for `rN.1a`, `rN.1b`, `rN.1`, `rN.2`, `rN.3`, `rM.2` (the real root, bound read-only; before the first write, after the stop and after the last write) | 2026-11-15 | `release rM.2: verified (stages S1,P1,P2,P3,P4,P5,P6, 158 files, 154 artifacts, manifest hash 2239df7b92ec775058fb9c2ddae3609e)` both times, and the other five `verified` with their manifest hashes unchanged |
+| 2 | C-24: `c24_driver.sh run`: unit `c24-h1-1`, `pod_run.sh --profile ... --threads 40 --bind /tmp/if2453 --bind <Pfam dir>:ro ... build-stage --profile ... --root /tmp/if2453/r10/root --stage H1 --release rM.3 --stages S1,P1,P2,P3,P4,P5,P6,H1,PL1 --genomes ... --objects ... --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 36`, 9 scan jobs of 4 threads; the full command is in `planning/measurements/2026-11-15_stage_H1.md`) | 2026-11-15 | `pod_run: c24-h1-1 exited 143`: stopped by the driver's rate guard after 9 of the scan's 14 shards were published (the guard judged a shard of 1,347 residues; DEC-43 then limited it to steps estimated at 24 CPU-minutes or more) |
+| 2 | C-24: `c24_driver.sh run` again, unit `c24-h1-2`, the same `build-stage` command (a resume: every published step skipped) | 2026-11-15 | `pod_run: c24-h1-2 exited 2` (before it, `build-stage: refused before rM.3.cluster: release rM.3: stage PL1 has no gene-call run record (runs/stage=PL1/genecall.json), so its clustering cannot be estimated before launch (AGENTS §7.2)`, the expected end of a stage-only launch) |
+| 2 | C-26 rehearsal: `c26_driver.sh rehearse` (a view `/tmp/if2453/c26/rh/root` of the data root with P1 and P2, their Pfam 38.2 scans and the tape version definitions linked; part 1's 315 PLSDB records as stage PLR; unit `c26-rh-1`: `pod_run.sh ... --threads 8 --mem 32G ... build-stage --profile ... --root ... --stage PLR --release rC26.3 --stages P1,P2,PLR --genomes ... --objects ... --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 8`, two scan jobs of 4 threads, with `cpu_min_per_process: 1`, so that gene calling runs in 2 batches and the scan's plan copies 234 proteins' rows from P1 and P2; the driver writes `STOP` when the filtered CRISPR step publishes; then the same launch again, `c26-rh-2`) | 2026-11-15 | `rehearsal: OK` (before it, `pod_run: c26-rh-1 exited 75` after `run-step: /tmp/if2453/c26/rh/root/STOP exists; not starting rC26.3.cluster.plan`, and `c26_check.py exit 0: RESULT: all checks pass`; `c26-rh-2`: 8 steps `skipped: run record and outputs present`, the same refusal, exit 75, the view's listing unchanged) |
+| 6 | C-26: `bio-box release verify --root "$ROOT" --release R` for `rN.1a`, `rN.1b`, `rN.1`, `rN.2`, `rN.3`, `rM.2` (the real root, bound read-only; before the first write and after the last) | 2026-11-15 | `release rM.2: verified (stages S1,P1,P2,P3,P4,P5,P6, 158 files, 154 artifacts, manifest hash 2239df7b92ec775058fb9c2ddae3609e)` before the build, and the other five `verified` with the manifest hashes of row C-24; after the stop and after the build (next rows) the same six lines |
+| 2 | C-26: `c26_driver.sh run`: unit `c26-pl1-1`, `pod_run.sh --profile ... --threads 40 --mem 200G --bind /tmp/if2453 --bind <Pfam dir>:ro ... build-stage --profile ... --root /tmp/if2453/r10/root --stage PL1 --release rM.3 --stages S1,P1,P2,P3,P4,P5,P6,H1,PL1 --genomes ... --objects ... --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 36`, 9 scan jobs of 4 threads (the full command is in `planning/measurements/2026-11-15_stage_PL1.md`) | 2026-11-15 | `pod_run: c26-pl1-1 exited 143`: stopped by the driver's rate guard after `inputs` and `ingest` were published (ingest 26.612 CPU-minutes against the estimate 33.267, 20.005% under; DEC-47 then accepted that one record) |
+| 2 | C-26: `c26_driver.sh run` again (DEC-47 in the rate check), unit `c26-pl1-2`, the same `build-stage` command (a resume: `inputs` and `ingest` skipped; gene calling in 4 batch steps, the Pfam scan copying 216,270 proteins' rows from earlier stages and scanning the rest in 17 shards); the driver writes `STOP` when the filtered CRISPR step publishes | 2026-11-16 | `pod_run: c26-pl1-2 exited 75` (before it, `build-stage: /tmp/if2453/r10/root/STOP exists; stopping before rM.3.cluster.plan`, the expected end of the stage-only launch; the driver then removed its `STOP`) |
+| 2 | C-35 rehearsal: `c35_driver.sh rehearse` (the fixture in `/tmp/if2453/c35/rh/root`: stage S0 and `rC35.0` built whole; S1's steps alone through release `rC35.gate` over `S0,S1,PLX`; then unit `c35-rh-1`: `pod_run.sh ... build-stage --profile ... --root ... --stage S1 --release rC35.rh --stages S0,S1 --genomes ... --objects ... --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 4 --cluster-parts 2`, two scan jobs of 2 threads; its pack with `--parts 2 --jobs 2`, `release_examples.sh rC35.rh`, and the same launch again, `c35-rh-2`) | 2026-11-16 | `rehearsal: OK` (before it, `build-stage: stage S1 and release rC35.rh: all 15 steps done` with S1's 8 stage steps skipped and 32 clustering part records, `release rC35.rh: verified (stages S0,S1, 57 files, 7 artifacts, manifest hash b79a628d57bd13580c7704d143346e23)`, `pack rC35.rh: verified`, the release check `37 invariant(s) failed or missing` as the fixture holds no control, `c35-rh-2`: 14 steps skipped, 0 published, and `c35_check.py`: `checks: all pass`) |
+| 6 | C-35: `bio-box release verify --root "$ROOT" --release R` for `rN.1a`, `rN.1b`, `rN.1`, `rN.2`, `rN.3`, `rM.2` (the real root, bound read-only; before the launch) | 2026-11-16 | `release rM.2: verified (stages S1,P1,P2,P3,P4,P5,P6, 158 files, 154 artifacts, manifest hash 2239df7b92ec775058fb9c2ddae3609e)`, and the other five `verified` with the manifest hashes of row C-24 |
+| 2 | C-35: `c35_driver.sh run`: unit `c35-rel-1`, `pod_run.sh --profile ... --threads 40 --mem 200G --bind /tmp/if2453 --bind <Pfam dir>:ro ... build-stage --profile ... --root /tmp/if2453/r10/root --stage PL1 --release r26.11.1 --stages S1,P1,P2,P3,P4,P5,P6,H1,PL1 --genomes ... --objects ... --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 18 --cluster-parts 24`, two scan jobs of 18 threads, which run the clustering parts (`planning/measurements/2026-11-16_release_r26.11.1.md`) | 2026-11-16 | `pod_run: c35-rel-1 exited 143`: stopped by the driver's rate guard after 143 release steps were published (`cluster.nr50.00.kmermatcher`, 19.307 CPU-minutes against the driver's estimate of 31.407); PL1's 8 stage steps `skipped` |
+| 2 | C-35: `c35_driver.sh run` again (DEC-53 and DEC-55 in `c35_est.py`), unit `c35-rel-2`, the same `build-stage` command (a resume: PL1's 8 stage steps and the published clustering steps skipped; the rest of clustering, tokens, postings, dim, manifest and catalog published) | 2026-11-18 | `pod_run: c35-rel-2 exited 0`: `build-stage: stage PL1 and release r26.11.1: all 15 steps done` (`MemoryPeak=76676124672`, `CPUUsageNSec=164143188744000`; 449 run records, 15,312.59 CPU-minutes against 15,357.54 estimated) |
+| 6 | C-35: `c35_driver.sh after`: `bio-box release verify --root "$ROOT" --release R` for `r26.11.1` and the six earlier releases `rN.1a`, `rN.1b`, `rN.1`, `rN.2`, `rN.3`, `rM.2` (root bound read-only), and `bio-box releases` | 2026-11-18 | `release r26.11.1: verified (stages S1,P1,P2,P3,P4,P5,P6,H1,PL1, 252 files, 160 artifacts, manifest hash 202b4cadaffeed5f5a0fa0cae7dedb06)`, all six earlier releases `verified` with unchanged manifest hashes; `bio-box releases` shows `r26.11.1` with `114629` genomes, `122626` contigs, `49102041` proteins, `contig_label yes` |
+| 7 | C-35: `c35_driver.sh pack`: unit `c35-pack`, `pack build --root "$ROOT" --release r26.11.1 --model pfam-38.2="$PFAM" --profile "$PROFILE" --parts 10 --jobs 12`, then `bio-box pack verify --root "$ROOT" --release r26.11.1 --profile "$PROFILE"` | 2026-11-19 | `pod_run: c35-pack exited 0`: `pack f8ab9bd5c5a6c8858e60bf639323c457 written: 25 files, 29,293,903,636 bytes in shards and meta` (`MemoryPeak=51539607552`, `CPUUsageNSec=29931514854000`), `pack r26.11.1: verified` |
+| 6 | C-35: `c35_driver.sh examples`: `THREADS=8 scripts/release_examples.sh r26.11.1` (root bound read-only), and `c35_driver.sh check` (`c35_check.py --dec27`) | 2026-11-19 | `release_examples.sh: r26.11.1: 2 examples, every invariant holds` (`39 ok`, `67 new`, both `[requires l1_crispr]` invariants `ok`); `c35_check.py`: `checks: all pass` (`930` new files, `20,907,311,935` bytes, `0` gone/changed/stray); durable backup `/stor/work/Wilke/if2453/all-the-data/root_backups/added_r26_11_1.tar` (`20,908,011,520` bytes, `930` members, sha256 `34db81c4…`, verified) |
+| 6 | C-46 rehearsal: `WORK=/tmp/if2453/c46 bash scripts/stress/build_stage_pod/release_train.sh rehearse` (fixture in `/tmp/if2453/c46/rh/root`, real root bound read-only, `<= 4` threads: builds `S0`, `S1`, `r26.11.1`, complete `S2`, and `stored`-only `S3`; runs `--dry-run`, `run` cutting `r26.11.2` over `S0,S1,S2`, pack in 2 parts, `release_examples.sh`, `train_check.py`, then `--dry-run` and `--dry-run --same-stages`) | 2026-11-19 | `rehearsal: OK (r26.11.2 cut over S0,S1,S2; S3 excluded; r26.11.1 unchanged; pack verified; B-49 reuse verified)`: `release r26.11.2: verified (stages S0,S1,S2, 56 files, 10 artifacts, manifest hash e1124ff5e1bef40e4f4a5dffb0b8e3d9)`, `r26.11.1` hash `1d98a189639af04f395aa53450723623` unchanged, `pack r26.11.2: verified` (`96fd14a3daaae665b8713449e35ac439`), `root_added.tsv` (`200` files, `1,578,982` bytes, `0` gone/changed/stray), `announcement.md` written |
+| 6 | C-46 real-root dry-run: `ROOT=/tmp/if2453/r10/root bash scripts/stress/build_stage_pod/release_train.sh --dry-run --date 2026-11-19` (and with `--same-stages --parts 24`; root bound read-only) | 2026-11-19 | `Next release: r26.11.2`, `Latest defined release: r26.11.1`, `Stages (9): S1,P1,P2,P3,P4,P5,P6,H1,PL1`, `New stages (0): (none)`, `Action: noop`; with `--same-stages --parts 24`: `Action: cut`, `Clustering: REUSE from r26.11.1 (card B-49; no MMseqs2 run; protein_seq rows: 49902840)` |
+| 2 | C-48c rehearsal: `c48c_v1_driver.sh rehearse` (a view `/tmp/if2453/c48c/rh/root` of the data root with S1, P1 to P6, H1, PL1, their Pfam 38.2 scans and the tape version definitions linked, and C5's `l0seq` tables and runs; 184 V1 genomes as stage V1R; unit `c48c-rh-1`: `pod_run.sh ... --threads 4 --mem 32G ... build-stage --profile ... --root ... --stage V1R --depth annotated --genomes ... --objects ... --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 4 --scan-cpus 4`; then the same launch again, `c48c-rh-2`) | 2026-11-20 | `rehearsal: OK` (before it, `build-stage: stage V1R (depth annotated): all 9 steps done`, `pod_run: c48c-rh-1 exited 0`, the scan plan copying 1,176 proteins' rows from earlier stages, `c48c_v1_check.py` `RESULT: all checks pass`; `c48c-rh-2`: every step skipped, the view's listing unchanged) |
+| 6 | C-48c: `bio-box release verify --root "$ROOT" --release R` for `rN.1a`, `rN.1b`, `rN.1`, `rN.2`, `rN.3`, `rM.2`, `r26.11.1` (the real root, bound read-only; before the launch and after the build) | 2026-11-20 | `release r26.11.1: verified (stages S1,P1,P2,P3,P4,P5,P6,H1,PL1, 252 files, 160 artifacts, manifest hash 202b4cadaffeed5f5a0fa0cae7dedb06)` before and after, and the other six `verified` with the manifest hashes of rows C-26 and C-35 |
+| 2 | C-48c: `c48c_v1_driver.sh run`: unit `c48c-v1-1`, `pod_run.sh --profile ... --threads 40 --mem 200G --bind /tmp/if2453 --bind <Pfam dir>:ro ... build-stage --profile ... --root /tmp/if2453/r10/root --stage V1 --depth annotated --genomes /tmp/if2453/s2/inputs/V1/genomes.json --objects /tmp/if2453/s2/inputs/V1/objects.json --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 6 --scan-cpus 4` (no `--release`; the number of shards at once left to the hour's allowance; gene calling in 3 batch steps, the Pfam scan copying 174,655 proteins' rows and scanning the rest in 43 shards) | 2026-11-20 | `pod_run: c48c-v1-1 exited 0` (before it, `build-stage: stage V1 (depth annotated): all 9 steps done`; `MemoryPeak=13721849856`, `CPUUsageNSec=647901928220000`; 56 run records, 10,790.39 CPU-minutes, no guard stop) |
+| 6 | C-48c: `c48c_v1_driver.sh check` (`c48c_v1_check.py`, the `before` and `after` snapshots) and `c48c_v1_driver.sh backup` | 2026-11-20 | `RESULT: all checks pass` (130 files added, 4,231,059,281 bytes, all under `stage=V1`); `backup: /stor/work/Wilke/if2453/all-the-data/root_backups/added_v1.tar written (130 files, 4231157760 bytes, sha256 0a285dc372435f201e17323d4cba13604d99aca163978b185488e7919148a4ec)` |
+| 6 | C-48c real-root dry-run: `ROOT=/tmp/if2453/r10/root WORK=/tmp/if2453/c48c/train bash scripts/stress/build_stage_pod/release_train.sh --dry-run` (root bound read-only) | 2026-11-20 | `Next release: r26.11.2`, `Stages (10): S1,P1,P2,P3,P4,P5,P6,H1,PL1,V1`, `New stages (1): V1`, `Action: cut`, C5 excluded (`stored`), clustering 17,166.98 CPU-minutes in one process (*estimate*) from 55,445,574 `protein_seq` rows, in parts |
+| 2 | C-47 rehearsal: `c47_driver.sh rehearse` (a view `/tmp/if2453/c47/rh/root` of the data root with S1, P1 to P6, H1, PL1, their Pfam 38.2 scans and the tape version definitions linked; 2 C5 genomes as stage C5R; unit `c47-rh-1`: `pod_run.sh ... --threads 4 --mem 32G ... build-stage --profile ... --root ... --stage C5R --depth annotated --genomes ... --objects ... --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 4 --scan-cpus 4`; then the same launch again, `c47-rh-2`) | 2026-11-19 | `rehearsal: OK` (before it, `rehearsal: c47-rh-1 exit '0'`, the scan plan copying 1,986 proteins' rows from nine stages, `rehearsal: c47_check.py passed`; `c47-rh-2 skipped all steps and left view unchanged`) |
+| 6 | C-47: `bio-box release verify --root "$ROOT" --release R` for `rN.1a`, `rN.1b`, `rN.1`, `rN.2`, `rN.3`, `rM.2`, `r26.11.1` (the real root, bound read-only; `c47_driver.sh before` on 2026-11-19, `rebefore` and `after` on 2026-11-20) | 2026-11-19, 2026-11-20 | `release r26.11.1: verified (stages S1,P1,P2,P3,P4,P5,P6,H1,PL1, 252 files, 160 artifacts, manifest hash 202b4cadaffeed5f5a0fa0cae7dedb06)` all three times, and the other six `verified` with the manifest hashes of rows C-26 and C-35 |
+| 2 | C-47: `c47_driver.sh run`: unit `c47-c5-1`, `pod_run.sh --profile ... --threads 56 --mem 200G --bind /tmp/if2453 --bind <Pfam dir>:ro ... build-stage --profile ... --root /tmp/if2453/r10/root --stage C5 --depth annotated --genomes /tmp/if2453/s2/inputs/C5/genomes.json --objects /tmp/if2453/s2/inputs/C5/objects.json --library pfam 38.2 <Pfam-A.hmm.gz> gathering --crispr --threads 6 --scan-cpus 4` (no `--release`) | 2026-11-19 | `pod_run: c47-c5-1 exited 143`: stopped by the driver's rate guard after `inputs` and `ingest` were published (ingest 45.803 CPU-minutes against the estimate 38.057, ratio 1.204; DEC-56 then accepted that one record) |
+| 2 | C-47: `c47_queue.sh` (unit `c47-queue`: waits for `V1`'s `after` snapshot, then `c47_driver.sh rebefore`, `run`, `after`, `check`, `backup`); `run` is unit `c47-c5-2`, the same `build-stage` command (a resume: `inputs` and `ingest` skipped; gene calling in one process, the Pfam scan copying 835,545 proteins' rows and scanning the rest in 39 shards) | 2026-11-20 | `pod_run: c47-c5-2 exited 0` (`MemoryPeak=15143919616`, `CPUUsageNSec=531590348495000`; 48 run records, 8,899.74 CPU-minutes); `rebefore: listing.with_c5.tsv 4652 files; removed 36 of stage=C5 (already published by c47-c5-1); listing.tsv 4616 files`; the first `check` exited 1 on a false positive (`genecall ledger earlier skips (2553) != stored_by (2550)`) while the driver exited 0, and `backup` ran: `backup: /stor/work/Wilke/if2453/all-the-data/root_backups/added_c5.tar written (5821644800 bytes, sha256 421a3bbde54b8b46c613a1007a969403851d6b3922b3c4844b8324a5ddfe12ae)` (`planning/measurements/2026-11-20_stage_C5.md` §7) |
+| 6 | C-47: `CHECK_DIR=/tmp/if2453/c47/check2 c47_driver.sh check` (unit `c47-check2`; the corrected `c47_check.py`, the same `before` and `after` snapshots) and `tar -tf .../added_c5.tar` (unit `c47-tarcheck`) | 2026-11-20 | `check (/tmp/if2453/c47/check2): exit 0: RESULT: all checks pass`, `check: /tmp/if2453/c47/check2/root_added.tsv is byte-identical to /tmp/if2453/c47/root_added.tsv` (138 files, 5,821,546,544 bytes, all under `stage=C5`); the tar's 138 members equal that list in order |
+| 6 | C-47 part 2: `CHECK_DIR=/tmp/if2453/c47/check2 EV_T=8 c47_driver.sh evalplan`, then `evalcluster` (units `c47-evalplan`, `c47-evalcluster`; each step a unit `c47-ev-NNN`: `pod_run.sh ... --threads 8 --mem 64G --bind /tmp/if2453 --bind "$ROOT:$ROOT:ro" ... release cluster plan|step|finish --root /tmp/if2453/r10/root --release c47eval5 --tmp /tmp/if2453/c47/eval/tmp --out /tmp/if2453/c47/eval/out`, the plan with `--stages C5 --part-cpu-min 240 --one-process-cpu-min-max 20000`; the root read-only, every output in the scratch output root) | 2026-11-20 | `{"action": "plan", ... "proteins": 3972512, "release_cpu_min": 645.912437}`; `evalcluster: the tables of c47eval5 are written under /tmp/if2453/c47/eval/out` (60 units, 248.29 CPU-minutes in all) |
+| 6 | C-47 part 2: `c47_driver.sh evaluate` (unit `c47-evaluate`; `c47_nr90_pfam_eval.py eval` on the cluster tables and C5's full scan) | 2026-11-21 | `evaluate: exit 0: STOP_TRIGGERED: True` (missed 72,286 of 6,742,372 true pairs, 1.0721%; wrong 64,417 of 6,734,503 reported, 0.9565%: DEC-35 (6) stops; `planning/measurements/2026-11-20_c5_pfam_by_representatives.md`) |
+| 6 | C-47 part 2: `c47_driver.sh breakdown` (unit `c47-breakdown`; `c47_nr90_pfam_eval.py breakdown ... --hmm <Pfam-A.hmm.gz>`: causes, margins over GA, identity and length bins, models, the sweep of 48 rules, the coordinate block with instances matched by position) | 2026-11-21 | `breakdown: exit 0: CONSISTENT_WITH_EVAL: True` |
+| 8 | C-32: the image check, section 8's command with the units named `C-32` (`detached_suite.sh --own C-32 2`, `BIOBOX_POD_IMAGE=/tmp/if2453/images/bio-box-test_faec1f4.sif`, the peer file) (pod) | 2026-11-13 | shard lines `842 passed, 7 skipped, 25 warnings in 5571.68s (1:32:51)` and `1188 passed, 16 skipped, 68 warnings in 3438.38s (0:57:18)` |
+| 8 | C-32: `BIOBOX_POD_CI=/tmp/if2453/c32/ci sh scripts/pod_pytest.sh C-32-red tests/r0/test_runbook.py -k c29` (laptop; before the change, in the old default image; another name so as not to share a base temp with the image check) | 2026-11-13 | `3 failed, 4 passed, 43 deselected in 3.99s` (the card's migrated tests failing first) |
+| 8 | C-32: `sh scripts/pod_pytest.sh C-32 tests/r0` (laptop; the new default image) | 2026-11-13 | `208 passed in 5.52s` (the branch point in the old image: `208 passed in 10.08s`) |
+| 8 | C-32: `BIOBOX_PEER_MANIFEST=/tmp/if2453/ci-peer/right.json bash "$TREE/scripts/orchestrator/detached_suite.sh" C-32 2` (pod; the tree's suite in the new default image) | 2026-11-13 | shard lines `854 passed, 11 skipped, 44 warnings in 3886.76s (1:04:46)` and `1 failed, 1192 passed, 11 skipped, 15 warnings in 5393.48s (1:29:53)` (the failure: a wall-time bound under load, section 8) |
+| 8 | C-32: `sh scripts/pod_pytest.sh C-32 tests/r2/test_synthworld_fusions.py -k runtime_within_budget -rA` (laptop), in the new default image and with `BIOBOX_POD_IMAGE` the old test image | 2026-11-13 | `1 passed, 8 deselected in 177.79s (0:02:57)` and `1 passed, 8 deselected in 182.05s (0:03:02)` (4.96 s wall for the stage in each) |
 | 9 | `rm -r` of a staging directory and a scratch directory | 2026-11-10 | `(no output)`, exit 0 each. The staging directory was an empty directory made for this test |
 | 9 | W-13: `ls "$BBTMP/packs" "$BBTMP/search/$USER/runs" "$BBTMP/search/$USER/work"` | 2026-11-10 | `/tmp/if2453/w13/tmp/search/if2453/work:` (empty: every run had removed its work directory; `runs` held `pending` and the three runs of section 7, `packs` held `release=rC6.1`) |
 | 9 | W-13: `rm -r "$BBTMP/search/$USER/work/3d96a70ba10c7f5cd895de3d838153ae"` | 2026-11-10 | `(no output)`, exit 0. An empty directory made for this test |
 | 9 | `find "$BBTMP/logs" -name '*.log' -mtime +30` | 2026-11-10 | `(no output)` |
+| Mirror to tower | C-49: the orchestrator's first mirror, on the laptop: `caffeinate -i bash relay_backups.sh` (the predecessor of `scripts/orchestrator/relay_to_tower.sh`: `scp -3`, two streams, then `sha256sum` read back on `tower` and `mv -n`; script, ssh config and log in the orchestrating session's scratch directory), the seven tars of `/stor/work/Wilke/if2453/all-the-data/root_backups` to `tower:/mnt/user/research-bulk/bio-box/root_backups` | 2026-11-20, from 10:40:59 | still running when read at 15:15: the log's last line `2026-11-20 13:35:12 added_r26_11_1.tar: try 1: copy started`; before it `l0seq.tar: OK: 28241715200 bytes in 6543 s` (13:21:26) and `l2.tar: OK: 27176785920 bytes in 6843 s` (13:35:11) (`planning/measurements/2026-11-20_tower_relay.md`) |
+| 8 | C-49: `env BIOBOX_POD_JUMP=if2453@wilkcomp03.ccbb.utexas.edu BIOBOX_TREE=<worktree> sh scripts/pod_pytest.sh C-49 tests/r1/test_relay_to_tower.py` (laptop), before the script existed | 2026-11-20 | 33 failed (`bash: /tmp/if2453/ci/C-49/scripts/orchestrator/relay_to_tower.sh: No such file or directory`) |
+| 8 | C-49: the same with `tests/r1/test_pod_pytest_jump.py tests/r0` added (laptop), with the script | 2026-11-20 | `287 passed in 25.32s` |
+| Building a stage | A-12: `stage_driver.sh V2 rehearse` and `stage_driver.sh ZX1 rehearse` (units `v2-rh-drv`, `zx1-rh-drv`; tree `d772cb7` with stage E at `cpu_min_per_process: 1`; each: units `<stage>-rh-e`, `<stage>-rh-1`, `<stage>-rh-again`) | 2026-11-21 | `[V2 rehearse] stage driver: mode rehearse done` (04:33:57) and `[ZX1 rehearse] stage driver: mode rehearse done` (04:28:07); before each, `rehearse: mode <m> passed` for estimate, before, run, after, check and backup, and `the relaunch published nothing and left the scratch root unchanged` |
+| Building a stage | A-12: the same on tree `529b6b0` (units `v2-rh-drv`, `zx1-rh-drv2`) | 2026-11-21 | `rehearse: mode run of the rehearsal's stage exited 1`: the rate guard stopped `v2-rh-1` and `zx1-rh-1` when `stage_est.py rates` exited 1 (`FileNotFoundError` under its `--tmp`, which nothing made once `held_bases` came from `before.json`); fixed in `1e0a55e`, with the test `test_rates_of_a_stage_called_in_one_process_with_a_scratch_directory_not_yet_made`. One `rates` call before it: `rates call: exit 0 in 4.7 s` (ZX1R, 2 records) |
+| Building a stage | A-12, the final rehearsal: the same on tree `1e0a55e` (units `v2-rh-drv3`, `zx1-rh-drv3`; `RH_Q=3`, `CPUQuota=300%` each; `ZX1`'s conf given through `STAGE_CONF`) | 2026-11-21 | `[ZX1 rehearse] stage driver: mode rehearse done` (05:43:19.656) and `[V2 rehearse] stage driver: mode rehearse done` (05:50:38.825), each after estimate, before, run, after, check, backup and a relaunch that published nothing; one `rates` call on the fixture took 5.1 to 5.9 s (`rates call: exit 0 in 5.9 s`, 5.1, 5.6, 5.2 s in ZX1R's `run`; *measured*, wilkcomp02, 2026-11-21, the driver logs) |
+| Building a stage | A-12: `systemctl --user set-property --runtime zx1-rh-e CPUQuota=300%` on a running service started by `pod_run.sh` (quota 400%) | 2026-11-21 | `(no output)`, exit 0; then `CPUQuotaPerSecUSec=3s` (was `4s`) and the cgroup's `cpu.max` `300000 100000` |
+| Building a stage | A-12: `stage_est.write_genomes` on `/tmp/if2453/s2/inputs/SPX1/genomes.json` (unit `a12-mem`, `MemoryMax=16G`, `CPUQuota=200%`, read-only) | 2026-11-21 | `{"genomes": 2829368, "parts": 15, "file_bytes": 404599625, "wall_s": 26.3, "cpu_s": 24.9, "peak_rss_mib": 1944.9}` |
+| Building a stage | A-12: `find /tmp/if2453/r10/root/runs -maxdepth 2 -name 'ingest*.json'` | 2026-11-21 | `stage=V1/ingest.json` (eleven lines, one `ingest.json` per stage, no `ingest.pass1-*` or `ingest.batch-*`: no built stage ingested in batches) |
 
 ## Appendix B. Rehearse on the fixture
 

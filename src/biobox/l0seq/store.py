@@ -25,7 +25,9 @@ accession and header up by `contig_uid` (`contig_occurrence` is sorted by object
 such a lookup cannot prune it): one row per contig of the stage, sorted by `contig_uid`, with its
 first record by (`l0_object_sha256`, `record_ordinal`) and its number of records. It is made from
 one DuckDB sort of the stage's records by (`contig_uid`, `l0_object_sha256`, `record_ordinal`),
-which spills into the private scratch directory, read a batch at a time (`_label_batches`).
+which spills into the private scratch directory, read a batch at a time (`_label_batches`). A stage ingested
+before card B-27 gets the same files later from its own `contig_occurrence`, by the same code (`write_labels`,
+`bio-box stage labels`, card C-34; section near the end of this module).
 
 A stage never rewrites an earlier stage's files (AGENTS §3.10): a sequence already stored
 adds only occurrence rows, a stage's `seq_locator` file holds only the sequences first
@@ -47,8 +49,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -70,6 +74,7 @@ from biobox.registry.schemas import ARTIFACTS, table
 
 STORE_FORMAT = "bgzf-fasta-1"
 SHARD_BASES = 2**30  # ~0.33 GB on disk at 0.31 bytes/bp: inside the 256 MB-1 GB band (LY-04)
+MIN_SHARD_BASES = 320 * 2**20  # 335,544,320 bp (~104 MB at 0.31 B/bp; exactly 64 MiB at 0.20 B/bp, card B-73)
 LINE_WIDTH = 80
 BGZF_LEVEL = 6
 DUCK_MEMORY_LIMIT = "1GB"  # ingest's DuckDB cap; larger sorts spill into the private scratch directory
@@ -90,6 +95,35 @@ _COMP = bytes.maketrans(b"ACGTRYKMBVDHNacgtrykmbvdhn", b"TGCAYRMKVBHDNtgcayrmkvb
 
 def revcomp(seq: bytes) -> bytes:
     return seq.translate(_COMP)[::-1]
+
+
+# DEC-84 (1), card B-75: the bytes a nucleotide record may hold, the IUPAC letters of either case (`U` for RNA)
+IUPAC_BASES = b"ACGTUNRYKMSWBDHV"
+_BASES = IUPAC_BASES + IUPAC_BASES.lower()
+_NOT_A_BASE = re.compile(b"[^" + _BASES + b"]")
+
+
+class NotABase(ValueError):
+    """A record of a source object holds a byte that is not a base, or no sequence (DEC-84 (1), card B-75). A
+    ValueError, so `bio-box stage ingest` prints it after `refused:` and exits 2, and run-step publishes nothing."""
+
+
+def _nucleotide_records(path: Path):
+    """`fasta.iter_records(path)` for ingest (pass 1 reads every record through it): NotABase on a record with a
+    byte outside `IUPAC_BASES` of either case or with no sequence. The bytes are not changed (lower case is kept,
+    MR-14). The reader itself keeps no alphabet; it also reads protein FASTA."""
+    for k, rec in enumerate(fasta.iter_records(path)):
+        if rec.seq and not rec.seq.translate(None, _BASES):
+            yield rec
+            continue
+        head = rec.header if len(rec.header) <= 200 else rec.header[:200] + "..."
+        what = f"{path}: record {k + 1} ('>{head}')"
+        m = _NOT_A_BASE.search(rec.seq)
+        if m is None:
+            raise NotABase(f"{what} has no sequence; ingest refuses an empty record (DEC-84 (1))")
+        raise NotABase(f"{what}: byte 0x{rec.seq[m.start()]:02x} ({rec.seq[m.start():m.start() + 1]!r}) at position "
+                       f"{m.start() + 1} of its sequence is not an IUPAC nucleotide letter ({IUPAC_BASES.decode()} of "
+                       "either case); ingest refuses the object (DEC-84 (1)) and stores nothing of the stage")
 
 
 @dataclass(frozen=True)
@@ -225,6 +259,98 @@ _SEEN = pa.schema([
 ])
 
 
+_DROPPED = pa.schema([
+    ("contig_uid", pa.binary(16)),
+    ("contig_len", pa.int64()),
+])
+
+
+def _check_min_contig_len(min_contig_len: int | None) -> int | None:
+    """Validate `--min-contig-len` (card C-38d, DEC-54): None or a positive integer."""
+    if min_contig_len is None:
+        return None
+    if isinstance(min_contig_len, bool) or not isinstance(min_contig_len, int) or min_contig_len < 1:
+        raise ValueError(f"--min-contig-len {min_contig_len!r}: must be an integer >= 1")
+    return min_contig_len
+
+
+def _genome_input_files(root: Path, out: Path | None, stage: str) -> list[Path]:
+    """The stage's `genome_input` files in `out` or `root` when already written (`stage inputs` runs before ingest)."""
+    rel = f"{table('genome_input').location}/stage={stage}"
+    bases = ([Path(out).resolve()] if out is not None else []) + [Path(root).resolve()]
+    for base in dict.fromkeys(bases):
+        files = io.part_files(base / rel)
+        if files:
+            return files
+    return []
+
+
+def _check_genome_input(
+    con,
+    gi_files: list[Path],
+    stage: str,
+    min_contig_len: int,
+    *,
+    dropped_path: Path | None = None,
+    full_stage: bool = True,
+) -> None:
+    """Refuse `genome_input` that disagrees with `--min-contig-len` (card C-38d, design note §5.1):
+    a contig of `genome_input` shorter than `min_contig_len` (in this stage's dropped records or held by an
+    earlier stage), a contig of `genome_input` absent from the `>= min_contig_len` contigs, or a contig
+    `>= min_contig_len` of this stage's source objects missing from `genome_input`. One streamed DuckDB check."""
+    con.execute(f"CREATE OR REPLACE TEMP VIEW gi_cu AS SELECT DISTINCT contig_uid "
+                f"FROM read_parquet({_sql_files(gi_files)}, hive_partitioning = false)")
+    missing = con.execute(
+        "SELECT s.contig_uid, min(s.contig_len) FROM seen s "
+        "ANTI JOIN gi_cu g ON g.contig_uid = s.contig_uid "
+        "GROUP BY s.contig_uid ORDER BY s.contig_uid LIMIT 1"
+    ).fetchall()
+    if missing:
+        cu, clen = missing[0]
+        raise ValueError(
+            f"stage {stage}: contig {bytes(cu).hex()} ({int(clen)} bp >= --min-contig-len {min_contig_len}) "
+            "is in the source objects and missing from genome_input"
+        )
+    if dropped_path is not None:
+        short_in_gi = con.execute(
+            f"SELECT d.contig_uid, min(d.contig_len) FROM read_parquet({_sql_path(dropped_path)}) d "
+            "SEMI JOIN gi_cu g ON g.contig_uid = d.contig_uid "
+            "GROUP BY d.contig_uid ORDER BY d.contig_uid LIMIT 1"
+        ).fetchall()
+        if short_in_gi:
+            cu, clen = short_in_gi[0]
+            raise ValueError(
+                f"stage {stage}: genome_input lists contig {bytes(cu).hex()} "
+                f"({int(clen)} bp < --min-contig-len {min_contig_len})"
+            )
+    short_held = con.execute(
+        f"SELECT o.contig_uid, min(o.contig_len) FROM old_idx o "
+        f"SEMI JOIN gi_cu g ON g.contig_uid = o.contig_uid "
+        f"WHERE o.is_default_variant AND o.contig_len < {int(min_contig_len)} "
+        "GROUP BY o.contig_uid ORDER BY o.contig_uid LIMIT 1"
+    ).fetchall()
+    if short_held:
+        cu, clen = short_held[0]
+        raise ValueError(
+            f"stage {stage}: genome_input lists contig {bytes(cu).hex()} "
+            f"({int(clen)} bp < --min-contig-len {min_contig_len}, held by an earlier stage)"
+        )
+    if full_stage:
+        unknown = con.execute(
+            f"SELECT g.contig_uid FROM gi_cu g ANTI JOIN ("
+            "SELECT DISTINCT contig_uid FROM seen "
+            "UNION ALL "
+            f"SELECT DISTINCT contig_uid FROM old_idx WHERE is_default_variant AND contig_len >= {int(min_contig_len)}"
+            ") have ON have.contig_uid = g.contig_uid ORDER BY g.contig_uid LIMIT 1"
+        ).fetchall()
+        if unknown:
+            (cu,) = unknown[0]
+            raise ValueError(
+                f"stage {stage}: genome_input lists contig {bytes(cu).hex()}, which is not among the contigs "
+                f">= --min-contig-len {min_contig_len}"
+            )
+
+
 class _Scratch:
     """An unsorted Parquet file written in row groups of `SCRATCH_FLUSH_ROWS` rows."""
 
@@ -260,10 +386,14 @@ def _object_order(objects: list[SourceObject]) -> list[tuple[bytes, SourceObject
     return sorted(keyed, key=_order_key)
 
 
-def _batches(per_object: list[tuple[int, int]], shard_bases: int) -> list[list[int]]:
+def _batches(per_object: list[tuple[int, int]], shard_bases: int, min_shard_bases: int = 0) -> list[list[int]]:
     """Objects (index, new bases), in sha256 order, cut into maximal runs of at most `shard_bases`
     new bases; an object above `shard_bases` is a batch of its own. Objects that store nothing new
-    are in no batch (TASKS §2, card B-15)."""
+    are in no batch (TASKS §2, card B-15).
+
+    When `len(batches) > 1` and `0 < min_shard_bases < shard_bases`, any batch under `min_shard_bases`
+    is coalesced into its smaller adjacent neighbor until every batch meets the floor or one batch
+    remains (card B-73, LY-04), preserving strictly contiguous `obj_idx` runs in sha256 order."""
     batches: list[list[int]] = []
     held = 0
     for i, bases in per_object:
@@ -272,6 +402,22 @@ def _batches(per_object: list[tuple[int, int]], shard_bases: int) -> list[list[i
             held = 0
         batches[-1].append(i)
         held += bases
+    if len(batches) > 1 and 0 < min_shard_bases < shard_bases:
+        bases_of = dict(per_object)
+        totals = [sum(bases_of[i] for i in b) for b in batches]
+        while len(batches) > 1 and min(totals) < min_shard_bases:
+            j = min(range(len(batches)), key=lambda k: (totals[k], k))
+            if j == 0:
+                nbr = 1
+            elif j == len(batches) - 1:
+                nbr = j - 1
+            else:
+                nbr = j - 1 if totals[j - 1] <= totals[j + 1] else j + 1
+            lo, hi = min(j, nbr), max(j, nbr)
+            batches[lo] = batches[lo] + batches[hi]
+            totals[lo] += totals[hi]
+            batches.pop(hi)
+            totals.pop(hi)
     return batches
 
 
@@ -365,13 +511,19 @@ def ingest(
     max_file_bytes: int = layout.MAX_FILE_BYTES,
     out: Path | None = None,
     _hook: Callable[[str], None] | None = None,
+    min_contig_len: int | None = None,
 ) -> dict:
     """Ingest FASTA source objects for one stage. Returns counts for the ledger.
 
     Batch ingest (card B-15; AGENTS §4.1, §4.3). The objects are taken in ascending sha256, so no
     output depends on the order of `objects`. Pass 1 streams every record once into a private
-    scratch table (sequences are hashed and dropped). One DuckDB connection then decides which
-    digests are new (an anti-join against the earlier stages' `seq_locator` files), the first
+    scratch table (sequences are hashed and dropped); it refuses a record with a byte that is not a base or with no
+    sequence (`NotABase`, DEC-84 (1)) before anything of the stage is written. When `min_contig_len` is given
+    (card C-38d, DEC-54), records shorter than `min_contig_len` bases are dropped before the held-contig check,
+    counted under `below:<min_contig_len>` with `n_bases_in` and `n_bases_rejected` in the ingest
+    ledger, and any `genome_input` on disk that disagrees is refused before anything is written.
+    One DuckDB connection then decides which digests are new (an anti-join against the earlier
+    stages' `seq_locator` files), the first
     occurrence of each by (object sha256, record ordinal), and the stage's `contig_index` rows.
     Pass 2 re-reads the objects batch by batch (`_batches`) and writes one shard per batch, its new
     sequences sorted by `raw_digest`; only one batch's sequences are held at a time. Pass 2 refuses a
@@ -400,6 +552,7 @@ def ingest(
     "pass1", "shard:<j>" after each shard, "contig_occurrence", "contig_label", "contig_index",
     "seq_locator", "ledger", "l0_manifest"; an exception it raises is not caught.
     """
+    min_contig_len = _check_min_contig_len(min_contig_len)
     root = Path(root)
     out = root if out is None else Path(out)
     hook = _hook or _no_hook
@@ -413,30 +566,50 @@ def ingest(
 
     ordered = _object_order(objects)
     old_loc, old_idx = locator_files(root), index_files(root)  # the earlier stages', read before writing
+    gi_files = _genome_input_files(root, out, stage) if min_contig_len is not None else []
     scratch = Path(tempfile.mkdtemp(prefix="biobox-ingest-", dir=tmp))
     try:
         # pass 1: every record once; occurrence and decision columns to scratch, sequences dropped
         seen_path = scratch / "seen.parquet"
         seen = _Scratch(seen_path, _SEEN)
+        dropped_path = scratch / "dropped.parquet" if gi_files else None
+        dropped = _Scratch(dropped_path, _DROPPED) if dropped_path is not None else None
         n_in = [0] * len(ordered)
+        bases_in = [0] * len(ordered)
+        n_rejected = [0] * len(ordered)
+        bases_rejected = [0] * len(ordered)
         stats = [_stat(obj.path) for _, obj in ordered]
         try:
             for i, (sha, obj) in enumerate(ordered):
                 src_uid = ids.source_uid(obj.source_name, obj.source_release)
-                for k, rec in enumerate(fasta.iter_records(Path(obj.path))):
-                    seen.add((obj.source_name, src_uid, obj.source_release, sha, k, rec.accession, rec.header,
-                              ids.raw_digest(rec.seq), ids.contig_uid(rec.seq), rec.line_width, len(rec.seq),
-                              obj.precedence, i))
+                for k, rec in enumerate(_nucleotide_records(Path(obj.path))):
+                    rlen = len(rec.seq)
                     n_in[i] = k + 1
+                    bases_in[i] += rlen
+                    if min_contig_len is not None and rlen < min_contig_len:
+                        n_rejected[i] += 1
+                        bases_rejected[i] += rlen
+                        if dropped is not None:
+                            dropped.add((ids.contig_uid(rec.seq), rlen))
+                        continue
+                    seen.add((obj.source_name, src_uid, obj.source_release, sha, k, rec.accession, rec.header,
+                              ids.raw_digest(rec.seq), ids.contig_uid(rec.seq), rec.line_width, rlen,
+                              obj.precedence, i))
                 rec = None
         finally:
             seen.close()
+            if dropped is not None:
+                dropped.close()
         hook("pass1")
         con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
                                      "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
         try:
-            report = _decide_and_write(con, root, out, stage, ordered, n_in, stats, seen_path, old_loc, old_idx,
-                                       scratch, shard_bases, line_width, max_file_bytes, hook)
+            report = _decide_and_write(
+                con, root, out, stage, ordered, n_in, stats, seen_path, old_loc, old_idx,
+                scratch, shard_bases, line_width, max_file_bytes, hook,
+                min_contig_len=min_contig_len, n_rejected=n_rejected, bases_in=bases_in,
+                bases_rejected=bases_rejected, gi_files=gi_files, dropped_path=dropped_path,
+            )
         finally:
             con.close()
     finally:
@@ -521,12 +694,34 @@ def _write_l0_manifest(out: Path, stage: str, ordered: list[tuple[bytes, SourceO
     io.write_parts(tbl, spec, out / MANIFEST_DIR / f"stage={stage}", EST_MANIFEST_ROW, max_file_bytes)
 
 
-def _decide_and_write(con, root: Path, out: Path, stage: str, ordered: list[tuple[bytes, SourceObject]],
-                      n_in: list[int], stats: list[tuple[int, int]], seen_path: Path, old_loc: list[Path],
-                      old_idx: list[Path], scratch: Path, shard_bases: int, line_width: int, max_file_bytes: int,
-                      hook: Callable[[str], None]) -> dict:
+def _decide_and_write(
+    con,
+    root: Path,
+    out: Path,
+    stage: str,
+    ordered: list[tuple[bytes, SourceObject]],
+    n_in: list[int],
+    stats: list[tuple[int, int]],
+    seen_path: Path,
+    old_loc: list[Path],
+    old_idx: list[Path],
+    scratch: Path,
+    shard_bases: int,
+    line_width: int,
+    max_file_bytes: int,
+    hook: Callable[[str], None],
+    *,
+    min_contig_len: int | None = None,
+    n_rejected: list[int] | None = None,
+    bases_in: list[int] | None = None,
+    bases_rejected: list[int] | None = None,
+    gi_files: list[Path] = (),
+    dropped_path: Path | None = None,
+) -> dict:
     con.execute(f"CREATE VIEW seen AS SELECT * FROM read_parquet({_sql_path(seen_path)})")
     _old_views(con, old_loc, old_idx)
+    if min_contig_len is not None and gi_files:
+        _check_genome_input(con, list(gi_files), stage, min_contig_len, dropped_path=dropped_path, full_stage=True)
     kept, batches, _ = _decide(con, scratch / "new_seq.parquet", len(ordered), shard_bases)
     shard_of = _shard_paths(stage, len(batches))
 
@@ -544,7 +739,10 @@ def _decide_and_write(con, root: Path, out: Path, stage: str, ordered: list[tupl
             hook(f"shard:{j}")
     finally:
         wanted.close()
-    return _write_tables(con, out, stage, ordered, n_in, kept, batches, max_file_bytes, hook)
+    return _write_tables(
+        con, out, stage, ordered, n_in, kept, batches, max_file_bytes, hook,
+        min_contig_len=min_contig_len, n_rejected=n_rejected, bases_in=bases_in, bases_rejected=bases_rejected,
+    )
 
 
 def _old_views(con, old_loc: list[Path], old_idx: list[Path]) -> None:
@@ -553,16 +751,19 @@ def _old_views(con, old_loc: list[Path], old_idx: list[Path]) -> None:
         f"SELECT raw_digest FROM read_parquet({_sql_files(old_loc)}, union_by_name = true)" if old_loc
         else "SELECT NULL::BLOB AS raw_digest WHERE false"))
     con.execute("CREATE VIEW old_idx AS " + (
-        f"SELECT contig_uid, raw_digest, is_default_variant FROM read_parquet({_sql_files(old_idx)}, "
+        f"SELECT contig_uid, raw_digest, contig_len, is_default_variant FROM read_parquet({_sql_files(old_idx)}, "
         "union_by_name = true)" if old_idx
-        else "SELECT NULL::BLOB AS contig_uid, NULL::BLOB AS raw_digest, NULL::BOOLEAN AS is_default_variant WHERE false"))
+        else "SELECT NULL::BLOB AS contig_uid, NULL::BLOB AS raw_digest, NULL::BIGINT AS contig_len, "
+             "NULL::BOOLEAN AS is_default_variant WHERE false"))
 
 
 def _shard_paths(stage: str, n: int) -> list[str]:
     return [f"l0seq/seq_shards/stage={stage}/shard-{j:04d}.fa.gz" for j in range(n)]
 
 
-def _decide(con, new_path: Path, n_objects: int, shard_bases: int) -> tuple[list[int], list[list[int]], list[int]]:
+def _decide(
+    con, new_path: Path, n_objects: int, shard_bases: int, min_shard_bases: int | None = None
+) -> tuple[list[int], list[list[int]], list[int]]:
     """Over the views `seen` and `old_loc`: write the stage's new sequences to `new_path` (the view `new_seq`)
     and cut the objects into batches (`_batches`). Returns (sequences kept per object, the batches, new bases
     per object)."""
@@ -581,7 +782,8 @@ def _decide(con, new_path: Path, n_objects: int, shard_bases: int) -> tuple[list
                                    "GROUP BY obj_idx ORDER BY obj_idx").fetchall():
         kept[i], new_bases[i] = n, int(bases)
         per_object.append((i, int(bases)))
-    return kept, _batches(per_object, shard_bases), new_bases
+    floor = MIN_SHARD_BASES if min_shard_bases is None else min_shard_bases
+    return kept, _batches(per_object, shard_bases, floor), new_bases
 
 
 def _write_shard(path: Path, members: list[tuple[int, Path]], wanted, nxt, check: Callable[[int, Path], None],
@@ -611,8 +813,22 @@ def _write_shard(path: Path, members: list[tuple[int, Path]], wanted, nxt, check
     return nxt
 
 
-def _write_tables(con, out: Path, stage: str, ordered: list[tuple[bytes, SourceObject]], n_in: list[int],
-                  kept: list[int], batches: list[list[int]], max_file_bytes: int, hook: Callable[[str], None]) -> dict:
+def _write_tables(
+    con,
+    out: Path,
+    stage: str,
+    ordered: list[tuple[bytes, SourceObject]],
+    n_in: list[int],
+    kept: list[int],
+    batches: list[list[int]],
+    max_file_bytes: int,
+    hook: Callable[[str], None],
+    *,
+    min_contig_len: int | None = None,
+    n_rejected: list[int] | None = None,
+    bases_in: list[int] | None = None,
+    bases_rejected: list[int] | None = None,
+) -> dict:
     """The stage's tables but `l0_manifest`, over the views `seen`, `old_idx` and `new_seq`, from one connection:
     `contig_occurrence`, `contig_label`, `contig_index`, `seq_locator` (each sequence's shard is its batch's) and
     the ledger, in that order, `hook` called after each. Returns ingest's counts."""
@@ -672,14 +888,44 @@ def _write_tables(con, out: Path, stage: str, ordered: list[tuple[bytes, SourceO
 
     hook("seq_locator")
 
-    # ledger: per object, records in; kept = sequences first stored from it; merged = the rest. The
-    # objects are in sha256 order, the ledger's sort key; rows stream to the writer
+    # ledger: per object, records in; kept = sequences first stored from it; merged = the rest (or, with
+    # --min-contig-len L, rejected = records < L under reason `below:<L>`, with n_bases_in and n_bases_rejected
+    # populated; card C-38d). Objects are in sha256 order and `below:<L>` < `ok`; when two SourceObjects share
+    # identical file bytes (`sha`), emit all `below:<L>` rows of that `sha` before its `ok` rows so
+    # `(object_key, reason_code)` stays strictly sorted.
     tools = provenance.tool_versions("pyarrow")
-    ledger.write(out, stage, "ingest", (ledger.row(sha, "l0_object", n_in[i], kept[i], n_in[i] - kept[i], tools=tools)
-                                        for i, (sha, _) in enumerate(ordered)))
+
+    def _ledger_rows():
+        for sha, idxs_iter in itertools.groupby(range(len(ordered)), key=lambda i: ordered[i][0]):
+            idxs = list(idxs_iter)
+            if min_contig_len is None:
+                for i in idxs:
+                    yield ledger.row(sha, "l0_object", n_in[i], kept[i], n_in[i] - kept[i], tools=tools)
+            else:
+                assert n_rejected is not None and bases_in is not None and bases_rejected is not None
+                reason_below = ledger.below_len_reason(min_contig_len)
+                for i in idxs:
+                    merged_i = n_in[i] - n_rejected[i] - kept[i]
+                    yield ledger.row(
+                        sha, "l0_object", n_in[i], kept[i], merged_i, n_rejected=n_rejected[i],
+                        reason=reason_below, tools=tools,
+                        n_bases_in=bases_in[i], n_bases_rejected=bases_rejected[i],
+                    )
+                for i in idxs:
+                    merged_i = n_in[i] - n_rejected[i] - kept[i]
+                    yield ledger.row(
+                        sha, "l0_object", n_in[i], kept[i], merged_i, n_rejected=0,
+                        reason="ok", tools=tools, n_bases_in=bases_in[i], n_bases_rejected=0,
+                    )
+
+    ledger.write(out, stage, "ingest", _ledger_rows())
     hook("ledger")
-    return {"objects": len(ordered), "records": sum(n_in), "new_sequences": n_new, "index_rows": n_idx,
-            "shards": len(batches)}
+    res = {"objects": len(ordered), "records": sum(n_in), "new_sequences": n_new, "index_rows": n_idx,
+           "shards": len(batches)}
+    if min_contig_len is not None and n_rejected is not None and bases_rejected is not None:
+        res["rejected_records"] = sum(n_rejected)
+        res["rejected_bases"] = sum(bases_rejected)
+    return res
 
 
 # --- ingest by batch processes (card B-30) -----------------------------------------------------------------
@@ -827,11 +1073,19 @@ def _duck(scratch: Path):
                                   "temp_directory": str(Path(scratch) / "duckdb"), "preserve_insertion_order": True})
 
 
-def _pass1_run(order: list[SourceObject], members: list[int], path: Path) -> list[dict]:
+def _pass1_run(
+    order: list[SourceObject],
+    members: list[int],
+    path: Path,
+    *,
+    min_contig_len: int | None = None,
+    dropped_path: Path | None = None,
+) -> list[dict]:
     """Pass 1 over the objects `members` (indices into `order`): their records into the scratch run `path`, as
     `ingest` writes them, `obj_idx` being the pass-1 index. Returns each object's name, size, sha256, records and
-    bases."""
+    bases (and `rejected_records` / `rejected_bases` when `min_contig_len` is given, card C-38d)."""
     seen = _Scratch(path, _SEEN)
+    dropped = _Scratch(dropped_path, _DROPPED) if dropped_path is not None else None
     docs = []
     try:
         for ci in members:
@@ -839,31 +1093,46 @@ def _pass1_run(order: list[SourceObject], members: list[int], path: Path) -> lis
             src = Path(obj.path)
             size, sha = src.stat().st_size, ids.sha256_file(src)
             src_uid = ids.source_uid(obj.source_name, obj.source_release)
-            n = bases = 0
-            for k, rec in enumerate(fasta.iter_records(src)):
+            n = bases = n_rej = bases_rej = 0
+            for k, rec in enumerate(_nucleotide_records(src)):
+                rlen = len(rec.seq)
+                n, bases = k + 1, bases + rlen
+                if min_contig_len is not None and rlen < min_contig_len:
+                    n_rej += 1
+                    bases_rej += rlen
+                    if dropped is not None:
+                        dropped.add((ids.contig_uid(rec.seq), rlen))
+                    continue
                 seen.add((obj.source_name, src_uid, obj.source_release, sha, k, rec.accession, rec.header,
-                          ids.raw_digest(rec.seq), ids.contig_uid(rec.seq), rec.line_width, len(rec.seq),
+                          ids.raw_digest(rec.seq), ids.contig_uid(rec.seq), rec.line_width, rlen,
                           obj.precedence, ci))
-                n, bases = k + 1, bases + len(rec.seq)
             rec = None
-            docs.append({"index": ci, "name": src.name, "bytes": size, "sha256": sha.hex(), "records": n,
-                         "bases": bases})
+            doc = {"index": ci, "name": src.name, "bytes": size, "sha256": sha.hex(), "records": n, "bases": bases}
+            if min_contig_len is not None:
+                doc["rejected_records"] = n_rej
+                doc["rejected_bases"] = bases_rej
+            docs.append(doc)
     finally:
         seen.close()
+        if dropped is not None:
+            dropped.close()
     return docs
 
 
 def ingest_pass1(objects: list[SourceObject], root: Path, stage: str, k: int, pass1_bytes: int,
                  shard_bases: int = SHARD_BASES, line_width: int = LINE_WIDTH, tmp: Path | None = None,
-                 out: Path | None = None, runs_tmp: Path | None = None) -> dict:
+                 out: Path | None = None, runs_tmp: Path | None = None,
+                 min_contig_len: int | None = None) -> dict:
     """Pass 1 of shard `k` of `pass1_shards(objects, pass1_bytes)`: its run into scratch (`ingest_runs_dir` under
     `runs_tmp`, the scratch the batch steps share; default `tmp`, this step's own) and its record under `out`
     (default `root`). Refuses, before it reads a source, a stage whose ingest files exist, a shard whose record or
     a plan exists (in `root` or `out`), and store parameters other than the store's."""
+    min_contig_len = _check_min_contig_len(min_contig_len)
     root = Path(root)
     out = root if out is None else Path(out)
     ledger.check_scratch(tmp, root, out)
     ledger.check_scratch(runs_tmp, root, out)
+    duck_tmp = tmp
     tmp = _runs_base(tmp, runs_tmp)
     _refuse_stage_written(root, out, stage, stage_dirs(stage))
     shards = pass1_shards(objects, pass1_bytes)
@@ -875,18 +1144,40 @@ def ingest_pass1(objects: list[SourceObject], root: Path, stage: str, k: int, pa
             raise FileExistsError(f"{r}: {what} of stage {stage} is written already; refusing to run it again")
     params = _params(shard_bases, line_width)
     _check_params(root, out, params)
+    gi_files = _genome_input_files(root, out, stage) if min_contig_len is not None else []
     path = ingest_runs_dir(tmp, root, stage) / f"pass1-{k:05d}.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(f".{path.name}.tmp-{os.getpid()}")
+    dropped_part = path.with_name(f".{path.name}.dropped-{os.getpid()}") if gi_files else None
     try:
-        docs = _pass1_run(pass1_order(objects), shards[k], part)
+        docs = _pass1_run(pass1_order(objects), shards[k], part, min_contig_len=min_contig_len,
+                          dropped_path=dropped_part)
+        if min_contig_len is not None and gi_files:
+            scratch = Path(tempfile.mkdtemp(prefix="biobox-ingest-pass1-check-", dir=duck_tmp))
+            try:
+                con = _duck(scratch)
+                try:
+                    con.execute(f"CREATE VIEW seen AS SELECT * FROM read_parquet({_sql_path(part)})")
+                    _old_views(con, locator_files(root), index_files(root))
+                    _check_genome_input(con, gi_files, stage, min_contig_len,
+                                        dropped_path=dropped_part, full_stage=(len(shards) == 1))
+                finally:
+                    con.close()
+            finally:
+                shutil.rmtree(scratch, ignore_errors=True)
     except BaseException:
         part.unlink(missing_ok=True)
+        if dropped_part is not None:
+            dropped_part.unlink(missing_ok=True)
         raise
+    if dropped_part is not None:
+        dropped_part.unlink(missing_ok=True)
     os.replace(part, path)  # a run left by an attempt that died before its record is replaced
     rec = {"format": PLAN_FORMAT, "stage": stage, "shard": k, "shards": len(shards), "pass1_bytes": pass1_bytes,
            "store_params": params, "objects": docs, "records": sum(d["records"] for d in docs),
            "run_sha256": ids.sha256_file(path).hex(), "run_bytes": path.stat().st_size}
+    if min_contig_len is not None:
+        rec["min_contig_len"] = min_contig_len
     _write_once(root, out, rel, _json_bytes(rec), f"the record of pass-1 shard {k}")
     return {"shard": k, "shards": len(shards), "objects": len(docs), "records": rec["records"]}
 
@@ -937,34 +1228,51 @@ def _sha_order(order: list[SourceObject], recs: list[tuple[bytes, dict]]) -> lis
                                                             ci))]
 
 
-def _make_plan(order: list[SourceObject], recs: list[tuple[bytes, dict]], runs: list[Path], root: Path, stage: str,
-               params: dict, dest: Path, tmp: Path | None) -> dict:
+def _make_plan(
+    order: list[SourceObject],
+    recs: list[tuple[bytes, dict]],
+    runs: list[Path],
+    root: Path,
+    stage: str,
+    params: dict,
+    dest: Path,
+    tmp: Path | None,
+    *,
+    min_contig_len: int | None = None,
+    out: Path | None = None,
+) -> dict:
     """`ingest`'s decisions over the pass-1 runs: the decision table written to `dest`, the plan returned."""
     docs = _sha_order(order, recs)
     obj_of = [0] * len(order)
     for rank, d in enumerate(docs):
         obj_of[d["index"]] = rank
     earlier = _earlier(root)
+    gi_files = _genome_input_files(root, out, stage) if min_contig_len is not None else []
     scratch = Path(tempfile.mkdtemp(prefix="biobox-ingest-plan-", dir=tmp))
     try:
         con = _duck(scratch)
         try:
             _seen_view(con, runs, obj_of)
             _old_views(con, locator_files(root), index_files(root))
+            if min_contig_len is not None and gi_files:
+                _check_genome_input(con, gi_files, stage, min_contig_len, full_stage=True)
             kept, batches, new_bases = _decide(con, dest, len(docs), params["shard_bases"])
         finally:
             con.close()
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     shard_of = _shard_paths(stage, len(batches))
-    return {"format": PLAN_FORMAT, "stage": stage, "store_params": params, "pass1_bytes": recs[0][1]["pass1_bytes"],
-            "pass1_sha256": [hashlib.sha256(raw).hexdigest() for raw, _ in recs], "earlier": earlier,
-            "objects": [{**d, "kept": kept[i], "kept_bases": new_bases[i]} for i, d in enumerate(docs)],
-            "batches": [{"shard": shard_of[j], "objects": b, "new_sequences": sum(kept[i] for i in b),
-                         "new_bases": sum(new_bases[i] for i in b), "bases_read": sum(docs[i]["bases"] for i in b)}
-                        for j, b in enumerate(batches)],
-            "records": sum(d["records"] for d in docs), "new_sequences": sum(kept),
-            "new_seq_sha256": ids.sha256_file(dest).hex(), "new_seq_bytes": dest.stat().st_size}
+    plan_doc = {"format": PLAN_FORMAT, "stage": stage, "store_params": params, "pass1_bytes": recs[0][1]["pass1_bytes"],
+                "pass1_sha256": [hashlib.sha256(raw).hexdigest() for raw, _ in recs], "earlier": earlier,
+                "objects": [{**d, "kept": kept[i], "kept_bases": new_bases[i]} for i, d in enumerate(docs)],
+                "batches": [{"shard": shard_of[j], "objects": b, "new_sequences": sum(kept[i] for i in b),
+                             "new_bases": sum(new_bases[i] for i in b), "bases_read": sum(docs[i]["bases"] for i in b)}
+                            for j, b in enumerate(batches)],
+                "records": sum(d["records"] for d in docs), "new_sequences": sum(kept),
+                "new_seq_sha256": ids.sha256_file(dest).hex(), "new_seq_bytes": dest.stat().st_size}
+    if min_contig_len is not None:
+        plan_doc["min_contig_len"] = min_contig_len
+    return plan_doc
 
 
 def _runs(recs: list[tuple[bytes, dict]], tmp: Path | None, root: Path, stage: str) -> list[Path]:
@@ -975,11 +1283,12 @@ def _runs(recs: list[tuple[bytes, dict]], tmp: Path | None, root: Path, stage: s
 
 def ingest_plan(objects: list[SourceObject], root: Path, stage: str, shard_bases: int = SHARD_BASES,
                 line_width: int = LINE_WIDTH, tmp: Path | None = None, out: Path | None = None,
-                runs_tmp: Path | None = None) -> dict:
+                runs_tmp: Path | None = None, min_contig_len: int | None = None) -> dict:
     """The stage's decisions from its pass-1 runs: the decision table into scratch (both under `runs_tmp`, default
     `tmp`; DuckDB spills into `tmp`), the plan under `out` (default `root`). Needs every pass-1 record and a run
     with its sha256. Refuses a stage whose ingest files or plan exist, and store parameters other than the store's
     or the pass-1 records'."""
+    min_contig_len = _check_min_contig_len(min_contig_len)
     root = Path(root)
     out = root if out is None else Path(out)
     ledger.check_scratch(tmp, root, out)
@@ -994,11 +1303,16 @@ def ingest_plan(objects: list[SourceObject], root: Path, stage: str, shard_bases
     order, recs = _pass1_records(objects, root, out, stage)
     if any(r["store_params"] != params for _, r in recs):
         raise ValueError(f"stage {stage}: the pass-1 records were made with other store parameters than {params}")
+    if any(r.get("min_contig_len") != min_contig_len for _, r in recs):
+        raise ValueError(
+            f"stage {stage}: the pass-1 records were made with another --min-contig-len than {min_contig_len!r}"
+        )
     runs = _runs(recs, shared, root, stage)
     dest = ingest_runs_dir(shared, root, stage) / NEW_SEQ
     part = dest.with_name(f".{dest.name}.tmp-{os.getpid()}")
     try:
-        doc = _make_plan(order, recs, runs, root, stage, params, part, tmp)
+        doc = _make_plan(order, recs, runs, root, stage, params, part, tmp,
+                         min_contig_len=min_contig_len, out=out)
     except BaseException:
         part.unlink(missing_ok=True)
         raise
@@ -1105,15 +1419,25 @@ def ingest_merge(objects: list[SourceObject], root: Path, stage: str, tmp: Path 
     obj_of = [0] * len(order)
     for rank, d in enumerate(docs):
         obj_of[d["index"]] = rank
+    min_contig_len = _check_min_contig_len(plan.get("min_contig_len"))
+    gi_files = _genome_input_files(root, out, stage) if min_contig_len is not None else []
     scratch = Path(tempfile.mkdtemp(prefix="biobox-ingest-merge-", dir=tmp))
     try:
         con = _duck(scratch)
         try:
             _seen_view(con, runs, obj_of)
             _old_views(con, locator_files(root), index_files(root))
+            if min_contig_len is not None and gi_files:
+                _check_genome_input(con, gi_files, stage, min_contig_len, full_stage=True)
             con.execute(f"CREATE VIEW new_seq AS SELECT * FROM read_parquet({_sql_path(new)})")
-            report = _write_tables(con, out, stage, ordered, [d["records"] for d in docs], [d["kept"] for d in docs],
-                                   [b["objects"] for b in plan["batches"]], max_file_bytes, hook)
+            report = _write_tables(
+                con, out, stage, ordered, [d["records"] for d in docs], [d["kept"] for d in docs],
+                [b["objects"] for b in plan["batches"]], max_file_bytes, hook,
+                min_contig_len=min_contig_len,
+                n_rejected=None if min_contig_len is None else [d["rejected_records"] for d in docs],
+                bases_in=None if min_contig_len is None else [d["bases"] for d in docs],
+                bases_rejected=None if min_contig_len is None else [d["rejected_bases"] for d in docs],
+            )
         finally:
             con.close()
     finally:
@@ -1166,7 +1490,7 @@ def rescan_pass1(objects: list[SourceObject], root: Path, stage: str, k: int, tm
     path.parent.mkdir(parents=True, exist_ok=True)
     new = path.with_name(f".rescan-{os.getpid()}-{path.name}")
     try:
-        docs = _pass1_run(order, shards[k], new)
+        docs = _pass1_run(order, shards[k], new, min_contig_len=_check_min_contig_len(rec.get("min_contig_len")))
     except BaseException:
         new.unlink(missing_ok=True)
         raise
@@ -1195,7 +1519,8 @@ def rescan_plan(objects: list[SourceObject], root: Path, stage: str, tmp: Path |
     dest = ingest_runs_dir(tmp, root, stage) / NEW_SEQ
     new = dest.with_name(f".rescan-{os.getpid()}-{dest.name}")
     try:
-        doc = _make_plan(order, recs, runs, root, stage, plan["store_params"], new, tmp)
+        doc = _make_plan(order, recs, runs, root, stage, plan["store_params"], new, tmp,
+                         min_contig_len=_check_min_contig_len(plan.get("min_contig_len")))
     except BaseException:
         new.unlink(missing_ok=True)
         raise
@@ -1206,6 +1531,99 @@ def rescan_plan(objects: list[SourceObject], root: Path, stage: str, tmp: Path |
                          "the published plan is not the one of these inputs, so the batches and the merge cannot run")
     os.replace(new, dest)
     return {"plan": True, "new_sequences": doc["new_sequences"], "new_seq_sha256": doc["new_seq_sha256"]}
+
+
+# --- label files for a stage ingested before card B-27 (card C-34) ----------------------------------------------------
+#
+# `bio-box stage labels --stage S` (`write_labels`): a stage ingested before card B-27 has `contig_occurrence` and no
+# `contig_label`. The step makes the table from the stage's own `contig_occurrence` files with ingest's code: a DuckDB
+# view `seen` of the label columns over those files stands for ingest's private scratch table (`obj_idx`, ingest's
+# tie-break between two listings of one object, is a constant: such rows are equal in every label column), then
+# `_label_batches` and `io.write_parts` at `EST_LABEL_ROW`, as `_write_tables` writes them. Every record of the stage
+# is a label row's input, a contig another stage owns (DEC-26) or another genome of the stage holds (DEC-27) included,
+# as ingest labels them, so the files are those an ingest of the same objects since card B-27 writes, byte for byte
+# (the oracle of tests/r2/test_c34_stage_labels.py). The stage's ingest ledger must count exactly the records its
+# `contig_occurrence` holds (a stage ingested whole), and the step refuses a stage that already has label files or a
+# `labels` ledger, in the root or in `out`. Its own ledger, `ledger/stage=S/step=labels`, has one row per source object:
+# records in, kept = records that are their contig's first (the label rows naming the object), merged = the others.
+# A release published before the files existed does not list them and ignores them (`catalog.STAGE_ADDED_TABLES`).
+
+LABELS_STEP = "labels"
+
+
+def occurrence_files(root: Path, stage: str) -> list[Path]:
+    """The stage's `contig_occurrence` files on disk: every `source=` partition of the stage's own directory, by
+    source and then part order (`write_labels`' input; no output depends on the order)."""
+    return io.part_files(Path(root) / f"{table('contig_occurrence').location}/stage={stage}", "source=*/part-*.parquet")
+
+
+def write_labels(root: Path, stage: str, *, out: Path | None = None, tmp: Path | None = None, threads: int = 1,
+                 max_file_bytes: int = layout.MAX_FILE_BYTES) -> dict:
+    """Write `contig_label/stage=<stage>/` and the `labels` ledger under `out` (default `root`; under run-step
+    `$BIOBOX_STAGING`) from the stage's `contig_occurrence` in `root` (section note above). `threads`: DuckDB's; the
+    files do not depend on it. `tmp` holds the private scratch directory (system temp by default), under neither the
+    root nor `out`. FileExistsError when the stage has label files or the step's ledger; FileNotFoundError when it has
+    no `contig_occurrence` or no ingest ledger; ValueError when the two disagree or the stage has no record. Returns
+    counts and the files written (root-relative)."""
+    root = Path(root)
+    out = root if out is None else Path(out)
+    if not isinstance(threads, int) or isinstance(threads, bool) or threads < 1:
+        raise ValueError(f"threads {threads!r}: a positive integer")
+    ledger.check_scratch(tmp, root, out)
+    ledger.refuse_written(root, out, [f"{LABEL_DIR}/stage={stage}", f"ledger/stage={stage}/step={LABELS_STEP}"],
+                          f"the contig_label table of stage {stage}")
+    files = occurrence_files(root, stage)
+    if not files:
+        raise FileNotFoundError(f"stage {stage} has no contig_occurrence files under {root}: not ingested")
+    ingested = ledger.path(root, stage, "ingest")
+    if not ingested.is_file():
+        raise FileNotFoundError(f"{ingested}: stage {stage} has no ingest ledger to check its records against")
+    scratch = Path(tempfile.mkdtemp(prefix="biobox-labels-", dir=tmp))
+    try:
+        con = duckdb.connect(config={"threads": threads, "memory_limit": DUCK_MEMORY_LIMIT,
+                                     "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
+        try:
+            con.execute(f"CREATE VIEW seen AS SELECT {', '.join(_LABEL_COLUMNS)}, 0::UINTEGER AS obj_idx "
+                        f"FROM read_parquet({_sql_files(files)}, hive_partitioning = false)")
+            (n_records, n_contigs), = con.execute("SELECT count(*), count(DISTINCT contig_uid) FROM seen").fetchall()
+            (n_in,), = con.execute(
+                "SELECT coalesce(sum(CASE WHEN reason_code = 'ok' "
+                "THEN n_in::HUGEINT - n_rejected::HUGEINT ELSE -n_rejected::HUGEINT END), 0) "
+                f"FROM read_parquet({_sql_path(ingested)}, hive_partitioning = false)"
+            ).fetchall()
+            if n_records != n_in:
+                raise ValueError(f"stage {stage}: its contig_occurrence holds {n_records} records, its ingest ledger "
+                                 f"counts {n_in}; the stage is not as ingest left it")
+            if not n_records:
+                raise ValueError(f"stage {stage} has no record: ingest writes no contig_label file for it either")
+            spec = table("contig_label")
+            paths = io.write_parts(_label_batches(con, spec), spec, out / f"{LABEL_DIR}/stage={stage}", EST_LABEL_ROW,
+                                   max_file_bytes)
+            tools = provenance.tool_versions("pyarrow", "duckdb")
+            reader = con.sql(
+                "SELECT l0_object_sha256, count(*) AS n_in, count(*) FILTER (WHERE rn = 1) AS n_kept FROM ("
+                "SELECT l0_object_sha256, row_number() OVER (PARTITION BY contig_uid "
+                "ORDER BY l0_object_sha256, record_ordinal) AS rn FROM seen) "
+                "GROUP BY l0_object_sha256 ORDER BY l0_object_sha256").to_arrow_reader(io.ROW_GROUP_ROWS)
+            n_objects = 0
+
+            def rows():
+                nonlocal n_objects
+                for b in reader:
+                    for sha, n, kept in zip(*(b.column(i).to_pylist() for i in range(3))):
+                        n_objects += 1
+                        yield ledger.row(sha, "l0_object", n, kept, n - kept, tools=tools)
+
+            try:
+                led = ledger.write(out, stage, LABELS_STEP, rows())
+            finally:
+                reader.close()
+        finally:
+            con.close()
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    return {"records": int(n_records), "contigs": int(n_contigs), "objects": n_objects,
+            "occurrence_files": len(files), "files": [p.relative_to(out).as_posix() for p in [*paths, led]]}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1281,16 +1699,16 @@ class SeqStore:
         self._shards: dict[str, BgzfFasta] = {}
 
     def _where(self, rd: bytes) -> tuple[str, int]:
-        rows = self.locator.get(rd)
-        if not rows:
+        row = self.locator.find_first(rd)
+        if row is None:
             raise KeyError(f"raw_digest {rd.hex()} is in none of the stages {self.stages} this store reads")
-        return rows[0]["shard"], rows[0]["contig_len"]
+        return row["shard"], row["contig_len"]
 
     def default_digest(self, contig_uid: bytes) -> bytes:
         """raw_digest of the contig's default variant."""
-        for r in self.index.get(contig_uid):
-            if r["is_default_variant"]:
-                return r["raw_digest"]
+        row = self.index.find_first(contig_uid, lambda r: r["is_default_variant"])
+        if row is not None:
+            return row["raw_digest"]
         raise KeyError(f"contig_uid {contig_uid.hex()} is in none of the stages {self.stages} this store reads")
 
     def _shard(self, rel: str) -> BgzfFasta:
@@ -1336,13 +1754,18 @@ class SeqStore:
     ) -> bytes:
         """Slice the default variant. On a circular contig `end` may exceed the length (origin wrap)."""
         rd = self.default_digest(contig_uid)
-        n = self.length_of(rd)
+        rel, n = self._where(rd)
         if circular and end is not None and end > n:
             if not 0 <= start < n < end <= start + n:
                 raise ValueError(f"wrapping slice {start}:{end} invalid for length {n}")
-            seq = self.raw(rd, start, n) + self.raw(rd, 0, end - n)
+            shard = self._shard(rel)
+            name = rd.hex()
+            seq = shard.fetch(name, start, n) + shard.fetch(name, 0, end - n)
         else:
-            seq = self.raw(rd, start, end)
+            stop = n if end is None else end
+            if not 0 <= start <= stop <= n:
+                raise ValueError(f"slice {start}:{stop} outside 0:{n}")
+            seq = self._shard(rel).fetch(rd.hex(), start, stop)
         if strand == -1:
             return revcomp(seq)
         if strand != 1:

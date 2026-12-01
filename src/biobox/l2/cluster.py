@@ -50,11 +50,60 @@ held; the Python side holds a batch of rows and one cluster's members at a time.
 The MMseqs2 command lines, parameters and thread counts are those of the builder before card B-24,
 so cluster membership is unchanged. Before the card the Python side held every row in lists: 9.57 GB
 at 2.05 M proteins (measured, planning/measurements/2026-11-10_cluster_memory.md).
+
+Reuse of an earlier release's clustering (card B-49, DEC-45 (2); `reuse`, `reuse_source`, section at the end). A release
+R2 takes the clustering of an earlier release R1 of the same root, without any MMseqs2 call, when R1's clustering is
+finished and R1's plan record equals the plan record R2's own clustering would write but for the release's name:
+
+- "Finished", from files alone: R1 has a plan record (`cluster.plan`), a record for every step of its `sequence`, which
+  ends at the last call (what `finish` requires), and the run record of its step `cluster` (`runs/stage=<R1>/cluster.json`,
+  exit 0), whose outputs list R1's `cluster_member`, `cluster_member_aln`, `member_cluster` files and its clustering
+  ledger, each in the root at its recorded size. That list is the explicit list of the files copied (AGENTS §3.9). A
+  release clustered in one process (`run`) writes no plan record, so it is never a source: its inputs were not recorded.
+- "The same proteins", in what the plan records: every field of the plan record must be equal but `release`. Its inputs
+  (`_INPUT_KEYS`, `plan_inputs`, read without opening a file): `format`, `stages` (in order), `gene_call_version`,
+  `mmseqs2` (the version), `cut` (the cut policy, and so every cut record), and `files`, the stages' `protein_seq`
+  files by path and size. Its outputs, by content: `proteins` (their number), `release_cpu_min`, and the digests of
+  `db`, `db_h` and `prot.parquet`. R2's `prot.parquet` (the distinct protein uids in uid order, a uid being the BLAKE3
+  of its sequence, `ids.protein_uid`) is made for R2 from its files' uid column alone, the bytes the plan step writes
+  (`_write_fasta` without the FASTA), so a changed or added protein compares different; `db` and `db_h` (createdb of
+  those sequences in that order) are then the same database at the same MMseqs2 version, and are taken from R1's
+  record rather than built (the plan step's FASTA and createdb would need about 30 GB of scratch at `rM.2`'s 45.8 M
+  proteins, *estimate*). Equal paths and sizes with other uids mean a stage file was rewritten (AGENTS §3.10): refused.
+  Fields that may differ: `release`, and in every other record `plan_sha256` (the sha256 of the plan record, which
+  covers the release's name). `inputs_sha256` is the sha256 of a plan record without `release`: equal for both.
+  Measured 2026-11-15 on the pod (`scripts/stress/build_stage_pod/b49_compare_plans.py`): `rM.2` and `rM.1` differ
+  beyond the name in the plan's `cut` (`rM.2`'s holds `one_process_cpu_min_max`) and in the `cpu_min` estimates of
+  their 16 cut records (made by another cost model), so `rM.1` is not a source for a release planned today; `rM.2` is.
+- Also checked on R1's records, since they become R2's: R1's clustering ledger names the tools a clustering would name
+  now (`provenance.tool_versions("mmseqs2", "pyarrow")`: pyarrow wrote the tables' bytes); every call record's `argv`
+  is this code's (`calls()`, `_part_argv`, `index_argv`: the MMseqs2 parameters); every cut record's `cpu_min` is this
+  code's estimate of its call (`call_cpu_min`). What `finish` writes from the same databases is this code's as long as
+  `PLAN_FORMAT` is: a change to it must raise `PLAN_FORMAT`.
+- Several qualifying sources: the first by release name (code point order), named in the record and the ledger.
+- What R2 gets, under `out`: copies of R1's table files at the same names under `release=<R2>` (the tables' bytes
+  name no release: `rM.1`'s and `rM.2`'s were byte-identical, measured 2026-11-14), each streamed in blocks
+  (`_COPY_BLOCK`) to a temporary name beside its destination, its sha256 and size checked against R1's run record,
+  then all renamed into place (a mismatch removes every copy: nothing is written); never a link, and R1's files are
+  only read. R2's plan records: R1's, each with `release` and `plan_sha256` made R2's (equal to a clustering's on the
+  fixture, test). R2's `release_def` as `finish` writes it. R2's clustering ledger: R1's rows of the clustering
+  (reason `ok`: the counts per level and the tools), the rows of its clustering mode as a clustering writes them
+  (`method_rows`: none for `cascade`), and one more row per level with the same counts and the reason
+  `reused:<R1>:<inputs_sha256>` (its n_rejected 0, so L-01 and L-03 hold; tool versions as the provenance check wants).
+  The record `cluster.reuse` (`REUSE_RECORD`): the source, both plans' `plan_sha256` and `inputs_sha256`, the records
+  rewritten, every file copied with its sha256, the candidates. Under `run-step` (build-stage) the run record of the step
+  `cluster` names R1 in its argv (`release cluster reuse --from R1`) and lists the reuse record among its outputs.
+  `release verify` checks the copies as R2's files like any other; the provenance check reads the ledger's tools.
+- Not reused: a release with any cluster plan record or cluster table of its own (a clustering stopped half way is
+  finished as before); a release over other stages, a superset of R1's included (partial reuse would need the
+  clusters of R1's proteins to be those R2's clustering gives them, which DEC-24 does not promise: MMseqs2's greedy
+  clustering of a superset can move members; it is a later question, with a measurement of how many move).
 """
 
 from __future__ import annotations
 
 import bisect
+import contextlib
 import hashlib
 import heapq
 import itertools
@@ -97,6 +146,19 @@ LEVELS = {
     "nr50": {"min_seq_id": 0.5, "coverage": 0.8},
 }
 COMMON = ["--cov-mode", "1", "--cluster-mode", "2"]
+CLUSTERING_MODES = ("cascade", "hybrid-a", "hybrid-b1", "linclust")
+DEFAULT_CLUSTERING_MODE = "cascade"
+
+
+def _check_mode(mode: str) -> str:
+    if mode not in CLUSTERING_MODES:
+        raise ValueError(f"clustering mode {mode!r}: must be one of {', '.join(CLUSTERING_MODES)}")
+    return mode
+
+
+def plan_method(plan_: dict) -> str:
+    """Clustering mode of a plan record (`PLAN_FORMAT == 1` defaults to `'cascade'`, card B-71)."""
+    return _check_mode(plan_.get("method", DEFAULT_CLUSTERING_MODE))
 
 DUCK_MEMORY_LIMIT = "2GB"  # the sorting connection's cap, as genecall's and postings'; larger sorts spill
 SCRATCH_ROWS = 16_384  # rows per batch read, written or handed on by the Python side
@@ -145,20 +207,22 @@ def _protein_files(root: Path, gene_call_version: str, stages: list[str]) -> lis
     return out
 
 
-def _stage_proteins(files: list[Path]) -> Iterator[tuple[bytes, str]]:
+def _stage_proteins(files: list[Path], seq: bool = True) -> Iterator[tuple[bytes, str | None]]:
     """(protein_uid, seq) of one stage's `protein_seq` files, in protein_uid order, `SCRATCH_ROWS` at a
     time. The files are sorted by protein_uid and bucketed by its prefix (`protein_seq`'s sort key), so in
     bucket and part order they are one sorted run; a uid that does not follow the one before is a
-    RuntimeError, so no unsorted input is ever written as if it were sorted."""
+    RuntimeError, so no unsorted input is ever written as if it were sorted. Without `seq` the sequences
+    are not read (each is None): the uids alone (card B-49)."""
     last = None
     for f in files:
-        for b in pq.ParquetFile(f).iter_batches(batch_size=SCRATCH_ROWS, columns=["protein_uid", "seq"]):
+        for b in pq.ParquetFile(f).iter_batches(batch_size=SCRATCH_ROWS,
+                                                columns=["protein_uid", "seq"] if seq else ["protein_uid"]):
             uids = b.column(0).to_pylist()
             if uids and last is not None and uids[0] <= last or any(x >= y for x, y in zip(uids, uids[1:])):
                 raise RuntimeError(f"{f}: protein_seq rows are not in strictly increasing protein_uid order")
             if uids:
                 last = uids[-1]
-            yield from zip(uids, b.column(1).to_pylist())
+            yield from (zip(uids, b.column(1).to_pylist()) if seq else ((u, None) for u in uids))
 
 
 def _sql_path(p: Path) -> str:
@@ -195,29 +259,34 @@ def _schema(**cols: pa.DataType) -> pa.Schema:
     return pa.schema([pa.field(n, t, nullable=False) for n, t in cols.items()])
 
 
-def _write_fasta(stage_files: list[list[Path]], faa: Path, uids: Path) -> int:
+def _write_fasta(stage_files: list[list[Path]], faa: Path | None, uids: Path) -> int:
     """The distinct proteins of the stages' files as FASTA records `>{uid hex}` sorted by protein_uid:
     each stage's files are one sorted run (`_stage_proteins`) and the runs are merged, so no sort holds
     the sequences. A protein in two stages is written once (its uid is the hash of its sequence). The
-    uids, as hex in the same order, go to the flat file `uids`. Returns their number."""
+    uids, as hex in the same order, go to the flat file `uids`. Returns their number. With `faa` None no
+    FASTA is written and no sequence read: the flat file of uids alone, the same bytes (card B-49)."""
     n, last = 0, None
     lines: list[str] = []
     out = _Flat(uids, _schema(uid=pa.string()))
+    fh = None if faa is None else open(faa, "w")
     try:
-        with open(faa, "w") as fh:
-            for u, s in heapq.merge(*(_stage_proteins(f) for f in stage_files), key=lambda r: r[0]):
-                if u == last:
-                    continue
-                last, h = u, u.hex()
-                out.add(h)
+        for u, s in heapq.merge(*(_stage_proteins(f, seq=fh is not None) for f in stage_files), key=lambda r: r[0]):
+            if u == last:
+                continue
+            last, h = u, u.hex()
+            out.add(h)
+            n += 1
+            if fh is not None:
                 lines.append(f">{h}\n{s}\n")
-                n += 1
                 if len(lines) == SCRATCH_ROWS:
                     fh.write("".join(lines))
                     lines.clear()
+        if fh is not None:
             fh.write("".join(lines))
     finally:
         out.close()
+        if fh is not None:
+            fh.close()
     return n
 
 
@@ -369,7 +438,7 @@ def write_member_cluster(member_files: list[Path], dest: Path, *, tmp: Path | No
 
 def run(root: Path, release: str, gene_call_version: str, stages: list[str], threads: int = 1,
         tmp: Path | None = None, max_file_bytes: int = layout.MAX_FILE_BYTES, out: Path | None = None,
-        memory_limit: str | None = None) -> dict:
+        memory_limit: str | None = None, mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
     """Cluster the distinct proteins of `stages`, the release's stages (card B-25), and write the
     release's cluster tables; the release's `release_def` is written, or checked to list the same
     stages (`catalog.define_release`).
@@ -378,7 +447,9 @@ def run(root: Path, release: str, gene_call_version: str, stages: list[str], thr
     the root has none) its `release_def` are written under `out` (default `root`; card C-08). Refuses,
     before any work, when those tables or that ledger already hold a file in `root` or `out`; with
     `out` given, `tmp` may lie under neither. `memory_limit` is DuckDB's cap (default
-    `DUCK_MEMORY_LIMIT`, read when called)."""
+    `DUCK_MEMORY_LIMIT`, read when called). `mode` selects the clustering workflow (`CLUSTERING_MODES`,
+    card B-71; default `'cascade'`)."""
+    _check_mode(mode)
     root = Path(root)
     if out is not None:
         ledger.check_scratch(tmp, root, out)
@@ -399,76 +470,203 @@ def run(root: Path, release: str, gene_call_version: str, stages: list[str], thr
         catalog.define_release(root, release, stages, out=out)
         mm = MMseqs(w, threads)
         mm("createdb", "in.faa", "db", "--dbtype", "1", "--shuffle", "0", "--write-lookup", "1", threaded=False)
-        mm("cluster", "db", "clu90", "tmp90", "--min-seq-id", str(LEVELS["nr90"]["min_seq_id"]),
-           "-c", str(LEVELS["nr90"]["coverage"]), *COMMON)
-        mm("createsubdb", "clu90", "db", "rep90", threaded=False)
-        mm("cluster", "rep90", "clu50r", "tmp50", "--min-seq-id", str(LEVELS["nr50"]["min_seq_id"]),
-           "-c", str(LEVELS["nr50"]["coverage"]), *COMMON)
+        if mode == "cascade":
+            mm("cluster", "db", "clu90", "tmp90", "--min-seq-id", str(LEVELS["nr90"]["min_seq_id"]),
+               "-c", str(LEVELS["nr90"]["coverage"]), *COMMON)
+            mm("createsubdb", "clu90", "db", "rep90", threaded=False)
+            mm("cluster", "rep90", "clu50r", "tmp50", "--min-seq-id", str(LEVELS["nr50"]["min_seq_id"]),
+               "-c", str(LEVELS["nr50"]["coverage"]), *COMMON)
+        else:
+            _run_workflow_calls(mm, w, "nr90", mode)
+            mm("createsubdb", "clu90", "db", "rep90", threaded=False)
+            _run_workflow_calls(mm, w, "nr50", mode)
         mm("mergeclusters", "db", "clu50", "clu90", "clu50r")
-        return _write_tables(mm, w, w, out, release, n_prot, limit, max_file_bytes, member_align=True)
+        return _write_tables(mm, w, w, out, release, n_prot, limit, max_file_bytes, member_align=True, mode=mode)
 
 
-def _write_tables(mm: MMseqs, w: Path, f: Path, out: Path, release: str, n_prot: int, limit: str,
-                  max_file_bytes: int, member_align: bool) -> dict:
-    """From the clusterings `clu90` and `clu50` in the MMseqs2 working directory `w` (and `w/prot.parquet`): each
-    level's members' TSV, the members aligned to their representatives (`aln_<level>`, made here when
-    `member_align`, else made before, in parts, card B-41) and that alignment's TSV; then the release's cluster
-    tables, its `member_cluster` and its ledger under `out`. The TSVs and the Python side's flat files go to `f`
-    (`w` itself, or a directory under it). Closes `mm`'s log. Returns `run`'s report."""
-    rel = "" if f == w else f.relative_to(w).as_posix() + "/"
-    for level, clu in (("nr90", "clu90"), ("nr50", "clu50")):
-        mm("createtsv", "db", "db", clu, f"{rel}{clu}.tsv")
-        _tsv_to_parquet(f / f"{clu}.tsv", f / f"clu_{level}.parquet", {"rep": pa.string(), "member": pa.string()})
+def _run_workflow_calls(mm: MMseqs, w: Path, level: str, mode: str) -> None:
+    """Run `workflow(level, mode)` unsplit in one process (used by `run` for non-cascade modes, card B-71)."""
+    for argv in workflow(level, mode):
+        c = Call(argv[0], argv)
+        (w / c.output).parent.mkdir(parents=True, exist_ok=True)
+        mm(*argv, threaded=c.module not in UNTHREADED)
+        if c.order_file:
+            with open(w / f"{c.output}.index") as src, open(w / c.order_file, "w") as dst:
+                for line in src:
+                    dst.write(line.split(None, 1)[0] + "\n" if line.strip() else "\n")
+
+
+_LEVEL_CLU = {"nr90": "clu90", "nr50": "clu50"}
+
+
+def _write_sorted_parquet(con, sql: str, spec, path: Path) -> None:
+    """Stream `sql` through `io.duck_batches` into a flat Parquet file with `spec.schema`."""
+    with pq.ParquetWriter(path, spec.schema, compression="zstd", compression_level=1) as w:
+        for b in io.duck_batches(con, sql, spec):
+            w.write_batch(b)
+
+
+def _prepare_level(mm: MMseqs, w: Path, f: Path, level: str, limit: str, member_align: bool) -> tuple[int, int]:
+    """Prepare one clustering level (`nr90` or `nr50`) under `f / level`: run `createtsv`, optional
+    member `align`, `convertalis`, `_pick_alignments`, `_cluster_members`, and pre-sort all three
+    output tables (`cluster_member`, `cluster_member_aln`, `member_cluster`) into `f / level / *.parquet`.
+    All temporary TSVs, intermediate Parquets, and DuckDB spill files live under `f / tmp_<level>`
+    and are removed before returning (card B-72, DEC-77). Returns `(n_clusters, n_aligned)`."""
+    clu = _LEVEL_CLU[level]
+    level_dir = f / level
+    stage_dir = f / f"tmp_{level}"
+    shutil.rmtree(stage_dir, ignore_errors=True)
+    shutil.rmtree(level_dir, ignore_errors=True)
+    stage_dir.mkdir(parents=True, exist_ok=True)
+    level_dir.mkdir(parents=True, exist_ok=True)
+    rel_stage = stage_dir.relative_to(w).as_posix() + "/"
+    try:
+        mm("createtsv", "db", "db", clu, f"{rel_stage}{clu}.tsv")
+        _tsv_to_parquet(stage_dir / f"{clu}.tsv", stage_dir / f"clu_{level}.parquet",
+                        {"rep": pa.string(), "member": pa.string()})
+        (stage_dir / f"{clu}.tsv").unlink(missing_ok=True)
         if member_align:
             mm("align", "db", "db", clu, f"aln_{level}", "-a", "-e", "inf", "--min-seq-id", "0", "-c", "0",
                "--alignment-mode", "3")
-        mm("convertalis", "db", "db", f"aln_{level}", f"{rel}aln_{level}.tsv", "--format-output", _ALN_FORMAT)
-        _tsv_to_parquet(f / f"aln_{level}.tsv", f / f"aln_{level}.parquet", _ALN_COLUMNS, line_numbers=True)
-    mm.log.close()
+        mm("convertalis", "db", "db", f"aln_{level}", f"{rel_stage}aln_{level}.tsv", "--format-output", _ALN_FORMAT)
+        _tsv_to_parquet(stage_dir / f"aln_{level}.tsv", stage_dir / f"aln_{level}.parquet",
+                        _ALN_COLUMNS, line_numbers=True)
+        (stage_dir / f"aln_{level}.tsv").unlink(missing_ok=True)
 
-    con = duckdb.connect(config={"threads": 1, "memory_limit": limit, "temp_directory": str(f / "duckdb"),
-                                 "preserve_insertion_order": True})
-    try:
-        aligned = {lvl: _pick_alignments(con, f, lvl, prot=w / "prot.parquet") for lvl in LEVELS}
-        counts = {lvl: _cluster_members(con, f, lvl, params_hash(lvl)) for lvl in LEVELS}
-        mem_spec, aln_spec = table("cluster_member"), table("cluster_member_aln")
-        order = sorted(LEVELS)  # `level` leads both sort keys
+        con = duckdb.connect(config={"threads": 1, "memory_limit": limit,
+                                     "temp_directory": str(stage_dir / "duckdb"),
+                                     "preserve_insertion_order": True})
+        try:
+            aligned = _pick_alignments(con, stage_dir, level, prot=w / "prot.parquet")
+            for p in (f"aln_{level}.parquet", f"by_member_{level}.parquet", f"by_target_{level}.parquet"):
+                (stage_dir / p).unlink(missing_ok=True)
+            clusters = _cluster_members(con, stage_dir, level, params_hash(level))
+            for p in (f"clu_{level}.parquet", f"by_rep_{level}.parquet"):
+                (stage_dir / p).unlink(missing_ok=True)
 
-        def members() -> Iterator[pa.RecordBatch]:
-            for lvl in order:
-                yield from io.duck_batches(con, (
-                    f"SELECT unhex(member) AS member_uid, '{lvl}' AS level, cluster_uid, unhex(rep) AS rep_uid, "
-                    f"'{params_hash(lvl)}' AS cluster_params_hash FROM read_parquet({_sql_path(f / f'mem_{lvl}.parquet')}) "
-                    "ORDER BY cluster_uid, member_uid"), mem_spec)
+            mem_spec = table("cluster_member")
+            mc_spec = table("member_cluster")
+            aln_spec = table("cluster_member_aln")
+            mem_src = _sql_path(stage_dir / f"mem_{level}.parquet")
+            pick_src = _sql_path(stage_dir / f"pick_{level}.parquet")
 
-        def alignments() -> Iterator[pa.RecordBatch]:
-            # convertalis: query = representative, target = member; coordinates 1-based inclusive
-            for lvl in order:
-                yield from io.duck_batches(con, (
-                    f"SELECT unhex(target) AS member_uid, '{lvl}' AS level, unhex(query) AS rep_uid, "
-                    "tstart - 1 AS qstart, tend AS qend, qstart - 1 AS tstart, qend AS tend, fident AS pident, "
-                    f"alnlen, encode(cigar) AS cigar FROM read_parquet({_sql_path(f / f'pick_{lvl}.parquet')}) "
-                    "ORDER BY rep_uid, member_uid"), aln_spec)
+            _write_sorted_parquet(
+                con,
+                f"SELECT unhex(member) AS member_uid, '{level}' AS level, cluster_uid, unhex(rep) AS rep_uid, "
+                f"'{params_hash(level)}' AS cluster_params_hash FROM read_parquet({mem_src}) "
+                "ORDER BY cluster_uid, member_uid",
+                mem_spec,
+                level_dir / "cluster_member.parquet",
+            )
+            _write_sorted_parquet(
+                con,
+                f"SELECT unhex(member) AS member_uid, '{level}' AS level, cluster_uid, unhex(rep) AS rep_uid "
+                f"FROM read_parquet({mem_src}) ORDER BY member_uid",
+                mc_spec,
+                level_dir / "member_cluster.parquet",
+            )
+            (stage_dir / f"mem_{level}.parquet").unlink(missing_ok=True)
 
-        io.write_parts(members(), mem_spec, out / f"l2/cluster_member/release={release}", EST_MEMBER_ROW,
-                       max_file_bytes)
-        io.write_parts(alignments(), aln_spec, out / f"l2/cluster_member_aln/release={release}", EST_ALN_ROW,
-                       max_file_bytes)
+            # convertalis: query = representative, target = member; coordinates 1-based inclusive.
+            # When Smith-Waterman finds no positive-scoring local alignment, MMseqs2 emits 0M with
+            # raw -1 starts (convertalis qstart=0, qend=1, tstart=0, tend=0, alnlen=0, cigar='0M' and
+            # uninitialized fident); normalize to canonical empty 0-based half-open values (card B-70).
+            empty = "alnlen <= 0 OR cigar = '0M' OR qstart <= 0 OR tstart <= 0"
+            _write_sorted_parquet(
+                con,
+                f"SELECT unhex(target) AS member_uid, '{level}' AS level, unhex(query) AS rep_uid, "
+                f"CASE WHEN {empty} THEN 0 ELSE tstart - 1 END AS qstart, "
+                f"CASE WHEN {empty} THEN 0 ELSE tend END AS qend, "
+                f"CASE WHEN {empty} THEN 0 ELSE qstart - 1 END AS tstart, "
+                f"CASE WHEN {empty} THEN 0 ELSE qend END AS tend, "
+                f"CASE WHEN {empty} THEN CAST(0.0 AS DOUBLE) ELSE fident END AS pident, "
+                f"CASE WHEN {empty} THEN 0 ELSE alnlen END AS alnlen, "
+                f"encode(CASE WHEN {empty} THEN '' ELSE cigar END) AS cigar "
+                f"FROM read_parquet({pick_src}) ORDER BY rep_uid, member_uid",
+                aln_spec,
+                level_dir / "cluster_member_aln.parquet",
+            )
+            (stage_dir / f"pick_{level}.parquet").unlink(missing_ok=True)
+        finally:
+            con.close()
+        return clusters, aligned
     finally:
-        con.close()
-    # the lookup by member (card B-27), from the cluster_member files just written
-    write_member_cluster(io.part_files(out / f"l2/cluster_member/release={release}"),
-                         out / f"l2/member_cluster/release={release}", tmp=f, max_file_bytes=max_file_bytes,
-                         memory_limit=limit)
+        shutil.rmtree(stage_dir, ignore_errors=True)
 
-    # the release's own ledger (ledger/release=<R>/step=cluster, card B-28): NR90 sees every protein, NR50
-    # the NR90 representatives
+
+METHOD_REASON = "method"  # the clustering ledger's reason of the rows that name a mode other than the default (R-02)
+
+
+def method_rows(ok_rows: Iterable[dict], mode: str) -> list[dict]:
+    """The clustering ledger's rows that record the clustering mode (DEC-77 (2), card R-02): for a mode other than
+    `DEFAULT_CLUSTERING_MODE`, one more row per level, a copy of its row of the clustering (`ok_rows`, reason `ok`)
+    with the reason `method:<mode>` (its n_rejected 0, so L-01 and L-03 hold, as the rows of a reuse). None for
+    `'cascade'`, so the ledger of a cascade clustering is the ledger of before card B-71, byte for byte, and a
+    ledger without such rows was made by `'cascade'` (`ledger_method`)."""
+    _check_mode(mode)
+    if mode == DEFAULT_CLUSTERING_MODE:
+        return []
+    return [{**r, "reason_code": f"{METHOD_REASON}:{mode}"} for r in ok_rows]
+
+
+def ledger_method(rows: Iterable[dict]) -> str:
+    """The clustering mode a release's clustering ledger `rows` records (`method_rows`): `'cascade'` when no row
+    names one; ValueError when rows name two."""
+    got = {r["reason_code"].removeprefix(f"{METHOD_REASON}:") for r in rows
+           if r["reason_code"].startswith(f"{METHOD_REASON}:")}
+    if len(got) > 1:
+        raise ValueError(f"the clustering ledger names {len(got)} clustering methods: {sorted(got)}")
+    return _check_mode(got.pop()) if got else DEFAULT_CLUSTERING_MODE
+
+
+def _cluster_ledger_rows(n_prot: int, counts: dict[str, int], mode: str) -> list[dict]:
+    """The release's clustering ledger (ledger/release=<R>/step=cluster, card B-28): NR90 sees every protein, NR50
+    the NR90 representatives; one row per level (reason `ok`), and the method's rows (`method_rows`)."""
     n_in = {"nr90": n_prot, "nr50": counts["nr90"]}
     tools = provenance.tool_versions("mmseqs2", "pyarrow")
-    ledger.write_release(out, release, "cluster",
-                 sorted((ledger.row(lvl.encode(), "level", n_in[lvl], counts[lvl], n_in[lvl] - counts[lvl], tools=tools)
-                         for lvl in LEVELS), key=lambda r: (r["object_key"], r["reason_code"])))
+    ok = [ledger.row(lvl.encode(), "level", n_in[lvl], counts[lvl], n_in[lvl] - counts[lvl], tools=tools)
+          for lvl in LEVELS]
+    return sorted(ok + method_rows(ok, mode), key=lambda r: (r["object_key"], r["reason_code"]))
+
+
+def _publish_prepared(f: Path, out: Path, release: str, n_prot: int, counts: dict[str, int],
+                      aligned: dict[str, int], max_file_bytes: int, mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
+    """Stream the pre-sorted per-level Parquet files under `f / <level>` into the release's published
+    `cluster_member`, `cluster_member_aln`, `member_cluster` tables and clustering ledger (zero DuckDB
+    sorting; byte-identical to unsplit `_write_tables`, card B-72). The ledger records `mode` (`method_rows`)."""
+    order = sorted(LEVELS)  # `level` leads every sort key: ("nr50", "nr90")
+
+    def stream(filename: str) -> Iterator[pa.RecordBatch]:
+        for lvl in order:
+            yield from pq.ParquetFile(f / lvl / filename).iter_batches(batch_size=io.ROW_GROUP_ROWS)
+
+    io.write_parts(stream("cluster_member.parquet"), table("cluster_member"),
+                   out / f"l2/cluster_member/release={release}", EST_MEMBER_ROW, max_file_bytes)
+    io.write_parts(stream("cluster_member_aln.parquet"), table("cluster_member_aln"),
+                   out / f"l2/cluster_member_aln/release={release}", EST_ALN_ROW, max_file_bytes)
+    io.write_parts(stream("member_cluster.parquet"), table("member_cluster"),
+                   out / f"l2/member_cluster/release={release}", EST_MEMBER_CLUSTER_ROW, max_file_bytes)
+
+    ledger.write_release(out, release, "cluster", _cluster_ledger_rows(n_prot, counts, mode))
     return {"proteins": n_prot, "clusters": counts, "aligned": aligned}
+
+
+def _write_tables(mm: MMseqs, w: Path, f: Path, out: Path, release: str, n_prot: int, limit: str,
+                  max_file_bytes: int, member_align: bool, mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
+    """From the clusterings `clu90` and `clu50` in the MMseqs2 working directory `w` (and `w/prot.parquet`): each
+    level's members' TSV, the members aligned to their representatives (`aln_<level>`, made here when
+    `member_align`, else made before, in parts, card B-41) and that alignment's TSV; then the release's cluster
+    tables, its `member_cluster` and its ledger under `out`. Processed sequentially (`nr90` then `nr50`, cleaning
+    per-level scratch before `nr50`, card B-72). Closes `mm`'s log. Returns `run`'s report. The ledger records
+    `mode` (`method_rows`, card R-02)."""
+    counts: dict[str, int] = {}
+    aligned: dict[str, int] = {}
+    try:
+        for level in ("nr90", "nr50"):
+            counts[level], aligned[level] = _prepare_level(mm, w, f, level, limit, member_align)
+    finally:
+        mm.log.close()
+    return _publish_prepared(f, out, release, n_prot, counts, aligned, max_file_bytes, mode)
 
 
 # --- clustering in parts (card B-41; design planning/design/B-37_split_clustering.md) -------------------------
@@ -508,9 +706,12 @@ def _write_tables(mm: MMseqs, w: Path, f: Path, out: Path, release: str, n_prot:
 # build-stage) at the call's estimate (`call_cpu_min`, from the call's own input, card C-22). Lost scratch: `lost` names every recorded step whose
 # outputs are missing or are not its record's, and `redo` makes each again, which must reproduce its record.
 
-PLAN_FORMAT = 1
+PLAN_FORMAT = 2
 WORK_DIR = "biobox-cluster"  # under the scratch directory: one work directory per root, release and plan
 PLAN_STEP = "cluster.plan"
+FINISH_LEVEL_STEPS = ("cluster.finish.nr90", "cluster.finish.nr50")
+_FINISH_LEVEL_MAP = {"cluster.finish.nr90": "nr90", "cluster.finish.nr50": "nr50"}
+_PRUNED_FILE = ".pruned.json"
 FINAL_STEP = "cluster"
 PLAN_DIR = ARTIFACTS["cluster_plan"].location
 # per-query modules: the positional argument that is split (prefilter's query database; the result database of
@@ -559,9 +760,38 @@ _INDEX_BLOCK = 1 << 22  # bytes per block when reading an MMseqs2 index
 # of 5 apart in n; nothing at 46.6 M or 95 M has been measured (no run record of the 50 Gbp build's clustering,
 # `runs/stage=rM.1/cluster.*`, existed on 2026-11-11 when this was fitted).
 #
-# Per call: (r, g), r in CPU-minutes per 10^9 units at N0.
+# Per call: (r, g), r in CPU-minutes per 10^9 units at CALL_T0[call], g = exponent on targets / CALL_T0[call].
+# Refitted in card B-54 (DEC-55; planning/measurements/2026-11-19_cluster_survivor_estimates.md) across rC.1b
+# (2,053,075 proteins), rN.3 (10,620,684), rM.1 (45,815,843), rM.2 (45,815,843) and r26.11.1 (49,102,041) so
+# intermediate cascade steps (`input_step_redundancy`, `input_step1`, `input_step2`) scale by their surviving
+# target/query sequence count (`CALL_T0`) rather than release-total `proteins` (`CALL_N0`). The four tiny
+# `rescorediagonal` calls (< 3 CPU-min per part, never judged under DEC-43) keep their rN.3 calibration.
 CALL_N0 = 10_620_684
+CALL_T0 = {
+    "cluster.nr90.01.rescorediagonal": 10_620_684, "cluster.nr90.06.rescorediagonal": 8_546_571,
+    "cluster.nr90.07.align": 8_546_571, "cluster.nr90.11.prefilter": 8_363_309,
+    "cluster.nr90.12.align": 8_363_309,
+    "cluster.nr50.01.rescorediagonal": 8_278_537, "cluster.nr50.06.rescorediagonal": 5_196_591,
+    "cluster.nr50.07.align": 5_196_591, "cluster.nr50.11.prefilter": 4_210_724,
+    "cluster.nr50.12.align": 4_210_724, "cluster.nr50.15.prefilter": 3_141_911,
+    "cluster.nr50.16.align": 3_141_911, "cluster.nr50.19.prefilter": 2_999_008,
+    "cluster.nr50.20.align": 2_999_008,
+    "cluster.nr90.members": 8_278_537, "cluster.nr50.members": 2_966_200,
+}
 CALL_FIT = {
+    "cluster.nr90.01.rescorediagonal": (5.47, 0.0), "cluster.nr90.06.rescorediagonal": (8.02, 0.0),
+    "cluster.nr90.07.align": (206.35, 0.14), "cluster.nr90.11.prefilter": (30.24, 0.83),
+    "cluster.nr90.12.align": (384.94, 0.03),
+    "cluster.nr50.01.rescorediagonal": (2.94, 0.0), "cluster.nr50.06.rescorediagonal": (4.20, 0.0),
+    "cluster.nr50.07.align": (354.32, 0.07), "cluster.nr50.11.prefilter": (16.83, 0.63),
+    "cluster.nr50.12.align": (361.73, 0.07), "cluster.nr50.15.prefilter": (75.14, 0.63),
+    "cluster.nr50.16.align": (237.95, 0.06), "cluster.nr50.19.prefilter": (194.50, 0.73),
+    "cluster.nr50.20.align": (225.85, 0.13),
+    "cluster.nr90.members": (324.95, 0.02), "cluster.nr50.members": (764.81, 0.03),
+}
+# Pre-B-54 (card C-22) release-protein-scaled table, retained only so B-49 reuse (`_source_problem`) keeps
+# accepting published `.cut.json` records written before card B-54 (`rM.2`, `r26.11.1`).
+_LEGACY_CALL_FIT = {
     "cluster.nr90.01.rescorediagonal": (5.47, 0.0), "cluster.nr90.06.rescorediagonal": (8.02, 0.0),
     "cluster.nr90.07.align": (204.09, 0.19), "cluster.nr90.11.prefilter": (26.20, 0.65),
     "cluster.nr90.12.align": (366.92, 0.0),
@@ -572,6 +802,13 @@ CALL_FIT = {
     "cluster.nr50.20.align": (247.90, 0.21),
     "cluster.nr90.members": (306.82, 0.0), "cluster.nr50.members": (773.02, 0.09),
 }
+# `kmermatcher` (card B-54, DEC-53; *derived* from all 8 measured records of rN.3, rM.1, rM.2 and r26.11.1 on
+# wilkcomp02, planning/measurements/2026-11-19_cluster_survivor_estimates.md): 5.58 to 6.35 CPU-min per 10M input
+# sequences at 16 to 32 threads (`KMERMATCHER_CPU_MIN_PER_10M = 6.00`), rising linearly above 32 threads from
+# OpenMP/NUMA contention (rM.2 nr50 at 48 threads: 29.305 vs rM.1 at 32 threads: 19.362 on the same 31.18M inputs).
+KMERMATCHER_CPU_MIN_PER_10M = 6.00
+KMERMATCHER_THREAD_KNEE = 32
+KMERMATCHER_OVERHEAD_PER_THREAD_ABOVE_32 = 0.035
 # Each prefilter part builds the k-mer index of the whole target again: 12.44 CPU-seconds per extra part at 59,000
 # to 78,316 targets (*derived* in the B-37 design §3 from the 4-part run: (282.2 - 132.9) / 12, measured, same
 # host and day), taken per target at the smaller count (the larger rate, *derived*: 12.44 / 59,000).
@@ -586,6 +823,11 @@ PREFILTER_INDEX_CPU_S_PER_TARGET = 12.44 / 59_000
 # and 1,000,000 targets: 1.5e-4 to 1.8e-4 per target, so the rate above, 2.1e-4, is on the safe side.)
 CREATEINDEX_CPU_S_PER_TARGET = 39.58 / 250_000
 PREFILTER_INDEX_LOAD_CPU_S_PER_TARGET = 0.28 / 59_338
+# Card B-68 / B-71: super-linear shared-index `mmseqs createindex` model fitted across r26.11.1, r26.11.2, and
+# r26.11.3 (CPU-min per 10^9 residues at 10M targets, shared with `train_est.py`).
+CREATEINDEX_T0 = 10_000_000
+CREATEINDEX_GROWTH = 0.48
+CREATEINDEX_RATE_BY_SENS: dict[str, float] = {"2": 11.80, "3": 15.75}
 #
 # Budget (card C-22; *derived* from the model above, 300 CPU-minutes per process, parts cut at 80% of it, 240; the
 # per-call input sizes at 10.0 M, 50 M and 95 M are *extrapolated* from the two samples as u(n) = u(N0) (n / N0)^b, b the
@@ -693,17 +935,23 @@ def _prefilter(q: str, out: str, s: str, comp_bias: str, diag: str, min_ungapped
             "--pcb", _PCB, "--compressed", "0")
 
 
-def workflow(level: str) -> list[tuple[str, ...]]:
-    """The module calls of `run`'s `cluster` workflow call at `level`, as MMseqs2 18.8cc5c makes them (its `-v 3`
-    log on the fixture, B-37 design §1), without `--threads` and `-v`; paths are relative to the work directory,
-    the workflow's temporary directory being `tmp90/w` or `tmp50/w` and its linclust directory `.../linclust/l`.
-    The cascade without reassignment: linclust (redundancy), then one prefilter-align-clust step at NR90 (`-s 1`)
-    and three at NR50 (`-s 1`, `2`, `3`)."""
+def workflow(level: str, mode: str = DEFAULT_CLUSTERING_MODE) -> list[tuple[str, ...]]:
+    """The module calls of `run`'s `cluster` / `linclust` workflow call at `level` under `mode` (`CLUSTERING_MODES`,
+    card B-71), as MMseqs2 18.8cc5c makes them (its `-v 3` log on the fixture, B-37 design §1), without `--threads`
+    and `-v`; paths are relative to the work directory, the workflow's temporary directory being `tmp90/w` or
+    `tmp50/w` and its linclust directory `.../linclust/l`."""
+    _check_mode(mode)
     if level == "nr90":
-        db, out, min_id, w, lin_bias, steps = "db", "clu90", "0.9", "tmp90/w", "0", [("1", "0", "0", "0")]
+        db, out, min_id, w, lin_bias = "db", "clu90", "0.9", "tmp90/w", "0"
+        steps = [("1", "0", "0", "0")] if mode == "cascade" else []
     elif level == "nr50":
         db, out, min_id, w, lin_bias = "rep90", "clu50r", "0.5", "tmp50/w", "1"
-        steps = [("1", "0", "0", "0"), ("2", "1", "1", "15"), ("3", "1", "1", "15")]
+        if mode in ("cascade", "hybrid-a"):
+            steps = [("1", "0", "0", "0"), ("2", "1", "1", "15"), ("3", "1", "1", "15")]
+        elif mode == "hybrid-b1":
+            steps = [("1", "0", "0", "0"), ("2", "1", "1", "15")]
+        else:
+            steps = []
     else:
         raise ValueError(f"level {level!r}: one of {sorted(LEVELS)}")
     lin = f"{w}/linclust/l"
@@ -719,9 +967,12 @@ def workflow(level: str) -> list[tuple[str, ...]]:
         _rescore(red, f"{lin}/pref_filter2", f"{lin}/pref_rescore2", "1", "1", min_id),
         _align(red, f"{lin}/pref_rescore2", f"{lin}/aln", min_id, lin_bias),
         _clust(red, f"{lin}/aln", f"{lin}/clust"),
-        ("mergeclusters", db, f"{w}/clu_redundancy", f"{lin}/pre_clust", f"{lin}/clust", "--compressed", "0"),
-        _subdb(f"{w}/clu_redundancy", db, f"{w}/input_step_redundancy"),
+        ("mergeclusters", db, out if not steps else f"{w}/clu_redundancy", f"{lin}/pre_clust", f"{lin}/clust",
+         "--compressed", "0"),
     ]
+    if not steps:
+        return calls_
+    calls_.append(_subdb(f"{w}/clu_redundancy", db, f"{w}/input_step_redundancy"))
     inp = f"{w}/input_step_redundancy"
     for k, (s, bias, diag, ungapped) in enumerate(steps):
         if k:
@@ -792,12 +1043,13 @@ def prefilter_settings(c: Call) -> tuple[str, str, str, str]:
     return tuple(_opt(c.argv, f) for f in ("-s", "--comp-bias-corr", "--diag-score", "--min-ungapped-score"))
 
 
-def calls() -> list[Call]:
+def calls(mode: str = DEFAULT_CLUSTERING_MODE) -> list[Call]:
     """Every module call after the plan, in order (module docstring): the NR90 workflow call's, the NR90
     representatives, the NR50 workflow call's, the merge of the two levels, and each level's member alignment."""
+    _check_mode(mode)
     out = []
     for level in ("nr90", "nr50"):
-        out += [Call(f"cluster.{level}.{i:02d}.{a[0]}", a) for i, a in enumerate(workflow(level))]
+        out += [Call(f"cluster.{level}.{i:02d}.{a[0]}", a) for i, a in enumerate(workflow(level, mode))]
         if level == "nr90":
             out.append(Call("cluster.rep90", ("createsubdb", "clu90", "db", "rep90")))
     out.append(Call("cluster.merge", ("mergeclusters", "db", "clu50", "clu90", "clu50r")))
@@ -814,9 +1066,9 @@ def part_name(call: str, k: int) -> str:
 _PART = re.compile(r"(?P<call>.+)\.part-(?P<k>\d{5})")
 
 
-def _parse(name: str) -> tuple[Call, str, int | None]:
+def _parse(name: str, mode: str = DEFAULT_CLUSTERING_MODE) -> tuple[Call, str, int | None]:
     """(the call, "call" | "cut" | "part", the part) of a step name; ValueError for a name of no step."""
-    by = {c.name: c for c in calls()}
+    by = {c.name: c for c in calls(mode)}
     if name.endswith(".cut") and name[:-4] in by and by[name[:-4]].split:
         return by[name[:-4]], "cut", None
     m = _PART.fullmatch(name)
@@ -824,7 +1076,7 @@ def _parse(name: str) -> tuple[Call, str, int | None]:
         return by[m["call"]], "part", int(m["k"])
     if name in by:
         return by[name], "call", None
-    raise ValueError(f"{name}: not a step of clustering in parts (cluster.calls(), a .cut or .part-<p> of a "
+    raise ValueError(f"{name}: not a step of clustering in parts (cluster.calls({mode!r}), a .cut or .part-<p> of a "
                      f"per-query call, or {PLAN_STEP})")
 
 
@@ -1110,7 +1362,20 @@ def _table_dirs(release: str) -> list[str]:
             f"l2/member_cluster/release={release}", ledger.release_path("", release, "cluster").parent.as_posix()]
 
 
-_INPUT_KEYS = ("format", "release", "stages", "gene_call_version", "mmseqs2", "files", "cut")
+_INPUT_KEYS_V1 = ("format", "release", "stages", "gene_call_version", "mmseqs2", "files", "cut")
+_INPUT_KEYS = (*_INPUT_KEYS_V1, "method")
+
+
+def _format_1(plan_: dict) -> bool:
+    """A plan record of `PLAN_FORMAT == 1` (before card B-71): cascade, no `'method'`, and its cut records without
+    the DEC-77 `createindex` estimate (card R-02)."""
+    return plan_.get("format") == 1
+
+
+def _plan_input_dict(plan_: dict) -> dict:
+    """The input fields of `plan_` used to hash its work directory (`PLAN_FORMAT == 1` has no `'method'`)."""
+    keys = _INPUT_KEYS_V1 if _format_1(plan_) else _INPUT_KEYS
+    return {k: plan_[k] for k in keys}
 
 
 def _work_dir(tmp: Path, root: Path, inputs: dict) -> Path:
@@ -1125,7 +1390,7 @@ def work_dir(tmp: Path, root: Path, release: str, out: Path | None = None) -> Pa
     if plan_ is None:
         raise FileNotFoundError(f"release {release}: no plan of clustering in parts ({_rel(release, PLAN_STEP)}); "
                                 "write it with bio-box release cluster plan")
-    return _work_dir(tmp, root, {k: plan_[k] for k in _INPUT_KEYS})
+    return _work_dir(tmp, root, _plan_input_dict(plan_))
 
 
 def _mm(w: Path, log: Path, argv: Sequence[str], threads: int | None) -> None:
@@ -1185,20 +1450,36 @@ def _plan_cut(parts: int | None, part_cpu_min: float | None, one_process_cpu_min
     return doc
 
 
+def plan_inputs(root: Path, release: str, gene_call_version: str, stages: list[str], cut_: dict, *,
+                mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
+    """The plan record's inputs (`_INPUT_KEYS`) for `release` over `stages` with the cut `cut_` (`cut_of`) and
+    clustering mode `mode` (`CLUSTERING_MODES`, card B-71): the `protein_seq` files of the stages by path and size,
+    the MMseqs2 version, the format. Reads no file's content (card B-49 compares them before any work);
+    FileNotFoundError for a stage without `protein_seq` files."""
+    _check_mode(mode)
+    root = Path(root)
+    files = _protein_files(root, gene_call_version, stages)
+    return {"format": PLAN_FORMAT, "release": release, "stages": list(stages), "gene_call_version": gene_call_version,
+            "mmseqs2": provenance.tool_versions("mmseqs2")["mmseqs2"],
+            "files": [[{"path": p.relative_to(root).as_posix(), "bytes": p.stat().st_size} for p in g] for g in files],
+            "cut": cut_, "method": mode}
+
+
 def plan(root: Path, release: str, gene_call_version: str, stages: list[str], tmp: Path, *,
          parts: int | None = None, part_cpu_min: float | None = None, one_process_cpu_min_max: float | None = None,
-         rebuild_cpu_min: float | None = None, out: Path | None = None) -> dict:
+         rebuild_cpu_min: float | None = None, out: Path | None = None, mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
     """Step `cluster.plan`: the release's proteins (the `protein_seq` files of `stages`, card B-25) into the MMseqs2
     database of a fresh work directory, and the plan record under `out` (default `root`): the files, the MMseqs2
     version, the cut (`parts`, a forced count, or `part_cpu_min`, the CPU-minutes a part may be estimated at), the
-    protein count, the release's estimate in one process and the outputs' digests. Refuses when the release's
-    cluster tables or the plan exist in `root` or `out`.
+    clustering method (`mode`, card B-71), the protein count, the release's estimate in one process and the outputs'
+    digests. Refuses when the release's cluster tables or the plan exist in `root` or `out`.
 
     Card B-45 (DEC-29), both recorded in the plan's `cut` when given, so every cut is a function of the plan:
     `one_process_cpu_min_max`, the cap under which a call that cannot be split (`_cut_doc`) runs as one process
     (build-stage gives the profile's `cluster_cpu_min_max`; without it such a call is refused); `rebuild_cpu_min`
     (tests and trials) forces the estimate of a prefilter part's own k-mer table to that many CPU-minutes. The result
     shows which calls may run as one process and why (`one_process_outlook`)."""
+    _check_mode(mode)
     root = Path(root)
     out_root = root if out is None else Path(out)
     if tmp is None:
@@ -1210,11 +1491,7 @@ def plan(root: Path, release: str, gene_call_version: str, stages: list[str], tm
     ledger.refuse_written(root, out_root, _table_dirs(release), f"clustering of release {release}")
     if _find(root, out, _rel(release, PLAN_STEP)) is not None:
         raise FileExistsError(f"{_rel(release, PLAN_STEP)}: the plan of release {release} is written once")
-    files = _protein_files(root, gene_call_version, stages)
-    inputs = {"format": PLAN_FORMAT, "release": release, "stages": stages, "gene_call_version": gene_call_version,
-              "mmseqs2": provenance.tool_versions("mmseqs2")["mmseqs2"],
-              "files": [[{"path": p.relative_to(root).as_posix(), "bytes": p.stat().st_size} for p in g] for g in files],
-              "cut": cut_}
+    inputs = plan_inputs(root, release, gene_call_version, stages, cut_, mode=mode)
     w = _work_dir(tmp, root, inputs)
     if w.exists():
         shutil.rmtree(w)  # an earlier attempt of this plan that left no record
@@ -1226,8 +1503,8 @@ def plan(root: Path, release: str, gene_call_version: str, stages: list[str], tm
 
     doc = {**inputs, "proteins": n, "release_cpu_min": round(cluster_cpu_min(n), 6), "outputs": outputs}
     _write_record(root, out_root, release, PLAN_STEP, doc)
-    return {"proteins": n, "release_cpu_min": doc["release_cpu_min"], "cut": doc["cut"],
-            "one_process": one_process_outlook(n, doc["cut"])}
+    return {"proteins": n, "release_cpu_min": doc["release_cpu_min"], "cut": doc["cut"], "method": mode,
+            "one_process": one_process_outlook(n, doc["cut"], mode=mode)}
 
 
 @dataclass(frozen=True)
@@ -1247,6 +1524,7 @@ def _ctx(root: Path, release: str, tmp: Path, out: Path | None, threads: int, sh
     if raw is None:
         raise FileNotFoundError(f"release {release}: no plan of clustering in parts; run {PLAN_STEP} first")
     p = json.loads(raw)
+    plan_method(p)  # validate method on load (format 1 defaults to cascade)
     have = provenance.tool_versions("mmseqs2")["mmseqs2"]
     if have != p["mmseqs2"]:
         raise ValueError(f"release {release}: MMseqs2 is {have}, the plan was made with {p['mmseqs2']}; a build "
@@ -1254,15 +1532,15 @@ def _ctx(root: Path, release: str, tmp: Path, out: Path | None, threads: int, sh
     if isinstance(threads, bool) or not isinstance(threads, int) or threads < 1:
         raise ValueError(f"threads {threads!r}: give the thread count explicitly (at least 1)")
     ledger.check_scratch(tmp, root, out)
-    w = _work_dir(tmp, root, {k: p[k] for k in _INPUT_KEYS})
+    w = _work_dir(tmp, root, _plan_input_dict(p))
     return _Ctx(Path(root), None if out is None else Path(out), release, p, hashlib.sha256(raw).hexdigest(), w, threads,
                 shared_index)
 
 
-def _producers() -> dict[str, str]:
+def _producers(mode: str = DEFAULT_CLUSTERING_MODE) -> dict[str, str]:
     """Which step writes each path of the work directory."""
     out = {p: PLAN_STEP for p in ("db", "db_h", "prot.parquet")}
-    for c in calls():
+    for c in calls(mode):
         out[c.output] = c.name
         if c.order_file:
             out[c.order_file] = c.name
@@ -1271,7 +1549,7 @@ def _producers() -> dict[str, str]:
 
 def _input_digests(ctx: _Ctx, paths: Iterable[str]) -> dict[str, str]:
     """The digests of `paths` as their producers' records hold them (no input is read again)."""
-    prods, got = _producers(), {}
+    prods, got = _producers(plan_method(ctx.plan)), {}
     for p in paths:
         rec = read_record(ctx.root, ctx.release, prods[p], ctx.out)
         if rec is None or p not in rec.get("outputs", {}):
@@ -1290,12 +1568,29 @@ def _outputs(w: Path, paths: Iterable[str]) -> dict[str, str]:
     return got
 
 
-def call_cpu_min(name: str, proteins: int, units: int) -> float:
+def call_cpu_min(name: str, proteins: int, units: int, *, targets: int | None = None) -> float:
     """The estimate of per-query call `name`'s own work, CPU-minutes, over `units` (residues of the queries for a
-    prefilter, entry bytes for the others) in a release of `proteins` proteins: the model above `CALL_FIT`, without
-    the per-part overhead (`part_overhead_cpu_min`)."""
+    prefilter, entry bytes for the others) at `targets` surviving sequences in the call's target/input database
+    (falling back to `proteins / CALL_N0` when `targets` is None, e.g. for pre-cut projections): the model above
+    `CALL_FIT`, without the per-part overhead (`part_overhead_cpu_min`)."""
     rate, growth = CALL_FIT[name]
+    scale = (proteins / CALL_N0) if targets is None else (targets / CALL_T0[name])
+    return rate * 1e-9 * units * scale ** growth
+
+
+def _legacy_call_cpu_min(name: str, proteins: int, units: int) -> float:
+    """Pre-B-54 (card C-22) release-protein-scaled estimate, used only by `_source_problem` to keep published
+    releases (`rM.2`, `r26.11.1`) reusable under card B-49."""
+    rate, growth = _LEGACY_CALL_FIT[name]
     return rate * 1e-9 * units * (proteins / CALL_N0) ** growth
+
+
+def kmermatcher_cpu_min(sequences: int, threads: int = 18) -> float:
+    """The estimate of `cluster.nr*.00.kmermatcher` in CPU-minutes over `sequences` input sequences at `threads`
+    MMseqs2 threads (card B-54, DEC-53): flat per-sequence rate up to `KMERMATCHER_THREAD_KNEE` (32) threads,
+    rising linearly above 32 threads."""
+    factor = 1.0 + KMERMATCHER_OVERHEAD_PER_THREAD_ABOVE_32 * max(0, threads - KMERMATCHER_THREAD_KNEE)
+    return KMERMATCHER_CPU_MIN_PER_10M * (sequences / 1e7) * factor
 
 
 def _cut_doc(ctx: _Ctx, c: Call) -> dict:
@@ -1306,7 +1601,10 @@ def _cut_doc(ctx: _Ctx, c: Call) -> dict:
         for k, _, n in index_rows(ctx.w / src):
             yield k, (max(0, n - 2) if seq else n)  # a sequence entry is its residues, a newline and a NUL
 
-    est = call_cpu_min(c.name, ctx.plan["proteins"], sum(u for _, u in rows()))
+    n_keys, total_units = 0, 0
+    for _, u in rows():
+        n_keys += 1
+        total_units += u
     plan_cut = ctx.plan["cut"]
     kw = {k: plan_cut[k] for k in ("parts", "part_cpu_min") if k in plan_cut}  # how `cut` cuts
     shared = seq and c.shares_index and ctx.shared_index
@@ -1315,6 +1613,7 @@ def _cut_doc(ctx: _Ctx, c: Call) -> dict:
         with open(ctx.w / f"{c.positional[1]}.index", "rb") as fh:
             targets = sum(1 for line in fh if line.strip())
         overhead = part_overhead_cpu_min(c, targets, True) if shared else _rebuild_cpu_min(plan_cut, c, targets)
+    est = call_cpu_min(c.name, ctx.plan["proteins"], total_units, targets=targets if seq else n_keys)
     budget = plan_cut.get("part_cpu_min")
     units = "residues" if seq else "entry_bytes"
     if seq and not shared and budget is not None and overhead >= budget:
@@ -1333,10 +1632,30 @@ def _cut_doc(ctx: _Ctx, c: Call) -> dict:
            "parts": got}
     if seq and c.shares_index and ctx.shared_index and len(got) > 1:
         doc["index_cpu_min"] = round(index_cpu_min(targets), 6)
-        if budget is not None and doc["index_cpu_min"] > budget:
-            raise ValueError(f"{c.name}: the shared index of its {targets:,} targets is estimated at "
-                             f"{doc['index_cpu_min']:,.1f} CPU-minutes in one process, over the part budget of "
-                             f"{budget:g} (and every part building the table itself would cost more); refused")
+        if _format_1(ctx.plan):
+            # PLAN_FORMAT 1: the cut record and refusal of that format, as before card B-71, so a format-1 clustering
+            # whose scratch is lost is made again to its records (`redo`, card R-02)
+            if budget is not None and doc["index_cpu_min"] > budget:
+                raise ValueError(f"{c.name}: the shared index of its {targets:,} targets is estimated at "
+                                 f"{doc['index_cpu_min']:,.1f} CPU-minutes in one process, over the part budget of "
+                                 f"{budget:g} (and every part building the table itself would cost more); refused")
+            return doc
+        sens = _opt(c.argv, "-s")
+        ci_est = createindex_cpu_min(total_units, targets, sens)
+        doc["createindex_cpu_min"] = round(ci_est, 6)
+        if budget is not None and ci_est > budget:
+            why = (f"{c.name}.cut: the shared index of its {targets:,} targets ({total_units:,} residues, -s {sens}) "
+                   f"is estimated at {ci_est:,.3f} CPU-minutes in one process, over the part budget of {budget:g} "
+                   "(and every part building the table itself would cost more)")
+            cap = plan_cut.get("one_process_cpu_min_max")
+            if cap is None:
+                raise ValueError(f"{why}. {DEC77} runs such a createindex step under the profile's "
+                                 "cluster_cpu_min_max (build-stage gives it to the plan as "
+                                 "--one-process-cpu-min-max), and this plan has none; refused")
+            if ci_est > cap:
+                raise ValueError(f"{why}, over the one-process cap of {cap:g} ({DEC77}, the profile's "
+                                 "cluster_cpu_min_max); refused")
+            doc["one_process"] = {"decision": DEC77, "cpu_min": round(ci_est, 6), "cpu_min_max": cap, "why": why}
     return doc
 
 
@@ -1368,11 +1687,51 @@ def part_overhead_cpu_min(c: Call, targets: int, shared: bool = True) -> float:
 
 
 def index_cpu_min(targets: int) -> float:
-    """The estimate of one `createindex` process over `targets` targets."""
+    """The linear B-43 estimate of one `createindex` process over `targets` targets."""
     return CREATEINDEX_CPU_S_PER_TARGET * targets / 60
 
 
-# --- one process for a call that cannot be split (card B-45, DEC-29) ---------------------------------------------
+def createindex_cpu_min(residues: int, targets: int, sensitivity: str = "2") -> float:
+    """Estimated CPU-minutes for one shared-index `mmseqs createindex` `.cut` step (card B-68 / B-71)."""
+    if residues <= 0 or targets <= 0:
+        return 0.0
+    s = str(sensitivity)
+    rate = CREATEINDEX_RATE_BY_SENS.get(s)
+    if rate is None:
+        try:
+            s_val = float(s)
+            rate = CREATEINDEX_RATE_BY_SENS["2"] * (s_val / 2.0) if s_val > 0 else CREATEINDEX_RATE_BY_SENS["2"]
+        except ValueError:
+            rate = CREATEINDEX_RATE_BY_SENS["2"]
+    return rate * 1e-9 * residues * (targets / CREATEINDEX_T0) ** CREATEINDEX_GROWTH
+
+
+def cut_createindex_estimate(root: Path, release: str, c: Call, tmp: Path, out: Path | None = None) -> float | None:
+    """For `stage.py` before launching `<call>.cut` on a shared-index prefilter: if the plan uses `part_cpu_min` and
+    `createindex_cpu_min` over `c`'s target in scratch exceeds `part_cpu_min`, return that estimate (so `stage.py` can
+    check `cluster_cpu_min_max` and pass `budget_reason="exempt: DEC-77"`); else None. None for a plan of
+    `PLAN_FORMAT == 1`, whose cut has no such exemption (card R-02)."""
+    if not c.shares_index:
+        return None
+    plan_ = read_record(root, release, PLAN_STEP, out)
+    if plan_ is None or _format_1(plan_):
+        return None
+    budget = plan_["cut"].get("part_cpu_min")
+    if budget is None:
+        return None
+    w = _work_dir(tmp, root, _plan_input_dict(plan_))
+    target = c.positional[1]
+    if not Path(f"{w / target}.index").is_file():
+        return None
+    targets, total_units = 0, 0
+    for _, _, n in index_rows(w / target):
+        targets += 1
+        total_units += max(0, n - 2)
+    est = createindex_cpu_min(total_units, targets, _opt(c.argv, "-s"))
+    return est if est > budget else None
+
+
+# --- one process for a call that cannot be split (card B-45, DEC-29; card B-71, DEC-77) --------------------------
 #
 # A prefilter whose parts cannot share an index (`--diag-score 0`: the NR90 step and NR50 step 0, card B-44) has every
 # part rebuild the k-mer table of the whole target. Once that table alone reaches the part budget no number of parts
@@ -1381,8 +1740,11 @@ def index_cpu_min(targets: int) -> float:
 # `cluster_cpu_min_max`, which build-stage passes to the plan), and is refused when its estimate (work plus table) is
 # over that cap; without the cap it is refused as before card B-45. build-stage checks the estimate against the
 # profile again before the call's launch and runs it with the run-step reason `exempt: DEC-29`.
+# DEC-77 extends the same `cluster_cpu_min_max` cap to shared-index `createindex` (`.cut` steps estimated above
+# `part_cpu_min`), with reason `exempt: DEC-77`.
 
 DEC29 = "DEC-29"
+DEC77 = "DEC-77"
 
 
 def _rebuild_cpu_min(plan_cut: dict, c: Call, targets: int) -> float:
@@ -1415,7 +1777,7 @@ def _one_process_doc(c: Call, plan_cut: dict, rows: Callable[[], Iterable[tuple[
             "one_process": {"decision": DEC29, "cpu_min": round(one, 6), "cpu_min_max": cap, "why": why}}
 
 
-def one_process_outlook(proteins: int, plan_cut: dict) -> dict:
+def one_process_outlook(proteins: int, plan_cut: dict, *, mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
     """What `release cluster plan` shows of DEC-29 for a plan's `cut` over `proteins` proteins: the calls whose parts
     rebuild their table (the prefilters that cannot share an index), for each the targets from which a part's table
     alone fills the part budget (`from_targets`; 0 when the table is forced over it, None when it never is) and
@@ -1431,7 +1793,7 @@ def one_process_outlook(proteins: int, plan_cut: dict) -> dict:
             start = math.ceil(budget * 60 / PREFILTER_INDEX_CPU_S_PER_TARGET)
         else:
             start = 0 if forced >= budget else None
-        for c in calls():
+        for c in calls(mode):
             if c.module == "prefilter" and not c.shares_index:
                 calls_[c.name] = {"from_targets": start, "possible": start is not None and proteins >= start}
     why = (f"each part of these prefilters rebuilds the k-mer table of its whole target (MMseqs2 cannot share an index "
@@ -1446,11 +1808,14 @@ def one_process_calls(root: Path, release: str, out: Path | None = None) -> list
     """(call, its one-process estimate) of every published cut that runs its call as one process (DEC-29) and whose
     call is not yet done (no record of its own), in call order: what build-stage checks against the profile's cap
     before it launches anything."""
+    plan_ = read_record(root, release, PLAN_STEP, out)
+    mode = plan_method(plan_) if plan_ is not None else DEFAULT_CLUSTERING_MODE
     got = []
-    for c in calls():
+    for c in calls(mode):
         if c.module == "prefilter":
             rec = read_record(root, release, f"{c.name}.cut", out)
-            if rec is not None and "one_process" in rec and read_record(root, release, c.name, out) is None:
+            if (rec is not None and "one_process" in rec and rec["one_process"].get("decision") == DEC29
+                    and read_record(root, release, c.name, out) is None):
                 got.append((c.name, rec["one_process"]["cpu_min"]))
     return got
 
@@ -1507,6 +1872,22 @@ def _run_call(ctx: _Ctx, c: Call, log: Path, name: str) -> tuple[list[str], dict
     return list(c.argv), _outputs(ctx.w, paths)
 
 
+def _part_argv(c: Call, k: int, cut_doc: dict, self_matches: bool = True) -> tuple[list[str], str, str]:
+    """(argv, its query sub-database, its output) of part `k` of call `c` cut by `cut_doc`: the call's argv over the
+    part's keys into `parts/<call>/out-<k>`, a prefilter part asking for the self hit (`self_matches`) and searching
+    its call's shared index when the cut built one."""
+    pos, rel = PER_QUERY[c.module], part_dir(c)
+    pin, pout = f"{rel}/in-{k:05d}", f"{rel}/out-{k:05d}"
+    argv = list(c.argv)
+    argv[1 + pos], argv[1 + c.out_index] = pin, pout
+    if "index" in cut_doc:
+        argv[2] = index_path(c)  # the target: the index itself, else prefilter builds the table again
+    if c.module == "prefilter" and self_matches:
+        i = argv.index("--add-self-matches")
+        argv[i + 1] = "1"
+    return argv, pin, pout
+
+
 def _run_part(ctx: _Ctx, c: Call, k: int, cut_doc: dict, log: Path, name: str,
               self_matches: bool) -> tuple[list[str], dict[str, str]]:
     """Part `k` of call `c`: its keys of the split input as a sub-database (linked for a sequence database, copied
@@ -1526,35 +1907,70 @@ def _run_part(ctx: _Ctx, c: Call, k: int, cut_doc: dict, log: Path, name: str,
                 n += 1
     if n != p["keys"]:
         raise ValueError(f"{name}: {n} keys of {src} in {p['first']}..{p['last']}, its cut lists {p['keys']}")
-    pin, pout = f"{rel}/in-{k:05d}", f"{rel}/out-{k:05d}"
+    argv, pin, pout = _part_argv(c, k, cut_doc, self_matches)
     _clear(ctx.w, pin)
     _clear(ctx.w, pout)
     _mm(ctx.w, log, ("createsubdb", f"{rel}/ids-{k:05d}", src, pin, "--subdb-mode",
                      "1" if c.module == "prefilter" else "0"), None)
-    argv = list(c.argv)
-    argv[1 + pos], argv[1 + c.out_index] = pin, pout
-    if "index" in cut_doc:
-        if not Path(ctx.w / f"{index_path(c)}.dbtype").is_file():
-            raise FileNotFoundError(f"{name}: the shared index {ctx.w / index_path(c)} is missing; make it again with "
-                                    f"{c.name}.cut (bio-box release cluster redo)")
-        argv[2] = index_path(c)  # the target: the index itself, else prefilter builds the table again
-    if c.module == "prefilter" and self_matches:
-        i = argv.index("--add-self-matches")
-        argv[i + 1] = "1"
+    if "index" in cut_doc and not Path(ctx.w / f"{index_path(c)}.dbtype").is_file():
+        raise FileNotFoundError(f"{name}: the shared index {ctx.w / index_path(c)} is missing; make it again with "
+                                f"{c.name}.cut (bio-box release cluster redo)")
     _mm(ctx.w, log, argv, ctx.threads)
     if c.module == "prefilter":
         check_prefilter_log(log.read_text(), name)
     return argv, _outputs(ctx.w, [pout])
 
 
+def _finish_level_inputs(level: str) -> tuple[str, ...]:
+    return ("db", "db_h", "prot.parquet", _LEVEL_CLU[level], f"aln_{level}")
+
+
+def _finish_level_outputs(level: str) -> tuple[str, ...]:
+    return (f"finish/{level}/cluster_member.parquet",
+            f"finish/{level}/cluster_member_aln.parquet",
+            f"finish/{level}/member_cluster.parquet")
+
+
+def _execute_finish_level(ctx: _Ctx, name: str, limit: str = DUCK_MEMORY_LIMIT) -> dict:
+    """Run one level-split finish step (`cluster.finish.nr90` or `cluster.finish.nr50`, card B-72)."""
+    level = _FINISH_LEVEL_MAP[name]
+    mode = plan_method(ctx.plan)
+    inputs = _input_digests(ctx, _finish_level_inputs(level))
+    for p, d in inputs.items():
+        if _digest(ctx.w / p) != d:
+            raise ValueError(f"{ctx.w / p}: missing or not its record's ({_producers(mode)[p]}); make it again with "
+                             "bio-box release cluster redo (build-stage does this itself)")
+    f = ctx.w / "finish"
+    f.mkdir(parents=True, exist_ok=True)
+    mm = MMseqs(ctx.w, ctx.threads)
+    try:
+        n_clusters, n_aligned = _prepare_level(mm, ctx.w, f, level, limit, member_align=False)
+    finally:
+        mm.log.close()
+    return {
+        "format": ctx.plan.get("format", PLAN_FORMAT),
+        "release": ctx.release,
+        "step": name,
+        "plan_sha256": ctx.plan_sha256,
+        "module": "finish",
+        "level": level,
+        "clusters": n_clusters,
+        "aligned": n_aligned,
+        "inputs": inputs,
+        "outputs": _outputs(ctx.w, _finish_level_outputs(level)),
+    }
+
+
 def _execute(ctx: _Ctx, name: str, self_matches: bool = True) -> dict:
     """Do step `name` in the work directory; return its record."""
-    c, kind, k = _parse(name)
+    if name in _FINISH_LEVEL_MAP:
+        return _execute_finish_level(ctx, name)
+    c, kind, k = _parse(name, plan_method(ctx.plan))
     (ctx.w / "logs").mkdir(parents=True, exist_ok=True)
     log = ctx.w / "logs" / f"{name}.log"
     log.write_text("")
-    doc = {"format": PLAN_FORMAT, "release": ctx.release, "step": name, "plan_sha256": ctx.plan_sha256,
-           "module": c.module}
+    doc = {"format": ctx.plan.get("format", PLAN_FORMAT), "release": ctx.release, "step": name,
+           "plan_sha256": ctx.plan_sha256, "module": c.module}
     if kind == "cut":
         src = c.positional[PER_QUERY[c.module]]
         doc = {**doc, "inputs": _input_digests(ctx, dict.fromkeys([src, *c.positional[1:2]] if c.module == "prefilter"
@@ -1618,8 +2034,10 @@ def sequence(root: Path, release: str, out: Path | None = None) -> list[str]:
     """The step names in order, as far as they are known now: the plan, then each call (a per-query call's cut,
     then, once the cut is recorded, its parts and its join when it has more than one part); the list stops after a
     cut without a record. `cluster` (`finish`) follows the last call."""
+    plan_ = read_record(root, release, PLAN_STEP, out)
+    mode = plan_method(plan_) if plan_ is not None else DEFAULT_CLUSTERING_MODE
     names = [PLAN_STEP]
-    for c in calls():
+    for c in calls(mode):
         if c.split:
             names.append(f"{c.name}.cut")
             rec = read_record(root, release, f"{c.name}.cut", out)
@@ -1638,14 +2056,118 @@ def clean_parts(root: Path, release: str, name: str, tmp: Path, out: Path | None
     shutil.rmtree(work_dir(tmp, root, release, out) / f"parts/{name}", ignore_errors=True)
 
 
-def lost(root: Path, release: str, tmp: Path, out: Path | None = None) -> list[str]:
-    """Every step with a record whose outputs are not in the work directory as its record holds them (missing, or
-    another digest), in step order: what `redo` must make again before the build goes on (a reboot clears /tmp).
-    A cut has no outputs, but a cut that built a shared index is listed when that index is missing; the index and a
-    part are not needed again once their call's join is published and in place."""
-    if read_record(root, release, PLAN_STEP, out) is None:
+def _prune_spec(step_name: str, mode: str) -> tuple[list[str], list[str], list[tuple[str, str]]] | None:
+    """For a completed milestone `step_name` under `mode`, return `(milestones, pruned_steps, targets)` where:
+    - `milestones`: steps whose outputs must remain intact on disk for `pruned_steps` to stay skipped in `lost()`;
+    - `pruned_steps`: upstream call names whose outputs are unlinked (or already covered);
+    - `targets`: `(kind, rel_path)` pairs (`"dir"` or `"db"`) safe to unlink in the work directory.
+    Returns None for steps that do not prune anything (card B-72, DEC-77)."""
+    call_names = [c.name for c in calls(mode)]
+    clu90_prod = "cluster.nr90.14.mergeclusters" if mode == "cascade" else "cluster.nr90.09.mergeclusters"
+    clu50r_prod = {
+        "cascade": "cluster.nr50.22.mergeclusters",
+        "hybrid-a": "cluster.nr50.22.mergeclusters",
+        "hybrid-b1": "cluster.nr50.18.mergeclusters",
+        "linclust": "cluster.nr50.09.mergeclusters",
+    }[mode]
+
+    if step_name == "cluster.nr90.09.mergeclusters" and mode == "cascade":
+        return (
+            ["cluster.nr90.09.mergeclusters"],
+            [n for n in call_names if n.startswith("cluster.nr90.0") and n != "cluster.nr90.09.mergeclusters"],
+            [("dir", "tmp90/w/linclust")],
+        )
+    if step_name == "cluster.nr90.13.clust" and mode == "cascade":
+        return (
+            ["cluster.nr90.13.clust"],
+            ["cluster.nr90.10.createsubdb", "cluster.nr90.11.prefilter", "cluster.nr90.12.align"],
+            [("db", "tmp90/w/pref_step0"), ("db", "tmp90/w/aln_step0"), ("db", "tmp90/w/input_step_redundancy")],
+        )
+    if step_name == "cluster.rep90":
+        return (
+            [clu90_prod],
+            [n for n in call_names if n.startswith("cluster.nr90.") and n != clu90_prod and n != "cluster.nr90.members"],
+            [("dir", "tmp90/w")],
+        )
+    if step_name == "cluster.nr50.09.mergeclusters":
+        return (
+            ["cluster.nr50.09.mergeclusters"],
+            [n for n in call_names if n.startswith("cluster.nr50.0") and n != "cluster.nr50.09.mergeclusters"],
+            [("dir", "tmp50/w/linclust")],
+        )
+    if step_name == "cluster.nr50.13.clust" and mode != "linclust":
+        return (
+            ["cluster.nr50.13.clust"],
+            ["cluster.nr50.11.prefilter", "cluster.nr50.12.align"],
+            [("db", "tmp50/w/pref_step0"), ("db", "tmp50/w/aln_step0")],
+        )
+    if step_name == "cluster.nr50.14.createsubdb" and mode != "linclust":
+        return (
+            ["cluster.nr50.13.clust", "cluster.nr50.14.createsubdb"],
+            ["cluster.nr50.10.createsubdb"],
+            [("db", "tmp50/w/input_step_redundancy")],
+        )
+    if step_name == "cluster.nr50.17.clust" and mode != "linclust":
+        if mode == "hybrid-b1":
+            return (
+                ["cluster.nr50.17.clust"],
+                ["cluster.nr50.14.createsubdb", "cluster.nr50.15.prefilter", "cluster.nr50.16.align"],
+                [("db", "tmp50/w/pref_step1"), ("db", "tmp50/w/aln_step1"), ("db", "tmp50/w/input_step1")],
+            )
+        return (
+            ["cluster.nr50.17.clust"],
+            ["cluster.nr50.15.prefilter", "cluster.nr50.16.align"],
+            [("db", "tmp50/w/pref_step1"), ("db", "tmp50/w/aln_step1")],
+        )
+    if step_name == "cluster.nr50.18.createsubdb" and mode in ("cascade", "hybrid-a"):
+        return (
+            ["cluster.nr50.17.clust", "cluster.nr50.18.createsubdb"],
+            ["cluster.nr50.14.createsubdb"],
+            [("db", "tmp50/w/input_step1")],
+        )
+    if step_name == "cluster.nr50.21.clust" and mode in ("cascade", "hybrid-a"):
+        return (
+            ["cluster.nr50.21.clust"],
+            ["cluster.nr50.18.createsubdb", "cluster.nr50.19.prefilter", "cluster.nr50.20.align"],
+            [("db", "tmp50/w/pref_step2"), ("db", "tmp50/w/aln_step2"), ("db", "tmp50/w/input_step2")],
+        )
+    if step_name == clu50r_prod and mode != "linclust":
+        return (
+            [clu50r_prod],
+            [n for n in call_names if n.startswith("cluster.nr50.") and n != clu50r_prod and n != "cluster.nr50.members"],
+            [("dir", "tmp50/w")],
+        )
+    if step_name == "cluster.merge":
+        return (
+            ["cluster.merge"],
+            ["cluster.rep90", *(n for n in call_names if n.startswith("cluster.nr50.") and n != "cluster.nr50.members")],
+            [("db", "clu50r"), ("db", "rep90")],
+        )
+    if step_name == "cluster.finish.nr90":
+        return (["cluster.finish.nr90"], ["cluster.nr90.members"], [("db", "aln_nr90")])
+    if step_name == "cluster.finish.nr50":
+        return (["cluster.finish.nr50"], ["cluster.nr50.members"], [("db", "aln_nr50")])
+    return None
+
+
+def _read_pruned(w: Path) -> list[dict]:
+    p = w / _PRUNED_FILE
+    if not p.is_file():
         return []
-    w, good, bad = work_dir(tmp, root, release, out), {}, []
+    return json.loads(p.read_bytes()).get("entries", [])
+
+
+def _write_pruned(w: Path, entries: list[dict]) -> None:
+    p = w / _PRUNED_FILE
+    tmp = p.with_name(f".{p.name}.tmp-{os.getpid()}")
+    tmp.write_bytes(_json_bytes({"entries": entries}))
+    os.replace(tmp, p)
+
+
+def _outputs_ok(root: Path, release: str, w: Path, out: Path | None) -> Callable[[str], bool | None]:
+    """A memoized check of a step's outputs: True when every output of its record is in the work directory `w` with
+    its recorded digest, False when one is not, None when the step has no record."""
+    good: dict[str, bool | None] = {}
 
     def ok(name: str) -> bool | None:
         if name not in good:
@@ -1653,13 +2175,115 @@ def lost(root: Path, release: str, tmp: Path, out: Path | None = None) -> list[s
             good[name] = None if rec is None else all(_digest(w / p) == d for p, d in rec.get("outputs", {}).items())
         return good[name]
 
-    for name in sequence(root, release, out):
+    return ok
+
+
+def _pruned_steps(entries: list[dict], ok: Callable[[str], bool | None]) -> set[str]:
+    """The steps a recorded prune (`entries` of `.pruned.json`) covers: those of every entry whose milestones are each
+    in place (`ok`) or covered themselves by another entry, to a fixed point (card B-72)."""
+    skip: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for ent in entries:
+            if all(ok(m) or m in skip for m in ent.get("milestones", ())):
+                before = len(skip)
+                skip.update(ent.get("steps", ()))
+                changed = changed or len(skip) != before
+    return skip
+
+
+def _present(w: Path, kind: str, rel: str) -> bool:
+    """Whether prune target `rel` (`"dir"` or `"db"`, `_prune_spec`) has anything in the work directory `w`."""
+    base = Path(w) / rel
+    if kind == "dir":
+        return base.exists()
+    if not base.parent.is_dir():
+        return False
+    pat = re.compile(re.escape(base.name) + _DB_FILE)
+    return any(pat.fullmatch(p.name) and (p.is_symlink() or p.is_file()) for p in base.parent.iterdir())
+
+
+def clean_consumed(root: Path, release: str, step_name: str, tmp: Path, out: Path | None = None) -> list[str]:
+    """Unlink dead MMseqs2 intermediates in the work directory once their downstream milestone `step_name`
+    is recorded and verified intact on disk (card B-72, DEC-77). The prune is recorded in
+    `<work_dir>/.pruned.json` (written to a temporary name, then renamed) before anything is removed (card R-02), so
+    `lost()` skips pruned intermediates while their verified downstream milestones remain intact, and rebuilds them
+    if a milestone itself is lost or corrupted. A milestone counts as intact when its outputs are its record's, or
+    when a recorded prune covers it (`_pruned_steps`: a later milestone made it dead). A process killed while
+    removing leaves the prune recorded; the next call for the same step finishes it (build-stage calls this again
+    for every call when it resumes), and a recorded prune whose targets a redo wrote again removes them again.
+    Idempotent; returns the list of unlinked relative paths."""
+    plan_ = read_record(root, release, PLAN_STEP, out)
+    if plan_ is None:
+        raise FileNotFoundError(f"release {release}: no plan of clustering in parts ({_rel(release, PLAN_STEP)})")
+    mode = plan_method(plan_)
+    spec = _prune_spec(step_name, mode)
+    if spec is None:
+        return []
+    milestones, pruned_steps, targets = spec
+    w = _work_dir(tmp, root, _plan_input_dict(plan_))
+    entries = _read_pruned(w)
+    recorded = any(e.get("step") == step_name for e in entries)
+    if recorded and not any(_present(w, kind, rel) for kind, rel in targets):
+        return []  # recorded and done: nothing to verify or remove
+
+    # Verify the trigger step and all required downstream milestones are recorded AND intact on disk
+    ok = _outputs_ok(root, release, w, out)
+    covered: set[str] | None = None
+    for req in dict.fromkeys([step_name, *milestones]):
+        if read_record(root, release, req, out) is None:
+            raise FileNotFoundError(f"{req}: milestone is not published; refusing to prune intermediates")
+        if not ok(req):
+            covered = _pruned_steps(entries, ok) if covered is None else covered
+            if req not in covered:
+                raise ValueError(f"{w}: an output of milestone {req} is missing or does not match its record; "
+                                 "refusing to prune intermediates")
+
+    if not recorded:  # the intent first, atomically: a kill from here on leaves a recorded prune (card R-02)
+        entries.append({"step": step_name, "milestones": milestones, "steps": pruned_steps})
+        _write_pruned(w, entries)
+    removed: list[str] = []
+    for kind, rel in targets:
+        target = w / rel
+        if kind == "dir":
+            if target.exists():
+                shutil.rmtree(target, ignore_errors=True)
+                removed.append(rel)
+        else:
+            if target.parent.is_dir():
+                _clear(w, rel)
+                removed.append(rel)
+    return removed
+
+
+def lost(root: Path, release: str, tmp: Path, out: Path | None = None) -> list[str]:
+    """Every step with a record whose outputs are not in the work directory as its record holds them (missing, or
+    another digest), in step order: what `redo` must make again before the build goes on (a reboot clears /tmp).
+    A cut has no outputs, but a cut that built a shared index is listed when that index is missing; the index and a
+    part are not needed again once their call's join is published and in place. Intermediates pruned by
+    `clean_consumed` (recorded in `<work_dir>/.pruned.json`, before their removal: card R-02) are skipped while all
+    of their downstream milestones remain verified intact on disk (card B-72)."""
+    if read_record(root, release, PLAN_STEP, out) is None:
+        return []
+    w, bad = work_dir(tmp, root, release, out), []
+    ok = _outputs_ok(root, release, w, out)
+    skip_calls = _pruned_steps(_read_pruned(w), ok)
+
+    names = list(sequence(root, release, out))
+    for fs in FINISH_LEVEL_STEPS:
+        if read_record(root, release, fs, out) is not None:
+            names.append(fs)
+
+    for name in names:
         rec = read_record(root, release, name, out)
         if rec is None:
             break
+        if name in skip_calls:
+            continue
         m = _PART.fullmatch(name)
         call = m["call"] if m else name[:-4] if name.endswith(".cut") else None
-        if call is not None and ok(call):
+        if call is not None and (ok(call) or call in skip_calls):
             continue
         if name.endswith(".cut"):  # its shared index: made again when missing (its bytes are not its record's)
             if "index" in rec and not Path(w / f"{rec['index']['path']}.dbtype").is_file():
@@ -1695,55 +2319,94 @@ def redo(root: Path, release: str, name: str, tmp: Path, threads: int, *, out: P
 
 def finish(root: Path, release: str, tmp: Path, threads: int, *, out: Path | None = None,
            max_file_bytes: int = layout.MAX_FILE_BYTES, memory_limit: str | None = None) -> dict:
-    """Step `cluster` of clustering in parts: from the work directory's clusterings and member alignments, the
-    TSVs, the Python side and the tables, `member_cluster`, the ledger and (when the root has none) the release's
-    `release_def`, as `run` writes them, under `out` (default `root`). Needs every step's record and its inputs in
-    the work directory with their recorded digests."""
+    """Step `cluster` of clustering in parts: from the work directory's clusterings and member alignments (or
+    from the pre-sorted per-level Parquet files prepared by `cluster.finish.nr90` / `cluster.finish.nr50`, card
+    B-72), publish `cluster_member`, `cluster_member_aln`, `member_cluster`, the ledger and (when the root has
+    none) the release's `release_def`, as `run` writes them, under `out` (default `root`). Backwards-compatible
+    when called directly without prior `cluster.finish.<level>` steps."""
     root = Path(root)
     out_root = root if out is None else Path(out)
     ctx = _ctx(root, release, tmp, out, threads)
+    mode = plan_method(ctx.plan)
     stages = catalog.verify_release_def(root, release, ctx.plan["stages"])
     ledger.refuse_written(root, out_root, _table_dirs(release), f"clustering of release {release}")
     names = sequence(root, release, out)
     todo = [n for n in names if read_record(root, release, n, out) is None]
-    if todo or names[-1] != calls()[-1].name:
+    if todo or names[-1] != calls(mode)[-1].name:
         raise FileNotFoundError(f"release {release}: step {todo[0] if todo else names[-1]} and those after it have no "
                                 "record; the clustering is not done")
-    want = _input_digests(ctx, FINISH_INPUTS)
-    for p, d in want.items():
-        if _digest(ctx.w / p) != d:
-            raise ValueError(f"{ctx.w / p}: missing or not its record's ({_producers()[p]}); make it again with bio-box "
-                             "release cluster redo (build-stage does this itself)")
-    catalog.define_release(root, release, stages, out=out_root)
     f = ctx.w / "finish"
-    if f.exists():
-        shutil.rmtree(f)  # an earlier attempt's
-    f.mkdir()
     limit = DUCK_MEMORY_LIMIT if memory_limit is None else memory_limit
+    counts: dict[str, int] = {}
+    aligned: dict[str, int] = {}
+    pre_recs = {lvl: read_record(root, release, f"cluster.finish.{lvl}", out) for lvl in ("nr90", "nr50")}
+    if not any(pre_recs.values()):
+        if f.exists():
+            shutil.rmtree(f)  # an earlier unsplit attempt's
+        f.mkdir()
+    else:
+        f.mkdir(parents=True, exist_ok=True)
+    mm: MMseqs | None = None
     try:
-        return _write_tables(MMseqs(ctx.w, threads), ctx.w, f, out_root, release, ctx.plan["proteins"], limit,
-                             max_file_bytes, member_align=False)
-    finally:
+        for lvl in ("nr90", "nr50"):
+            rec = pre_recs[lvl]
+            if rec is not None:
+                for p, d in rec.get("outputs", {}).items():
+                    if _digest(ctx.w / p) != d:
+                        raise ValueError(f"{ctx.w / p}: missing or not its record's (cluster.finish.{lvl}); make it "
+                                         "again with bio-box release cluster redo (build-stage does this itself)")
+                counts[lvl] = rec["clusters"]
+                aligned[lvl] = rec["aligned"]
+            else:
+                want = _input_digests(ctx, _finish_level_inputs(lvl))
+                for p, d in want.items():
+                    if _digest(ctx.w / p) != d:
+                        raise ValueError(f"{ctx.w / p}: missing or not its record's ({_producers(mode)[p]}); make it "
+                                         "again with bio-box release cluster redo (build-stage does this itself)")
+                if mm is None:
+                    mm = MMseqs(ctx.w, threads)
+                counts[lvl], aligned[lvl] = _prepare_level(mm, ctx.w, f, lvl, limit, member_align=False)
+        if mm is not None:
+            mm.log.close()
+            mm = None
+        catalog.define_release(root, release, stages, out=out_root)
+        res = _publish_prepared(f, out_root, release, ctx.plan["proteins"], counts, aligned, max_file_bytes, mode)
         shutil.rmtree(f, ignore_errors=True)
+        return res
+    except BaseException:
+        if mm is not None:
+            mm.log.close()
+        if not any(pre_recs.values()):
+            shutil.rmtree(f, ignore_errors=True)
+        raise
 
 
 def run_split(root: Path, release: str, gene_call_version: str, stages: list[str], *, tmp: Path,
               parts: int | None = None, part_cpu_min: float | None = None,
               one_process_cpu_min_max: float | None = None, rebuild_cpu_min: float | None = None, threads: int = 1,
               out: Path | None = None, until: str | None = None, max_file_bytes: int = layout.MAX_FILE_BYTES,
-              memory_limit: str | None = None, _self_matches: bool = True, _shared_index: bool = True) -> dict | None:
+              memory_limit: str | None = None, mode: str = DEFAULT_CLUSTERING_MODE,
+              prune: bool = False, split_finish: bool = False,
+              _self_matches: bool = True, _shared_index: bool = True) -> dict | None:
     """Clustering in parts in this process: the plan, every step without a record in order (each join's parts
-    removed once it is recorded), `finish`, then the work directory removed. A step with a record is passed over,
+    removed once it is recorded), optional `clean_consumed` pruning (`prune`), optional level-split finish steps
+    (`split_finish`), `finish`, then the work directory removed. A step with a record is passed over,
     so a call resumes; `until` stops before that step (`FINAL_STEP`: before `finish`). The files are `run`'s.
-    `one_process_cpu_min_max`, `rebuild_cpu_min`: as `plan` (card B-45). `_self_matches`, `_shared_index`: as `step`
-    (tests only)."""
+    `one_process_cpu_min_max`, `rebuild_cpu_min`: as `plan` (card B-45). `mode`: `CLUSTERING_MODES` (card B-71).
+    `_self_matches`, `_shared_index`: as `step` (tests only)."""
+    _check_mode(mode)
     root, tmp = Path(root), Path(tmp)
     tmp.mkdir(parents=True, exist_ok=True)
     if read_record(root, release, PLAN_STEP, out) is None:
         if until == PLAN_STEP:
             return None
         plan(root, release, gene_call_version, stages, tmp, parts=parts, part_cpu_min=part_cpu_min,
-             one_process_cpu_min_max=one_process_cpu_min_max, rebuild_cpu_min=rebuild_cpu_min, out=out)
+             one_process_cpu_min_max=one_process_cpu_min_max, rebuild_cpu_min=rebuild_cpu_min, out=out, mode=mode)
+    active_mode = plan_method(read_record(root, release, PLAN_STEP, out))
+    if prune:  # on a resume, first finish what a killed call left of a recorded prune, as build-stage does (R-02)
+        for name in [c.name for c in calls(active_mode)] + list(FINISH_LEVEL_STEPS):
+            if read_record(root, release, name, out) is not None:
+                clean_consumed(root, release, name, tmp, out)
     while True:
         todo = [n for n in sequence(root, release, out) if read_record(root, release, n, out) is None]
         if not todo:
@@ -1751,11 +2414,332 @@ def run_split(root: Path, release: str, gene_call_version: str, stages: list[str
         if todo[0] == until:
             return None
         step(root, release, todo[0], tmp, threads, out=out, _self_matches=_self_matches, _shared_index=_shared_index)
-        c, kind, _ = _parse(todo[0])
-        if kind == "call" and c.split and len(read_record(root, release, f"{c.name}.cut", out)["parts"]) > 1:
-            clean_parts(root, release, c.name, tmp, out)
+        c, kind, _ = _parse(todo[0], active_mode)
+        if kind == "call":
+            if c.split and len(read_record(root, release, f"{c.name}.cut", out)["parts"]) > 1:
+                clean_parts(root, release, c.name, tmp, out)
+            if prune:
+                clean_consumed(root, release, c.name, tmp, out)
+    if split_finish:
+        for fs in FINISH_LEVEL_STEPS:
+            if read_record(root, release, fs, out) is None:
+                if until == fs:
+                    return None
+                step(root, release, fs, tmp, threads, out=out)
+                if prune:
+                    clean_consumed(root, release, fs, tmp, out)
     if until == FINAL_STEP:
         return None
     res = finish(root, release, tmp, threads, out=out, max_file_bytes=max_file_bytes, memory_limit=memory_limit)
     shutil.rmtree(work_dir(tmp, root, release, out), ignore_errors=True)
     return res
+
+
+# --- reuse of an earlier release's clustering (card B-49, DEC-45 (2); the module docstring's "Reuse") -------------
+
+REUSE_RECORD = "cluster.reuse"  # R2's record of what it took (not a step: no run record of its own)
+REUSE_REASON = "reused"  # the clustering ledger's reason of the rows that name the source
+_COPY_BLOCK = 1 << 23  # bytes per read when copying a table file (8 MiB: memory does not grow with the file)
+_LEDGER_TOOLS = ("mmseqs2", "pyarrow")  # what `_write_tables` records
+
+
+def cut_of(parts: int | None = None, part_cpu_min: float | None = None, one_process_cpu_min_max: float | None = None,
+           rebuild_cpu_min: float | None = None) -> dict:
+    """The plan's `cut` for these options, as `plan` records it (`release cluster plan --parts | --part-cpu-min`)."""
+    return _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min)
+
+
+def inputs_sha256(plan_doc: dict) -> str:
+    """sha256 over a plan record without `release`: what two releases over the same proteins have in common."""
+    return hashlib.sha256(_json_bytes({k: v for k, v in plan_doc.items() if k != "release"})).hexdigest()
+
+
+def _plan_releases(root: Path) -> list[str]:
+    """The releases of the root with cluster plan records, by name."""
+    base = Path(root) / PLAN_DIR
+    return sorted(p.name.removeprefix("release=") for p in base.iterdir()
+                  if p.is_dir() and p.name.startswith("release=")) if base.is_dir() else []
+
+
+def _published(root: Path, release: str) -> tuple[list[dict], dict] | str:
+    """(the table files, the ledger file) that the run record of `release`'s step `cluster` lists, each in the root at
+    its recorded size; or why there are none."""
+    path = Path(root) / "runs" / f"stage={release}" / f"{FINAL_STEP}.json"
+    if not path.is_file():
+        return f"no run record of its step {FINAL_STEP} (runs/stage={release}/{FINAL_STEP}.json)"
+    rec = json.loads(path.read_text())
+    if rec.get("exit_code") != 0 or rec.get("stage") != release or rec.get("step") != FINAL_STEP:
+        return f"runs/stage={release}/{FINAL_STEP}.json is not a finished {FINAL_STEP} step of release {release}"
+    dirs = [f"{d}/" for d in _table_dirs(release)[:3]]
+    tables = [o for o in rec["outputs"] if o["path"].startswith(tuple(dirs))]
+    led = [o for o in rec["outputs"] if o["path"] == ledger.release_path(Path(""), release, "cluster").as_posix()]
+    gaps = [d for d in dirs if not any(o["path"].startswith(d) for o in tables)]
+    if gaps or len(led) != 1:
+        return f"its run record lists no files of {gaps or ['its clustering ledger']}"
+    for o in tables + led:
+        p = Path(root) / o["path"]
+        if not p.is_file() or p.stat().st_size != o["bytes"]:
+            return f"{o['path']} is missing or not the {o['bytes']:,} bytes its run record lists"
+    return tables, led[0]
+
+
+def _ledger_rows(path: Path) -> list[dict]:
+    return pq.ParquetFile(path).read().to_pylist()
+
+
+def _source_problem(root: Path, release: str, source: str, want: dict) -> str | None:
+    """Why `source`'s clustering cannot be `release`'s, or None (module docstring, "Reuse"). `want`: the fields of the
+    plan record `release`'s clustering would write that are known (its inputs, `plan_inputs`; also `proteins`,
+    `release_cpu_min` and `outputs` once its uids are read); each must equal `source`'s plan record's."""
+    if source == release:
+        return "it is the release itself"
+    if catalog.is_archived(root, source):
+        return "release is archived"
+    raw = _record_raw(root, source, PLAN_STEP)
+    if raw is None:
+        return ("it has no plan record (a clustering in one process records none, so its inputs cannot be compared; "
+                "or it was never clustered)")
+    plan1 = json.loads(raw)
+    mode1 = plan_method(plan1)
+    differ = []
+    for k in sorted(want):
+        if k == "release":
+            continue
+        if k == "format":
+            if plan1.get("format") not in (1, PLAN_FORMAT):
+                differ.append("format")
+        elif k == "method":
+            if mode1 != want["method"]:
+                differ.append("method")
+        elif plan1.get(k) != want[k]:
+            differ.append(k)
+    if differ:
+        return f"its plan differs from this release's in {differ}"
+    names = sequence(root, source)
+    if names[-1] != calls(mode1)[-1].name:
+        return f"its clustering is not finished: {names[-1]} has no record"
+    sha1 = hashlib.sha256(raw).hexdigest()
+    cuts: dict[str, dict] = {}
+    for name in names:
+        r = _record_raw(root, source, name)
+        if r is None:
+            return f"its clustering is not finished: step {name} has no record"
+        doc = json.loads(r)
+        if r != _json_bytes(doc) or doc.get("release") != source or (name != PLAN_STEP and doc.get("plan_sha256") != sha1):
+            return f"its record of {name} is not a record of its plan"
+        if name == PLAN_STEP:
+            continue
+        c, kind, k = _parse(name, mode1)
+        if kind == "cut":
+            cuts[c.name] = doc
+            total_units = sum(p["units"] for p in doc["parts"])
+            n_targets = sum(p["keys"] for p in doc["parts"])
+            est = round(call_cpu_min(c.name, plan1["proteins"], total_units, targets=n_targets), 6)
+            legacy_est = round(_legacy_call_cpu_min(c.name, plan1["proteins"], total_units), 6)
+            if doc.get("cpu_min") not in (est, legacy_est) or (
+                "index" in doc and doc["index"]["argv"] != list(index_argv(c))
+            ):
+                return (f"its record of {name} was made by another model of the call's cost or index (this code "
+                        f"estimates {est}): a clustering of this release would write other records")
+        elif kind == "part":
+            if doc.get("argv") != _part_argv(c, k, cuts[c.name])[0]:
+                return f"its record of {name} ran other MMseqs2 arguments than this code's"
+        elif "argv" in doc and doc["argv"] != list(c.argv):  # a call run whole (a join records its parts instead)
+            return f"its record of {name} ran other MMseqs2 arguments than this code's"
+    for fs in FINISH_LEVEL_STEPS:
+        r = _record_raw(root, source, fs)
+        if r is None:
+            continue
+        doc = json.loads(r)
+        if (r != _json_bytes(doc) or doc.get("release") != source or doc.get("plan_sha256") != sha1
+                or doc.get("module") != "finish"):
+            return f"its record of {fs} is not a record of its plan"
+    got = _published(root, source)
+    if isinstance(got, str):
+        return got
+    tools = provenance.tool_versions(*_LEDGER_TOOLS)
+    ok = [r for r in _ledger_rows(Path(root) / got[1]["path"]) if r["reason_code"] == "ok"]
+    if sorted(r["object_key"] for r in ok) != sorted(lvl.encode() for lvl in LEVELS):
+        return "its clustering ledger has no row of the clustering for each level"
+    if any(json.loads(r["tool_versions_json"] or "null") != tools for r in ok):
+        return (f"its clustering ledger names other tools ({ok[0]['tool_versions_json']}) than a clustering would "
+                f"now ({json.dumps(tools, sort_keys=True)}): its tables' bytes are not this build's")
+    return None
+
+
+def reuse_sources(root: Path, release: str, inputs: dict) -> list[str]:
+    """The earlier releases of `root` whose finished clustering `release` may take, compared on `inputs` alone (the plan
+    inputs, `plan_inputs`): in name order, the first being the one taken. The uids are compared by `reuse`."""
+    return [s for s in _plan_releases(root) if _source_problem(root, release, s, inputs) is None]
+
+
+def _own_files(root: Path, out: Path | None, release: str) -> str | None:
+    """A directory of `release`'s cluster tables, ledger or plan records that holds a file, in `root` or `out`; or None."""
+    for base in dict.fromkeys([Path(root).resolve()] + ([] if out is None else [Path(out).resolve()])):
+        for d in _table_dirs(release) + [plan_dir(release)]:
+            p = base / d
+            if p.is_dir() and any(f.is_file() for f in p.rglob("*")):
+                return str(p)
+    return None
+
+
+def _uids_digest(root: Path, inputs: dict, tmp: Path) -> tuple[int, str]:
+    """(distinct proteins, sha256 of `prot.parquet`) of the plan inputs' files, as the plan step writes that file
+    (`_write_fasta` without the FASTA: only the uid column is read), in a directory under `tmp` removed after."""
+    groups = []
+    for group in inputs["files"]:
+        paths = []
+        for f in group:
+            p = Path(root) / f["path"]
+            if p.stat().st_size != f["bytes"]:
+                raise ValueError(f"{p}: {p.stat().st_size} bytes, the plan inputs list {f['bytes']}")
+            paths.append(p)
+        groups.append(paths)
+    Path(tmp).mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="biobox-reuse-", dir=tmp) as d:
+        n = _write_fasta(groups, None, Path(d) / "prot.parquet")
+        return n, ids.sha256_file(Path(d) / "prot.parquet").hex()
+
+
+def _choose(root: Path, release: str, inputs: dict, tmp: Path, source: str | None) -> tuple[str, dict, list[str]]:
+    """(the source, the plan record `release`'s clustering would write, the candidates); a ValueError or a
+    FileNotFoundError when none qualifies."""
+    if source is not None:
+        why = _source_problem(root, release, source, inputs)
+        if why is not None:
+            raise ValueError(f"release {source}'s clustering cannot be release {release}'s: {why}")
+        cands = [source]
+    else:
+        cands = reuse_sources(root, release, inputs)
+        if not cands:
+            raise FileNotFoundError(f"release {release}: no release of {root} has a finished clustering whose plan "
+                                    "equals this release's (the same stages, protein_seq files, MMseqs2 and cut); "
+                                    "cluster it instead (build-stage --no-reuse, or bio-box release cluster plan)")
+    from biobox.stage import cluster_cpu_min  # the release's estimate in one process (card B-36), as `plan` records it
+
+    n, uids = _uids_digest(root, inputs, tmp)
+    for s in cands:
+        plan1 = read_record(root, s, PLAN_STEP)
+        want = {**inputs, "proteins": n, "release_cpu_min": round(cluster_cpu_min(n), 6),
+                "outputs": {"db": plan1["outputs"]["db"], "db_h": plan1["outputs"]["db_h"], "prot.parquet": uids}}
+        if _source_problem(root, release, s, want) is None:
+            return s, want, cands
+    raise ValueError(f"release {release}: its protein_seq files are those of release {', '.join(cands)} by path and "
+                     f"size, but its {n:,} distinct protein uids are not theirs (prot.parquet {uids}): a stage file was "
+                     "rewritten (AGENTS §3.10), which no build does; nothing is reused. Tell the PI")
+
+
+def reuse_source(root: Path, release: str, gene_call_version: str, stages: list[str], cut_: dict, *,
+                 tmp: Path, mode: str = DEFAULT_CLUSTERING_MODE) -> str | None:
+    """The release whose clustering `release` would take now (build-stage asks before its cluster step), or None: none
+    when `release` has a cluster plan record, table or ledger of its own (its clustering goes on as before), when no
+    earlier one qualifies, or when its uids are not the candidates' (`reuse` refuses that; build-stage clusters)."""
+    _check_mode(mode)
+    root = Path(root)
+    if _own_files(root, None, release) is not None or not [s for s in _plan_releases(root) if s != release]:
+        return None
+    inputs = plan_inputs(root, release, gene_call_version, catalog.check_stages(stages), cut_, mode=mode)
+    if not reuse_sources(root, release, inputs):
+        return None
+    try:
+        return _choose(root, release, inputs, Path(tmp), None)[0]
+    except (FileNotFoundError, ValueError):
+        return None
+
+
+def _copy_to(src: Path, dst: Path, sha256: str, size: int) -> Path:
+    """`src` copied to a temporary name beside `dst`, a block at a time, its sha256 and size checked; the temporary path
+    (renamed into place by the caller). A ValueError, the copy removed, when they are not the recorded ones."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.copy-{os.getpid()}")
+    h, n = hashlib.sha256(), 0
+    try:
+        with open(src, "rb") as fi, open(tmp, "wb") as fo:
+            while block := fi.read(_COPY_BLOCK):
+                h.update(block)
+                fo.write(block)
+                n += len(block)
+        if n != size or h.hexdigest() != sha256:
+            raise ValueError(f"{src}: {n:,} bytes, sha256 {h.hexdigest()}, where its run record lists {size:,} bytes "
+                             f"and sha256 {sha256}: the source's file is not the one published; nothing is reused")
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return tmp
+
+
+def reuse(root: Path, release: str, gene_call_version: str, stages: list[str], tmp: Path, *, source: str | None = None,
+          parts: int | None = None, part_cpu_min: float | None = None, one_process_cpu_min_max: float | None = None,
+          rebuild_cpu_min: float | None = None, out: Path | None = None,
+          mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
+    """`release cluster reuse`: the clustering of `source` (default: the first that qualifies, `reuse_sources`) as
+    `release`'s, under `out` (default `root`), with no clustering call (module docstring, "Reuse"): copies of its
+    table files, its plan records rewritten for `release`, `release_def`, the clustering ledger and the record
+    `cluster.reuse`. The cut options and clustering mode are `plan`'s: they are part of the plan compared. Refuses
+    before writing anything when `release` has a cluster plan record, table or ledger, when no source qualifies, or
+    when a source file's bytes are not its run record's. `tmp`: scratch for the uids' file (about 35 bytes a protein,
+    *estimate*)."""
+    _check_mode(mode)
+    root = Path(root)
+    out_root = root if out is None else Path(out)
+    if tmp is None:
+        raise ValueError("release cluster reuse needs a scratch directory (--tmp)")
+    ledger.check_scratch(tmp, root, out_root)
+    cut_ = _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min)
+    stages = catalog.check_stages(stages)
+    catalog.verify_release_def(root, release, stages)
+    held = _own_files(root, out_root, release)
+    if held is not None:
+        raise FileExistsError(f"{held}: release {release} has clustering files of its own; a clustering begun is "
+                              "finished as it began (build-stage, bio-box release cluster step|finish), not reused over")
+    inputs = plan_inputs(root, release, gene_call_version, stages, cut_, mode=mode)
+    src, want, cands = _choose(root, release, inputs, Path(tmp), source)
+    raw1 = _record_raw(root, src, PLAN_STEP)
+    plan1 = json.loads(raw1)
+    plan2 = {**plan1, "release": release, "format": PLAN_FORMAT, "method": plan_method(plan1)}
+    if set(plan2) != set(want):
+        raise ValueError(f"release {src}'s plan record has fields this code does not write: "
+                         f"{sorted(set(plan2) ^ set(want))}")
+    sha1, sha2 = hashlib.sha256(raw1).hexdigest(), hashlib.sha256(_json_bytes(plan2)).hexdigest()
+    tables, led = _published(root, src)
+    led_path = Path(root) / led["path"]
+    if ids.sha256_file(led_path).hex() != led["sha256"]:
+        raise ValueError(f"{led_path}: not the clustering ledger its run record lists; nothing is reused")
+    moves, copied = [], []  # every copy checked before any is put in place
+    try:
+        for o in tables:
+            rel = o["path"].replace(f"/release={src}/", f"/release={release}/", 1)
+            dst = out_root / rel
+            if dst.exists():
+                raise FileExistsError(f"{dst}: written once; refusing to overwrite")
+            moves.append((_copy_to(Path(root) / o["path"], dst, o["sha256"], o["bytes"]), dst))
+            copied.append({"from": o["path"], "path": rel, "bytes": o["bytes"], "sha256": o["sha256"]})
+    except BaseException:
+        for t, _ in moves:
+            t.unlink(missing_ok=True)
+        for o in tables:  # the partition directories made for the copies, when nothing else is in them
+            with contextlib.suppress(OSError):
+                (out_root / o["path"].replace(f"/release={src}/", f"/release={release}/", 1)).parent.rmdir()
+        raise
+    for t, dst in moves:
+        os.replace(t, dst)
+    catalog.define_release(root, release, stages, out=out_root)
+    names = sequence(root, src) + [fs for fs in FINISH_LEVEL_STEPS if _record_raw(root, src, fs) is not None]
+    _write_record(root, out_root, release, PLAN_STEP, plan2)
+    for name in names[1:]:
+        _write_record(root, out_root, release, name,
+                      {**json.loads(_record_raw(root, src, name)), "format": PLAN_FORMAT, "release": release,
+                       "plan_sha256": sha2})
+    ok = [r for r in _ledger_rows(led_path) if r["reason_code"] == "ok"]
+    h = inputs_sha256(plan2)
+    more = [{**r, "reason_code": f"{REUSE_REASON}:{src}:{h}"} for r in ok]
+    ledger.write_release(out_root, release, "cluster",  # the method's rows as a clustering writes them (R-02)
+                         sorted(ok + method_rows(ok, plan_method(plan1)) + more,
+                                key=lambda r: (r["object_key"], r["reason_code"])))
+    _write_record(root, out_root, release, REUSE_RECORD, {
+        "format": PLAN_FORMAT, "release": release, "step": REUSE_RECORD, "from": src, "candidates": cands,
+        "plan_sha256": sha2, "from_plan_sha256": sha1, "inputs_sha256": h,
+        "from_inputs_sha256": inputs_sha256(json.loads(raw1)), "records": names, "files": copied,
+        "ledger": {"from": led["path"], "sha256": led["sha256"]}})
+    return {"proteins": want["proteins"], "clusters": {r["object_key"].decode(): r["n_kept"] for r in ok},
+            "reused_from": src, "files": len(copied), "bytes": sum(o["bytes"] for o in copied)}

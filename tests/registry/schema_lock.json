@@ -661,6 +661,58 @@
    false
   ]
  ],
+ "l1_crispr": [
+  [
+   "feature_uid",
+   "fixed_size_binary[16]",
+   false
+  ],
+  [
+   "contig_uid",
+   "fixed_size_binary[16]",
+   false
+  ],
+  [
+   "region_uid",
+   "fixed_size_binary[16]",
+   false
+  ],
+  [
+   "element",
+   "string",
+   false
+  ],
+  [
+   "ordinal",
+   "uint32",
+   false
+  ],
+  [
+   "start",
+   "int64",
+   false
+  ],
+  [
+   "end",
+   "int64",
+   false
+  ],
+  [
+   "strand",
+   "int8",
+   false
+  ],
+  [
+   "seq",
+   "string",
+   false
+  ],
+  [
+   "contig_len",
+   "int64",
+   false
+  ]
+ ],
  "l1_domains": [
   [
    "protein_uid",
@@ -895,6 +947,16 @@
    "tool_versions_json",
    "string",
    true
+  ],
+  [
+   "n_bases_in",
+   "uint64",
+   true
+  ],
+  [
+   "n_bases_rejected",
+   "uint64",
+   true
   ]
  ],
  "member_cluster": [
@@ -1084,6 +1146,117 @@
   [
    "stage",
    "string",
+   false
+  ]
+ ],
+ "release_round": [
+  [
+   "position",
+   "uint16",
+   false
+  ],
+  [
+   "round",
+   "string",
+   false
+  ]
+ ],
+ "round_coverage": [
+  [
+   "protein_uid",
+   "fixed_size_binary[16]",
+   false
+  ],
+  [
+   "n_rows",
+   "uint32",
+   false
+  ]
+ ],
+ "round_domains": [
+  [
+   "protein_uid",
+   "fixed_size_binary[16]",
+   false
+  ],
+  [
+   "model_acc",
+   "string",
+   false
+  ],
+  [
+   "model_name",
+   "string",
+   false
+  ],
+  [
+   "model_len",
+   "uint32",
+   false
+  ],
+  [
+   "seq_bitscore",
+   "float",
+   false
+  ],
+  [
+   "seq_evalue_zref",
+   "double",
+   false
+  ],
+  [
+   "dom_bitscore",
+   "float",
+   false
+  ],
+  [
+   "dom_ievalue_zref",
+   "double",
+   false
+  ],
+  [
+   "env_start",
+   "uint32",
+   false
+  ],
+  [
+   "env_end",
+   "uint32",
+   false
+  ],
+  [
+   "ali_start",
+   "uint32",
+   false
+  ],
+  [
+   "ali_end",
+   "uint32",
+   false
+  ],
+  [
+   "hmm_from",
+   "uint32",
+   false
+  ],
+  [
+   "hmm_to",
+   "uint32",
+   false
+  ],
+  [
+   "cutoff",
+   "string",
+   false
+  ],
+  [
+   "z",
+   "double",
+   false
+  ],
+  [
+   "dom_z",
+   "double",
    false
   ]
  ],

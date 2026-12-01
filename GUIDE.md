@@ -1,7 +1,9 @@
 # Searching a release with your own HMM
 
 For a scientist who wants hits and gene neighbourhoods, not operations. State as of 2026-11-11 (keeping results:
-2026-11-12; the worked examples in `examples/`: 2026-11-13); releases,
+2026-11-12; the worked examples in `examples/`: 2026-11-13; the 50 Gbp release `rM.2`: 2026-11-15; the 59.88 Gbp
+rolling release `r26.11.1`: 2026-11-19; the 74.16 Gbp rolling release `r26.11.2`: 2026-11-22; the 119.90 Gbp rolling
+release `r26.11.3`: 2026-11-25); releases,
 paths and costs will change. The operator's version of every command is `RUNBOOK.md` (sections 0, 7, 10, 11).
 Numbers carry a label: *measured* (with the file it comes from) or *derived* (with the formula).
 
@@ -22,18 +24,23 @@ host profile's pack directory `/tmp/if2453/bio-box/packs`, card W-22):
 | Release | Contents | Search pack |
 |---|---|---|
 | `rN.1` | 27,258 phage genomes and 2,497 complete prokaryote genomes; 12,048,866 genes; 10,620,684 distinct proteins; NR50 2,966,200 and NR90 8,278,537 clusters; no Pfam (*measured*, `planning/tasks/STATUS.md`, "10 Gbp rebuild"; `planning/measurements/2026-11-10_trial_search_rN1.md`) | yes; until the operator copies it into the profile's pack directory, in `/tmp/if2453/w19/packs` (section 2) |
-| `rN.2` | the same genomes with Pfam 38.2 domains | none yet: ask the operator for one (RUNBOOK section 7, `pack build`) |
-| `rN.3` | the same genomes with Pfam 38.2, built by the current code (card C-17): the one to use | yes, in the profile's pack directory (`/tmp/if2453/bio-box/packs`), found with `--profile` alone |
+| `rN.2` | the same genomes with Pfam 38.2 domains | none yet: ask the operator for one (RUNBOOK section 7, `pack build`; a release too large for one process under the CPU budget, such as the 50 Gbp `rM.2`, is built with `pack build --parts N`, card W-35, and gives the same pack) |
+| `rN.3` | the same genomes with Pfam 38.2, built by the current code (card C-17): the one to use for the 10 Gbp set; the worked commands of this guide were run on it; archived under DEC-66 (2026-11-22) | removed from `/tmp` with the release's large files (DEC-66); reproducible with `pack build` after a restore from the backup tar |
+| `rM.2` | the 50 Gbp set (superseded as `--release latest` by `r26.11.1` on 2026-11-19; archived under DEC-66 on 2026-11-22): the genomes of `rN.3` and 9,469 more complete prokaryote genomes (stages `P3` to `P6`; *derived*: 39,224 less 29,755), 39,224 genomes in all; 45,815,843 distinct proteins; NR50 8,192,065 and NR90 31,183,876 clusters; Pfam 38.2 on every stage (*measured*, `planning/tasks/STATUS.md` handoff of 2026-11-14). Both worked examples hold on it (*measured*, `planning/measurements/2026-11-14_release_examples_rM2.md`). A search costs about four times what it costs on `rN.3` (the RNA polymerase search 40.9 CPU-minutes, *measured*, the same note). Two limits: it holds no CRISPR arrays; and its stages `S1`, `P1` and `P2` have no label table in its manifest, so a command that looks a contig up by accession prints one `note:` line and scans those stages (a few seconds; card W-36) | removed from `/tmp` under DEC-66 (it was pack `26e10f05401faeefb78769e83f7f6cb4`, 25.8 GB, built in parts, card W-35; reproducible with `pack build` after a restore) |
+| `r26.11.1` | the 59.88 Gbp nine-stage rolling release (`S1`, `P1` to `P6`, `H1` huge phages, `PL1` PLSDB plasmids; superseded as `--release latest` by `r26.11.2` on 2026-11-22; retired under DEC-66 on 2026-11-25): 114,629 genomes, 122,626 contigs (7,046 shared across genomes), 57,086,886 genes, 49,102,041 distinct proteins, NR50 9,291,312 and NR90 33,117,773 clusters, Pfam 38.2, both CRISPR array producers (16,067 default 3-repeat and 493 filtered 2-repeat near-Cas arrays) and `contig_label` on every stage (*measured*, `planning/measurements/2026-11-16_release_r26.11.1.md`). Both worked examples hold on it, all 39 invariants including the CRISPR array checks; the RNA polymerase example took 53.5 CPU-minutes (*derived*, the same note) | removed from `/tmp` on 2026-11-25 under DEC-66 (it was pack `f8ab9bd5c5a6c8858e60bf639323c457`, 29.29 GB, built in 10 parts, *measured*, `planning/measurements/2026-11-16_release_r26.11.1.md`; the release's files are in `added_r26_11_1.tar` on `/stor/work` and `tower`) |
+| `r26.11.2` | the 74.16 Gbp eleven-stage rolling release (`S1`, `P1` to `P6`, `H1` huge phages, `PL1` PLSDB plasmids, `C5` complete prokaryote strains, `V1` UHGV gut viruses; superseded as `--release latest` by `r26.11.3` on 2026-11-25; retired under DEC-83 on 2026-11-29): 285,014 genomes, 293,637 contigs (9,593 shared across genomes), 72,927,956 genes, 57,780,176 distinct proteins, NR50 10,091,519 and NR90 35,475,280 clusters, Pfam 38.2, both CRISPR array producers (18,553 default 3-repeat and 589 filtered 2-repeat near-Cas arrays) and `contig_label` on every stage (*measured*, `planning/measurements/2026-11-21_release_r26.11.2.md`). Both worked examples hold on it, all 39 invariants including the CRISPR array checks; the RNA polymerase example took 64.0 CPU-minutes (*derived*, the same note) | removed from `/tmp` on 2026-11-29 under DEC-83 (it was pack `02dec8312fff239cfed68b255e02f60e`, 36.01 GB, built in 10 parts, *measured*, `planning/measurements/2026-11-21_release_r26.11.2.md`; the release's files are in `added_r26_11_2.tar` on `/stor/work` and `tower`) |
+| `r26.11.3` | the 119.90 Gbp (*derived*) thirteen-stage rolling release (`S1`, `P1` to `P6`, `H1`, `PL1`, `C5`, `V1`, `G1` GlobDB archaea, `SPX1` SPIRE unbinned `>= 5 kb` metagenomes at `--depth called`), since 2026-11-25 **the one to use** (and what `--release latest` resolves to): 3,121,518 genomes, 4,338,167 contigs (21,710 shared across genomes), 119,876,311 genes, 102,337,875 distinct proteins, NR50 22,155,373 and NR90 71,208,987 clusters, Pfam 38.2 on 12 `annotated` stages (`SPX1` `called`), 25,659 default 3-repeat and 716 filtered 2-repeat near-Cas CRISPR arrays, and `contig_label` on all 13 stages (*measured*, `planning/measurements/2026-11-24_release_r26.11.3.md`). Both worked examples hold on it, all 39 invariants including the CRISPR array checks; the RNA polymerase example took 127.2 CPU-minutes (*derived*, the same note) | yes, in the profile's pack directory, found with `--profile` alone (pack `2c94c11d5ddacf0e1f0dc8a2724ae1a6`, 89.01 GB, built in 16 parts, *measured*, `planning/measurements/2026-11-24_release_r26.11.3.md`) |
 
 ## 2. Before you start
 
 - Everything runs on the pod, in `bash`, inside the project's container image. Paste the block of RUNBOOK
   section 0 once per shell, with every value marked `real:`. It defines `bio-box` (one short command in its own
   memory-capped scope) and `$TREE`, `$IMAGE`, `$DIGEST`, `$PYTHONPATH_POD`, `$PROFILE`, `$BBTMP`.
-- `$TREE` must contain card W-21 (merged into `plan/task-cards` on 2026-11-11); `main` and `~/bio-box` on the pod
-  are older. Ask the operator which tree is current.
+- `$TREE` is a current checkout on the pod (`main` is kept current with `plan/task-cards` via pull request under
+  DEC-99; `~/bio-box` on the pod updates only when the PI runs `git push pod`, so ask the operator which mirrored tree
+  is current).
 - The pod is shared: a search goes through `scripts/pod_run.sh` with at most a few threads (4 below). The 40
-  threads by day and 56 at night are a total over everything we run (RUNBOOK section 10).
+  threads by day and 80 at night are a total over everything we run (RUNBOOK section 10).
 
 Then your own directories; keep every file you pass under `/tmp/if2453`, which is bound into the image.
 
@@ -53,12 +60,18 @@ pack. The pack directory may be read-only for you: a search writes nothing into 
 
 The table in section 1 will age; `releases` lists what the root holds now, one line per release: its stages,
 genomes, contigs and distinct proteins, its domain libraries (Pfam or none), whether it has the lookup tables of
-the current code (`member_cluster`, `contig_label`, `domain_family_tokens`; `no` means slower lookups, section 8),
+the current code (`member_cluster`, `contig_label`, `domain_family_tokens`; `no` means slower lookups, section 8;
+`partial(not S1,...)` names the stages without the table),
 and the search pack it has in the profile's pack directory (card W-23):
 
 ```bash
 bio-box releases --root "$ROOT" --profile "$PROFILE"
 ```
+
+In place of a release's name, every command below also takes `--release latest` (card W-37): the newest release
+that has a manifest, and for `search hmm` and `search run` the newest that also has a verified search pack. The
+command prints on stderr which release that is and writes its real name into every output and run record; the
+last column of `releases`, `latest`, marks it (`read`, `search`, or both).
 
 ## 3. Choose a positive control
 
@@ -115,6 +128,13 @@ nothing can write into it. After it, the search:
 | `--library`, `--threads` | the domain library for `pfam_architecture` when there are several; export threads (default 4) |
 | `--runs`, `--work`, `--pack-dir` | where runs and their scratch go, and where the pack is, if not where the profile says (section 2) |
 | `--cpu-min`, `--wall-s` | limits of the search itself (defaults 300 CPU-minutes, 6 hours) |
+
+For multi-HMM panels (multiple subunits, subtype profiles, outgroup decoys, and circular-aware co-occurring system calling), use `bio-box search panel` (card W-39) and mount its Parquet outputs in DuckDB with `bio-box sql --panel NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$PYTHONPATH_POD" pi-panel search panel --root "$ROOT" --release latest --profile "$PROFILE" --hmm "$WORK/anchors.hmm" --cutoff gathering --positive NZ_AP026781.1:426340-427525 --min-models 2 --max-gap-genes 10 --out "$WORK/panel_out" --cpus 4
+bio-box sql --root "$ROOT" --release latest --panel p="$WORK/panel_out" -e "SELECT contig_accession, models_ordered, span_bp FROM p_loci ORDER BY contig_accession"
+```
 
 The worked example is this exact search, kept as a directory that reruns it and checks its answer on every
 milestone release: `examples/rnap/` (card E-11; `examples/README.md` explains the examples). Its README holds the
@@ -175,7 +195,8 @@ so use `feature_uid` to name a gene.
 | `start`, `end`, `strand`, `contig_len`, `length` | the gene; the contig's length in bases; the protein's in amino acids |
 | `seq_bitscore` | full-sequence score in bits, one decimal |
 | `seq_evalue_zref` | E-value at a fixed reference database size of 10^8 sequences, so it compares across releases; at this release's 10,620,684 proteins the E-value would be about 0.106 times it (*derived*: 10,620,684 / 10^8) |
-| `pfam_architecture` | Pfam domains along the protein, joined by `+`, a repeated domain written once; `-` for none, and `-` everywhere on a release without Pfam (`rN.1`) |
+| `pfam_architecture` | Pfam domains along the protein, joined by `+`, a repeated domain written once; `-` when scanned with no hit (`none`), and `?` when `not scanned` (a stage at depth `called`, or a release without Pfam such as `rN.1`) |
+| `domain_state` | how the protein's Pfam state is known in this release: `measured`, `inferred`, `none` (in an annotated stage, no hit) or `not scanned` |
 | `protein_uid` | the protein; identical sequences share it |
 | `nr90`, `nr50`, `nr50_rep` | the protein's clusters at 90% and 50% identity (ids of this release only, not comparable across releases), and the NR50 representative's protein uid (its sequence: section 7) |
 | `dist_to_contig_end_bp` | 0: the gene caller marked the gene partial at a contig end (it runs off it); otherwise the distance to the nearer end; the contig length for a circular contig |
@@ -190,6 +211,30 @@ coordinate order (lower coordinates negative); `offset_rel` counts along the hit
 downstream of the hit), so on a `-1` hit the two have opposite signs. `hit_seq_bitscore` is filled when that
 neighbour is itself a hit; `delta_bp` is the gap to the hit in bases (no sign); `crosses_origin` marks a gene across
 the origin.
+
+**CRISPR arrays beside a locus** (card E-14). On a release that holds CRISPR arrays (the MinCED step of card E-12;
+no release holds them yet, 2026-11-14), every locus table ends with an array section after its gene rows: a line
+`# crispr_arrays<TAB>window_start=..<TAB>window_end=..`, a column line, and one row per array within the window (a
+locus with none has the two lines alone). Arrays are not genes: they have no `offset` or `ordinal` and never count
+toward a gene window, so the gene rows are the same with or without them. The window in bases is, for `--window
+10g`, from the first base of the farthest gene the table shows upstream to the last base of the farthest one
+downstream (a gene across the origin of a circular contig counted on the hit's side), and for `--window 5kb`, from
+5,000 bases before the hit to 5,000 after it. An array is listed when at least one of its bases lies in that span.
+
+| Column | Meaning |
+|---|---|
+| `kind` | `crispr_array` |
+| `feature_uid`, `producer` | the array, and the producer that called it: `minced-0.4.2-w8-nr3-r23x47-s26x50` (MinCED, at least 3 repeats, every contig), or `minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2` (card E-15: MinCED at 2 repeats, kept only within 1 kb of a gene with a Cas domain in the Pfam scan, outside genes and away from every 3-repeat array; the short arrays of minimal CRISPR-Cas systems). A release may hold both; an array is called by one of them only |
+| `start`, `end`, `strand` | the array on the contig, 0-based half-open; strand `+1` always (MinCED does not say which way an array is transcribed) |
+| `n_repeats`, `n_spacers`, `repeat` | its repeats and spacers, and its commonest repeat sequence |
+| `delta_bp` | the gap to the hit in bases, negative when the array overlaps the hit |
+| `side_rel` | `1` downstream of the hit along the hit's strand, `-1` upstream, `0` overlapping it |
+| `partial` | `true` when part of the array lies outside the window |
+| `crosses_origin` | `true` when the array is reached across the origin of a circular contig |
+
+On such a release `neighbors.tsv` also ends with one more table (section 6) and `README.txt` with a paragraph on
+these rows. On a release without arrays every file is exactly as before. The `--json` records of `nbr` and `nbr
+summarize` carry no arrays.
 
 ### Keeping your results
 
@@ -208,14 +253,15 @@ to that. A run alone is usually smaller: the worked example's run with its `sear
 bytes, with its five `nbr flanks` directories 164,618,240 (*measured*, RUNBOOK Appendix A, card W-28). Until a
 flush, a run waits on `/tmp`: copy what you need now to your laptop. `results list` says where each kept run is;
 `results get` brings one back into a new directory, every file checked against its sha256. Archiving the same run
-again changes nothing; archiving it with other outputs is refused, so name every output the first time. The
-permanent storage, `/stor/work/Wilke/if2453/all-the-data`, does not exist yet (2026-11-12): until the PI makes it,
-these commands fail at the image's start, which cannot bind a missing directory.
+again changes nothing; archiving it later with further outputs (DEC-42) makes a second archive of the run beside
+the first, which is never changed. `results list` shows both; `results get RUN` takes the one with the most files
+and says which on stderr, and `results get RUN:SHA256PREFIX` (or `results get RUN --sha256 PREFIX`) takes another. The results are kept under the
+pod's bulk area, in `/stor/scratch/Wilke/if2453/all-the-data/results` (card W-33, DEC-42).
 
 ```bash
-bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 8G --threads 1 --bind /tmp/if2453 --bind /stor/work/Wilke/if2453/all-the-data --env PYTHONPATH="$PYTHONPATH_POD" pi-keep results archive "$RUN" --profile "$PROFILE" --under "$WORK"
-bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 8G --threads 1 --bind /tmp/if2453 --bind /stor/work/Wilke/if2453/all-the-data --env PYTHONPATH="$PYTHONPATH_POD" pi-list results list --profile "$PROFILE"
-bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 8G --threads 1 --bind /tmp/if2453 --bind /stor/work/Wilke/if2453/all-the-data --env PYTHONPATH="$PYTHONPATH_POD" pi-get results get "$RUN" --profile "$PROFILE" --out "$WORK/rnap_back"
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 8G --threads 1 --bind /tmp/if2453 --bind /stor/scratch/Wilke/if2453/all-the-data --env PYTHONPATH="$PYTHONPATH_POD" pi-keep results archive "$RUN" --profile "$PROFILE" --under "$WORK"
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 8G --threads 1 --bind /tmp/if2453 --bind /stor/scratch/Wilke/if2453/all-the-data --env PYTHONPATH="$PYTHONPATH_POD" pi-list results list --profile "$PROFILE"
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 8G --threads 1 --bind /tmp/if2453 --bind /stor/scratch/Wilke/if2453/all-the-data --env PYTHONPATH="$PYTHONPATH_POD" pi-get results get "$RUN" --profile "$PROFILE" --out "$WORK/rnap_back"
 ```
 
 Each writes its lines to `$BBTMP/logs/<unit>.log`. `archive` ends with the archive's line (run id, release, the
@@ -240,6 +286,11 @@ A locus is one hit gene with its window; the hit is not its own neighbour. `neig
 | `same_strand_share` | the share of those neighbours on the hit's strand |
 | `unannotated` | `true` on the row of neighbours with no cluster or family at that level |
 
+On a release with CRISPR arrays (card E-14; section 5) one more table follows the levels, one row per array producer:
+`kind` (`crispr_array`), `producer`, `n_loci` (all hit loci), `n_loci_with_array` (loci with at least one array within
+the window in bases), `share_of_loci`, `n_loci_partial_only` (loci whose only arrays there run out of the window) and
+`n_arrays` (distinct arrays within some window). The tables before it do not change.
+
 Read rows by `n_loci`, then `modal_offset`: a cluster or family that sits at one offset in nearly all its loci is a
 conserved neighbour (the example's top rows, with their offsets, are in `examples/rnap/README.md`). On `rN.1` (no
 Pfam) a cluster is only an id. To name one, look up its representative: `bio-box find --protein <rep_uid>` gives an
@@ -254,6 +305,23 @@ These are counts, not significance: no enrichment statistic exists yet, and iden
 ls "$WORK"/rnap/loci/locus_NC_001604_*
 column -t -s $'\t' "$WORK/rnap/loci/locus_NC_001604_39f9ef263e234b012d2671634468546e.tsv"
 ```
+
+Arrays beside a locus need a release that holds them. Release `r26.11.1` is the first release to list both CRISPR
+producers on every stage (default three-repeat MinCED and card E-15's filtered two-repeat producer beside Cas genes).
+The complete type I-F system of the CRISPR example's control genome (its Cas7f,
+`NZ_AP026781.1:687857-688841`), 10 genes on each side:
+
+```bash
+bio-box nbr 07ba31e0f0e5ffcc30388139b5ec30e4 --root "$ROOT" --release r26.11.1 --profile "$PROFILE" --window 10g --format tsv --out "$WORK/r26_cas7f"
+```
+
+Its table (`locus_NZ_AP026781.1_099ffda89602165c6368d6a601339856.tsv`) ends with the window `676009` to `697441` and
+the two arrays of the system, one on each side: 27 repeats at 679543-681134 (`side_rel -1`, 6,723 bases before the
+Cas7f) and 21 repeats at 689534-690762 (`side_rel 1`, 693 bases after it), both with the repeat
+`CTTCACTGCCGAGTAGGCAGCTTAGAAA` (*measured*, wilkcomp02, 2026-11-19). The same command for the TniQ of the Tn7-like
+element (`28e32e6533f7f55e5bca64f44c89b426`) now shows its one-spacer, two-repeat array at 422557-422647 (`side_rel 1`,
+3,693 bases from TniQ, repeat `TTATTATCAGCTACCTATTCGGCAGTTCAC`), called by the filtered producer
+`minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2` (*measured*, wilkcomp02, 2026-11-19).
 
 ### Which loci share a context: `nbr flanks`
 
@@ -287,7 +355,23 @@ leaf's first locus to scale, centred on the hit (black), with upstream on the le
 point the way each gene runs relative to the hit. A family has the same colour in every group of the run. Families
 found in fewer than 10% of a group's loci are grey, and genes with no id at the level are white. A `//` marks a linear
 contig's end that cuts the window. The legend names each coloured family (at `nr50`, its cluster uid prefix and its
-genes' commonest Pfam architecture) with the share of loci that hold it. Columns at the right give the locus
+genes' commonest Pfam architecture) with the share of loci that hold it.
+
+At `nr50` and `nr90` two colour rules are on by default when the release has a domain library (DEC-41, card W-32). The
+command decides that from the release's manifest, not from the directories: some file of `l1_domains` must be listed
+there (with `--library L`, one of library `L`). First, `--colour-weight anchor-nr90` counts loci whose hits share an
+NR90 cluster as one toward the 10%, so 42 near-identical phage copies no longer take every colour. Second,
+`--colour-fallback pfam` gives a gene whose cluster is rare the colour of its Pfam architecture when that architecture
+reaches 10%. A species' own cluster of a Cas protein, for example, then shows as "Pfam Cas_Csy4". It also keeps one
+colour per family: a common cluster whose genes carry that architecture is drawn in the same Pfam colour in every
+group, and the legend lists the architecture, not the cluster. On the CRISPR example's 157 Cas7f loci in one group
+this colours 37 of the 39 Cas genes of the Tn7-like loci, where the unweighted colours left them all grey (*measured*,
+`planning/measurements/2026-11-13_flanks_context_types.md`). `--colour-weight locus --colour-fallback none` draws the
+old colours. Without a manifest that lists a library, and always at `pfam`, those old colours are the defaults, and
+`--figure` says so in one `note:` line on stderr (not at `pfam`). The tables never depend on these options; the figure's
+title and `README.txt` say which colours were used. `--auto-cut N` cuts each group's tree into at most N context types
+instead of `--cut` (coarse: on mobile elements it cuts near 1, where a type means loci that share something); there is
+no `--auto-cut gap`. Columns at the right give the locus
 accession, the loci collapsed into the leaf, the context type, genome kind, stage, taxonomy (`-`: the release has
 none) and the hit's NR90 cluster. A figure shows at most `--figure-rows` rows (default 60). For a larger group it
 shows the largest leaf of each context type, then the largest remaining leaves, restricts the tree to those, and says
@@ -356,17 +440,21 @@ runs as one command and checks its answer; both are rerun on every milestone rel
 
 ## 8. Limits and rough edges today
 
-- The data is on the pod's local disk (`/tmp`), not yet copied to permanent storage; a reboot may clear it. No card
-  yet (`STATUS.md`, "Plan for larger imports", step 1). Your own results can be kept (section 5, *Keeping your
-  results*), once the PI has made the permanent results area.
-- Only `rN.1` has a search pack. Until the operator copies it into the profile's pack directory
-  (`/tmp/if2453/bio-box/packs`, card W-22), it is in a work directory (`/tmp/if2453/w19/packs`) and every
-  `releases`, `search` and `nbr` command needs `--pack-dir /tmp/if2453/w19/packs` (section 2); `rN.2` needs one
-  built (RUNBOOK section 7).
-- `rN.1` and `rN.2` were built before card B-27, so cluster and contig-name lookups read whole tables and print a
-  `note: ... slow path` line; answers are the same, a few seconds slower. `rN.3` has the cluster lookup table but
-  still prints the note for contig names: that table is written per stage at ingest, and its stages were ingested
-  before card B-27.
+- The active data root lives on the pod's local disk (`/tmp/if2453/r10/root`), with verified `.tar` backups of the
+  stages and releases through `r26.11.3` on durable storage (`/stor/work/Wilke/if2453/all-the-data/root_backups/`,
+  mirrored to `tower`, `STATUS.md` handoff). Your own search results can be kept (section 5, *Keeping your results*)
+  under the pod's bulk area.
+- `r26.11.3` (`--release latest`) and `r26.11.2` have verified search packs in the profile's pack directory
+  (`/tmp/if2453/bio-box/packs`, card W-22), found with `--profile` alone; `r26.11.1` (retired on 2026-11-25) and the
+  older releases `rN.1a`..`rM.2` are archived (`DEC-66`): their large `release=` files and packs are off `/tmp`, and a
+  command on one of them names the backup tar to restore from.
+- `r26.11.3`, `r26.11.2` and `r26.11.1` have `member_cluster`, `contig_label`, `domain_family_tokens` and CRISPR
+  arrays on every stage (`S1`, `P1` to `P6`, `H1`, `PL1`, plus `C5`, `V1` in `r26.11.2`, plus `G1` `annotated` and
+  `SPX1` `called` in `r26.11.3`), so lookups prune and
+  print no slow-path note. Older releases lack some lookup tables: `rN.1` and `rN.2` were built before card B-27, so
+  cluster and contig-name lookups read whole tables and print a `note: ... slow path` line; `rN.3` has the cluster
+  lookup table but prints the note for contig names; `rM.2` has `contig_label` for stages `P3` to `P6` only
+  (`partial(not S1,P1,P2)`, card W-36).
 - Looking up `--positive`, `find --accession` or `seq --contig ACCESSION` reads every contig name of the release:
   0.03 to 0.05 s on `rN.3`, inside a command that takes 2.1 to 2.7 s, nearly all of it start-up (*measured*,
   `planning/measurements/2026-11-12_positive_lookup_rN3.md`, card W-15); `seq --contig` with a contig uid does not.

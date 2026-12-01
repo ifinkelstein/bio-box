@@ -22,10 +22,10 @@ Rules of `AGENTS.md` that bind you (read the sections named):
 - No compute on the laptop. Everything runs on the pod `wilkcomp02` (reach it with `ssh -o BatchMode=yes` and
   the host in `scripts/pod_pytest.sh`); `bio-box` and the tools run inside the image, in a memory-capped scope
   at nice 19. Read AGENTS §7 whole: it all applies.
-- Threads (AGENTS §7.2): 40 by day (08:00 to 20:00 Mon to Fri), 56 at night and weekends only when nothing
+- Threads (AGENTS §7.2): 40 by day (08:00 to 20:00 Mon to Fri), 80 at night and weekends only when nothing
   else computes. **The cap is a total over every process of this account**: builds, tests, other agents, you.
   Before a launch, count what runs (§3 step 0); yours plus theirs must stay under the cap of the hour.
-- Memory: every command in a scope with `MemoryMax` (200G at most) and `MemorySwapMax=0`; one process under
+- Memory: every command in a scope with `MemoryMax` (750G at most) and `MemorySwapMax=0`; one process under
   300 CPU-minutes. Units: a new name per launch with your own prefix (`qrnap-hmm-1`); never stop a unit you did
   not start. Scratch: `$SCR` = `/tmp/if2453/bio-box/q/<task>` (AGENTS §7.3); never delete outside it.
 - Data model (AGENTS §3): coordinates 0-based half-open; strand `+1`/`-1`; an ordinal is never a key and never
@@ -41,17 +41,24 @@ wilkcomp02 (local disk: gone after a reboot) holds
 
 | Release | Content | Built by | Search pack |
 |---|---|---|---|
-| `rN.1` | 27,258 phage + 2,497 complete prokaryote genomes, stages `S1,P1,P2`; 10,620,684 proteins; NR90, NR50; no Pfam | tree `740d049` (before B-27, B-21, B-39) | `/tmp/if2453/w19/packs` (with `pack_verified.json`; an older copy without it at `/tmp/if2453/w16/packs`), until the operator copies it into the profile's pack directory `/tmp/if2453/bio-box/packs` (card W-22) |
-| `rN.2` | the same with Pfam 38.2 | tree `740d049` | none |
-| `rN.3` | the same stages, release steps rebuilt with current code (card C-17); being built | current | none |
+| `rN.1` | 27,258 phage + 2,497 complete prokaryote genomes, stages `S1,P1,P2`; 10,620,684 proteins; NR90, NR50; no Pfam | tree `740d049` (before B-27, B-21, B-39) | archived (`DEC-66`) |
+| `rN.2` | the same with Pfam 38.2 | tree `740d049` | archived (`DEC-66`) |
+| `rN.3` | the same stages, release steps rebuilt with current code (card C-17) | current | archived (`DEC-66`) |
+| `r26.11.2` | 74.16 Gbp, 11 stages (`S1..V1`, all `annotated` Pfam 38.2), 285,014 genomes, 57,780,176 proteins (*measured*, `2026-11-21_release_r26.11.2.md`) | `release_train.sh` | archived on `/stor/work` + `tower` (`DEC-83`, 2026-11-29) |
+| `r26.11.3` | 119.90 Gbp, 13 stages (`S1..V1, G1` `annotated` Pfam 38.2; `SPX1` `called`), 3,121,518 genomes, 4,338,167 contigs, 102,337,875 proteins, 71,208,987 NR90 / 22,155,373 NR50 clusters (*measured*, `2026-11-24_release_r26.11.3.md`); **`--release latest`** | `release_train.sh` | `/tmp/if2453/bio-box/packs/release=r26.11.3` (`2c94c11d…`, 89.01 GB) |
 
 Find the current state; do not trust the table above. `releases` (card W-23; `src/biobox/cli.py`,
 `release_summary`) prints one line per release of the root, with a manifest or only a `release_def`: stages,
 genomes, contigs, distinct proteins (from the manifest's file list and Parquet footers; genomes read one column of
 `contig_dim`), domain libraries (`pfam-38.2(not P3)` when a library covers some of its stages only), ncRNA
 producers, whether it has `member_cluster`, `contig_label` and the `domain_family_tokens` column (`no`: an older
-release, slow paths), and the pack it has in the profile's pack directory (`-` for none). `--json` gives one object
-per release.
+release, slow paths; `partial(not S1,P1,P2)`: those stages have no `contig_label` files and their contig names come
+from the slow path, card W-36), and the pack it has in the profile's pack directory (`-` for none). `--json` gives one object
+per release. Its last column, `latest` (card W-37, DEC-52), marks the release that `--release latest` names: `read`
+for the commands that read a release (the greatest name, by `catalog.release_order`, that has a manifest), `search`
+for `search run` and `search hmm` (the greatest that also has a verified pack in the pack directory, shown only with a
+profile or `--pack-dir`), both when they are the same release, `-` for the others. A command given `--release latest`
+prints the name it took on stderr and records that name; build commands refuse it.
 
 The host profile names the host's one pack directory: its `tmp` plus `/packs`, `/tmp/if2453/bio-box/packs` on
 wilkcomp02 (card W-22; `_packs` in `src/biobox/cli.py`, `default_pack_base` in `src/biobox/search/runner.py`).
@@ -76,7 +83,9 @@ bash "$SCR/img.sh" python -m biobox.cli release verify --root /tmp/if2453/r10/ro
 ```
 
 The last line is `release rN.1: verified (stages S1,P1,P2, 52 files, ... manifest hash <hex>)` (or `N
-problems`); keep the hash. `warning: ... no member_cluster files (built before card B-27)` means slow paths.
+problems`); keep the hash. `warning: ... no member_cluster files (built before card B-27)` means slow paths, and so
+does `warning: release R: stages S1,P1,P2 have no contig_label files` (card W-36: `rM.2`; their accessions are found
+all the same).
 `not in manifest: l1/domains/library=pfam-38.2/...` lines on `rN.1` are card C-19 (its stages were scanned
 later), not damage: say so in the report. Any other problem: stop.
 
@@ -93,9 +102,9 @@ are the same commands one at a time, for a question of your own.
 
 Placeholders (write them out in every call): `$SCR` your scratch; `$TREE` a checkout of current code on the pod
 (mirror one from the laptop with `sh scripts/pod_pytest.sh <task> tests/r0/test_runbook.py`, which copies the
-tree to `/tmp/if2453/ci/<task>`); `$IMAGE` the `.sif`, `$HOME/bio-box/images/bio-box_64f1bf0.sif`, the image
-built from `main` with the locked environment and the source bound in (RUNBOOK §0 and §11; the trials below used
-the older `bio-box-test_74b3e05.sif` with a dependency directory for numpy); `$DIGEST` `sha256:` plus
+tree to `/tmp/if2453/ci/<task>`); `$IMAGE` the `.sif`, `$HOME/bio-box/images/bio-box_faec1f4.sif`, the image
+built from `main` with the locked environment and MinCED, and the source bound in (RUNBOOK §0 and §11; the trials
+below used the older `bio-box-test_74b3e05.sif` with a dependency directory for numpy); `$DIGEST` `sha256:` plus
 `sha256sum "$IMAGE"` (RUNBOOK §0 gives it); `$RUN` a run id.
 
 Once, write `$SCR/img.sh` (runs one short command in the image, capped; the binds of [T2]):
@@ -161,6 +170,12 @@ bash "$TREE/scripts/pod_run.sh" --profile "$TREE/profiles/wilkcomp02.yaml" --ima
 
 `--out` must be new or empty and outside the root; `--model NAME` picks one model of a multi-model file.
 
+For multi-HMM panels (`--hmm`, `--library`, `--decoy-hmm`, `--decoy-library`, `--cutoffs-tsv`, `--stages`, `--carry-from`, and circular-aware operon calling), use `search panel` (card W-39), and mount saved panel outputs in SQL with `bio-box sql --panel NAME=DIR` (`<NAME>_models`, `<NAME>_protein_hits`, `<NAME>_orf_hits`, `<NAME>_loci`):
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$TREE/profiles/wilkcomp02.yaml" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$TREE/src" --log "$SCR/logs/panel-1.log" panel-1 search panel --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --hmm "$SCR/anchors.hmm" --cutoff gathering --positive NZ_AP026781.1:426340-427525 --min-models 2 --max-gap-genes 10 --out "$SCR/out/panel" --cpus 4
+```
+
 **5. Watch.** The log names the run id (`search run: <id> running; ...`) within about 10 s (measured, [T3]).
 
 ```bash
@@ -209,6 +224,25 @@ it), `hits.tsv`, `hits.faa`, `neighbors.tsv`, `loci/`. The run is `<profile tmp>
   offset_rel ordinal feature_uid start end strand protein_uid length_aa pfam_architecture nr90 nr50
   hit_seq_bitscore delta_bp crosses_origin`. `offset` is coordinate order; `offset_rel` follows the anchor's
   strand (positive downstream). `censored=true`: a linear contig end cut the window.
+- CRISPR arrays (card E-14, `src/biobox/search/arrays.py`), only on a release with `l1_crispr` files (none yet,
+  2026-11-14; `releases` or `catalog_files` say): each locus table ends, after its gene rows and with no blank line,
+  with `# crispr_arrays<TAB>window_start=LO<TAB>window_end=HI`, the columns `kind feature_uid producer start end
+  strand n_repeats n_spacers repeat delta_bp side_rel partial crosses_origin`, and one row per array within the
+  window (none: the two lines alone). Window in bases: `Ng`, least start to greatest end of the table's rows (a row
+  with `crosses_origin` moved by one contig length to the anchor's side); `Wkb`, anchor start - W to anchor end + W.
+  An array is in when it shares one base with the span; `partial=true` when it runs out of it; on a circular contig
+  it is placed where most of it is inside. `delta_bp` = max(starts) - min(ends) (negative: overlaps the anchor);
+  `side_rel` +1/-1/0 along the anchor's strand; `repeat` the commonest repeat; strand always `+1` (no orientation).
+  `producer` is one of two (card E-15, DEC-40): `minced-0.4.2-w8-nr3-r23x47-s26x50` (at least 3 repeats, every
+  contig) or `minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2` (2 repeats or more, kept only within
+  1,000 bases of a gene with one of the 31 Cas families of `src/biobox/l1/cas_families/cas-pfam-1.tsv` in the Pfam
+  scan, not wholly inside a gene, overlapping no 3-repeat array); the two never call the same bases, so count
+  arrays per producer and say which. An array of the second is evidence of a minimal array beside Cas genes, with
+  a chance rate of at most 2.96 per Gbp (card E-13, *derived*).
+  Arrays are never slots: gene rows, offsets and ordinals are unchanged. `neighbors.tsv` then ends with a table
+  `kind producer n_loci n_loci_with_array share_of_loci n_loci_partial_only n_arrays`, and `README.txt` with a
+  paragraph. Without arrays every file is byte-identical to before; the `--json` forms never carry arrays (the
+  locked record schemas). Count array rows, not lines: `wrote ...: N tables, M rows` counts gene and array rows.
 - `nbr flanks RUN --out DIR` (card W-25, `src/biobox/search/flanks.py`, design `planning/design/W-25_flanks.md`):
   `README.txt`, `groups.tsv` (`# key<TAB>json` settings; `group n_loci n_leaves n_leaves_in_tree sampled
   n_context_types`), `context_types.tsv` (one row per locus: `feature_uid group context_type leaf in_tree contig_uid
@@ -225,7 +259,18 @@ it), `hits.tsv`, `hits.faa`, `neighbors.tsv`, `loci/`. The run is `<profile tmp>
   `--pack-dir`. `--figure` (card W-27) also writes `groups/<group>/figure.svg` and `figure.pdf`. Rows are leaves in
   tree order beside the tree. Each row draws the leaf's first locus, centred on the anchor along its strand. A
   family's colour is fixed across the run; families held by under 10% of the group's loci are grey and genes with no
-  id are white. The columns give accession, loci in the leaf, context type, kind, stage, taxonomy and anchor NR90. A
+  id are white. Colour defaults (DEC-41, card W-32): at `--level nr50` or `nr90`, when the release's manifest lists
+  an `l1_domains` file (of `--library` when given; never decided from directories), `--colour-weight anchor-nr90`
+  (loci weigh 1/(loci of their anchor's NR90 cluster) toward the 10%) and `--colour-fallback pfam` (a rare
+  cluster's gene takes its Pfam architecture's colour when the architecture reaches 10%). One colour per family:
+  a coloured cluster whose genes' commonest architecture stands in for rare clusters anywhere in the run is drawn
+  in that architecture's colour everywhere, and the legend lists "Pfam <architecture>", not the cluster. Otherwise,
+  and always at `pfam`, the defaults are `locus` and `none`, with one `note:` line on stderr at nr50 or nr90. Give
+  `--colour-weight locus --colour-fallback none` for the old colours. The tables (every TSV, Newick and GFF) do not
+  depend on these; `README.txt` gains a paragraph naming them, and `groups.tsv` names them only when given. Report
+  the colour settings with a figure. `--auto-cut N` (at most N types per group; never at distance 1) replaces `--cut`;
+  `--auto-cut gap` is refused (exit 2). The columns give accession, loci in the leaf, context type, kind, stage,
+  taxonomy and anchor NR90. A
   figure holds at most `--figure-rows` rows (default 60). Above that it draws the largest leaf of each context type,
   then the largest leaves, and its title says "N of M leaves": report that. Without matplotlib, `--figure` is refused
   with exit 2. The figure is for people; take numbers from the TSVs.
@@ -241,6 +286,16 @@ it), `hits.tsv`, `hits.faa`, `neighbors.tsv`, `loci/`. The run is `<profile tmp>
 ```bash
 bash "$SCR/img.sh" python -m biobox.cli seq --root /tmp/if2453/r10/root --release rN.1 --protein 2eef240afefddcd2c8ac7660eb50e384
 bash "$SCR/img.sh" python -m biobox.cli seq --root /tmp/if2453/r10/root --release rN.1 --contig NC_001604:3171..5822 --strand -1 --out "$SCR/out/t7_gene1_rc.fna"
+```
+
+Arrays beside a locus on the scratch view of `rN.3` with card E-12's arrays (`/tmp/if2453/e14/view`, card E-14; its
+own manifest and catalog; not a release to report from): the complete type I-F system of the CRISPR example's control
+genome, by its Cas7f protein, 10 genes a side. Its table ends with two array rows, 27 repeats at 679543-681134
+(`side_rel -1`) and 21 at 689534-690762 (`side_rel 1`) (*measured*, wilkcomp02, 2026-11-14,
+`planning/measurements/2026-11-14_arrays_in_neighbourhoods.md`).
+
+```bash
+bash "$SCR/img.sh" python -m biobox.cli nbr 07ba31e0f0e5ffcc30388139b5ec30e4 --root /tmp/if2453/e14/view --release rN.3 --profile "$TREE/profiles/wilkcomp02.yaml" --window 10g --format tsv --out "$SCR/out/e14_cas7f"
 ```
 
 ## 5. Questions the one command does not answer: the catalog

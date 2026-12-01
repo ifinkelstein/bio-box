@@ -270,6 +270,60 @@ _SPECS = [
             "on the protein (env/ali) and on the model (hmm). E-values at the fixed Z_prot = domZ = 1e8"
         ),
     ),
+    TableSpec(
+        name="round_domains",
+        location="l1/round_domains",
+        layer="L1",
+        schema=pa.schema([
+            _f("protein_uid", UID),
+            _f("model_acc", pa.string()),
+            _f("model_name", pa.string()),
+            _f("model_len", pa.uint32()),
+            _f("seq_bitscore", pa.float32()),
+            _f("seq_evalue_zref", pa.float64()),
+            _f("dom_bitscore", pa.float32()),
+            _f("dom_ievalue_zref", pa.float64()),
+            _f("env_start", pa.uint32()),
+            _f("env_end", pa.uint32()),
+            _f("ali_start", pa.uint32()),
+            _f("ali_end", pa.uint32()),
+            _f("hmm_from", pa.uint32()),
+            _f("hmm_to", pa.uint32()),
+            _f("cutoff", pa.string()),
+            _f("z", pa.float64()),
+            _f("dom_z", pa.float64()),
+        ]),
+        primary_key=("protein_uid", "model_acc", "env_start", "round", "library"),
+        sort_key=("protein_uid", "env_start", "model_acc"),
+        partition_keys=("round", "library"),
+        # merged, sorted release copy for O(1) row-group lookup by protein_uid (card C-38e, DEC-54, AGENTS §4.4)
+        alt_partition_keys=(("release", "library"),),
+        enums={"cutoff": ("gathering", "trusted", "noise", "none")},
+        doc=(
+            "card C-38e (DEC-54; planning/design/C-38_import_depths.md §3.2): domain rows from an annotation "
+            "round over a requested set of proteins, same columns as l1_domains. Per-round files live under "
+            "(round, library); a release's merged, protein_uid-sorted copy lives under (release, library)"
+        ),
+    ),
+    TableSpec(
+        name="round_coverage",
+        location="l1/round_coverage",
+        layer="L1",
+        schema=pa.schema([
+            _f("protein_uid", UID),
+            _f("n_rows", pa.uint32()),
+        ]),
+        primary_key=("protein_uid", "round", "library"),
+        sort_key=("protein_uid",),
+        partition_keys=("round", "library"),
+        # merged, sorted release copy for O(1) row-group lookup by protein_uid (card C-38e, DEC-54, AGENTS §4.4)
+        alt_partition_keys=(("release", "library"),),
+        doc=(
+            "card C-38e (DEC-54; planning/design/C-38_import_depths.md §3.2): one row per protein covered by "
+            "an annotation round, n_rows 0 for a protein scanned with no domain hit. Per-round files live under "
+            "(round, library); a release's merged, protein_uid-sorted copy lives under (release, library)"
+        ),
+    ),
     # card E-01 (biobox.l1.ncrna): one row per cmsearch hit at or above its model's GA; the hit's locus is a
     # `feature` row of kind ncrna under the same producer
     TableSpec(
@@ -318,6 +372,40 @@ _SPECS = [
             "a losing row's feature_uid names its "
             "coordinates, which have no feature unless a winner has the same ones. Both are null in files written "
             "before card E-08 (producers without the `-clan1` tail), whose every hit has a feature"
+        ),
+    ),
+    # card E-12 (biobox.l1.crispr): one row per repeat and per spacer of a MinCED CRISPR array; the array is a
+    # `feature` row of kind crispr_array under the same producer
+    TableSpec(
+        name="l1_crispr",
+        location="l1/crispr",
+        layer="L1",
+        schema=pa.schema([
+            _f("feature_uid", UID),
+            _f("contig_uid", UID),
+            _f("region_uid", UID),
+            _f("element", pa.string()),
+            _f("ordinal", pa.uint32()),
+            _f("start", COORD),
+            _f("end", COORD),
+            _f("strand", STRAND),
+            _f("seq", pa.string()),
+            _f("contig_len", COORD),
+        ]),
+        primary_key=("feature_uid", "region_uid", "producer"),
+        sort_key=("contig_uid", "feature_uid", "ordinal"),
+        partition_keys=("producer", "stage"),
+        enums={"strand": STRAND_VALUES, "element": ("repeat", "spacer")},
+        doc=(
+            "card E-12; PLAN.md step 4; 00-spec.md §3.16. One row per repeat and per spacer of a CRISPR array called "
+            "by MinCED (`minced-<v>-<parameters>`). feature_uid = ids.feature_uid(contig_uid, start, end, strand, "
+            "KIND['crispr_array']) of the array, the `feature` row of the same producer; region_uid = "
+            "ids.region_uid(contig_uid, start, end, strand) of the element, its key as a search target. ordinal: "
+            "the element's position in its array from 0 (repeats even, spacers odd), valid only beside feature_uid, "
+            "never a key (AGENTS §3.3). start/end 0-based half-open on the contig; an element of an array across a "
+            "circular contig's origin lies at its position on the contig, end > contig_len when it crosses the "
+            "origin. strand +1: the strand its sequence is read on (MinCED gives no orientation). seq the element's "
+            "bases on that strand, uppercase; contig_len the contig's length"
         ),
     ),
     TableSpec(
@@ -620,12 +708,15 @@ _SPECS = [
             _f("n_rejected", pa.uint64()),
             _f("reason_code", pa.string()),
             _f("tool_versions_json", pa.string(), nullable=True),  # C-08; appended 2026-10-30 (LY-09)
+            _f("n_bases_in", pa.uint64(), nullable=True),  # C-38d; appended 2026-11-18 (LY-09)
+            _f("n_bases_rejected", pa.uint64(), nullable=True),  # C-38d; appended 2026-11-18 (LY-09)
         ]),
         primary_key=("object_key", "reason_code", "stage", "step"),
         sort_key=("object_key", "reason_code"),
         partition_keys=("stage", "step"),
-        # a release's own steps (clustering) are not a stage's: ledger/release=<R>/step=<name>/ (card B-28)
-        alt_partition_keys=(("release", "step"),),
+        # a release's own steps (clustering) are under (release, step) (card B-28); an annotation round's
+        # domain scan is under (round, step) (card C-38e, DEC-54)
+        alt_partition_keys=(("release", "step"), ("round", "step")),
         enums={"object_kind": ("l0_object", "contig", "library", "level")},
         small_ok=True,
         doc=(
@@ -858,6 +949,24 @@ _SPECS = [
         ),
     ),
     TableSpec(
+        name="release_round",
+        location="release_round",
+        layer="release",
+        schema=pa.schema([
+            _f("position", pa.uint16()),
+            _f("round", pa.string()),
+        ]),
+        primary_key=("release", "round"),
+        sort_key=("position",),
+        partition_keys=("release",),
+        small_ok=True,
+        doc=(
+            "card C-38e (DEC-54; planning/design/C-38_import_depths.md §3.2): the annotation rounds a release "
+            "takes, one row per round, `position` its rank (from 0). Written once beside release_def by "
+            "biobox.catalog.define_release when complete rounds exist on disk"
+        ),
+    ),
+    TableSpec(
         name="token_postings",
         location="l3/token_postings",
         layer="L3",
@@ -995,6 +1104,24 @@ ARTIFACTS: dict[str, ArtifactSpec] = {
         in_manifest=False,
         small_ok=True,
     ),
+    # A stage's gene calling in batches (cards B-48, B-50, `biobox.l1.genecall`): the plan and one record per batch
+    # (its counts and the digest of its genomes; its rows stay in scratch), written once each by the steps
+    # `genecall.plan` and `genecall.batch-<j>` so that `bio-box run-step` can publish them with a run record. A
+    # build's own records, like `ingest_plan`: never in a release manifest, so a release is the same whether gene
+    # calling was batched or not.
+    "genecall_plan": ArtifactSpec(
+        name="genecall_plan",
+        layer="L1",
+        location="l1/genecall_plan",
+        partition_keys=("stage",),
+        pattern=r"(plan|batch-\d{5})\.json",
+        doc="a stage's gene calling in batches: the plan (plan.json: the genomes in genome_uid order cut into batches "
+            "of whole genomes by estimated cost, each with the digest of its genome uids) and each called batch's "
+            "record (batch-<j>.json: its genes, wrapping genes, modes, skipped contigs and genome digest, and the "
+            "plan's sha256), as sorted-key JSON",
+        in_manifest=False,
+        small_ok=True,
+    ),
     # A stage's domain scan in shards (card B-24, `biobox.l1.domains`): the plan and one record per shard
     # (its scratch run's sha256 and counts), written once each by the plan and shard steps so that
     # `bio-box run-step` can publish them. A build's own records, like `runs/`: never in a release manifest,
@@ -1007,6 +1134,21 @@ ARTIFACTS: dict[str, ArtifactSpec] = {
         pattern=r"(plan|shard-\d{5})\.json",
         doc="a stage's shard plan for one domain library (plan.json: proteins by protein_uid cut by cumulative "
             "residues) and each scanned shard's record (shard-<k>.json), as sorted-key JSON",
+        in_manifest=False,
+        small_ok=True,
+    ),
+    # An annotation round's plan and shard records (card C-38e, DEC-54, `planning/design/C-38_import_depths.md`
+    # §3.3): the split between scanned and copied proteins lives here, never in the manifest, so a round's
+    # output tables are a function of its request alone (AGENTS §4.3).
+    "round_scan": ArtifactSpec(
+        name="round_scan",
+        layer="L1",
+        location="l1/round_scan",
+        partition_keys=("round", "library"),
+        pattern=r"(plan|shard-\d{5})\.json",
+        doc="an annotation round's shard plan for one domain library (plan.json: requested proteins by "
+            "protein_uid, split between scanned and copied, cut by cumulative residues) and each scanned "
+            "shard's record (shard-<k>.json), as sorted-key JSON (card C-38e, DEC-54)",
         in_manifest=False,
         small_ok=True,
     ),
@@ -1065,6 +1207,17 @@ ARTIFACTS: dict[str, ArtifactSpec] = {
         pattern=r"release=[^/=]+\.duckdb",
         doc="a release's generated read-only DuckDB catalog (biobox.catalog.generate_catalog): views over "
             "the manifest's explicit file lists",
+        in_manifest=False,
+        small_ok=True,
+    ),
+    "release_archived": ArtifactSpec(
+        name="release_archived",
+        layer="release",
+        location="archived",
+        partition_keys=(),
+        pattern=r"release=[^/=]+\.json",
+        doc="record of a retired release whose large release= files were removed from the root after durable "
+            "backup (DEC-66 S-4, card C-54); append-only in the root, never listed in a release manifest",
         in_manifest=False,
         small_ok=True,
     ),

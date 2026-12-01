@@ -22,33 +22,45 @@
     bio-box nbr summarize <run|uid,uid,...> --root R --window 5g --by pfam,nr50 [--top 50] [--release R]
                 [--json | --format tsv] [--out FILE] [--runs DIR]
     bio-box nbr flanks <run|uid,uid,...> --root R --out DIR [--window 5g] [--level nr50|nr90|pfam]
-                [--group-by anchor-nr90|anchor-nr50|none] [--max-loci 2000] [--cut 0.5] [--distance j|a|combined]
-                [--export gff] [--figure [--figure-rows 60]] [--release R] [--runs DIR]
-                (card W-25, biobox.search.flanks; --figure: card W-27)
+                [--group-by anchor-nr90|anchor-nr50|none] [--max-loci 2000] [--cut 0.5 | --auto-cut N]
+                [--distance j|a|combined] [--export gff] [--figure [--figure-rows 60]
+                [--colour-weight locus|leaf|genome|anchor-nr90] [--colour-fallback none|pfam]] [--release R]
+                [--runs DIR]
+                (card W-25, biobox.search.flanks; --figure: card W-27; --auto-cut, colours: W-31; defaults: W-32,
+                DEC-41: anchor-nr90 and pfam at nr50 and nr90 when the release's manifest lists a domain library)
     bio-box export proteins --root R --release R [--out FILE]
     bio-box results archive <run> --profile P [--under DIR ...] [--with PATH ...] [--runs DIR] [--results DIR]
     bio-box results flush --profile P [--results DIR] [--below-floor]
     bio-box results list --profile P [--results DIR] [--json]
-    bio-box results get RUN_ID --out DIR --profile P [--results DIR]
+    bio-box results get RUN_ID[:SHA256PREFIX] --out DIR --profile P [--sha256 PREFIX] [--results DIR]
                 (card W-28, DEC-33, biobox.search.results)
     bio-box run-step --profile P --root R --stage S --step NAME [--nice monolithic|fanout] [--threads N] -- CMD ...
     bio-box release define --root R --release R1 --stages S0,S1 [--out DIR]
     bio-box release cluster|tokens|postings|dim|manifest|catalog --root R --release R1 [--stages S0,S1]
                 [--tmp D] [--threads N] [--producers P,Q] [--libraries L,M] [--tape-version T] [--out DIR]
+                [--without-clusters]   (tokens only: a release with no clustering; card B-51)
     bio-box release cluster plan --root R --release R1 [--stages S0,S1] --tmp D (--parts N | --part-cpu-min M)
         [--one-process-cpu-min-max C]
     bio-box release cluster step|redo --root R --release R1 --name STEP --tmp D --threads N
     bio-box release cluster finish --root R --release R1 --tmp D --threads N
+    bio-box release cluster reuse --root R --release R2 [--stages S0,S1] [--from R1] --tmp D (--parts N | --part-cpu-min M)
+        [--one-process-cpu-min-max C]   (card B-49: an earlier release's clustering of the same proteins, copied)
     bio-box release verify --root R --release R2 [--previous R1]
     bio-box stage inputs --root R --stage S --genomes genomes.json [--out DIR]
-    bio-box stage ingest --root R --stage S --objects objects.json [--shard-bases N] [--line-width N] [--tmp D]
-    bio-box stage ingest pass1 --root R --stage S --objects F --shard K --pass1-bytes N [--shard-bases N] --tmp D
-    bio-box stage ingest plan --root R --stage S --objects F [--shard-bases N] [--line-width N] --tmp D
+    bio-box stage ingest --root R --stage S --objects objects.json [--shard-bases N] [--line-width N] [--min-contig-len L] [--tmp D]
+    bio-box stage ingest pass1 --root R --stage S --objects F --shard K --pass1-bytes N [--shard-bases N] [--min-contig-len L] --tmp D
+    bio-box stage ingest plan --root R --stage S --objects F [--shard-bases N] [--line-width N] [--min-contig-len L] --tmp D
     bio-box stage ingest batch --root R --stage S --objects F --batch J --tmp D
     bio-box stage ingest merge --root R --stage S --objects F --tmp D
     bio-box stage genecall|igr|tapes --root R --stage S [--tmp D] [--producers P,Q] [--workers N] [--out DIR]
+    bio-box stage genecall plan --root R --stage S --runs-tmp D --batch-cpu-min X [--batches N] [--seq-stages S0,S1]
+    bio-box stage genecall plan --root R --stage S --plan P [--tmp D] [--out DIR]      (card B-50: publish P as the record)
+    bio-box stage genecall batch --root R --stage S --plan P --batch J [--workers N] [--check-record] [--out DIR]
+                                                                                       (cards B-48, B-50)
+    bio-box stage genecall merge --root R --stage S --plan P [--tmp D] [--out DIR]
     bio-box stage domains --root R --stage S --library pfam --library-version 38.2 --hmm F --cutoff gathering
     bio-box stage domains plan --root R --stage S --library L --library-version V --hmm F --cutoff C --shard-residues N
+                [--seq-stages S,S0,S1]   (card B-47b: copy the rows those stages measured)
     bio-box stage domains shard --root R --stage S --library L --library-version V --hmm F --shard K --cpus N --tmp D
     bio-box stage domains merge --root R --stage S --library L --library-version V --tmp D
     bio-box stage ncrna --root R --stage S --cm Rfam.cm.gz [--ncrna-set prok-2] --cpus N [--tmp D] [--seq-stages S0,S1]
@@ -56,16 +68,22 @@
     bio-box stage ncrna plan --root R --stage S --cm F [--ncrna-set SET] --scan-bases N [--tmp D]
     bio-box stage ncrna shard --root R --stage S --cm F [--ncrna-set SET] --shard K --cpus N --tmp D [--seq-stages S0,S1]
     bio-box stage ncrna merge --root R --stage S --cm F [--ncrna-set SET] --tmp D
+    bio-box stage crispr --root R --stage S --cpus N [--tmp D] [--seq-stages S0,S1] [--out DIR]   (card E-12)
+    bio-box stage crispr --near-cas --library pfam --library-version V --root R --stage S --cpus N [--tmp D]
+                [--seq-stages S0,S1] [--gene-call-version G] [--out DIR]   (card E-15: two-repeat arrays beside Cas genes)
     bio-box build-stage --profile P --root R --stage S --release R1 [--stages S0,S1] --genomes genomes.json
-                --objects objects.json [--library NAME VERSION HMM CUTOFF ...] [--tmp D] [--threads N]
+                --objects objects.json [--min-contig-len L] [--library NAME VERSION HMM CUTOFF ...] [--tmp D] [--threads N]
                 [--scan-jobs J] [--scan-cpus C] [--cluster-parts N] [--ncrna-cm Rfam.cm.gz [--ncrna-set prok-2]]
+                [--crispr]
 
 `build-stage` (card C-04, `biobox.stage`) runs every `stage` step and then every `release` step of
 one stage and its release, each as a `run-step`; a second call skips what is done.
 
 `release cluster plan|step|finish|redo` (card B-41, `biobox.l2.cluster`) is a release's clustering in
 parts, each step its own process: `build-stage` runs them when clustering in one process is estimated
-over 80% of the CPU-minute budget. `redo` writes nothing into the root and is not a run-step.
+over 80% of the CPU-minute budget. `redo` writes nothing into the root and is not a run-step. `reuse`
+(card B-49) writes a release's clustering as copies of an earlier release's whose plan is the same but for
+the release's name; `build-stage` runs it as the cluster step when one qualifies, unless `--no-reuse`.
 
 A release names its stages (card B-25): `--stages` defines it once (its `release_def`); after that
 every release step reads the stages from `release_def`, and `--stages`, if given, must repeat them.
@@ -124,22 +142,40 @@ slice by accession or contig uid, read by key (`export.protein_seqs`, `contig_sl
 statements on the release's catalog (`sql_connection`: read-only; see there for the protections it relies on)
 and prints to stderr the row groups each statement read.
 
+`--release latest` (card W-37, DEC-52; `_resolve_latest`) names, at each call, the release with the greatest name
+(`catalog.release_order`: `r<YY>.<MM>.<n>` by year, month and number as numbers, after the old names `rN.1a` to
+`rM.2` in the order they were built, after any other name, by name) that has a manifest and, for `search run` and
+`search hmm`, a verified search pack in the
+pack directory. The name is printed on stderr and used in place of `latest` everywhere, run records included. No
+pointer file is read or written. A build command (`build-stage`, `release` but `verify`, `pack build`) refuses it, and
+so does a command with no release that qualifies (exit 2, with the reason). `releases` marks the release in its column
+`latest`.
+
 Every command that writes an output file given by `--out` (and `search hmm`, for each file in its DIR) prints
 to stderr one line per file: `wrote PATH: N rows|sequences|records` (`N tables, M rows` for a directory of
 locus tables), card W-23.
 
-`results` (card W-28, DEC-33; design in `biobox.search.results`) keeps a closed run on the profile's durable
-storage. `archive` writes the run's record and outputs as one deterministic tar, with its manifest line, into a
-spool under the profile's `tmp`. Every directory export written from a run (`search hmm`, `nbr --out DIR`, `nbr flanks
+CRISPR arrays (card E-14, `biobox.search.arrays`): on a release that holds them (`l1_crispr` files), `nbr --format
+tsv` (so also `search hmm`'s `loci/`) ends each locus table with the arrays within the locus's window in bases,
+`nbr summarize --format tsv` ends with a table of the loci with an array, and `search hmm`'s README.txt with a
+paragraph on both. Arrays are never slots. On a release without arrays every output is as before; the `--json` forms
+never carry arrays.
+
+`results` (card W-28, DEC-33, amended by card W-33, DEC-42; design in `biobox.search.results`) keeps a closed
+run under the profile's `bulk` area, in `<bulk>/results` (`durable` is not read). `archive` writes the run's record and outputs as one deterministic
+tar, with its manifest line, into a spool under the profile's `tmp`. Every directory export written from a run (`search hmm`, `nbr --out DIR`, `nbr flanks
 --out DIR`) holds a `RUN` file (card W-29: `run<TAB>ID`, `release<TAB>R`); `--under DIR` (repeatable) finds the
 directories whose `RUN` names the run, in DIR and up to 4 levels below it; `--with PATH` names an output (a file, or a
 directory without a `RUN`, as before). A DIR whose `RUN` names another run, or whose `recipe.yaml` is not the run's,
-is refused (exit 2). `flush` moves the spooled runs to the results area
-(`<durable>/results`, or `--results` inside `durable`) as one bundle, only once the bundle is at least the
+is an error (exit 2). `flush` moves the spooled runs to the results area
+(`<bulk>/results`, or `--results` inside `bulk`) as one bundle, only once the bundle is at least the
 profile's `small_file_floor_bytes` (AGENTS §7.3; `--below-floor` is for the PI's agreement only). Nothing is
-overwritten or deleted there: the same run with the same sha256 is a no-op, with another a refusal (exit 2).
-`list` reads only manifest lines; `get RUN_ID --out DIR` restores a run and checks every sha256 (exit 1 when one
-differs). They need a profile (`--profile`, else $BIOBOX_PROFILE).
+overwritten or deleted there: the same run with the same sha256 is a no-op, with another sha256 a second archive
+of the run, beside the first, which is never changed.
+`list` reads only manifest lines, one per archive; `get RUN_ID --out DIR` restores a run and checks every sha256
+(exit 1 when one differs); a run with several archives gives the one with the most files, and
+`get RUN_ID:SHA256PREFIX` (or `get RUN_ID --sha256 PREFIX`) takes another. They need a profile (`--profile`,
+else $BIOBOX_PROFILE).
 """
 
 from __future__ import annotations
@@ -159,8 +195,8 @@ import pyarrow.parquet as pq
 import yaml
 
 from biobox import catalog
-from biobox.l1.genecall import GENE_CALL_VERSION
-from biobox.search import export, nbr, pack, runner
+from biobox.l1.genecall import DEFAULT_GENECALL_MODE, GENECALL_MODES, GENE_CALL_VERSION
+from biobox.search import arrays, export, nbr, pack, runner
 from biobox.search.recipe import RecipeError
 
 
@@ -288,16 +324,47 @@ def _verify_scratch(a) -> Path | None:
     return runner.default_work_base(tmp) if tmp is not None else None
 
 
+def _pack_profile(a):
+    """The host profile of a `pack` command (`--profile`, else $BIOBOX_PROFILE), or None without one."""
+    path = getattr(a, "profile", None) or os.environ.get("BIOBOX_PROFILE")
+    if not path:
+        return None
+    from biobox import profile
+
+    return profile.load(path)
+
+
 def _pack(a) -> int:
     """`pack build|verify` (card W-03): the release's pack in the pack directory, never under the root. Only a
-    build that makes a pack writes into the pack directory (card W-22)."""
+    build that makes a pack writes into the pack directory (card W-22). Before any work `pack build` prints its
+    estimate and refuses a build in one process over the budget; `--parts N` builds it in parts (card W-35)."""
     packs = _packs(a)
     scratch = _verify_scratch(a)
     if a.action == "build":
         models = dict(m.split("=", 1) for m in a.model)
+        paths = {k: Path(v) for k, v in models.items()}
         try:
-            man = pack.build(Path(a.root), a.release, a.gene_call_version, {k: Path(v) for k, v in models.items()},
-                             packs=packs, scratch=scratch)
+            pack.outside_root(Path(a.root).resolve(), packs, "the pack directory")
+            if a.parts is None and (a.jobs is not None or a.work is not None):
+                raise ValueError("--jobs and --work are options of a build in parts: give --parts N")
+            prof = _pack_profile(a)
+            if a.parts is not None and prof is None:
+                raise ValueError("--parts needs the host profile (--profile or $BIOBOX_PROFILE): its "
+                                 "cpu_min_per_process, memory cap, nice and tmp are those of every part")
+            budget = prof.cpu_min_per_process if prof is not None else pack.DEFAULT_CPU_MIN_PER_PROCESS
+            counts = pack.release_counts(Path(a.root), a.release, a.gene_call_version, libraries=len(paths))
+            pack._log(pack.estimate_line(a.release, counts, budget))
+            if a.parts is None:
+                why = pack.one_process_refusal(counts, budget)
+                if why is not None:
+                    raise ValueError(why)
+                man = pack.build(Path(a.root), a.release, a.gene_call_version, paths, packs=packs, scratch=scratch)
+            else:
+                code, man = pack.build_in_parts(Path(a.root), a.release, a.gene_call_version, paths, packs=packs,
+                                                prof=prof, parts=a.parts, jobs=a.jobs,
+                                                work=Path(a.work) if a.work else None, scratch=scratch)
+                if code != 0:
+                    return code
         except (ValueError, FileExistsError) as e:
             print(f"refused: {e}", file=sys.stderr)
             return 2
@@ -593,9 +660,11 @@ def _nbr(a) -> int:
                 if h["target_kind"] == "protein" and h.get("seq_bitscore") is not None:
                     bits[h["target_uid"]] = max(bits.get(h["target_uid"], h["seq_bitscore"]), h["seq_bitscore"])
         try:
+            # card E-14: the CRISPR arrays within each locus's window, on a release that holds them (else None)
+            found = arrays.near(rows, policy, files=files, tmp=_profile_tmp(a), threads=a.threads)
             tables = export.locus_tables(root, rows, release=release, gene_call_version=a.gene_call_version,
                                          hit_bits=bits, manifest=files,
-                                         library=a.library, threads=a.threads)
+                                         library=a.library, threads=a.threads, arrays=found)
             if a.out is None:
                 _print(line for k, (_, lines) in enumerate(tables) for line in ([""] if k else []) + lines)
             else:
@@ -605,7 +674,8 @@ def _nbr(a) -> int:
                 n_tables = n_rows = 0
                 for name, lines in tables:
                     export.write_lines(lines, Path(a.out) / name)
-                    n_tables, n_rows = n_tables + 1, n_rows + len(lines) - 3  # a header, the facts, the columns
+                    # a header, the facts, the columns (and the array section's marker and columns, card E-14)
+                    n_tables, n_rows = n_tables + 1, n_rows + export.locus_table_rows(lines)
                 _wrote(a.out, f"{n_tables} tables, {n_rows} rows")  # card W-23
         except ValueError as e:
             print(f"refused: {e}", file=sys.stderr)
@@ -665,15 +735,17 @@ def _nbr_flanks(a, root: Path, uids: set[bytes], tv: str | None, release: str, f
     if not 0 <= cut <= 1:
         return refuse(f"--cut {cut}: a distance between 0 and 1")
     auto = None
-    if a.auto_cut is not None:  # card W-31
+    if a.auto_cut is not None:  # card W-31; `gap` refused since card W-32 (DEC-41)
         if a.cut is not None:
             return refuse("--auto-cut chooses each group's cut from its tree: give --auto-cut or --cut, not both")
         try:
             auto = flanks.parse_auto_cut(a.auto_cut)
         except flanks.FlanksError as e:
             return refuse(e)
-    colour_weight = a.colour_weight or "locus"
-    colour_fallback = a.colour_fallback or "none"
+    # card W-32 (DEC-41): anchor-nr90 and pfam at nr50 and nr90 when the release's manifest lists a domain library
+    default_weight, default_fallback, no_library = flanks.colour_defaults(level, files, a.library)
+    colour_weight = a.colour_weight or default_weight
+    colour_fallback = a.colour_fallback or default_fallback
     for flag, value, allowed in (("--colour-weight", colour_weight, flanks.COLOUR_WEIGHTS),
                                  ("--colour-fallback", colour_fallback, flanks.COLOUR_FALLBACKS)):
         if value not in allowed:
@@ -703,6 +775,9 @@ def _nbr_flanks(a, root: Path, uids: set[bytes], tv: str | None, release: str, f
         return refuse(e)
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         return refuse(f"the output directory {out} is not empty: nbr flanks writes into a new or empty directory")
+    if a.figure and no_library and (a.colour_weight is None or a.colour_fallback is None):
+        print(f"note: {no_library}: the figure keeps --colour-weight locus --colour-fallback none (with a domain library the "
+              "defaults are anchor-nr90 and pfam, DEC-41)", file=sys.stderr)
     try:
         counts, notes = flanks.run(root, uids, out, release=release, files=files, window=window, level=level,
                                    group_by=group_by, distance=distance, cut=cut, max_leaves=max_leaves,
@@ -710,7 +785,8 @@ def _nbr_flanks(a, root: Path, uids: set[bytes], tv: str | None, release: str, f
                                    gene_call_version=a.gene_call_version, tape_version=tv, threads=a.threads,
                                    tmp=_profile_tmp(a), figure=a.figure, figure_rows=figure_rows,
                                    run_file=_run_file_ref(a, a.source or a.anchors), auto=auto,
-                                   colour_weight=colour_weight, colour_fallback=colour_fallback)
+                                   colour_weight=colour_weight, colour_fallback=colour_fallback,
+                                   given_colours=(a.colour_weight, a.colour_fallback))
     except ValueError as e:
         return refuse(e)
     for line in notes:
@@ -971,6 +1047,20 @@ def _count(path: Path, prefix: str = "") -> int:
         return sum(1 for line in fh if line.startswith(prefix))
 
 
+def _root_writable(root: Path) -> bool:
+    """Whether this process can write into the data root `root` without modifying it (card C-38f §3.3, W-03)."""
+    p = Path(root)
+    if not p.is_dir() or not os.access(p, os.W_OK):
+        return False
+    if hasattr(os, "statvfs") and hasattr(os, "ST_RDONLY"):
+        try:
+            if os.statvfs(p).f_flag & os.ST_RDONLY:
+                return False
+        except OSError:
+            return False
+    return True
+
+
 def _search_hmm(a) -> int:
     """`bio-box search hmm` (card W-07; module docstring): check everything that can be checked, run, then write DIR
     by calling the separate commands. 2: refused before the run; 1: the run ended other than `ok` (DIR then holds
@@ -985,12 +1075,17 @@ def _search_hmm(a) -> int:
 
     if not a.positive:
         return refuse("search hmm needs a positive control, a protein the search must find: --positive "
-                      "ACCESSION:START-END (one gene: its accession, start and end as `bio-box search hits --format "
-                      "tsv` prints them, 0-based, end exclusive), ACCESSION:START..END (the same gene in GenBank's "
-                      "1-based form) or --positive 'TEXT' (a substring of the contig's header). A search without "
-                      "one is refused (S-04)")
+                      "ACCESSION:START-END (one gene, as `search hits --format tsv` prints them: 0-based, end "
+                      "exclusive), ACCESSION:START..END (the same gene in GenBank's 1-based form) or --positive "
+                      "'TEXT' (a substring of the contig's header). A search without one is refused (S-04)")
     if a.neighbors < 1:
         return refuse(f"--neighbors {a.neighbors}: give at least 1 gene on each side")
+    if a.annotate is not None:
+        ann_name, ann_ver, ann_hmm, ann_cutoff = a.annotate
+        if ann_cutoff not in ("gathering", "trusted", "noise", "none"):
+            return refuse(f"--annotate: cutoff {ann_cutoff!r} is not one of gathering, trusted, noise, none")
+        if not Path(ann_hmm).is_file():
+            return refuse(f"--annotate: HMM file {ann_hmm} does not exist")
     out = Path(a.out)
     try:
         pack.outside_root(root, out, "the output directory")
@@ -1002,6 +1097,7 @@ def _search_hmm(a) -> int:
         limits = _limits(a)
         packs, runs = _packs(a), _runs(a)
         work = Path(a.work) if a.work else runner.default_work_base(_profile_tmp(a))
+        catalog.require_not_archived(root, a.release)
         tv = pack.manifest_tape_version(pack.read_manifest(pack.find(packs, a.release, root=root))[0])
         files, libraries = _release_files_or_refusal(a, root)
         export._Store(None, libraries).library(a.library)  # several libraries need --library, as `search hits` says
@@ -1033,7 +1129,9 @@ def _search_hmm(a) -> int:
         (tmp / "recipe.yaml").write_text(text, encoding="utf-8")
         export.write_run_file(tmp, rid, a.release)  # card W-29: the run this directory was written from
         if status == "ok":
-            (tmp / "README.txt").write_text(export.README_TEXT, encoding="utf-8")  # card W-20
+            # card W-20; card E-14: a paragraph on the CRISPR array rows only for a release that holds arrays
+            readme = export.README_TEXT + (export.README_ARRAYS if arrays.has_arrays(files) else "")
+            (tmp / "README.txt").write_text(readme, encoding="utf-8")
             where = ["--root", str(root), "--gene-call-version", a.gene_call_version, "--runs", str(runs),
                      "--pack-dir", str(packs)]
             opts = (["--library", a.library] if a.library else []) + (["--threads", str(a.threads)] if a.threads else [])
@@ -1068,6 +1166,43 @@ def _search_hmm(a) -> int:
     if not libraries:
         print(f"note\trelease {a.release} has no domain library: the neighbour summary is at the cluster levels "
               f"{levels} only, and pfam_architecture is -")
+    if a.annotate is not None:
+        from biobox.l1 import domains
+
+        ann_name, ann_ver, ann_hmm, ann_cutoff = a.annotate
+        hit_uids = {h["target_uid"] for h in runner.read_hits(runner.run_dir(runs, rid))
+                    if h["target_kind"] == "protein"}
+        nbr_rows, _ = nbr.fetch(root, hit_uids, nbr.Policy.parse(window), a.gene_call_version,
+                                tape_version=tv, files=files)
+        win_uids = {r["protein_uid"] for r in nbr_rows if r.get("protein_uid") is not None}
+        unscanned, _ = domains.filter_unscanned(root, a.release, a.gene_call_version, ann_name, ann_ver, win_uids)
+        pfile = out / "round_proteins.txt"
+        pfile.write_text("\n".join(u.hex() for u in unscanned) + ("\n" if unscanned else ""), encoding="utf-8")
+        if not unscanned:
+            print("annotate\t0 unscanned window proteins")
+            return 0
+        prof_arg = a.profile or os.environ.get("BIOBOX_PROFILE")
+        cmd_parts = [
+            "bio-box", "annotate", "round",
+            "--root", str(root), "--release", a.release,
+            "--library", ann_name, ann_ver, str(Path(ann_hmm).resolve()), ann_cutoff,
+            "--proteins", str(pfile.resolve()),
+        ]
+        if a.gene_call_version != GENE_CALL_VERSION:
+            cmd_parts += ["--gene-call-version", a.gene_call_version]
+        if prof_arg:
+            cmd_parts += ["--profile", str(prof_arg)]
+        if not _root_writable(root):
+            import shlex
+
+            cmd_str = " ".join(shlex.quote(x) for x in cmd_parts)
+            print(f"annotate: data root {root} is read-only; run as the build account:\n  {cmd_str}", file=sys.stderr)
+            print(f"annotate_command\t{cmd_str}")
+            return 0
+        ann_argv = cmd_parts[1:] + (["--cpus", str(limits.cpus)] if not prof_arg else ["--scan-cpus", str(limits.cpus)])
+        code = main(ann_argv)
+        if code != 0:
+            return code
     return 0
 
 
@@ -1100,7 +1235,185 @@ def _hmm_parser() -> argparse.ArgumentParser:
     h.add_argument("--wall-s", type=float, default=6 * 3600.0)
     h.add_argument("--library", help="domain library of pfam_architecture (default: the only one, else the pfam one)")
     h.add_argument("--threads", type=int, help=f"DuckDB threads of the exports (default {export.EXPORT_THREADS})")
+    h.add_argument("--annotate", nargs=4, metavar=("NAME", "VERSION", "HMM", "CUTOFF"),
+                   help="card C-38f: annotate unscanned window proteins in an annotation round when the data root is "
+                        "writable, or print the exact `bio-box annotate round` command when the root is read-only")
     return h
+
+
+def _panel_parser() -> argparse.ArgumentParser:
+    """`bio-box search panel` (card W-39): one-pass multi-HMM panel search and co-occurring system caller."""
+    p = argparse.ArgumentParser(
+        prog="bio-box search panel",
+        description="one-pass multi-HMM panel search, per-ORF hit table, and co-occurring system caller (card W-39)",
+    )
+    p.add_argument("--root", required=True)
+    p.add_argument("--gene-call-version", default=GENE_CALL_VERSION)
+    p.add_argument("--release", required=True)
+    p.add_argument("--hmm", action="append", default=[], metavar="[NAMESPACE:]FILE",
+                   help="repeatable target HMMER3 file (.hmm, .hmm.gz, .tgz)")
+    p.add_argument("--library", action="append", default=[], dest="panel_libraries",
+                   metavar="[NAMESPACE@]LIB[:ACC1,ACC2,...]",
+                   help="repeatable target HMM library (pack models or refdb)")
+    p.add_argument("--decoy-hmm", action="append", default=[], metavar="[NAMESPACE:]FILE",
+                   help="repeatable outgroup/composition decoy HMM file (is_decoy=True)")
+    p.add_argument("--decoy-library", action="append", default=[], metavar="[NAMESPACE@]LIB[:ACC1,ACC2,...]",
+                   help="repeatable outgroup decoy HMM library (is_decoy=True)")
+    p.add_argument("--cutoff", choices=("gathering", "trusted", "noise"),
+                   help="per-model HMMER cutoff header (GA/TC/NC)")
+    p.add_argument("--fallback-bits", type=float,
+                   help="fallback sequence bitscore when --cutoff header is absent")
+    p.add_argument("--bits", type=float, help="uniform sequence bitscore cutoff")
+    p.add_argument("--dom-bits", type=float, help="uniform domain bitscore cutoff (default 0)")
+    p.add_argument("--cutoffs-tsv", help="per-model TSV: model_key, seq_bits[, dom_bits[, i_evalue_max[, hmm_cov_min[, min_dom_frac]]]]")
+    p.add_argument("--stages", help="comma-separated stage subset of --release to search and expand")
+    p.add_argument("--positive", action="append", default=[], metavar="[MODEL_KEY=]SPEC",
+                   help="required (repeatable): positive control protein (ACC:START-END, protein_uid hex, or header text)")
+    p.add_argument("--negative-control", action="append", default=[], metavar="[MODEL_KEY=]SPEC",
+                   help="optional (repeatable): known non-target paralog scored in controls.tsv for calibration")
+    p.add_argument("--negative", choices=("shuffled_seed", "none"), default="shuffled_seed",
+                   help="deterministic per-model shuffled-consensus negative controls (default shuffled_seed)")
+    p.add_argument("--max-gap-genes", type=int, default=5, help="max intervening genes in a cluster (default 5)")
+    p.add_argument("--max-gap-bp", type=int, default=10000, help="max bp gap between adjacent hit ORFs (default 10000)")
+    p.add_argument("--min-models", type=int, help="min distinct models per cluster (default 2 if >=2 targets else 1)")
+    p.add_argument("--distinct-orfs", action="store_true",
+                   help="require >= --min-models distinct hit ORFs (a 2-domain fusion counts as 1 ORF)")
+    p.add_argument("--require", help="comma-separated model_keys required in every called locus")
+    p.add_argument("--forbid", help="comma-separated model_keys/domain names forbidden in cluster/window")
+    p.add_argument("--all-overlaps", action="store_true",
+                   help="use all non-decoy hits instead of only best_on_overlap=True when calling loci")
+    p.add_argument("--include-decoys", action="store_true", help="include is_decoy rows in orf_hits")
+    p.add_argument("--neighbors", type=int, default=5, help="flanking genes per side in loci/*.tsv (default 5)")
+    p.add_argument("--carry-from", help="previous panel output DIR for byte-identical incremental carry-forward")
+    p.add_argument("--out", required=True, help="new or empty output directory outside the data root")
+    p.add_argument("--profile", help="host profile YAML (default: $BIOBOX_PROFILE)")
+    p.add_argument("--pack-dir", help=PACK_DIR_HELP)
+    p.add_argument("--runs", help=RUNS_HELP)
+    p.add_argument("--work", help="parent of the run's work directory")
+    p.add_argument("--refdb", action="append", default=[], help="additional refdb root directory for --library")
+    p.add_argument("--cpus", type=int, help=f"pyhmmer threads per sub-step (default {DEFAULT_CPUS})")
+    p.add_argument("--jobs", type=int, default=1, help="concurrent sub-steps (default 1)")
+    p.add_argument("--mem-gb", type=float, help="memory cap in GB")
+    p.add_argument("--cpu-min", type=float, default=200.0, help="max estimated CPU-min per sub-step (default 200)")
+    p.add_argument("--wall-s", type=float, default=6 * 3600.0)
+    p.add_argument("--domain-library", help="release domain library for pfam_architecture")
+    p.add_argument("--threads", type=int, help=f"DuckDB threads for expansion/exports (default {export.EXPORT_THREADS})")
+    p.add_argument("--annotate", nargs=4, metavar=("NAME", "VERSION", "HMM", "CUTOFF"),
+                   help="card C-38f: annotate unscanned locus window proteins (or print command if root is read-only)")
+    return p
+
+
+def _resolve_control_spec(spec: str, root: Path, files, tv: str, gcv: str, threads: int | None) -> tuple[str | None, bytes, str]:
+    """Parse `[MODEL_KEY=]SPEC` where SPEC is 32-hex protein_uid or `ACC:START-END` / header substring."""
+    mk: str | None = None
+    body = spec
+    if "=" in spec:
+        left, right = spec.split("=", 1)
+        if left and right:
+            mk, body = left, right
+    if re.fullmatch(r"[0-9a-f]{32}", body):
+        return mk, bytes.fromhex(body), spec
+    uid, lines = _positive_uid(root, files, body, tv, gcv, threads)
+    if uid is None:
+        raise ValueError("; ".join(lines))
+    return mk, (bytes.fromhex(uid) if isinstance(uid, str) else uid), spec
+
+
+def _search_panel(a) -> int:
+    """`bio-box search panel` (card W-39)."""
+    from biobox.search import panel
+
+    root = Path(a.root)
+
+    def refuse(msg, more=()) -> int:
+        print(f"refused: {msg}", file=sys.stderr)
+        for line in more:
+            print(line, file=sys.stderr)
+        return 2
+
+    if not a.positive:
+        return refuse("search panel requires at least one --positive [MODEL_KEY=]SPEC (S-04)")
+    if a.neighbors < 1:
+        return refuse(f"--neighbors {a.neighbors}: give at least 1 gene on each side")
+    if a.annotate is not None:
+        ann_name, ann_ver, ann_hmm, ann_cutoff = a.annotate
+        if ann_cutoff not in ("gathering", "trusted", "noise", "none"):
+            return refuse(f"--annotate: cutoff {ann_cutoff!r} is not one of gathering, trusted, noise, none")
+        if not Path(ann_hmm).is_file():
+            return refuse(f"--annotate: HMM file {ann_hmm} does not exist")
+    try:
+        limits = _limits(a)
+        packs, runs = _packs(a), _runs(a)
+        work = Path(a.work) if a.work else runner.default_work_base(_profile_tmp(a))
+        catalog.require_not_archived(root, a.release)
+        pdir = pack.find(packs, a.release, root=root)
+        tv = pack.manifest_tape_version(pack.read_manifest(pdir)[0])
+        files, _ = _release_files_or_refusal(a, root)
+        positives = [_resolve_control_spec(s, root, files, tv, a.gene_call_version, a.threads) for s in a.positive]
+        neg_ctls = [_resolve_control_spec(s, root, files, tv, a.gene_call_version, a.threads) for s in a.negative_control]
+        stages = [x.strip() for x in a.stages.split(",") if x.strip()] if a.stages else None
+        req = [x.strip() for x in a.require.split(",") if x.strip()] if a.require else []
+        forb = [x.strip() for x in a.forbid.split(",") if x.strip()] if a.forbid else []
+        refdb_dirs = [Path(x) for x in a.refdb]
+        prof = _pack_profile(a) if (a.profile or os.environ.get("BIOBOX_PROFILE")) else None
+        if prof is not None and getattr(prof, "bulk", None):
+            refdb_dirs.append(Path(prof.bulk) / "l0" / "refdb")
+        row, rdir = panel.run_panel(
+            root, a.release,
+            hmm_specs=list(a.hmm), library_specs=list(a.panel_libraries),
+            decoy_hmm_specs=list(a.decoy_hmm), decoy_library_specs=list(a.decoy_library),
+            out_dir=Path(a.out), packs_dir=packs, runs_dir=runs, work_base=work,
+            positives=positives, neg_controls=neg_ctls, negative_mode=a.negative,
+            cutoff=a.cutoff, fallback_bits=a.fallback_bits, bits=a.bits, dom_bits=a.dom_bits,
+            cutoffs_tsv=Path(a.cutoffs_tsv) if a.cutoffs_tsv else None,
+            stages=stages, max_gap_genes=a.max_gap_genes, max_gap_bp=a.max_gap_bp,
+            min_models=a.min_models, distinct_orfs=a.distinct_orfs, require=req, forbid=forb,
+            all_overlaps=a.all_overlaps, include_decoys=a.include_decoys, neighbors=a.neighbors,
+            carry_from=Path(a.carry_from) if a.carry_from else None,
+            cpus=a.cpus or limits.cpus, jobs=max(1, int(a.jobs)),
+            max_substep_cpu_min=min(200.0, float(a.cpu_min)),
+            gene_call_version=a.gene_call_version, library=a.domain_library,
+            threads=a.threads, user_command=a.user_command, refdb_dirs=refdb_dirs,
+        )
+    except (panel.PanelError, ValueError, OSError) as e:
+        return refuse(e)
+
+    rid, status = row["run_id"].hex(), row["status"]
+    print(f"{rid}\t{status}")
+    if status != "ok":
+        print(f"search panel: run {rid} ended {status}: {row.get('error')}", file=sys.stderr)
+        return 1
+
+    out = Path(a.out)
+    if a.annotate is not None:
+        ann_name, ann_ver, ann_hmm, ann_cutoff = a.annotate
+        pfile = out / "unannotated_proteins.txt"
+        unscanned = [x for x in pfile.read_text(encoding="utf-8").splitlines() if x.strip()] if pfile.is_file() else []
+        if not unscanned:
+            print("annotate\t0 unscanned window proteins")
+            return 0
+        prof_arg = a.profile or os.environ.get("BIOBOX_PROFILE")
+        cmd_parts = [
+            "bio-box", "annotate", "round",
+            "--root", str(root), "--release", a.release,
+            "--library", ann_name, ann_ver, str(Path(ann_hmm).resolve()), ann_cutoff,
+            "--proteins", str(pfile.resolve()),
+        ]
+        if a.gene_call_version != GENE_CALL_VERSION:
+            cmd_parts += ["--gene-call-version", a.gene_call_version]
+        if prof_arg:
+            cmd_parts += ["--profile", str(prof_arg)]
+        if not _root_writable(root):
+            import shlex
+            cmd_str = " ".join(shlex.quote(x) for x in cmd_parts)
+            print(f"annotate: data root {root} is read-only; run as the build account:\n  {cmd_str}", file=sys.stderr)
+            print(f"annotate_command\t{cmd_str}")
+            return 0
+        ann_argv = cmd_parts[1:] + (["--cpus", str(limits.cpus)] if not prof_arg else ["--scan-cpus", str(limits.cpus)])
+        code = main(ann_argv)
+        if code != 0:
+            return code
+    return 0
 
 
 def _export(a) -> int:
@@ -1112,8 +1425,12 @@ def _export(a) -> int:
               f"never a glob. Write it with: bio-box release manifest --root {root} --release {a.release}",
               file=sys.stderr)
         return 2
-    _emit(export.protein_fasta(root, release=a.release, gene_call_version=a.gene_call_version, manifest=manifest,
-                               threads=a.threads), a.out, "sequences")
+    try:
+        _emit(export.protein_fasta(root, release=a.release, gene_call_version=a.gene_call_version, manifest=manifest,
+                                   threads=a.threads), a.out, "sequences")
+    except (FileNotFoundError, ValueError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -1189,40 +1506,59 @@ def release_summary(root: Path, release: str, packs: Path | None = None) -> dict
     `genome_input` (the catalog's `genome_member`; one column read: no footer holds a distinct count), else of its
     `contig_dim`, which names one genome per contig and so misses a genome whose every contig another genome also
     holds; None where the release has no `contig_dim`. `libraries` its domain libraries, `ncrna` its ncRNA
-    producers, `lookups` whether it has the tables and column current readers use (cards B-27, B-39), and with a pack
+    producers, `lookups` whether it has the tables and column current readers use (cards B-27, B-39; with
+    `unlabelled_stages` the stages without `contig_label` files when some stages have them, card W-36), and with a pack
     directory `pack`, the id of the release's pack there or None."""
     root = Path(root)
-    rec: dict = {"release": release, "manifest": catalog.manifest_path(root, release).is_file()}
+    archived = catalog.is_archived(root, release)
+    rec: dict = {"release": release, "manifest": catalog.manifest_path(root, release).is_file(), "archived": archived}
     try:
         files = catalog.ReleaseFiles.of(root, release)
     except (FileNotFoundError, ValueError, OSError) as e:
         return {**rec, "stages": None, "error": str(e)}
-    dims = files.table("contig_dim", release=release)
-    clus = files.table("member_cluster", release=release) or files.table("cluster_member", release=release)
-    tok = files.table("tape_tokens", release=release)
+    dims = [p for p in files.table("contig_dim", release=release) if p.is_file()]
+    clus = [p for p in (files.table("member_cluster", release=release) or files.table("cluster_member", release=release))
+            if p.is_file()]
+    tok = [p for p in files.table("tape_tokens", release=release) if p.is_file()]
+    sd = catalog.stage_depths(files.manifest if files.manifest is not None else {
+        "stages": list(files.stages),
+        "files": [{"table": t, "partitions": parts}
+                  for t in ("contig_index", "protein_seq", "contig_tapes", "l1_domains", "l1_ncrna")
+                  for _, parts in files.entries(t)],
+    })
+    depths_text = catalog.describe_depths(sd)
     rec.update({
         "stages": list(files.stages),
-        "genomes": _release_genomes(files, release, dims),
-        "contigs": sum(pq.read_metadata(p).num_rows for p in dims) if dims else None,
+        "depths": None if depths_text == "-" else depths_text,
+        "stage_depths": sd,
+        "genomes": None if archived else _release_genomes(files, release, dims),
+        "contigs": None if archived else (sum(pq.read_metadata(p).num_rows for p in dims) if dims else None),
         "proteins": _level_rows(clus, "nr90") if clus else None,
         "libraries": sorted({str(parts["library"]) for _, parts in files.entries("l1_domains")}),
         "ncrna": sorted({str(parts["producer"]) for _, parts in files.entries("l1_ncrna")}),
         "lookups": {"member_cluster": bool(files.table("member_cluster", release=release)),
                     "contig_label": bool(files.table("contig_label")),
-                    "domain_family_tokens": bool(tok) and all(catalog.TAPE_DOMAIN_FAMILIES in pq.read_schema(p).names
-                                                              for p in tok)},
+                    "domain_family_tokens": (None if (archived and not tok) else
+                                             bool(tok) and all(catalog.TAPE_DOMAIN_FAMILIES in pq.read_schema(p).names
+                                                               for p in tok))},
     })
     if files.manifest is not None:  # card C-19: a library scanned on some of the release's stages only
         partial = {lib: missing for lib, _, missing in catalog.partial_libraries(files.manifest)}
         if partial:
             rec["partial_libraries"] = partial
+    labelled = {str(parts.get("stage")) for _, parts in files.entries("contig_label")}
+    if labelled and set(files.stages) - labelled:  # card W-36: label files for some of the stages only
+        rec["unlabelled_stages"] = [s for s in files.stages if s not in labelled]
     if packs is not None:
-        try:
-            rec["pack"] = pack.find(packs, release).name
-        except pack.NoPack:
+        if archived:
             rec["pack"] = None
-        except ValueError:
-            rec["pack"] = "several"
+        else:
+            try:
+                rec["pack"] = pack.find(packs, release).name
+            except pack.NoPack:
+                rec["pack"] = None
+            except ValueError:
+                rec["pack"] = "several"
     return rec
 
 
@@ -1311,7 +1647,7 @@ def _seq(a) -> int:
     return 0
 
 
-def sql_connection(root: Path, release: str, *, runs=(), tmp: Path | None = None, threads: int = 4,
+def sql_connection(root: Path, release: str, *, runs=(), panels=(), tmp: Path | None = None, threads: int = 4,
                    memory_limit: str = "4GB"):
     """(a read-only connection to the release's catalog, its scratch directory) for `bio-box sql` (card W-23). The
     caller closes the connection and removes the scratch directory.
@@ -1358,6 +1694,14 @@ def sql_connection(root: Path, release: str, *, runs=(), tmp: Path | None = None
             for name in catalog.SEARCH_RUN_FILES.values():
                 if (Path(d) / name).is_file():
                     allowed |= {str(Path(d) / name), str((Path(d) / name).resolve())}
+        if panels:
+            from biobox.search import panel as panel_mod
+
+            for p in panel_mod.panel_parquet_paths(list(panels)):
+                allowed |= {str(p), str(p.resolve())}
+            panel_mod.register_panel_views(con, list(panels), release)
+            max_rg = max(catalog.row_groups_of(panel_mod.panel_parquet_paths(list(panels))), 1)
+            catalog.set_join_key_filter(con, max_rg)
         con.execute("SET autoinstall_known_extensions = false")
         con.execute("SET autoload_known_extensions = false")
         if allowed:
@@ -1451,7 +1795,12 @@ def _sql(a) -> int:
             print(got, file=sys.stderr)
             return 2
         runs, others = got
-        con, scratch = sql_connection(root, a.release, runs=runs, tmp=tmp, threads=a.threads,
+        panels = []
+        if getattr(a, "panel", None):
+            from biobox.search import panel as panel_mod
+
+            panels = [panel_mod.resolve_panel_mount(spec) for spec in a.panel]
+        con, scratch = sql_connection(root, a.release, runs=runs, panels=panels, tmp=tmp, threads=a.threads,
                                       memory_limit=a.memory_limit)
     except (ValueError, OSError) as e:
         return refuse(e)
@@ -1487,16 +1836,30 @@ def _sql(a) -> int:
     return 0
 
 
-RELEASES_COLUMNS = ("release", "manifest", "stages", "genomes", "contigs", "proteins", "libraries", "ncrna",
+RELEASES_COLUMNS = ("release", "manifest", "stages", "depths", "genomes", "contigs", "proteins", "libraries", "ncrna",
                     "member_cluster", "contig_label", "domain_family_tokens")
+
+
+def _latest_or_none(root: Path, qualifies=None) -> str | None:
+    try:
+        return catalog.latest_release(root, qualifies)
+    except catalog.NoLatestRelease:
+        return None
 
 
 def _releases(a) -> int:
     """`bio-box releases` (card W-23): one line per release of the root (`release_summary`); `--json`, one object per
-    line. With a profile or `--pack-dir`, the pack each release has there."""
+    line. With a profile or `--pack-dir`, the pack each release has there. The last column, `latest` (card W-37),
+    marks the release `--release latest` names: `read` for a command that reads a release (the newest with a
+    manifest), `search` for `search run` and `search hmm` (the newest with a verified pack in the pack directory;
+    only with a profile or `--pack-dir`), `read,search` when it is the same release, `-` for the others."""
     root = Path(a.root)
     packs = _packs(a) if (a.pack_dir or a.profile or os.environ.get("BIOBOX_PROFILE")) else None
     recs = [release_summary(root, r, packs) for r in release_names(root)]
+    named = {"read": _latest_or_none(root),
+             "search": _latest_or_none(root, _pack_unverified(packs)) if packs is not None else None}
+    for r in recs:
+        r["latest"] = [use for use, name in named.items() if name == r["release"]]
     if not recs:
         print(f"note: no release under {root} (no manifests/release=*.json and no release_def/release=*)",
               file=sys.stderr)
@@ -1516,12 +1879,16 @@ def _releases(a) -> int:
             return ",".join(v) or "-"
         return str(v)
 
-    cols = RELEASES_COLUMNS + (("pack",) if packs is not None else ())
+    cols = RELEASES_COLUMNS + (("pack",) if packs is not None else ()) + ("latest",)
     rows = []
     for r in recs:
         flat = {**r, **r.get("lookups", {})}
+        if r.get("archived"):
+            flat["manifest"] = "archived"
         libs = [f"{x}(not {','.join(r['partial_libraries'][x])})" if x in r.get("partial_libraries", {}) else x
                 for x in r.get("libraries", [])]
+        if r.get("unlabelled_stages"):  # card W-36: as a partial library
+            flat["contig_label"] = f"partial(not {','.join(r['unlabelled_stages'])})"
         rows.append("\t".join(text(libs if c == "libraries" else flat.get(c)) for c in cols))
     _print(["\t".join(cols), *rows])
     return 0
@@ -1610,7 +1977,12 @@ def _results(a) -> int:
             return 0
         if not a.run or not a.out:
             return refuse("results get needs the run id and --out DIR")
-        line, n = results.get(where, a.run, Path(a.out))
+        run_id, _, given = a.run.partition(":")
+        if a.sha256 and given and a.sha256.lower() != given.lower():
+            return refuse(f"results get was given two different sha256 prefixes ({given!r} in RUN:SHA256PREFIX, "
+                          f"{a.sha256!r} in --sha256): give one")
+        prefix = a.sha256 or given
+        line, n = results.get(where, f"{run_id}:{prefix}" if prefix else run_id, Path(a.out))
         _wrote(a.out, f"{n} files")
         _print([head, "\t".join(str(line[c]) for c in [*results.COLUMNS, "where"])])
         return 0
@@ -1628,13 +2000,17 @@ def _run_step(a) -> int:
                             nice=a.nice, threads=a.threads)
 
 
-RELEASE_STEPS = ("define", "cluster", "tokens", "postings", "dim", "manifest", "catalog", "verify")
-CLUSTER_ACTIONS = ("plan", "step", "finish", "redo")  # `release cluster plan|step|finish|redo` (card B-41)
-STAGE_STEPS = ("inputs", "ingest", "genecall", "igr", "tapes", "domains", "ncrna")
+RELEASE_STEPS = ("define", "cluster", "tokens", "postings", "dim", "manifest", "catalog", "verify", "retire")
+CLUSTER_ACTIONS = ("plan", "step", "finish", "redo", "reuse")  # card B-41; reuse: card B-49
+CLUSTERING_MODES = ("cascade", "hybrid-a", "hybrid-b1", "linclust")  # card B-71 (DEC-77)
+DEFAULT_CLUSTERING_MODE = "cascade"
+STAGE_STEPS = ("inputs", "ingest", "genecall", "igr", "tapes", "domains", "ncrna", "crispr", "labels")
 DOMAIN_ACTIONS = ("plan", "shard", "merge")  # `stage domains plan|shard|merge` (card B-24)
 INGEST_ACTIONS = ("pass1", "plan", "batch", "merge")  # `stage ingest pass1|plan|batch|merge` (card B-30)
 NCRNA_ACTIONS = ("plan", "shard", "merge")  # `stage ncrna plan|shard|merge` (card E-07)
-STEP_ACTIONS = {"domains": DOMAIN_ACTIONS, "ingest": INGEST_ACTIONS, "ncrna": NCRNA_ACTIONS}
+GENECALL_ACTIONS = ("plan", "batch", "merge")  # `stage genecall plan|batch|merge` (card B-48)
+STEP_ACTIONS = {"domains": DOMAIN_ACTIONS, "ingest": INGEST_ACTIONS, "ncrna": NCRNA_ACTIONS,
+                "genecall": GENECALL_ACTIONS}
 PACK_DIR_HELP = ("the pack directory, outside the data root (card W-03); default: <profile tmp>/packs, the host's one "
                  "pack directory (card W-22), with a host profile, else packs beside $BIOBOX_SEARCH_WORK or "
                  "/tmp/atd/search")
@@ -1668,13 +2044,19 @@ def _release_step(a, root: Path, stages: list[str], out: Path) -> dict:
                 raise ValueError("release cluster plan needs --tmp (the scratch directory of the work)")
             return cluster.plan(root, a.release, a.gene_call_version, stages, tmp, parts=a.parts,
                                 part_cpu_min=a.part_cpu_min, one_process_cpu_min_max=a.one_process_cpu_min_max,
-                                out=out)
-        return cluster.run(root, a.release, a.gene_call_version, stages, threads=a.threads, tmp=tmp, out=out)
+                                out=out, mode=a.cluster_method)
+        if a.action == "reuse":  # an earlier release's clustering of the same proteins (card B-49)
+            return cluster.reuse(root, a.release, a.gene_call_version, stages, tmp, source=a.source, parts=a.parts,
+                                 part_cpu_min=a.part_cpu_min, one_process_cpu_min_max=a.one_process_cpu_min_max,
+                                 out=out, mode=a.cluster_method)
+        return cluster.run(root, a.release, a.gene_call_version, stages, threads=a.threads, tmp=tmp, out=out,
+                           mode=a.cluster_method)
     if a.step == "tokens":
         from biobox.l3 import tokens
 
         return tokens.run(root, a.release, stages, a.gene_call_version, libraries=_csv(a.libraries),
-                          producers=_csv(a.producers), tmp=tmp, out=out)
+                          producers=_csv(a.producers), tmp=tmp, out=out,
+                          without_clusters=a.without_clusters)
     if a.step == "postings":
         from biobox.l3 import postings
 
@@ -1715,10 +2097,10 @@ def _verify(a) -> int:
     """`release verify` (card C-13): the release's manifest against the root (`catalog.verify_manifest`: every listed
     file there with its size and sha256, and no unlisted file in the release's scope) and, with `--previous P`, P's
     manifest against the release's (`contracts.check_append_only`, R-09: every file of P outside P's own `release=`
-    partition is listed with the same sha256). Writes nothing. Prints each problem, then one line per check; exit 0
-    when there is no problem, else 1 (a missing manifest is a problem). Warnings, which leave the exit code as it is,
-    go to stderr: a lookup table the release lacks (card W-17), and a domain library the release has files of for
-    some of its stages only (card C-19, `catalog.partial_libraries`)."""
+    partition is listed with the same sha256). Writes nothing. Prints each problem, then one line per check, `built by:`
+    (card C-23), and `depths:` (`catalog.stage_depths`, card C-38a, DEC-54, replacing card C-19's partial-library
+    warning); exit 0 when there is no problem, else 1 (a missing manifest is a problem). Warnings, which leave the exit
+    code as it is, go to stderr: a lookup table the release lacks (cards W-17, W-36)."""
     from biobox import contracts
 
     root = Path(a.root)
@@ -1736,10 +2118,22 @@ def _verify(a) -> int:
         return 1
     problems = catalog.verify_manifest(man, root)
     _print(problems)
-    print(f"release {a.release}: {'verified' if not problems else f'{len(problems)} problems'} (stages "
-          f"{','.join(man['stages'])}, {len(man['files'])} files, {len(man.get('artifacts', []))} artifacts, manifest "
-          f"hash {catalog.manifest_hash(man)})")
+    arch = None
+    if not problems and catalog.is_archived(root, a.release):
+        try:
+            arch = catalog.read_archived(root, a.release)
+        except (OSError, ValueError):
+            arch = None
+    if arch is not None:
+        k = len(arch.get("removed_files", ()))
+        print(f"release {a.release}: verified (archived: {k} release files, stages "
+              f"{','.join(man['stages'])}, manifest hash {catalog.manifest_hash(man)})")
+    else:
+        print(f"release {a.release}: {'verified' if not problems else f'{len(problems)} problems'} (stages "
+              f"{','.join(man['stages'])}, {len(man['files'])} files, {len(man.get('artifacts', []))} artifacts, manifest "
+              f"hash {catalog.manifest_hash(man)})")
     print(catalog.describe_built_by(catalog.built_by(root, a.release, man["stages"])))  # card C-23: information only
+    print(f"depths: {catalog.describe_depths(catalog.stage_depths(man))}")  # card C-38a, DEC-54: information only
     failed = bool(problems)
     have = {f["table"] for f in man["files"]}
     for lookup, source in (("member_cluster", "cluster_member"), ("contig_label", "contig_occurrence")):
@@ -1747,11 +2141,11 @@ def _verify(a) -> int:
             print(f"warning: release {a.release} has no {lookup} files (built before card B-27); readers fall back to "
                   f"{source}, which cannot prune. A release built with the current code has the table "
                   f"(card C-17 builds one over these stages)", file=sys.stderr)
-    for lib, scanned, unscanned in catalog.partial_libraries(man):  # card C-19: a warning only
-        print(f"warning: release {a.release} has domain files of library {lib} for stages {','.join(scanned)} but "
-              f"not {','.join(unscanned)} (not scanned when the release was built); its {lib} family tokens cover the "
-              f"genes of {','.join(scanned)} only. A release built after those stages are scanned covers them all",
-              file=sys.stderr)
+    gaps = catalog.unlabelled_stages(man)
+    if gaps:  # card W-36: a warning only
+        print(f"warning: release {a.release}: stages {','.join(gaps)} have no contig_label files (ingested before "
+              f"card B-27); readers take those stages' labels from their contig_occurrence, which cannot prune a "
+              f"lookup by contig there", file=sys.stderr)
     if a.previous:
         prev = load(a.previous)
         if prev is None:
@@ -1763,16 +2157,54 @@ def _verify(a) -> int:
     return 1 if failed else 0
 
 
+def _retire(a) -> int:
+    """`release retire` (DEC-66 S-4, card C-54): retire an old release's large `release=` files."""
+    if a.action is not None:
+        print(f"refused: release retire has no action {a.action}", file=sys.stderr)
+        return 2
+    tars: list[tuple[str, str]] = []
+    for raw in a.tar:
+        if "=" not in raw:
+            print(f"refused: malformed --tar {raw!r}: expected <PATH>=<64-hex-sha256>", file=sys.stderr)
+            return 2
+        p, sha = raw.rsplit("=", 1)
+        tars.append((p, sha))
+    # card R-04: --copy <LOCATION>=<SHA256>; the location may itself hold "=" (release=<R>), the sha256 never does
+    copies: list[tuple[str, str]] = []
+    for raw in a.copy:
+        if "=" not in raw:
+            print(f"refused: malformed --copy {raw!r}: expected <LOCATION>=<64-hex-sha256> (the sha256 from "
+                  "tower's SHA256SUMS)", file=sys.stderr)
+            return 2
+        loc, sha = raw.rsplit("=", 1)
+        copies.append((loc, sha))
+    try:
+        res = catalog.retire_release(
+            Path(a.root),
+            a.release,
+            tars=tars,
+            copies=copies,
+            keep_latest=a.keep_latest,
+            profile_path=Path(a.profile) if a.profile else None,
+        )
+    except (FileNotFoundError, ValueError, OSError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps({"release": a.release, "step": "retire", "result": res}, sort_keys=True, default=str))
+    return 0
+
+
 def _release(a) -> int:
     """One release-level step over the release's stages (card B-25). `define` writes `release_def`
-    once (each stage must have been ingested); a builder step given `--stages` defines the release if
-    it is not yet defined; without `--stages` the stages come from `release_def`. `manifest` and
-    `catalog` need the release defined; `catalog` needs its manifest. Inputs are read from `--root`,
-    outputs written under `_out` (card C-08). `verify` writes nothing (`_verify`)."""
-    from biobox import catalog, io
-
+    once (each stage must have tapes, card C-38a, DEC-54); a builder step given `--stages` defines the
+    release if it is not yet defined; without `--stages` the stages come from `release_def`. `manifest`
+    and `catalog` need the release defined; `catalog` needs its manifest. Inputs are read from `--root`,
+    outputs written under `_out` (card C-08). `verify` writes nothing (`_verify`). `retire` archives an
+    old release's large `release=` files (`_retire`, DEC-66 S-4)."""
     if a.step == "verify":
         return _verify(a)
+    if a.step == "retire":
+        return _retire(a)
     root = Path(a.root)
     if a.action is not None and a.step != "cluster":
         print(f"refused: release {a.step} has no action {a.action} (only cluster: {', '.join(CLUSTER_ACTIONS)})",
@@ -1786,10 +2218,7 @@ def _release(a) -> int:
         if a.step == "define":
             if given is None:
                 raise ValueError("release define needs --stages")
-            stages = catalog.check_stages(given)
-            missing = [s for s in stages if not io.part_files(root / f"l0seq/contig_index/stage={s}")]
-            if missing:
-                raise FileNotFoundError(f"stages {missing} have no contig_index under {root}: not ingested")
+            stages = catalog.require_release_tapes(root, a.release, given, a.gene_call_version)
             res: dict = {}
             stages = catalog.define_release(root, a.release, stages, out=out)
         else:
@@ -1799,6 +2228,7 @@ def _release(a) -> int:
                     raise ValueError(f"release_def of {a.release} lists stages {stages}, not {given}")
             else:
                 stages = catalog.verify_release_def(root, a.release, given)  # the builder defines it
+            catalog.require_release_tapes(root, a.release, stages, a.gene_call_version)
             res = _release_step(a, root, stages, out)
     except (FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"refused: {e}", file=sys.stderr)
@@ -1889,7 +2319,8 @@ def _stage_step(a, root: Path, out: Path) -> dict:
 
         if not a.objects:
             raise ValueError("stage ingest needs --objects")
-        kw = {k: v for k, v in (("shard_bases", a.shard_bases), ("line_width", a.line_width)) if v is not None}
+        kw = {k: v for k, v in (("shard_bases", a.shard_bases), ("line_width", a.line_width),
+                                ("min_contig_len", a.min_contig_len)) if v is not None}
         if a.action is None:
             return ingest(_source_objects(a.objects), root, a.stage, tmp=tmp, out=out, **kw, **mfb)
         from biobox.l0seq import store  # in batch processes (card B-30)
@@ -1908,10 +2339,49 @@ def _stage_step(a, root: Path, out: Path) -> dict:
             return store.ingest_batch(objs, root, a.stage, a.batch, tmp=tmp, out=out, **shared)
         return store.ingest_merge(objs, root, a.stage, tmp=tmp, out=out, **mfb, **shared)
     if a.step == "genecall":
-        from biobox.l1.genecall import run
+        from biobox.l1 import genecall
 
-        return run(root, a.stage, version=a.gene_call_version, prefix_width=a.prefix_width, tmp=tmp,
-                   workers=a.workers, seq_stages=_csv(a.seq_stages), out=out, **mfb)
+        if a.action is None:
+            return genecall.run(root, a.stage, version=a.gene_call_version, prefix_width=a.prefix_width, tmp=tmp,
+                                workers=a.workers, seq_stages=_csv(a.seq_stages), out=out,
+                                genecall_mode=a.genecall_mode, **mfb)
+        # in batches (card B-48): plan (writes the plan into --runs-tmp only), batch (writes only into the plan's work
+        # directory), merge (the step's files, under --out or $BIOBOX_STAGING). Card B-50: `plan --plan P` publishes
+        # the plan P as its record, and a batch writes its record, each under --out or $BIOBOX_STAGING only (a direct
+        # call with neither writes no record, as before)
+        records = Path(a.out) if a.out else (Path(os.environ["BIOBOX_STAGING"]) if os.environ.get("BIOBOX_STAGING")
+                                             else None)
+        need = {"plan": ("plan",) if a.plan else ("runs_tmp", "batch_cpu_min"), "batch": ("plan", "batch"),
+                "merge": ("plan",)}[a.action]
+        missing = [f"--{n.replace('_', '-')}" for n in need if getattr(a, n) is None]
+        if missing:
+            raise ValueError(f"stage genecall {a.action} needs {', '.join(missing)}")
+        if a.action == "plan" and a.plan:
+            if records is None:
+                raise ValueError("stage genecall plan --plan publishes the plan as its record: it needs --out or "
+                                 "$BIOBOX_STAGING (bio-box run-step)")
+            return genecall.publish_plan(root, a.stage, Path(a.plan), records, version=a.gene_call_version, tmp=tmp)
+        if a.action == "plan":
+            from biobox import ledger
+
+            ledger.check_scratch(a.runs_tmp, root)  # the plan's work directory is scratch, never under the root
+            p = genecall.plan(root, a.stage, version=a.gene_call_version, seq_stages=_csv(a.seq_stages),
+                              batch_cpu_min=a.batch_cpu_min, batches=a.batches, tmp=tmp,
+                              genecall_mode=a.genecall_mode)
+            path = genecall.write_plan(p, genecall.work_dir(Path(a.runs_tmp), root, a.stage, p))
+            return {"plan": str(path), "batches": len(p["batches"]), "genomes": p["genomes"],
+                    "genomes_not_called": p["genomes_not_called"], "bases": p["bases"],
+                    "estimate_cpu_min": p["estimate_cpu_min"], "largest_genome": p["largest_genome"],
+                    "batch_estimates_cpu_min": [x["estimate_cpu_min"] for x in p["batches"]],
+                    "merge_estimate_cpu_min": p["merge_estimate_cpu_min"], "batch_cpu_min": a.batch_cpu_min}
+        if a.action == "batch":
+            rec = genecall.run_batch(root, a.stage, Path(a.plan), a.batch, version=a.gene_call_version,
+                                     workers=a.workers, check_record=a.check_record)
+            if records is not None and not a.check_record:
+                genecall.publish_batch(root, a.stage, Path(a.plan), rec, records)
+            return rec
+        return genecall.merge(root, a.stage, Path(a.plan), version=a.gene_call_version, out=out, tmp=tmp,
+                              prefix_width=a.prefix_width, **mfb)
     if a.step == "igr":
         from biobox.l1 import igr
 
@@ -1942,8 +2412,27 @@ def _stage_step(a, root: Path, out: Path) -> dict:
             return ncrna.merge(root, a.stage, cm, tmp=tmp, out=out, **kw, **mfb)
         return ncrna.run(root, a.stage, cm, a.cpus, gene_call_version=a.gene_call_version, tmp=tmp, out=out,
                          seq_stages=_csv(a.seq_stages), **kw, **mfb)
+    if a.step == "crispr":  # card E-12
+        from biobox.l1 import crispr
+
+        if a.near_cas:  # card E-15: the filtered producer, after gene calls and the Pfam scan
+            if a.library not in (None, crispr.CAS_LIBRARY) or not a.library_version:
+                raise ValueError(f"stage crispr --near-cas needs --library-version, and --library is "
+                                 f"{crispr.CAS_LIBRARY} (the library its Cas family list names), not {a.library!r}")
+            return crispr.run_near_cas(root, a.stage, a.cpus, library_version=a.library_version,
+                                       gene_call_version=a.gene_call_version, tmp=tmp, out=out,
+                                       seq_stages=_csv(a.seq_stages), **mfb)
+        return crispr.run(root, a.stage, a.cpus, tmp=tmp, out=out, seq_stages=_csv(a.seq_stages), **mfb)
+    if a.step == "labels":  # card C-34: contig_label of a stage ingested before card B-27, from its contig_occurrence
+        from biobox.l0seq import store
+
+        return store.write_labels(root, a.stage, out=out, tmp=tmp, threads=a.cpus, **mfb)
     from biobox.l1 import domains
 
+    if a.seq_stages is not None and a.action != "plan":  # card B-47b: the plan records what is copied
+        raise ValueError(f"stage domains{'' if a.action is None else ' ' + a.action}: --seq-stages is taken by "
+                         "`stage domains plan` only (the plan leaves out the proteins those stages measured and records "
+                         "them for the merge to copy, card B-47b)")
     need = {None: ("library", "library_version", "hmm", "cutoff"),  # the whole scan in this process
             "plan": ("library", "library_version", "hmm", "cutoff", "shard_residues"),  # card B-24
             "shard": ("library", "library_version", "hmm", "shard"),
@@ -1953,7 +2442,7 @@ def _stage_step(a, root: Path, out: Path) -> dict:
         raise ValueError(f"stage domains{'' if a.action is None else ' ' + a.action} needs {', '.join(missing)}")
     if a.action == "plan":
         return domains.plan(root, a.stage, a.gene_call_version, a.library, a.library_version, Path(a.hmm), a.cutoff,
-                            a.shard_residues, out=out)
+                            a.shard_residues, out=out, seq_stages=_csv(a.seq_stages))
     if a.action == "shard":
         return domains.scan_shard(root, a.stage, a.library, a.library_version, Path(a.hmm), a.shard, a.cpus,
                                   tmp=tmp, out=out)
@@ -1977,6 +2466,85 @@ def _stage(a) -> int:
     return 0
 
 
+def _annotate(a) -> int:
+    """`bio-box annotate round [plan|shard|merge]` (card C-38f, DEC-54)."""
+    from biobox import profile, stage
+    from biobox.l1 import domains
+
+    root = Path(a.root)
+    name, ver, hmm_s, cutoff = a.library
+    hmm = Path(hmm_s)
+    tmp = Path(a.tmp) if a.tmp else None
+    out = _out(a, root)
+    mfb = {} if a.max_file_bytes is None else {"max_file_bytes": a.max_file_bytes}
+
+    try:
+        if a.action == "plan":
+            if not a.release or not a.proteins or a.shard_residues is None:
+                raise ValueError("annotate round plan needs --release, --proteins and --shard-residues")
+            res = domains.plan_round(
+                root, a.release, a.gene_call_version, name, ver, hmm, cutoff,
+                Path(a.proteins), a.shard_residues, out=out, seq_stages=_csv(a.seq_stages), tmp=tmp,
+            )
+            print(json.dumps({"action": "plan", "result": res}, sort_keys=True, default=str))
+            return 0
+        if a.action == "shard":
+            if not a.round_id or a.shard is None:
+                raise ValueError("annotate round shard needs --round and --shard")
+            res = domains.scan_round_shard(root, a.round_id, name, ver, hmm, a.shard, a.cpus, tmp=tmp, out=out)
+            print(json.dumps({"action": "shard", "round": a.round_id, "result": res}, sort_keys=True, default=str))
+            return 0
+        if a.action == "merge":
+            if not a.round_id:
+                raise ValueError("annotate round merge needs --round")
+            res = domains.merge_round(root, a.round_id, name, ver, tmp=tmp, out=out, **mfb)
+            print(json.dumps({"action": "merge", "round": a.round_id, "result": res}, sort_keys=True, default=str))
+            return 0
+
+        # Full round orchestration
+        if not a.release or not a.proteins:
+            raise ValueError("annotate round needs --release and --proteins")
+        prof_path = a.profile or os.environ.get("BIOBOX_PROFILE")
+        if prof_path:
+            prof = profile.load(prof_path)
+            lib = stage.Library(name, ver, hmm, cutoff)
+            code, info = stage.run_round(
+                prof, root, a.release, lib, Path(a.proteins),
+                gene_call_version=a.gene_call_version, tmp=tmp,
+                scan_jobs=a.scan_jobs, scan_cpus=a.scan_cpus,
+                shard_residues_limit=a.shard_residues,
+            )
+            if code == 0:
+                print(json.dumps({"action": "round", "result": info}, sort_keys=True, default=str))
+            return code
+
+        # Direct in-process execution when no profile is given (local/testing)
+        prep = domains.prepare_round(root, a.release, a.gene_call_version, name, ver, hmm, cutoff,
+                                     Path(a.proteins), tmp=tmp)
+        if prep["round_id"] is None or prep["already_complete"]:
+            print(json.dumps({"action": "round", "result": prep}, sort_keys=True, default=str))
+            return 0
+        scratch = Path(tempfile.mkdtemp(prefix="biobox-round-", dir=tmp))
+        try:
+            limit = a.shard_residues if a.shard_residues is not None else 30_000_000
+            p = domains.plan_round(
+                root, a.release, a.gene_call_version, name, ver, hmm, cutoff,
+                Path(a.proteins), limit, out=root, seq_stages=_csv(a.seq_stages), tmp=scratch,
+            )
+            rid = p["round_id"]
+            cpus = a.scan_cpus if a.scan_cpus is not None else a.cpus
+            for k in range(p["shards"]):
+                domains.scan_round_shard(root, rid, name, ver, hmm, k, cpus, tmp=scratch, out=root)
+            m = domains.merge_round(root, rid, name, ver, tmp=scratch, out=root, **mfb)
+            print(json.dumps({"action": "round", "result": {**p, **m}}, sort_keys=True, default=str))
+            return 0
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+    except (FileNotFoundError, FileExistsError, ValueError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+
+
 def _build_stage(a) -> int:
     """A stage and its release as a fixed list of run-step steps (card C-04, `biobox.stage`)."""
     from biobox import profile, stage
@@ -1987,8 +2555,98 @@ def _build_stage(a) -> int:
                     libraries=libs, tmp=Path(a.tmp) if a.tmp else None, threads=a.threads,
                     gene_call_version=a.gene_call_version, scan_jobs=a.scan_jobs, scan_cpus=a.scan_cpus,
                     cluster_parts=a.cluster_parts, ncrna_cm=Path(a.ncrna_cm) if a.ncrna_cm else None,
-                    ncrna_set=a.ncrna_set)
+                    ncrna_set=a.ncrna_set, crispr=a.crispr, reuse=not a.no_reuse, depth=a.depth,
+                    min_contig_len=a.min_contig_len, genecall_mode=a.genecall_mode,
+                    cluster_method=a.cluster_method)
     return stage.build_stage(profile.load(a.profile), b)
+
+
+# --- card W-37: --release latest ----------------------------------------------------------------------------------
+
+
+def _latest_use(a) -> str | None:
+    """What `--release latest` must name for this command (card W-37): `build` for a command that builds a release
+    (`build-stage`, `release` but `verify`, `pack build`: refused), `search` for one that searches (`search run`; `search
+    hmm` is told so by `_main`), `read` for every other that reads a release; None when the command was not given
+    `--release latest`, or does not read `--release` (`search status|cancel|hits`)."""
+    if getattr(a, "release", None) != catalog.LATEST:
+        return None
+    if (a.cmd == "build-stage" or (a.cmd == "release" and a.step != "verify")
+            or (a.cmd == "pack" and a.action == "build")):
+        return "build"
+    if a.cmd == "search":
+        return "search" if a.action == "run" else None
+    return "read"
+
+
+def _pack_unverified(packs: Path):
+    """For `catalog.latest_release`: why a release has no verified search pack in `packs`, or None when it has one,
+    by the check a search makes of its pack (`pack.search_check`: the manifest, the build's record `pack_verified.json`
+    and the files' sizes; no shard is read). A pack built before card W-19 has no record and does not qualify."""
+
+    def why_not(release: str) -> str | None:
+        try:
+            pdir = pack.find(packs, release)
+        except pack.NoPack:
+            return f"no search pack in {packs}"
+        except ValueError as e:  # several packs of the release
+            return str(e)
+        problems, recorded = pack.search_check(pdir, release)
+        if problems:
+            return f"its search pack {pdir.name} fails the search's check: {problems[0]}"
+        if not recorded:
+            return (f"its search pack {pdir.name} has no {pack.VERIFIED} (built before card W-19; `bio-box pack build` "
+                    "with the same inputs adds it)")
+        return None
+
+    return why_not
+
+
+def _is_release_flag(word: str) -> bool:
+    """Whether a word of a command line is `--release` as argparse reads it (an unambiguous prefix of it too)."""
+    return len(word) >= len("--rel") and "--release".startswith(word)
+
+
+def _named_release(argv: list[str], release: str) -> list[str]:
+    """The command line `argv` with the value `latest` of `--release` (`--release latest`, `--release=latest`) replaced
+    by the release it names, so that a run's record names the release (card W-37)."""
+    out = list(argv)
+    for i, word in enumerate(argv):
+        flag, eq, value = word.partition("=")
+        if eq and value == catalog.LATEST and _is_release_flag(flag):
+            out[i] = f"{flag}={release}"
+        elif word == catalog.LATEST and i > 0 and _is_release_flag(argv[i - 1]):
+            out[i] = release
+    return out
+
+
+def _resolve_latest(a, use: str | None) -> int | None:
+    """Card W-37 (DEC-52): `--release latest` replaced, before the command runs, by the release it names now:
+    `catalog.latest_release`, the greatest name by DEC-52's order that has a manifest and, for `use` `search`, a
+    verified search pack in the command's pack directory (`_pack_unverified`). The name goes into `a.release` and into
+    the command line kept for a run's record (`_named_release`), so every output and record names the release and none
+    says `latest`; it is printed on stderr. Nothing is written to resolve it. Returns 2 (refused, with the reason) for
+    a build command (`use` `build`) or when no release qualifies; else None."""
+    if use is None:
+        return None
+    if use == "build":
+        print(f"refused: --release {catalog.LATEST} names the newest release to read or search; a build command "
+              "(build-stage, release define and every release step but verify, pack build) takes the name of the "
+              "release it builds (DEC-52: r<YY>.<MM>.<n>)", file=sys.stderr)
+        return 2
+    root = Path(a.root)
+    try:
+        packs = _packs(a) if use == "search" else None
+        name = catalog.latest_release(root, None if packs is None else _pack_unverified(packs))
+    except (ValueError, OSError) as e:  # catalog.NoLatestRelease is a ValueError
+        print(f"refused: --release {catalog.LATEST}: {e}", file=sys.stderr)
+        return 2
+    a.release = name
+    a.user_command = _named_release(a.user_command, name)
+    print(f"--release {catalog.LATEST}: {name}, the newest release with a manifest"
+          + (f" and a verified search pack in {packs}" if packs is not None else "") + " (card W-37, DEC-52)",
+          file=sys.stderr)
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2002,7 +2660,13 @@ def _main(argv: list[str] | None = None) -> int:
     if argv[:2] == ["search", "hmm"]:  # card W-07: its own options, and no recipe or run positional
         ns = _hmm_parser().parse_args(argv[2:])
         ns.user_command = user_command
-        return _search_hmm(ns)
+        code = _resolve_latest(ns, "search" if ns.release == catalog.LATEST else None)
+        return code if code is not None else _search_hmm(ns)
+    if argv[:2] == ["search", "panel"]:  # card W-39: one-pass multi-HMM panel search
+        ns = _panel_parser().parse_args(argv[2:])
+        ns.user_command = user_command
+        code = _resolve_latest(ns, "search" if ns.release == catalog.LATEST else None)
+        return code if code is not None else _search_panel(ns)
     command: list[str] = []
     if argv[:1] == ["run-step"] and "--" in argv:  # everything after the first `--` is the step command
         i = argv.index("--")
@@ -2020,6 +2684,16 @@ def _main(argv: list[str] | None = None) -> int:
                          "give none when the release has none (an hmm_file or sequences seed needs no model)")
     pk.add_argument("--pack-dir", help=PACK_DIR_HELP)
     pk.add_argument("--profile", help=PROFILE_DIRS_HELP)
+    pk.add_argument("--parts", type=int,
+                    help="build: in parts, each its own process under the CPU budget (card W-35): unique, then N ranges "
+                         "of contigs for each of igr and dark_orf, then one last process; the pack is the one-process "
+                         "build's, byte for byte. Needs the host profile. Without it, a build estimated over 80%% of "
+                         "the profile's cpu_min_per_process is refused (exit 2), naming the N that fits")
+    pk.add_argument("--jobs", type=int,
+                    help="build --parts: parts at once, one thread each (default: the thread allowance at the start; "
+                         "each launch also waits for the allowance of the hour)")
+    pk.add_argument("--work", help="build --parts: the base of the parts' work directory (default: <profile "
+                                   "tmp>/scratch/pack), outside the data root, on the pack directory's file system")
     s = sub.add_parser("search", parents=[common])
     s.add_argument("action", choices=["run", "status", "cancel", "hits"],
                    help="see also `bio-box search hmm --help`: an HMM file to hits and neighbour tables in one command")
@@ -2066,7 +2740,8 @@ def _main(argv: list[str] | None = None) -> int:
     fd.add_argument("--tape-version", help="tapes to read for --accession (default: the gene-call producer's)")
     fd.add_argument("--threads", type=int, help=f"DuckDB threads (default {export.EXPORT_THREADS})")
     rs = sub.add_parser("releases", parents=[common], help="every release of the root: stages, counts, libraries, "
-                                                            "lookup tables and pack (card W-23)")
+                                                            "lookup tables and pack (card W-23), and which one "
+                                                            "--release latest names (card W-37)")
     rs.add_argument("--profile", help="host profile YAML (default: $BIOBOX_PROFILE); with one, the pack of each "
                                       "release in the profile's pack directory is named")
     rs.add_argument("--pack-dir", help="a pack directory to name each release's pack from, in place of the profile's")
@@ -2092,6 +2767,9 @@ def _main(argv: list[str] | None = None) -> int:
                                                                "...): run directories or runs directories; default "
                                                                "with a profile: its runs directory. Runs of other "
                                                                "releases are left out")
+    ql.add_argument("--panel", action="append", default=[], metavar="NAME=DIR",
+                    help="repeatable: mount a saved `search panel` directory as read-only views "
+                         "<NAME>_models, <NAME>_protein_hits, <NAME>_orf_hits, <NAME>_loci (card W-39)")
     ql.add_argument("--profile", help="host profile YAML (default: $BIOBOX_PROFILE): its tmp holds the scratch "
                                       "directory, and its runs directory is attached")
     ql.add_argument("--format", choices=["tsv", "json"], default="tsv", help="tsv: a table per statement; json: one "
@@ -2122,15 +2800,17 @@ def _main(argv: list[str] | None = None) -> int:
     n.add_argument("--figure-rows", type=int, help="flanks --figure: rows per figure (default 60, "
                                                    "flanks.DEFAULT_FIGURE_ROWS); above it, the leaf with the most loci "
                                                    "of each context type, then the leaves with the most loci")
-    n.add_argument("--auto-cut", help="flanks: choose each group's cut from its tree instead of --cut (card W-31): gap "
-                                      "(the middle of the largest gap between merge distances) or N (at most N "
-                                      "context types); never at distance 1")
-    n.add_argument("--colour-weight", help="flanks --figure: locus (default), leaf, genome or anchor-nr90: weight "
-                                           "each locus by 1/(loci of its unit) before the 10%% colour threshold, so "
-                                           "near-identical loci count once (card W-31)")
-    n.add_argument("--colour-fallback", help="flanks --figure: none (default) or pfam: a grey cluster's gene takes its "
-                                             "Pfam architecture's colour when the architecture is common in the group "
-                                             "(card W-31)")
+    n.add_argument("--auto-cut", help="flanks: choose each group's cut from its tree instead of --cut (card W-31): N, "
+                                      "at most N context types; never at distance 1 (gap was removed, DEC-41)")
+    n.add_argument("--colour-weight", help="flanks --figure: locus, leaf, genome or anchor-nr90: weight each locus by "
+                                           "1/(loci of its unit) before the 10%% colour threshold, so near-identical "
+                                           "loci count once (card W-31). Default (DEC-41): anchor-nr90 at --level nr50 "
+                                           "and nr90 when the release's manifest lists a domain library, else locus")
+    n.add_argument("--colour-fallback", help="flanks --figure: none or pfam: a grey cluster's gene takes its Pfam "
+                                             "architecture's colour when the architecture is common in the group, and "
+                                             "a family so coloured keeps that one colour (cards W-31, W-32). Default "
+                                             "(DEC-41): pfam at --level nr50 and nr90 when the release's manifest "
+                                             "lists a domain library, else none")
     n.add_argument("--strand", default="any")
     n.add_argument("--operon-gap")
     n.add_argument("--edge", default="truncate")
@@ -2153,28 +2833,44 @@ def _main(argv: list[str] | None = None) -> int:
     n.add_argument("--runs", help=RUNS_HELP)
     n.add_argument("--pack-dir", help=PACK_DIR_HELP)
     n.add_argument("--profile", help=PROFILE_DIRS_HELP)
-    rr = sub.add_parser("results", help="keep a closed run on the profile's durable storage (card W-28, DEC-33)")
+    rr = sub.add_parser(
+        "results", help="keep a closed run under the profile's bulk area (cards W-28, W-33, DEC-33, DEC-42)",
+        description="Keeps closed runs under <bulk>/results (the profile's `bulk` key). "
+                    "archive: write the run's record and outputs as one tar into the spool under the profile's tmp. "
+                    "A run archived again with other files or outputs is a second archive of it, kept beside the "
+                    "first, which is never changed; the same run with the same sha256 is a no-op. "
+                    "flush: move the spooled archives to <bulk>/results as one bundle, once it is at least "
+                    "small_file_floor_bytes. list: one line per archive kept (a run archived twice has two lines). "
+                    "get RUN --out DIR: restore an archive, every sha256 checked; a run with several archives gives "
+                    "the one with the most files and says which on stderr, and RUN:SHA256PREFIX (or --sha256 PREFIX) "
+                    "takes another. All need a profile (--profile, else $BIOBOX_PROFILE).")
     rr.add_argument("action", choices=["archive", "flush", "list", "get"],
-                    help="archive: spool the run's archive; flush: move the spool to the results area as one bundle "
-                         "of at least small_file_floor_bytes; list: every kept run; get: restore one")
-    rr.add_argument("run", nargs="?", help="archive: the run's directory, or its run id in --runs; get: its run id")
+                    help="archive: spool the run's archive (a second archive when the run is kept already with "
+                         "another sha256); flush: move the spool to <bulk>/results as one bundle of at least "
+                         "small_file_floor_bytes; list: every archive kept; get: restore one")
+    rr.add_argument("run", nargs="?", help="archive: the run's directory, or its run id in --runs; get: its run id, "
+                                           "or RUN:SHA256PREFIX for the archive whose sha256 starts so")
     rr.add_argument("--profile", help="host profile YAML (default: $BIOBOX_PROFILE): the spool is <tmp>/results/spool, "
-                                      "the results area <durable>/results")
+                                      "the results area <bulk>/results")
     rr.add_argument("--runs", help=RUNS_HELP)
-    rr.add_argument("--results", help="the results area, inside the profile's durable storage (default: "
-                                      "<durable>/results)")
+    rr.add_argument("--results", help="the results area, inside the profile's bulk directory (default: "
+                                      "<bulk>/results)")
     rr.add_argument("--with", dest="with_", action="append", default=[], metavar="PATH",
                     help="archive: an output of the run to keep with it, a file or a directory (an `nbr flanks` DIR, "
                          "a hits.tsv), and the run's `search hmm --out` DIR; repeatable. A DIR whose RUN file names "
-                         "another run, or whose recipe.yaml is not the run's, is refused")
+                         "another run, or whose recipe.yaml is not the run's, is an error (exit 2)")
     rr.add_argument("--under", action="append", default=[], metavar="DIR",
                     help="archive: find every directory in DIR (or up to 4 levels below it) whose RUN file names the "
                          "run (the `search hmm`, `nbr` and `nbr flanks` output directories); repeatable")
     rr.add_argument("--out", help="get: a new or empty directory to restore the run into")
+    rr.add_argument("--sha256", metavar="PREFIX",
+                    help="get: the archive of the run whose sha256 starts with PREFIX, the spelled-out form of "
+                         "RUN:SHA256PREFIX (both may be given if they agree; if they differ, exit 2); `results "
+                         "list` shows each archive's sha256")
     rr.add_argument("--below-floor", action="store_true",
                     help="flush: write the bundle even when it is smaller than the profile's small_file_floor_bytes. "
                          "This breaks AGENTS.md 7.3 (no file under 64 MB on /stor): only with the PI's agreement")
-    rr.add_argument("--json", action="store_true", help="list: one JSON object per run")
+    rr.add_argument("--json", action="store_true", help="list: one JSON object per archive")
     r = sub.add_parser("run-step", usage="bio-box run-step --profile P --root R --stage S --step NAME "
                                          "[--nice monolithic|fanout] [--threads N] -- CMD [ARGS ...]")
     r.add_argument("--profile", required=True, help="host profile YAML (profiles/wilkcomp02.yaml)")
@@ -2187,8 +2883,12 @@ def _main(argv: list[str] | None = None) -> int:
     rl.add_argument("step", choices=RELEASE_STEPS)
     rl.add_argument("action", nargs="?", choices=CLUSTER_ACTIONS,
                     help="cluster in parts (card B-41): plan, then step (one call per --name, in the plan's "
-                         "sequence), then finish; redo makes a step whose scratch was lost again; without it, "
+                         "sequence), then finish; redo makes a step whose scratch was lost again; reuse (card B-49) "
+                         "takes an earlier release's finished clustering of the same proteins, whose plan equals "
+                         "this release's but for its name, as copies, with no clustering call; without it, "
                          "the whole clustering in one process")
+    rl.add_argument("--from", dest="source", help="cluster reuse: the earlier release whose clustering is taken "
+                                                  "(default: the first by name that qualifies)")
     rl.add_argument("--release", required=True)
     rl.add_argument("--name", help="cluster step|redo: the step (cluster.plan, cluster.<level>.<kk>.<module>, its "
                                    ".cut or .part-<p>, ...)")
@@ -2199,23 +2899,43 @@ def _main(argv: list[str] | None = None) -> int:
                     help="cluster plan: the cap under which a call that no number of parts fits runs as one process "
                          "(DEC-29, card B-45; build-stage gives the profile's cluster_cpu_min_max); without it such a "
                          "call is refused")
+    rl.add_argument("--cluster-method", choices=CLUSTERING_MODES, default=DEFAULT_CLUSTERING_MODE,
+                    help="cluster, cluster plan|reuse: clustering workflow (default: cascade; hybrid-a: linclust NR90 "
+                         "+ 3-step NR50; hybrid-b1: linclust NR90 + 2-step -s 1,2 NR50; linclust: both levels, "
+                         "card B-71, DEC-77)")
     rl.add_argument("--stages", help="S0,S1: the release's stages in order; defines the release once")
     rl.add_argument("--tmp", help="scratch directory (system temp by default; never under the data root)")
     rl.add_argument("--threads", type=int, default=1, help="cluster: MMseqs2 threads")
     rl.add_argument("--producers", help="tokens, postings: the tape version's producers (default: the gene caller)")
     rl.add_argument("--libraries", help="tokens: domain libraries in precedence order (default: those with domains in the release's stages, by name)")
+    rl.add_argument("--without-clusters", action="store_true",
+                    help="tokens: build the tokens of a release that has no clustering (no nr50 or nr90 level); "
+                         "refused when the release has a cluster_member file (card B-51)")
     rl.add_argument("--tape-version", help="catalog: the tape version the pair macros serve (default: the one of "
                                            "the release's postings)")
     rl.add_argument("--out", help=OUT_HELP)
     rl.add_argument("--previous", help="verify: an earlier release; every file of its manifest outside its own "
                                        "release= partition must be in this release's with the same sha256 (R-09)")
+    rl.add_argument("--keep-latest", type=int, default=2,
+                    help="retire: newest non-archived rolling releases to keep live on disk (default 2, >= 0; DEC-66, DEC-98)")
+    rl.add_argument("--tar", action="append", default=[], metavar="PATH=SHA256",
+                    help="retire: local durable backup tar holding the release's files and its expected 64-hex sha256 "
+                         "(read once before anything is removed: its sha256, and every file to be removed must be a "
+                         "member with the manifest's size and sha256; repeatable)")
+    rl.add_argument("--copy", action="append", default=[], metavar="LOCATION=SHA256",
+                    help="retire: the second copy of a --tar (e.g. tower:/path/file.tar=<sha256>), at least one; the "
+                         "sha256, read from tower's SHA256SUMS, must equal a --tar's and is recorded in "
+                         "archived/release=<R>.json as the operator's statement (the pod cannot reach tower; "
+                         "repeatable, card R-04)")
+    rl.add_argument("--profile", help="retire: host profile YAML; removes <profile.tmp>/packs/release=<R> if present")
     st = sub.add_parser("stage", parents=[common], help="per-stage builder steps (card C-08)")
     st.add_argument("step", choices=STAGE_STEPS)
     st.add_argument("action", nargs="?", choices=tuple(dict.fromkeys(DOMAIN_ACTIONS + INGEST_ACTIONS + NCRNA_ACTIONS)),
                     help="domains (card B-24) or ncrna (card E-07) in shards: plan, then shard (one call per --shard "
                          "K), then merge; "
                          "ingest in batch processes (card B-30): pass1 (one call per --shard K), plan, batch (one "
-                         "call per --batch J), then merge; without it, the whole step in one process")
+                         "call per --batch J), then merge; genecall in batches (card B-48): plan, batch (one call "
+                         "per --batch J), then merge; without it, the whole step in one process")
     st.add_argument("--stage", required=True)
     st.add_argument("--out", help=OUT_HELP)
     st.add_argument("--tmp", help="scratch directory (system temp by default; under neither the root nor --out)")
@@ -2224,17 +2944,31 @@ def _main(argv: list[str] | None = None) -> int:
     st.add_argument("--objects", help="ingest: JSON list of source objects (SourceObject fields)")
     st.add_argument("--shard-bases", type=int, help="ingest: new bases per sequence shard")
     st.add_argument("--line-width", type=int, help="ingest: FASTA line width of the shards")
+    st.add_argument("--min-contig-len", type=int,
+                    help="ingest: drop FASTA records shorter than this many bases before the held-contig check "
+                         "(card C-38d)")
     st.add_argument("--prefix-width", type=int, choices=[0, 1, 2], help="genecall: protein_seq bucket width")
     st.add_argument("--workers", type=int, default=1, help="genecall: genomes called at once")
-    st.add_argument("--seq-stages", help="genecall, ncrna: S0,S1: the stages whose sequences the genomes name "
-                                         "(default: the stage itself)")
+    st.add_argument("--genecall-mode", choices=GENECALL_MODES, default=DEFAULT_GENECALL_MODE,
+                    help="genecall: gene-calling mode (default: policy p2 by genome kind and length; "
+                         "gv-meta: pyrodigal-gv meta mode for every genome, card B-67, DEC-71)")
+    st.add_argument("--seq-stages", help="genecall, ncrna, crispr: S0,S1: the stages whose sequences the genomes "
+                                         "name (default: the stage itself); domains plan: the stages whose measured "
+                                         "rows of this library are copied instead of scanning again (card B-47b)")
     st.add_argument("--producers", help="igr, tapes: the tape version's producers (default: the gene caller)")
     st.add_argument("--max-slots", type=int, help="tapes: slots per row group")
-    st.add_argument("--library", help="domains: library name (pfam)")
-    st.add_argument("--library-version", help="domains: library version (38.2)")
+    st.add_argument("--library", help="domains: library name (pfam); crispr --near-cas: pfam")
+    st.add_argument("--library-version", help="domains: library version (38.2); crispr --near-cas: the version of the "
+                                              "stage's Pfam scan it reads")
+    st.add_argument("--near-cas", action="store_true",
+                    help="crispr: the filtered producer (card E-15, DEC-40): MinCED at 2 repeats, calls kept only "
+                         "beside a Cas gene of the stage's Pfam scan, outside genes and away from the default "
+                         "producer's arrays")
     st.add_argument("--hmm", help="domains: the library's HMM file")
     st.add_argument("--cutoff", help="domains: gathering, trusted, noise or none")
-    st.add_argument("--cpus", type=int, default=1, help="domains: hmmsearch threads; ncrna: cmsearch threads (--cpu)")
+    st.add_argument("--cpus", type=int, default=1, help="domains: hmmsearch threads; ncrna: cmsearch threads (--cpu); "
+                                                       "crispr: MinCED processes at once; labels: DuckDB threads "
+                                                       "(the files do not depend on it)")
     st.add_argument("--cm", help="ncrna: the Rfam covariance-model library (.cm or .cm.gz; card E-01)")
     st.add_argument("--ncrna-set", default="prok-2", help="ncrna: the model set, a frozen set's name (prok-2, the "
                                                           "default, DEC-30; prok-1) or a set file (card E-07)")
@@ -2243,18 +2977,59 @@ def _main(argv: list[str] | None = None) -> int:
     st.add_argument("--shard", type=int, help="domains or ncrna shard: the shard to scan; ingest pass1: the pass-1 "
                                              "shard (0-based)")
     st.add_argument("--pass1-bytes", type=int, help="ingest pass1: bytes of source file per pass-1 shard at most")
-    st.add_argument("--batch", type=int, help="ingest batch: the batch to write (0-based)")
+    st.add_argument("--batch", type=int, help="ingest batch: the batch to write (0-based); genecall batch: the batch "
+                                              "of --plan to call (0-based)")
     st.add_argument("--runs-tmp", help="ingest pass1|plan|batch|merge: the scratch directory the steps share for "
-                                       "the pass-1 runs and the decision table (default: --tmp)")
+                                       "the pass-1 runs and the decision table (default: --tmp); genecall plan: the "
+                                       "scratch directory under which the plan's work directory is made")
+    st.add_argument("--plan", help="genecall batch|merge (card B-48): the plan file (plan.json in its work directory); "
+                                   "genecall plan (card B-50): publish this plan file as the stage's plan record")
+    st.add_argument("--check-record", action="store_true",
+                    help="genecall batch (card B-50): the batch is made again after its scratch was lost; its output "
+                         "must reproduce its record published in the root, and no record is written")
+    st.add_argument("--batch-cpu-min", type=float, help="genecall plan: the CPU-minutes a batch may be estimated at "
+                                                        "(build-stage gives 80%% of cpu_min_per_process)")
+    st.add_argument("--batches", type=int, help="genecall plan: cut into this many batches (forced)")
+    an = sub.add_parser("annotate", parents=[common], help="annotation rounds over a list of proteins (card C-38f)")
+    an.add_argument("what", choices=["round"])
+    an.add_argument("action", nargs="?", choices=["plan", "shard", "merge"],
+                    help="substep for run-step (plan, shard, merge); omit to run the full round")
+    an.add_argument("--release", help="the searched release whose domain_state filters the request")
+    an.add_argument("--round", dest="round_id", help="shard, merge: the round id (r-<16 hex>)")
+    an.add_argument("--library", nargs=4, required=True, metavar=("NAME", "VERSION", "HMM", "CUTOFF"),
+                    help="domain library: name version hmm_path cutoff")
+    an.add_argument("--proteins", help="file of protein uids (32 hex digits per line, or .parquet)")
+    an.add_argument("--profile", help="host profile YAML (default: $BIOBOX_PROFILE): runs plan, shards and merge "
+                                      "as run-step steps under the profile's caps")
+    an.add_argument("--tmp", help="scratch directory (never under the data root)")
+    an.add_argument("--out", help=OUT_HELP)
+    an.add_argument("--shard-residues", type=int, help="residues per scan shard at most")
+    an.add_argument("--shard", type=int, help="shard: 0-based shard index")
+    an.add_argument("--cpus", type=int, default=1, help="shard or direct mode: hmmsearch threads (default 1)")
+    an.add_argument("--scan-jobs", type=int, help="shards at once when running with --profile")
+    an.add_argument("--scan-cpus", type=int, help="threads per shard when running with --profile")
+    an.add_argument("--seq-stages", help="plan: comma-separated candidate stages for B-47b copy sources")
+    an.add_argument("--max-file-bytes", type=int, help="merge: cut parts at this many estimated bytes")
     bs = sub.add_parser("build-stage", parents=[common], help="a stage and its release, step by step under "
                                                               "run-step (card C-04)")
     bs.add_argument("--profile", required=True, help="host profile YAML (profiles/wilkcomp02.yaml)")
     bs.add_argument("--stage", required=True)
-    bs.add_argument("--release", required=True)
+    bs.add_argument("--release", help="the release to cut after the stage steps; omit to build the stage only "
+                                      "(card C-38a)")
+    bs.add_argument("--depth", choices=("stored", "called", "annotated"),
+                    help="stage depth (card C-38a, DEC-54): stored (inputs and ingest only; no release), called "
+                         "(through gene calls, IGRs and tapes), or annotated (also domain and optional ncRNA scans); "
+                         "default: annotated when --library is given, else called")
     bs.add_argument("--stages", help="S0,S1: the release's stages in order; defines the release on first use, "
                                      "else they come from its release_def")
     bs.add_argument("--genomes", required=True, help="inputs: JSON list of genomes (as bio-box stage inputs)")
     bs.add_argument("--objects", required=True, help="ingest: JSON list of source objects (as bio-box stage ingest)")
+    bs.add_argument("--min-contig-len", type=int,
+                    help="ingest: drop FASTA records shorter than this many bases before the held-contig check "
+                         "(card C-38d)")
+    bs.add_argument("--genecall-mode", choices=GENECALL_MODES, default=DEFAULT_GENECALL_MODE,
+                    help="genecall: gene-calling mode (default: policy p2; gv-meta: pyrodigal-gv meta mode "
+                         "for every genome, card B-67, DEC-71)")
     bs.add_argument("--library", nargs=4, action="append", default=[], metavar=("NAME", "VERSION", "HMM", "CUTOFF"),
                     help="a domain library to scan (repeatable; one step each, in the order given)")
     bs.add_argument("--tmp", help="scratch directory of the steps (default: <profile tmp>/scratch)")
@@ -2268,10 +3043,20 @@ def _main(argv: list[str] | None = None) -> int:
     bs.add_argument("--cluster-parts", type=int, help="cluster in parts (card B-41), every per-query call cut into "
                                                       "this many (default: in parts only when clustering in one "
                                                       "process is estimated over 80%% of the budget, cut by it)")
+    bs.add_argument("--cluster-method", choices=CLUSTERING_MODES, default=DEFAULT_CLUSTERING_MODE,
+                    help="clustering workflow (default: cascade; hybrid-a: linclust NR90 + 3-step NR50; "
+                         "hybrid-b1: linclust NR90 + 2-step -s 1,2 NR50; linclust: both levels, card B-71, DEC-77)")
+    bs.add_argument("--no-reuse", action="store_true", help="cluster the release even when an earlier release of the "
+                                                             "root has a finished clustering of the same proteins (by "
+                                                             "default the cluster step takes it, card B-49)")
     bs.add_argument("--ncrna-cm", help="the Rfam library (Rfam.cm.gz): run the ncRNA producer in the features slot and "
                                        "build IGRs, tapes, tokens and postings of both producers (card E-07)")
     bs.add_argument("--ncrna-set", default="prok-2", help="the ncRNA model set: a frozen set's name (prok-2, the "
                                                           "default, DEC-30; prok-1) or a set file")
+    bs.add_argument("--crispr", action="store_true", help="run the CRISPR array producer (MinCED, card E-12) as a "
+                                                          "step after gene calling, and with a --library named pfam "
+                                                          "the filtered producer of two-repeat arrays beside Cas genes "
+                                                          "after its scan (card E-15); arrays are not put on the tape")
     a = p.parse_args(argv)
     if a.cmd == "search" and a.action == "run" and not a.release:
         p.error("search run needs --release")
@@ -2280,9 +3065,12 @@ def _main(argv: list[str] | None = None) -> int:
             p.error("run-step needs a command after --")
         a.command = command
     a.user_command = user_command
+    code = _resolve_latest(a, _latest_use(a))
+    if code is not None:
+        return code
     return {"pack": _pack, "search": _search, "nbr": _nbr, "find": _find, "export": _export, "run-step": _run_step,
             "release": _release, "stage": _stage, "build-stage": _build_stage, "releases": _releases,
-            "seq": _seq, "sql": _sql, "results": _results}[a.cmd](a)
+            "seq": _seq, "sql": _sql, "results": _results, "annotate": _annotate}[a.cmd](a)
 
 
 if __name__ == "__main__":

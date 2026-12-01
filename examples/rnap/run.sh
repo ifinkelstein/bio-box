@@ -61,8 +61,9 @@ sha256sum "$OUT/hmm/RNA_pol.hmm" > "$OUT/hmm/SHA256SUMS"
 bb find-t7 find --root "$ROOT" --release "$RELEASE" --accession "$POS_T7"
 
 # 3. The search, as GUIDE.md section 4 runs it: 30 bits, 5 genes on each side.
+SEARCH_MEM=$(search_mem_gb)
 S="--root $ROOT --release $RELEASE --profile $PROFILE --runs $OUT/runs --work $OUT/work --neighbors 5"
-S="$S --cpus $THREADS --mem-gb 14 --threads $THREADS"
+S="$S --cpus $THREADS --mem-gb $SEARCH_MEM --threads $THREADS"
 bb search search hmm $S --hmm "$OUT/hmm/RNA_pol.hmm" --bits "$BITS" --positive "$POS_T7" --out "$OUT/rnap"
 RUN=$(run_id "$OUT/logs/search.log")
 [ -n "$RUN" ] || die "no run id in the search log"
@@ -82,7 +83,7 @@ bb sql-coord sql --root "$ROOT" --release "$RELEASE" --threads "$THREADS" "$EX/s
 
 # 6. The oracle: hmmsearch (HMMER, in the image) on every hit and every Pfam-annotated RNA_pol protein.
 bb sql-uids sql $Q "$EX/sql/oracle_uids.sql" --out "$OUT/oracle_uids.txt"
-bb seq-oracle seq --root "$ROOT" --release "$RELEASE" --proteins-file "$OUT/oracle_uids.txt" --out "$OUT/oracle.faa"
+bb seq-oracle seq --root "$ROOT" --release "$RELEASE" --threads "$THREADS" --proteins-file "$OUT/oracle_uids.txt" --out "$OUT/oracle.faa"
 tool "$OUT/logs/hmmsearch.time" hmmsearch --cpu "$THREADS" -Z 1e8 --domZ 1e8 -T 0 --noali \
   --tblout "$OUT/oracle.tbl" -o "$OUT/logs/hmmsearch.out" "$OUT/hmm/RNA_pol.hmm" "$OUT/oracle.faa"
 tool "$OUT/logs/oracle.time" python -I "$SHARED/oracle.py" --hmm "$OUT/hmm/RNA_pol.hmm" --tblout "$OUT/oracle.tbl" \

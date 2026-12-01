@@ -9,8 +9,8 @@ If a rule and a task card disagree, the rule wins and you stop and report the co
 ## 1. How to work
 
 1. Do exactly one task card per session. Read the whole card, then every file it lists, before editing.
-2. Authority, highest first: `planning/DECISIONS.md`, the invariants in `00-spec.md` §3, this file, the task card, other plan documents. Plan documents contain superseded text; never act on a plan document against a decision row.
-3. Work on a branch named `task/<ID>` (for example `task/B-03`). Never commit to `main`. Never push to the `pod` remote. Never force-push.
+2. Authority, highest first: `planning/DECISIONS.md`, the invariants in `docs/archive/00-spec.md` §3, this file, the task card, other plan documents. Plan documents contain superseded text; never act on a plan document against a decision row.
+3. Work on a branch named `task/<ID>` (for example `task/B-03`) using small, atomic commits. Never commit directly to `main` (`main` updates only via pull request from `plan/task-cards`, DEC-99). Never push to the `pod` remote. Never force-push. Keep the primary repository checkout on `plan/task-cards`; create isolated card worktrees outside the repository (for example `/tmp/biobox-wt/<ID>`), never under `.claude/worktrees/`, remove the worktree and local branch (`git branch -d`) at merge, and prune merged `origin` branches (`git push origin --delete`) once landed in `main` (never deleting unmerged branches).
 4. Edit only the files the card lists under **Files**. If the task cannot be finished without touching another file, stop and report which file and why.
 5. Cards are tagged by tier. **L**: do it alone. **M**: do it, then request review before merge. **H**: not for you; a design or PI decision. If your card depends on an unfinished **H** card, stop.
 6. Do not start a card whose **Depends** list has an unmerged card.
@@ -22,7 +22,7 @@ If a rule and a task card disagree, the rule wins and you stop and report the co
 - `planning/DECISIONS.md`: append-only, and only an **H** card or the PI adds rows.
 - `tests/registry/schema_lock.json`, `tests/registry/json_schema_lock.json`: never by hand; only by running `scripts/update_schema_lock.py` in a card that says so.
 - `golden.yaml`, `golden.lock.yaml`, `refdb.yaml` checksums, `uv.lock`, `container/environment.yml`.
-- `00-spec.md`, `PLAN.md`, `STAGES.md`, `DEPLOYMENT-AND-MALLEABILITY.md`.
+- `docs/archive/00-spec.md`, `docs/archive/PLAN.md`, `docs/archive/STAGES.md`, `docs/archive/DEPLOYMENT-AND-MALLEABILITY.md`.
 - Any existing test, except to migrate it as the card describes. Never delete, skip, xfail or loosen a test to make it pass. Never add a retry.
 - No new dependency unless the card names the package; then add it with `uv add` and nothing else.
 
@@ -43,7 +43,7 @@ If a rule and a task card disagree, the rule wins and you stop and report the co
 
 1. **Bounded memory.** A builder may not hold a whole table, a whole stage's sequences, or a whole index in Python objects. It processes one genome or one batch at a time and writes through `biobox.io.write_table` (card B-01). Evidence: the pair builder used 544 bytes of heap per row and `SeqStore` held 414 MB and took 2 s to open per million contigs; S6 has 111.5 million contigs (measured 2026-11-09).
 2. Every builder card has a memory test: the build of the 100× synthetic store (`scripts/stress/synth_scale.py`) stays under the peak RSS the card states.
-3. **Deterministic.** The same inputs give byte-identical files on any host, at any thread count, in any input order. No timestamps, hostnames, absolute paths, random seeds from the clock, or dict-order dependence in an output. Sort inputs explicitly.
+3. **Deterministic.** The same inputs give byte-identical files on any host, at any thread count, in any input order. No timestamps, hostnames, absolute paths, random seeds from the clock, or dict-order dependence in an output. Sort inputs explicitly. One exception (DEC-42, PI, 2026-11-14): the catalog file is generated from the manifest and is excluded from byte identity (DuckDB writes a file identifier and checksums that differ between builds); its logical content is tested instead.
 4. A lookup by key must prune. Any reader or SQL macro that resolves a key must read O(1) row groups, including when the keys come from a joined table. Evidence: the current sequence macros read 1 of 9 row groups for a literal key and 9 of 9 for a joined key (measured 2026-11-09). Test with `catalog.profile_query`.
 5. Each step writes ledger rows with the versions of the tools that shaped its output.
 6. Row groups: 122,880 rows for row tables; for list tables (tapes, tape tokens) a row group holds at most 131,072 slots in total, not a fixed number of contigs.
@@ -67,7 +67,7 @@ Every number you write in a document carries one of three labels: *measured* (ho
 It is a shared machine and we are guests. Running the test suite there through `scripts/pod_pytest.sh` is always allowed (it uses a 32 GB scope at `nice 19`; at most 8 shards per agent). Anything else on the pod (builds, scans, imports, measurements at scale) needs a card that says **Pod: yes**, and every job longer than a few minutes is launched detached (`systemd-run --user --unit=<name> --collect ...`) so that it survives the laptop going off.
 
 1. Run only through `bio-box run-step` (card C-02), inside the `.sif` pulled by digest. Tools installed on the pod are never used to produce outputs; they may be used as oracles.
-2. At most 40 threads by day; 56 at night and on weekends, and only when `ps` or `top` shows no other compute (the profile's 08:00 to 20:00 weekday window is an assumption until the PI confirms it with the pod owner). Every process runs inside a `systemd-run --user --scope -p MemoryMax=200G` scope, at `nice 19`. A single process stays under 300 CPU-minutes; larger work is split into shard processes.
+2. At most 40 threads by day; 80 at night and on weekends, and only when `ps` or `top` shows no other compute (the profile's 08:00 to 20:00 weekday window is an assumption until the PI confirms it with the pod owner). Every process runs inside a `systemd-run --user --scope -p MemoryMax=750G` scope, at `nice 19`. A single process stays under 300 CPU-minutes; larger work is split into shard processes.
 3. Work in `/tmp/if2453/bio-box`. Results go to the data root with one `rsync` and an atomic rename. Never write files under 64 MB onto `/stor` except the registry's `small_ok` tables.
 4. Before each step, check for a `STOP` file in the data root and exit cleanly if it exists.
 5. Never delete or overwrite anything under `/stor`. Never use Docker on the pod. Never start a network service.

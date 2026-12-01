@@ -31,7 +31,9 @@ Lookups by a key that a table is not sorted by cannot prune (card B-27): `contig
 are lookup tables sorted by `contig_uid` and by (`level`, `member_uid`), written beside `contig_occurrence` and
 `cluster_member`. The catalog's `contig_label` view reads them (`label_view_sql`), and `open_catalog` raises
 the connection's join filter so that keys from a joined table prune to the row groups that hold them
-(`set_join_key_filter`).
+(`set_join_key_filter`). A release over stages ingested before and after card B-27 (`rM.2`) has label files for
+some stages only: the view reads `contig_occurrence` for the others (card W-36, `unlabelled_stages`), and
+`open_catalog` shadows the view of a catalog built before that card.
 
 `open_catalog` attaches the catalog file read-only to a private in-memory DuckDB instance (card B-34).
 Python functions are registered in an instance's catalog, and `duckdb.connect` on one file path hands
@@ -47,7 +49,8 @@ release's manifest lists its stages' files, its own `release=` files, the `tape_
 version those use, and the unpartitioned files, so a later release's files neither enter an earlier
 release's manifest nor stop it verifying. Nor do files a later step adds to one of its stages for a library,
 producer, version or step the release does not use there (card C-19: a library scanned after the release was
-built); `verify_manifest` still reports a second part beside a file the release lists.
+built); `verify_manifest` still reports a second part beside a file the release lists. Nor do `contig_label` files
+a stage gained after the release, when its manifest lists none of that stage's (card C-34, `STAGE_ADDED_TABLES`).
 
     stages = define_release(root, "rS0.1", ["S0"])   # later: release_stages(root, "rS0.1")
     manifest = build_manifest(root, "rS0.1", stages)
@@ -326,27 +329,117 @@ def verify_release_def(root: Path, release: str, stages) -> list[str]:
     return stages
 
 
-def define_release(root: Path, release: str, stages, out: Path | None = None) -> list[str]:
+def release_round_path(root: Path, release: str) -> Path:
+    return Path(root) / TABLES["release_round"].location / f"release={release}" / "part-0.parquet"
+
+
+def check_rounds(rounds) -> list[str]:
+    """`rounds` as a list in the order given: round ids, none empty and none twice (may be empty)."""
+    if isinstance(rounds, (str, bytes)) or not isinstance(rounds, (list, tuple)):
+        raise TypeError(f"rounds must be a list of round ids, got {rounds!r}")
+    out = list(rounds)
+    if not all(isinstance(r, str) and r and "/" not in r and "=" not in r for r in out):
+        raise ValueError(f"rounds {out}: each must be a non-empty id without '/' or '='")
+    if len(set(out)) != len(out):
+        raise ValueError(f"rounds {out}: a round is listed twice")
+    return out
+
+
+def read_release_round(root: Path, release: str) -> list[str] | None:
+    """The rounds of `release` in its order, or None when it has no `release_round` file."""
+    path = release_round_path(root, release)
+    if not path.exists():
+        return None
+    t = pq.read_table(path, columns=["position", "round"], partitioning=None)
+    pos = t.column("position").to_pylist()
+    if pos != list(range(len(pos))):
+        raise ValueError(f"{path}: release_round positions {pos} are not 0..{len(pos) - 1}")
+    return t.column("round").to_pylist()
+
+
+def release_rounds(root: Path, release: str) -> list[str]:
+    """The rounds `release_round` names for `release`, or [] when the release has no `release_round` file."""
+    rounds = read_release_round(root, release)
+    return [] if rounds is None else rounds
+
+
+def verify_release_round(root: Path, release: str, rounds) -> list[str]:
+    """`rounds` checked (`check_rounds`) and equal to `release`'s `release_round` (or [] when absent).
+    Writes nothing."""
+    rounds = check_rounds(rounds)
+    have = release_rounds(root, release)
+    if have != rounds:
+        raise ValueError(f"{release_round_path(root, release)}: release_round of {release} lists rounds {have}, "
+                         f"not {rounds}")
+    return rounds
+
+
+def complete_rounds(root: Path) -> list[str]:
+    """Sorted ids of every annotation round on disk under `root` that has both `round_domains` and
+    `round_coverage` Parquet files for the same non-empty set of libraries (card C-38e, DEC-54)."""
+    root = Path(root)
+
+    def libs_by_round(table_name: str) -> dict[str, set[str]]:
+        base = root / TABLES[table_name].location
+        out: dict[str, set[str]] = {}
+        if not base.is_dir():
+            return out
+        for p in base.glob("round=*/library=*/*.parquet"):
+            if not p.is_file():
+                continue
+            r = p.parent.parent.name.removeprefix("round=")
+            lib = p.parent.name.removeprefix("library=")
+            if r and lib:
+                out.setdefault(r, set()).add(lib)
+        return out
+
+    dom = libs_by_round("round_domains")
+    cov = libs_by_round("round_coverage")
+    return sorted(r for r, libs in dom.items() if libs and cov.get(r) == libs)
+
+
+def define_release(root: Path, release: str, stages, out: Path | None = None, rounds=None) -> list[str]:
     """Make sure `release` is defined over `stages`: write its `release_def` if it has none, verify it
     lists the same stages in the same order if it has one (ValueError otherwise). Returns the stages.
 
-    Written once, as a tape version's `tape_version_def` is: defining a release again with the same
-    stages is a no-op, so every release-level builder calls this after checking its inputs.
+    When defining `release` for the first time, also writes `release_round` beside `release_def` listing
+    every complete round on disk (`complete_rounds(root)`, or `rounds` when given) if at least one round
+    is listed (card C-38e, DEC-54). Written once: defining an already-defined release again with the same
+    stages is a no-op and never rewrites or adds `release_round`.
 
     `out` (card C-08) is the output root of the step that calls this (default `root`). A definition in
     `root` is verified and never written again; else one already in `out` (written earlier in the same
-    step) is verified; else it is written under `out`, and run-step publishes it with the step."""
-    stages = verify_release_def(root, release, stages)
-    if out is not None and Path(out).resolve() != Path(root).resolve() and read_release_def(root, release) is None:
+    step) is verified; else it is written under `out`, and run-step publishes it with the step.
+
+    A release named `latest` is refused (ValueError, card W-37): `--release latest` names the newest release."""
+    if release == LATEST:
+        raise ValueError(f"a release cannot be named {LATEST}: `--release {LATEST}` names the newest release "
+                         "(card W-37); name it by DEC-52's rule, r<YY>.<MM>.<n>")
+    src_root = Path(root)
+    stages = verify_release_def(src_root, release, stages)
+    if read_release_def(src_root, release) is not None:
+        if rounds is not None:
+            verify_release_round(src_root, release, rounds)
+        return stages
+    target = src_root
+    if out is not None and Path(out).resolve() != src_root.resolve():
         stages = verify_release_def(out, release, stages)
-        root = out  # the definition, if absent from the root, is the output root's to hold
+        target = Path(out)
     if not stages:
         raise ValueError(f"release {release}: a release needs at least one stage")
-    path = release_def_path(root, release)
+    path = release_def_path(target, release)
     if not path.exists():
+        want_rounds = complete_rounds(src_root) if rounds is None else check_rounds(rounds)
         spec = TABLES["release_def"]
         io.write_table(pa.table({"position": pa.array(range(len(stages)), pa.uint16()),
                                  "stage": pa.array(stages, pa.string())}, schema=spec.schema), spec, path)
+        if want_rounds:
+            rspec = TABLES["release_round"]
+            io.write_table(pa.table({"position": pa.array(range(len(want_rounds)), pa.uint16()),
+                                     "round": pa.array(want_rounds, pa.string())}, schema=rspec.schema),
+                           rspec, release_round_path(target, release))
+    elif rounds is not None:
+        verify_release_round(target, release, rounds)
     return stages
 
 
@@ -357,7 +450,10 @@ def define_release(root: Path, release: str, stages, out: Path | None = None) ->
 #   (c) a version alone, neither stage nor release (`tape_version_def`): to the releases whose (a) and (b)
 #       files use that version, through a `tape_version` partition or the tape version an `igr_version`
 #       names (`<tape_version>-igr1`, card B-20), so that C-08 finds every definition it needs;
-#   (d) no partition (`store_params`, `id_history`, `test_run`): to every release.
+#   (d) no partition (`store_params`, `id_history`, `test_run`): to every release;
+#   (e) `round=<id>` (`round_domains`, `round_coverage`, `ledger/round=<id>/`, card C-38e, DEC-54): to every
+#       release whose `release_round` lists `<id>`; a release built before any round (no `release_round` file)
+#       lists no round and ignores every `round=` file; a round no release lists is ignored by every release.
 # Verification draws (a) narrower (card C-19): later steps may add files to a stage (a domain library scanned
 # after a release was built, with its ledger), which AGENTS §3.10 allows, and they are not an earlier release's.
 # A stage file with partitions besides `stage` and the registry's bucket keys (`TableSpec.bucket_keys`), such
@@ -365,25 +461,42 @@ def define_release(root: Path, release: str, stages, out: Path | None = None) ->
 # (`_owner_key`), is the release's concern only when its manifest lists a file of the same table or artifact,
 # stage and values of those keys: the libraries, producers, versions and steps a release uses are the
 # partitions of the files it lists, so an older manifest needs no new field. A stage file with no such key
-# (`contig_index`, `seq_shards`) is every listing release's, as in (a).
+# (`contig_index`, `seq_shards`) is every listing release's, as in (a), with one exception (card C-34, below).
 # The table of each partitioned file in (c), and the version key that places it.
 VERSION_ONLY = {"tape_version_def": "tape_version"}
+# Card C-34: stage tables that a later step may add to a stage built before the table existed. `contig_label` is
+# written by ingest since card B-27 and, for a stage ingested before (S1, P1 and P2 of the data root), by `bio-box
+# stage labels` afterwards (`biobox.l0seq.store.write_labels`), as new files. Its only partition is the stage, so by
+# (a) every release listing the stage would own them and report each as `not in manifest`. For a table here the stage
+# itself is what sets a file apart (`_owner_key`): a file of the table under stage S is the release's concern exactly
+# when its manifest lists a file of the table under S. What tells the two cases apart is the manifest alone:
+#   - it lists none for S: the release was built before S had the table, its readers do not read it (they take the
+#     manifest's lists, AGENTS §3.9; for labels, S's `contig_occurrence`, card W-36), and every such file of S was
+#     added after it: ignored;
+#   - it lists one or more for S: each is checked as every listed file is (missing, size, sha256), and any other file
+#     of the table under S is `not in manifest`, as before the card.
+# A changed or missing file of any other table of S, and a path no table claims, are reported as before. No other table
+# is named: the code has no general notion of a stage table added later beyond the partitions of card C-19.
+STAGE_ADDED_TABLES = frozenset({"contig_label"})
 
 
 def _scope(name: str, parts: dict[str, str]) -> tuple[str, str] | None:
     """Where a file of table or artifact `name` with partitions `parts` falls in a release's scope:
-    ("stage", S), ("release", R), (version key, value) for (c), or None for an unpartitioned file (d).
-    A partitioned file in none of these raises LayoutError: no rule says which release it belongs to."""
+    ("stage", S), ("release", R), ("round", id) for (e), (version key, value) for (c), or None for an
+    unpartitioned file (d). A partitioned file in none of these raises LayoutError: no rule says which
+    release it belongs to."""
     if "stage" in parts:
         return "stage", parts["stage"]
     if "release" in parts:
         return "release", parts["release"]
+    if "round" in parts:
+        return "round", parts["round"]
     if not parts:
         return None
     key = VERSION_ONLY.get(name)
     if key is None or set(parts) != {key}:
-        raise LayoutError(f"{name} partitions {parts}: neither a stage, a release nor a version alone "
-                          f"({', '.join(VERSION_ONLY)}): no release scope claims it (card B-33)")
+        raise LayoutError(f"{name} partitions {parts}: neither a stage, a release, a round nor a version alone "
+                          f"({', '.join(VERSION_ONLY)}): no release scope claims it (card B-33, C-38e)")
     return key, parts[key]
 
 
@@ -402,9 +515,23 @@ def _used_tape_versions(partitions) -> set[str]:
     return out
 
 
-def _in_release(stages: set[str], release_id: str, tape_versions: set[str] = frozenset()):
+def _manifest_rounds(manifest: dict, root: Path) -> set[str]:
+    """The round ids listed by `manifest` (card C-38e, DEC-54): every `round` partition among its files, plus
+    any round named in its listed `release_round` file when present on disk. Empty for pre-round manifests."""
+    rounds = {f["partitions"]["round"] for f in manifest["files"] if "round" in f["partitions"]}
+    for f in manifest["files"]:
+        if f["table"] == "release_round":
+            p = Path(root) / f["path"]
+            if p.is_file():
+                rounds.update(pq.read_table(p, columns=["round"], partitioning=None).column("round").to_pylist())
+    return rounds
+
+
+def _in_release(stages: set[str], release_id: str, tape_versions: set[str] = frozenset(),
+                rounds: set[str] = frozenset()):
     """Whether a file of table or artifact `name` with partitions `parts` is in the release's scope (above):
-    a listed stage, the release's own `release=` partition, a tape version of `tape_versions`, or none."""
+    a listed stage, the release's own `release=` partition, a listed round, a tape version of `tape_versions`,
+    or none."""
 
     def keep(name: str, parts: dict[str, str]) -> bool:
         scope = _scope(name, parts)
@@ -415,6 +542,8 @@ def _in_release(stages: set[str], release_id: str, tape_versions: set[str] = fro
             return value in stages
         if kind == "release":
             return value == release_id
+        if kind == "round":
+            return value in rounds
         return value in tape_versions
     return keep
 
@@ -423,13 +552,14 @@ def _owner_key(name: str, parts: dict[str, str]) -> tuple | None:
     """For a stage file of table or artifact `name`, what in the stage made it (card C-19, scope note above):
     (name, stage, its other partitions but the registry's bucket keys, sorted). None for a file outside any
     stage, or one whose only partitions are its stage and buckets: no library, producer, version or step
-    sets it apart, so every release listing the stage owns it."""
+    sets it apart, so every release listing the stage owns it. A table of `STAGE_ADDED_TABLES` (card C-34) has a
+    key with its stage alone, so a release owns its files of a stage only when it lists one of them."""
     if "stage" not in parts:
         return None
     spec = TABLES.get(name)
     buckets = spec.bucket_keys if spec is not None else ()
     rest = tuple(sorted((k, v) for k, v in parts.items() if k != "stage" and k not in buckets))
-    return (name, parts["stage"], rest) if rest else None
+    return (name, parts["stage"], rest) if rest or name in STAGE_ADDED_TABLES else None
 
 
 def partial_libraries(manifest: dict) -> list[tuple[str, list[str], list[str]]]:
@@ -449,9 +579,688 @@ def partial_libraries(manifest: dict) -> list[tuple[str, list[str], list[str]]]:
     return out
 
 
+def annotated_stages_by_library(manifest: dict) -> dict[str, list[str]]:
+    """For each domain library the manifest lists `l1_domains` files of, the release's stages that hold a file of
+    that library, in the release's stage order (card C-38b, `planning/design/C-38_import_depths.md` §3.4).
+    Decided from the manifest's file list, never from row counts: an annotated stage whose scan produced zero
+    domain rows still has its file and covers every protein of its `protein_seq` as `none`."""
+    have: dict[str, set[str]] = {}
+    for f in manifest.get("files", []):
+        if f.get("table") == "l1_domains":
+            parts = f.get("partitions", {})
+            if "library" in parts and "stage" in parts:
+                have.setdefault(parts["library"], set()).add(parts["stage"])
+    stages = list(manifest.get("stages", []))
+    out: dict[str, list[str]] = {}
+    for lib in sorted(have):
+        ordered = [s for s in stages if s in have[lib]]
+        for s in sorted(have[lib]):
+            if s not in ordered:
+                ordered.append(s)
+        out[lib] = ordered
+    return out
+
+
+def stage_depths(manifest: dict) -> dict[str, str]:
+    """Each stage's depth as derived from `manifest`'s file list, in `manifest['stages']` order (card C-38a,
+    DEC-54): a stage with `protein_seq` and `contig_tapes` is `called`, or `annotated <libraries[,ncrna:<producer>]>`
+    when it also has `l1_domains` or `l1_ncrna` files; a stage with stage files and no tapes is `stored`; a
+    stage with no files listed is `empty`. Nothing outside `manifest` is read."""
+    proteins: set[str] = set()
+    tapes: set[str] = set()
+    stored: set[str] = set()
+    libs: dict[str, set[str]] = {}
+    ncrnas: dict[str, set[str]] = {}
+    for f in manifest.get("files", []):
+        parts = f.get("partitions", {})
+        s = parts.get("stage")
+        if s is None:
+            continue
+        stored.add(s)
+        t = f.get("table")
+        if t == "protein_seq":
+            proteins.add(s)
+        elif t == "contig_tapes":
+            tapes.add(s)
+        elif t == "l1_domains":
+            libs.setdefault(s, set()).add(parts["library"])
+        elif t == "l1_ncrna":
+            ncrnas.setdefault(s, set()).add(parts["producer"])
+    for a in manifest.get("artifacts", []):
+        s = a.get("partitions", {}).get("stage")
+        if s is not None:
+            stored.add(s)
+    out: dict[str, str] = {}
+    for s in manifest.get("stages", []):
+        if s in tapes and s in proteins:
+            notes = sorted(libs.get(s, ())) + [f"ncrna:{p}" for p in sorted(ncrnas.get(s, ()))]
+            out[s] = f"annotated {','.join(notes)}" if notes else "called"
+        elif s in stored:
+            out[s] = "stored"
+        else:
+            out[s] = "empty"
+    return out
+
+
+def describe_depths(depths: dict[str, str]) -> str:
+    """One compact summary string of `stage_depths` for `release verify` (`depths: ...`) and `bio-box releases`
+    (`depths` column), grouping stages of equal depth in first-seen order (`S1,P1.. annotated pfam-38.2; SP1 called`);
+    `-` when no stage has files."""
+    groups: dict[str, list[str]] = {}
+    for s, d in depths.items():
+        if d != "empty":
+            groups.setdefault(d, []).append(s)
+    if not groups:
+        return "-"
+    return "; ".join(f"{','.join(ss)} {d}" for d, ss in groups.items())
+
+
+def stage_depth_on_disk(root: Path, stage: str, gene_call_version: str | None = None) -> str | None:
+    """What depth `stage` has reached on disk under `root` (card C-38a, DEC-54): `annotated`, `called`, `stored`,
+    `incomplete (no contig_tapes)` when gene-called without tapes, or None when `stage` has no `contig_index`."""
+    rf = ReleaseFiles(Path(root), "_", [stage])
+    if not rf.entries("contig_index"):
+        return None
+    want = {} if gene_call_version is None else {"gene_call_version": gene_call_version}
+    has_proteins = bool(rf.entries("protein_seq", **want))
+    has_tapes = bool(rf.entries("contig_tapes"))
+    if has_tapes and has_proteins:
+        return "annotated" if (rf.entries("l1_domains") or rf.entries("l1_ncrna")) else "called"
+    if not has_proteins and not has_tapes:
+        return "stored"
+    return "incomplete (no contig_tapes)"
+
+
+def require_release_tapes(root: Path, release: str, stages, gene_call_version: str | None = None) -> list[str]:
+    """Check `stages` (`check_stages`) before a release step runs: FileNotFoundError when any stage has no
+    `contig_index` (not ingested), ValueError naming the stage and its depth (`stored`, etc.) when any stage has
+    no `contig_tapes` (DEC-54: a release takes only `called` and `annotated` stages). Writes nothing."""
+    root = Path(root)
+    stages = check_stages(stages)
+    missing = [s for s in stages if not ReleaseFiles(root, "_", [s]).entries("contig_index")]
+    if missing:
+        raise FileNotFoundError(f"stages {missing} have no contig_index under {root}: not ingested")
+    for s in stages:
+        depth = stage_depth_on_disk(root, s, gene_call_version)
+        if depth not in ("called", "annotated"):
+            raise ValueError(
+                f"release {release}: stage {s} is at depth {depth} (no contig_tapes under {root}); "
+                "a release takes only stages at depth called or annotated (DEC-54)"
+            )
+    return stages
+
+
 def manifest_path(root: Path, release: str) -> Path:
     """Where a release's manifest is written: `manifests/release=<R>.json` under the data root."""
     return Path(root) / f"manifests/release={release}.json"
+
+
+# --- `--release latest` (card W-37, DEC-52) -------------------------------------
+#
+# `latest` is a value of `--release`, never a release's name (`define_release` refuses it). It names, at each call,
+# the release with the greatest name by `release_order` that has a manifest and meets the caller's condition (for a
+# search: a verified pack, which this module cannot see; `bio-box` passes it in). Nothing is written to resolve it:
+# no pointer file (AGENTS §3.10; `swap_current`'s `current.json` is not read). A manifest records no order of
+# building (no timestamp, no sequence: `build_manifest`), so the releases named before DEC-52 are ordered by a fixed
+# list (card W-37, amended 2026-11-17); a name of neither scheme sorts before them, by name.
+
+LATEST = "latest"
+# DEC-52: r<YY>.<MM>.<n>, the n-th release cut in that month, counted from 1
+ROLLING_NAME = re.compile(r"r(\d{2})\.(0?[1-9]|1[0-2])\.([1-9]\d*)")
+# DEC-52 (1), DEC-66 (S-4): signed milestone releases rS<k>.<n> are never retired
+SIGNED_RELEASE_NAME = re.compile(r"rS\d+\.\d+")
+# DEC-66 (S-4), card C-54: the eight large release-partitioned data tables eligible for retirement
+# (release_def, release_round, ledger, manifests, catalogs, runs, and all stage= files always stay on disk)
+RETIRED_TABLES = frozenset({
+    "cluster_member",
+    "cluster_member_aln",
+    "member_cluster",
+    "token_dict",
+    "tape_tokens",
+    "token_postings",
+    "contig_dim",
+    "genome_dim",
+})
+_HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
+# DEC-52 (1): the releases named by hand before the scheme, in the order they were built (closed: every later release
+# takes a name of the scheme). Their order agrees with the STATUS records of the 10 Gbp rebuild (`rN.1a`, `rN.1b`,
+# `rN.1`, then Pfam in `rN.2` and the lookup tables in `rN.3`) and of the 50 Gbp set (`rM.1`, then `rM.2`)
+OLD_SCHEME = ("rN.1a", "rN.1b", "rN.1", "rN.2", "rN.3", "rM.1", "rM.2")
+
+
+def archived_path(root: Path, release: str) -> Path:
+    """Where a retired release's archive record is written: `archived/release=<R>.json` (DEC-66 S-4, card C-54)."""
+    return Path(root) / ARTIFACTS["release_archived"].location / f"release={release}.json"
+
+
+def is_archived(root: Path, release: str) -> bool:
+    """Whether `release` has an archive record under `root`."""
+    return archived_path(root, release).is_file()
+
+
+def read_archived(root: Path, release: str) -> dict | None:
+    """Read `archived/release=<R>.json` when present, else None."""
+    p = archived_path(root, release)
+    if not p.is_file():
+        return None
+    return json.loads(p.read_text())
+
+
+def archived_error(root: Path, release: str) -> str:
+    """Clear refusal message naming `archived/release=<R>.json` and the `tar -C` restore command."""
+    root = Path(root)
+    rel_path = f"archived/release={release}.json"
+    tars: list[str] = []
+    try:
+        rec = read_archived(root, release)
+        if isinstance(rec, dict) and isinstance(rec.get("tars"), list):
+            tars = [str(t["path"]) for t in rec["tars"] if isinstance(t, dict) and t.get("path")]
+    except (OSError, ValueError):
+        pass
+    if tars:
+        restore = " && ".join(f"tar -C {root} -xf {t}" for t in tars) + f" && rm {root / rel_path}"
+    else:
+        restore = f"tar -C {root} -xf <backup.tar> && rm {root / rel_path}"
+    return (
+        f"release {release} is archived ({rel_path}); restore its release= files from the backup tar and remove "
+        f"the archive record before reading: {restore}"
+    )
+
+
+def require_not_archived(root: Path, release: str) -> None:
+    """Raise ValueError when `release` is archived under `root`."""
+    if is_archived(root, release):
+        raise ValueError(archived_error(root, release))
+
+
+def _is_retirable_entry(entry: dict, release: str) -> bool:
+    """Whether a manifest file entry is an eligible release=<R> data-table file (never stage=, release_def, ledger)."""
+    parts = entry.get("partitions", {})
+    return (
+        entry.get("table") in RETIRED_TABLES
+        and parts.get("release") == release
+        and "stage" not in parts
+        and f"/release={release}/" in entry.get("path", "")
+    )
+
+
+def _validate_archived_record(rec: object, manifest: dict, root: Path) -> tuple[list[str], set[str]]:
+    """Validate `archived/release=<R>.json` against `manifest` and `root`.
+
+    Returns `(problems, valid_retired_paths)`. Only paths that pass every check are placed in
+    `valid_retired_paths` and exempted from on-disk existence/hash checks in `verify_manifest`.
+    """
+    rel = manifest["release_id"]
+    rel_doc = f"archived/release={rel}.json"
+    if not isinstance(rec, dict):
+        return [f"archived record invalid: {rel_doc} is not a JSON object"], set()
+    problems: list[str] = []
+    if rec.get("schema_version") != 1:
+        problems.append(f"archived record invalid: {rel_doc} schema_version must be 1")
+    if rec.get("release") != rel:
+        problems.append(f"archived record invalid: {rel_doc} release {rec.get('release')!r} != {rel!r}")
+    want_hash = manifest_hash(manifest)
+    if rec.get("manifest_hash") != want_hash:
+        problems.append(f"archived record manifest_hash differs: {rec.get('manifest_hash')!r} != {want_hash!r}")
+    tars = rec.get("tars")
+    if not isinstance(tars, list) or not tars:
+        problems.append(f"archived record invalid: {rel_doc} has no tars")
+    else:
+        for t in tars:
+            if not isinstance(t, dict) or not t.get("path") or not _HEX64.fullmatch(str(t.get("sha256", ""))):
+                problems.append(f"archived record invalid: {rel_doc} has malformed tar entry")
+                break
+    problems += _validate_archived_copies(rec, rel_doc)
+    removed = rec.get("removed_files")
+    if not isinstance(removed, list) or not removed:
+        problems.append(f"archived record invalid: {rel_doc} has no removed_files")
+        return problems, set()
+    man_by_path = {f["path"]: f for f in manifest["files"]}
+    valid_paths: set[str] = set()
+    seen: set[str] = set()
+    for item in removed:
+        if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+            problems.append(f"archived record invalid: {rel_doc} has malformed removed_files entry")
+            continue
+        p = item["path"]
+        if p in seen:
+            problems.append(f"archived record duplicate path: {p}")
+            continue
+        seen.add(p)
+        mf = man_by_path.get(p)
+        if mf is None:
+            problems.append(f"archived record lists unlisted file: {p}")
+            continue
+        if not _is_retirable_entry(mf, rel):
+            problems.append(f"archived record lists non-retirable file: {p}")
+            continue
+        if item.get("size_bytes") != mf["bytes"] or item.get("sha256") != mf["sha256"]:
+            problems.append(f"archived record mismatch: {p}")
+            continue
+        if (root / p).exists():
+            problems.append(f"archived file still present on disk: {p}")
+            continue
+        valid_paths.add(p)
+    plan_files = rec.get("removed_plan_files", [])
+    if not isinstance(plan_files, list):
+        problems.append(f"archived record invalid: {rel_doc} removed_plan_files must be a list")
+    else:
+        plan_prefix = f"{ARTIFACTS['cluster_plan'].location}/release={rel}/"
+        for item in plan_files:
+            if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+                problems.append(f"archived record invalid: {rel_doc} has malformed removed_plan_files entry")
+                continue
+            p = item["path"]
+            if not p.startswith(plan_prefix):
+                problems.append(f"archived record lists non-plan file: {p}")
+                continue
+            if (root / p).exists():
+                problems.append(f"archived plan file still present on disk: {p}")
+    return problems, valid_paths
+
+
+def _validate_archived_copies(rec: dict, rel_doc: str) -> list[str]:
+    """Check the `copies` of an archive record (card R-04). A copy written since card R-04 is
+    `{"location", "sha256", "stated_by": "operator"}` whose sha256 is one of the record's tars'; a plain string is a
+    copy written before card R-04 (the operator's text, never checked) and is accepted as it stands."""
+    copies = rec.get("copies", [])
+    if not isinstance(copies, list):
+        return [f"archived record invalid: {rel_doc} copies must be a list"]
+    tar_shas = {t.get("sha256") for t in rec.get("tars") or () if isinstance(t, dict)}
+    problems: list[str] = []
+    for c in copies:
+        if isinstance(c, str):
+            continue
+        if (not isinstance(c, dict) or not isinstance(c.get("location"), str) or not c["location"].strip()
+                or not _HEX64.fullmatch(str(c.get("sha256", ""))) or c.get("stated_by") != "operator"):
+            problems.append(f"archived record invalid: {rel_doc} has malformed copies entry {c!r}")
+        elif c["sha256"] not in tar_shas:
+            problems.append(f"archived record invalid: {rel_doc} copy {c['location']} has sha256 {c['sha256']}, "
+                            "which is no tar's")
+    return problems
+
+
+# Card R-04: a tar is read once, as a stream, in blocks of this many bytes
+_TAR_BLOCK = 1 << 20
+
+
+class _HashingReader:
+    """A read-only file wrapper that hashes every byte read through it, so that one pass over a tar gives the
+    sha256 of the whole file while `tarfile` reads its members."""
+
+    def __init__(self, fh):
+        self._fh = fh
+        self.sha = hashlib.sha256()
+        self.n = 0
+
+    def read(self, size: int = -1) -> bytes:
+        data = self._fh.read(size)
+        self.sha.update(data)
+        self.n += len(data)
+        return data
+
+
+def _tar_member_path(name: str) -> str:
+    """A member's name as a path relative to the data root (`tar -C <root> -xf` extracts it there): `./x` is `x`."""
+    while name.startswith("./"):
+        name = name[2:]
+    return name
+
+
+def _tar_member_kind(m) -> str:
+    if m.isreg():
+        return "file"
+    if m.issym():
+        return "symbolic link"
+    if m.islnk():
+        return "hard link"
+    if m.isdir():
+        return "directory"
+    return "special"
+
+
+def _scan_tar(path: Path, wanted: dict[str, int]) -> tuple[str, dict[str, list[tuple[str, int, str | None]]]]:
+    """Read the tar at `path` once, as a stream, and return its sha256 and, for every member whose root-relative
+    name is in `wanted` (path -> expected size), a list of `(kind, size, sha256)`, one per occurrence. `kind` is
+    `"file"` for a regular file; `sha256` is None unless the member is a regular file of the expected size. Memory is
+    bounded: member data is hashed in blocks of `_TAR_BLOCK` bytes and member headers are not kept (card R-04).
+    Raises `tarfile.TarError` or `OSError` when the file cannot be read as a tar."""
+    import tarfile
+
+    found: dict[str, list[tuple[str, int, str | None]]] = {}
+    with open(path, "rb") as fh:
+        reader = _HashingReader(fh)
+        with tarfile.open(fileobj=reader, mode="r|*") as tf:
+            while True:
+                m = tf.next()
+                if m is None:
+                    break
+                tf.members.clear()  # a stream needs no index of earlier members; keep memory flat
+                name = _tar_member_path(m.name)
+                if name not in wanted:
+                    continue
+                kind = _tar_member_kind(m)
+                sha = None
+                if kind == "file" and m.size == wanted[name]:
+                    h = hashlib.sha256()
+                    member = tf.extractfile(m)
+                    for block in iter(lambda: member.read(_TAR_BLOCK), b""):
+                        h.update(block)
+                    sha = h.hexdigest()
+                found.setdefault(name, []).append((kind, m.size, sha))
+        # the end-of-archive blocks and the record padding after them are part of the file's sha256
+        for _ in iter(lambda: reader.read(_TAR_BLOCK), b""):
+            pass
+        size = os.fstat(fh.fileno()).st_size
+    if reader.n != size:
+        raise OSError(f"{path}: read {reader.n} bytes of {size}")
+    return reader.sha.hexdigest(), found
+
+
+def _check_tars(tars: list[dict], entries: list[dict]) -> list[str]:
+    """Card R-04: read each tar once and check that every entry (`path`, `size_bytes`, `sha256`) to be removed is a
+    regular-file member of at least one tar with that size and sha256, that no tar holds it otherwise (restoring
+    extracts every tar in turn), and that each tar's sha256 is the one stated. Returns the problems, [] if none."""
+    import tarfile
+
+    wanted = {e["path"]: e["size_bytes"] for e in entries}
+    problems: list[str] = []
+    held: set[str] = set()
+    for t in tars:
+        p = Path(t["path"])
+        try:
+            sha, found = _scan_tar(p, wanted)
+        except (tarfile.TarError, OSError, EOFError) as e:
+            problems.append(f"{p} cannot be read as a tar: {e}")
+            continue
+        if sha != t["sha256"]:
+            problems.append(f"--tar sha256 mismatch for {p}: expected {t['sha256']}, got {sha}")
+            continue
+        for e in entries:
+            for kind, size, got in found.get(e["path"], ()):
+                if kind != "file":
+                    problems.append(f"{e['path']}: {p} holds it as a {kind} member, not a regular file")
+                elif size != e["size_bytes"]:
+                    problems.append(f"{e['path']}: {p} holds {size} bytes, expected {e['size_bytes']}")
+                elif got != e["sha256"]:
+                    problems.append(f"{e['path']}: {p} holds sha256 {got}, expected {e['sha256']}")
+                else:
+                    held.add(e["path"])
+    if not any(pr.startswith("--tar sha256 mismatch") or " cannot be read as a tar" in pr for pr in problems):
+        problems += [f"{e['path']}: not in any --tar" for e in entries if e["path"] not in held]
+    return problems
+
+
+def _parse_copies(copies, tar_shas: set[str]) -> list[dict]:
+    """Card R-04: each `--copy` is `(location, sha256)`, at least one, and each sha256 is one of the `--tar`s'. The
+    pod cannot reach `tower`, so the sha256 is the operator's statement (read from `tower`'s `SHA256SUMS`) and is
+    recorded as such (`stated_by: operator`); it is not checked here."""
+    out: list[dict] = []
+    for c in copies:
+        if not isinstance(c, (tuple, list)) or len(c) != 2:
+            raise ValueError(f"malformed --copy entry {c!r}: expected <LOCATION>=<64-hex-sha256>")
+        loc, raw_sha = str(c[0]).strip(), str(c[1]).strip().lower()
+        if not loc or not _HEX64.fullmatch(raw_sha):
+            raise ValueError(f"malformed --copy entry {c[0]!r}={c[1]!r}: expected <LOCATION>=<64-hex-sha256>")
+        if raw_sha not in tar_shas:
+            raise ValueError(f"--copy {loc} has sha256 {raw_sha}, which is no --tar's ({', '.join(sorted(tar_shas))})")
+        out.append({"location": loc, "sha256": raw_sha, "stated_by": "operator"})
+    if not out:
+        raise ValueError("release retire requires at least one --copy <LOCATION>=<SHA256> (the copy on tower, its "
+                         "sha256 as tower's SHA256SUMS gives it)")
+    uniq = {(d["location"], d["sha256"]): d for d in out}
+    return [uniq[k] for k in sorted(uniq)]
+
+
+def _refuse_tars(release: str, problems: list[str]) -> ValueError:
+    shown = "; ".join(problems[:3]) + ("; ..." if len(problems) > 3 else "")
+    return ValueError(f"release {release}: the --tar files do not hold what retiring would remove "
+                      f"({len(problems)} problems; nothing removed): {shown}")
+
+
+def _rmdir_empty_release_dirs(root: Path, rel_path: str, release: str) -> None:
+    """Remove empty directories from `rel_path`'s parent up to and including `release=<R>` only."""
+    cur = (root / rel_path).parent
+    rel_dir_name = f"release={release}"
+    root_resolved = root.resolve()
+    while cur.resolve() != root_resolved:
+        name = cur.name
+        try:
+            cur.rmdir()
+        except OSError:
+            break
+        if name == rel_dir_name:
+            break
+        cur = cur.parent
+
+
+def retire_release(
+    root: Path,
+    release: str,
+    *,
+    tars,
+    copies=(),
+    keep_latest: int = 2,
+    profile_path: Path | None = None,
+) -> dict:
+    """Retire an old release's large `release=` data files and cluster plans (DEC-66 S-4, card C-54).
+
+    Writes `archived/release=<R>.json` atomically, unlinks only eligible `RETIRED_TABLES` files under
+    `release=<R>` and `l2/cluster_plan/release=<R>/*.json`, removes empty `release=<R>` leaf dirs and
+    (when `profile_path` is given) `<profile.tmp>/packs/release=<R>/`. Never touches any `stage=` file,
+    `release_def`, `release_round`, `ledger`, `manifests`, `catalog`, or `runs`.
+
+    `tars` and `copies` are `(path or location, sha256)` pairs. Card R-04: before anything is written or removed,
+    each tar is read once as a stream, its sha256 must be the one stated, and every file to be removed must be a
+    regular-file member of the tars with the manifest's (or, for a plan file, the disk's) size and sha256, held
+    with no other bytes by any tar; there must be at least one copy and each copy's sha256 must be a tar's. A copy's
+    sha256 is the operator's statement (the pod cannot reach `tower`) and is recorded with `stated_by: operator`.
+    """
+    root = Path(root)
+    if keep_latest < 0:
+        raise ValueError(f"--keep-latest must be >= 0, got {keep_latest}")
+    if release == LATEST:
+        raise ValueError("release retire requires an explicit release name, not 'latest'")
+    if SIGNED_RELEASE_NAME.fullmatch(release):
+        raise ValueError(f"release {release} is a signed milestone release (rS<k>.<n>) and cannot be retired (DEC-66)")
+    mpath = manifest_path(root, release)
+    if not mpath.is_file():
+        raise FileNotFoundError(f"release {release}: no manifest at {mpath}")
+    if not tars:
+        raise ValueError("release retire requires at least one --tar <PATH>=<SHA256>")
+    tar_entries: list[dict] = []
+    for raw_path, raw_sha in tars:
+        p = Path(raw_path)
+        sha = str(raw_sha).strip().lower()
+        if not str(raw_path).strip() or not _HEX64.fullmatch(sha):
+            raise ValueError(f"malformed --tar entry {raw_path!r}={raw_sha!r}: expected <PATH>=<64-hex-sha256>")
+        if not p.is_file():
+            raise FileNotFoundError(f"--tar file does not exist on disk: {p}")
+        tar_entries.append({"path": str(p), "sha256": sha})
+    tar_entries.sort(key=lambda x: (x["path"], x["sha256"]))
+    copy_entries = _parse_copies(copies, {t["sha256"] for t in tar_entries})
+    man = read_manifest(mpath)
+
+    # Idempotency / crash-recovery path when archived/release=<R>.json already exists
+    apath = archived_path(root, release)
+    if apath.is_file():
+        try:
+            existing = json.loads(apath.read_text())
+        except ValueError as e:
+            raise ValueError(f"{apath}: invalid JSON: {e}") from None
+        if existing.get("tars") != tar_entries:
+            raise ValueError(
+                f"release {release} is already archived ({apath}) with different tars: "
+                f"recorded {existing.get('tars')}, requested {tar_entries}"
+            )
+        # A record written before card R-04 was written without reading its tars: check them before removing a file
+        # left behind (one pass per tar, which also checks each tar's sha256 again)
+        recorded = []
+        for item in existing.get("removed_files", []) + existing.get("removed_plan_files", []):
+            if not (isinstance(item, dict) and isinstance(item.get("path"), str)
+                    and isinstance(item.get("size_bytes"), int) and isinstance(item.get("sha256"), str)):
+                raise ValueError(f"{apath}: malformed removed entry {item!r}; nothing removed")
+            recorded.append(item)
+        problems = _check_tars(tar_entries, recorded)
+        if problems:
+            raise _refuse_tars(release, problems)
+        # Clean up any straggler files if a prior retire was interrupted after writing the archive record
+        for item in existing.get("removed_files", []) + existing.get("removed_plan_files", []):
+            if isinstance(item, dict) and isinstance(item.get("path"), str):
+                p = root / item["path"]
+                if p.exists():
+                    p.unlink(missing_ok=True)
+                _rmdir_empty_release_dirs(root, item["path"], release)
+        pack_removed = False
+        if profile_path is not None:
+            from biobox import profile
+
+            pack_dir = Path(profile.load(profile_path).tmp) / "packs" / f"release={release}"
+            if pack_dir.is_dir():
+                shutil.rmtree(pack_dir)
+                pack_removed = True
+        problems = verify_manifest(man, root)
+        if problems:
+            raise ValueError(f"archived release {release} failed verification ({len(problems)} problems): {problems[0]}")
+        return {
+            "already_archived": True,
+            "archived_path": apath.relative_to(root).as_posix(),
+            "manifest_hash": manifest_hash(man),
+            "removed_files": len(existing.get("removed_files", ())),
+            "removed_plan_files": len(existing.get("removed_plan_files", ())),
+            "pack_removed": pack_removed,
+        }
+
+    # Check newest-N protection against non-archived releases (keep_latest == 0 allows retiring all rolling releases, DEC-98)
+    if keep_latest > 0:
+        live_rolling = [n for n in manifest_releases(root) if ROLLING_NAME.fullmatch(n) and not is_archived(root, n)]
+        if release in live_rolling[-keep_latest:]:
+            raise ValueError(
+                f"release {release} is among the {keep_latest} newest non-archived rolling releases "
+                f"({', '.join(live_rolling[-keep_latest:])}) and cannot be retired (DEC-66)"
+            )
+        if len(live_rolling) < keep_latest:
+            live_non_signed = [
+                n for n in manifest_releases(root) if not SIGNED_RELEASE_NAME.fullmatch(n) and not is_archived(root, n)
+            ]
+            if release in live_non_signed[-keep_latest:]:
+                raise ValueError(
+                    f"release {release} is among the {keep_latest} newest non-archived releases "
+                    f"({', '.join(live_non_signed[-keep_latest:])}) and cannot be retired (DEC-66)"
+                )
+
+    # Full verification before touching anything
+    problems = verify_manifest(man, root)
+    if problems:
+        raise ValueError(f"release {release} failed verification before retire ({len(problems)} problems): {problems[0]}")
+
+    removed_files = sorted(
+        [
+            {"path": f["path"], "size_bytes": f["bytes"], "sha256": f["sha256"]}
+            for f in man["files"]
+            if _is_retirable_entry(f, release)
+        ],
+        key=lambda x: x["path"],
+    )
+    if not removed_files:
+        raise ValueError(f"release {release} has no retirable release= table files in its manifest")
+
+    plan_dir = root / ARTIFACTS["cluster_plan"].location / f"release={release}"
+    removed_plan_files: list[dict] = []
+    if plan_dir.is_dir():
+        for p in sorted(plan_dir.glob("*.json")):
+            if p.is_file():
+                removed_plan_files.append({
+                    "path": p.relative_to(root).as_posix(),
+                    "size_bytes": p.stat().st_size,
+                    "sha256": ids.sha256_file(p).hex(),
+                })
+
+    # Card R-04: every check of the tars happens before the record is written and before the first file is removed
+    problems = _check_tars(tar_entries, removed_files + removed_plan_files)
+    if problems:
+        raise _refuse_tars(release, problems)
+
+    record = {
+        "copies": copy_entries,
+        "manifest_hash": manifest_hash(man),
+        "release": release,
+        "removed_files": removed_files,
+        "removed_plan_files": removed_plan_files,
+        "schema_version": 1,
+        "tars": tar_entries,
+    }
+    _atomic_write(apath, json.dumps(record, indent=2, sort_keys=True).encode() + b"\n")
+
+    for entry in removed_files + removed_plan_files:
+        (root / entry["path"]).unlink(missing_ok=True)
+        _rmdir_empty_release_dirs(root, entry["path"], release)
+
+    pack_removed = False
+    if profile_path is not None:
+        from biobox import profile
+
+        pack_dir = Path(profile.load(profile_path).tmp) / "packs" / f"release={release}"
+        if pack_dir.is_dir():
+            shutil.rmtree(pack_dir)
+            pack_removed = True
+
+    return {
+        "already_archived": False,
+        "archived_path": apath.relative_to(root).as_posix(),
+        "manifest_hash": record["manifest_hash"],
+        "removed_files": len(removed_files),
+        "removed_bytes": sum(e["size_bytes"] for e in removed_files) + sum(e["size_bytes"] for e in removed_plan_files),
+        "removed_plan_files": len(removed_plan_files),
+        "pack_removed": pack_removed,
+    }
+
+
+class NoLatestRelease(ValueError):
+    """No release of the root qualifies for `--release latest`; the message says why each candidate did not."""
+
+
+def release_order(name: str) -> tuple:
+    """The sort key of a release name by DEC-52 (card W-37): first any name of neither scheme (`rS<k>.<n>`, a test's
+    own), by name; then the names of the old scheme in the order they were built (`OLD_SCHEME`: `rN.3` before `rM.1`
+    before `rM.2`); then a name `r<YY>.<MM>.<n>` by (year, month, number) as numbers, so `r26.11.10` comes after
+    `r26.11.9`. The name breaks ties (`r27.01.1`, `r27.1.1`)."""
+    m = ROLLING_NAME.fullmatch(name)
+    if m is not None:
+        return (2, int(m[1]), int(m[2]), int(m[3]), name)
+    if name in OLD_SCHEME:
+        return (1, OLD_SCHEME.index(name), 0, 0, name)
+    return (0, 0, 0, 0, name)
+
+
+def manifest_releases(root: Path) -> list[str]:
+    """The releases of the root that have a manifest (`manifests/release=<R>.json`), in `release_order`."""
+    d = Path(root) / "manifests"
+    names = [p.name[len("release="):-len(".json")] for p in d.glob("release=*.json") if p.is_file()] \
+        if d.is_dir() else []
+    return sorted(names, key=release_order)
+
+
+def latest_release(root: Path, qualifies=None) -> str:
+    """What `--release latest` names (card W-37): the release of the root with the greatest name by `release_order`
+    that has a manifest, is not archived (card C-54), and, when `qualifies` is given, for which `qualifies(name)` is
+    None (else it returns why the release does not qualify). Reads the manifests directory's listing; writes nothing.
+    NoLatestRelease, with the reason for each release passed over, when none qualifies."""
+    names = [n for n in manifest_releases(root) if n != LATEST]
+    if not names:
+        raise NoLatestRelease(f"no release under {root} has a manifest (manifests/release=<R>.json); a release is "
+                              "listed by `bio-box releases`, and its manifest written by `bio-box release manifest`")
+    why_not = []
+    for name in reversed(names):
+        if is_archived(root, name):
+            why_not.append(f"{name}: release is archived")
+            continue
+        why = qualifies(name) if qualifies is not None else None
+        if why is None:
+            return name
+        why_not.append(f"{name}: {why}")
+    raise NoLatestRelease(f"none of the {len(names)} releases with a manifest under {root} qualifies: "
+                          + "; ".join(why_not))
 
 
 class ReleaseFiles:
@@ -473,12 +1282,19 @@ class ReleaseFiles:
         files.artifact("seq_shards")                      # the shard files, without their indexes
     """
 
-    def __init__(self, root: Path, release: str, stages, manifest: dict | None = None):
+    def __init__(self, root: Path, release: str, stages, manifest: dict | None = None, rounds=None):
         self.root = Path(root)
         self.release = release
         self.stages = check_stages(stages)
         self.manifest = manifest
         self._rank = {s: i for i, s in enumerate(self.stages)}
+        if rounds is not None:
+            self.rounds = check_rounds(rounds)
+        elif manifest is not None:
+            self.rounds = sorted(_manifest_rounds(manifest, self.root))
+        else:
+            self.rounds = release_rounds(self.root, release)
+        self._round_rank = {r: i for i, r in enumerate(self.rounds)}
 
     @classmethod
     def of(cls, root: Path, release: str, manifest: dict | None = None) -> "ReleaseFiles":
@@ -499,7 +1315,7 @@ class ReleaseFiles:
         return "manifest" if self.manifest is not None else "release_def"
 
     def _order(self, path: Path, parts: dict) -> tuple:
-        return (self._rank.get(parts.get("stage"), -1), io.part_key(path))
+        return (self._rank.get(parts.get("stage"), -1), self._round_rank.get(parts.get("round"), -1), io.part_key(path))
 
     def entries(self, name: str, **want) -> list[tuple[Path, dict]]:
         """(path, partitions) of table `name`'s files of the release whose partitions include `want`."""
@@ -516,7 +1332,7 @@ class ReleaseFiles:
         return [p for p, _ in self.entries(name, **want)]
 
     def _layout(self, name: str, want: dict[str, str]) -> list[tuple[Path, dict]]:
-        """A table's files from the registry layout: one listing per key set and per listed stage."""
+        """A table's files from the registry layout: one listing per key set, per listed stage and per listed round."""
         spec = TABLES[name]
         base = self.root / spec.location
         if spec.location.endswith(".parquet"):
@@ -526,11 +1342,15 @@ class ReleaseFiles:
         # limitation: a version-only table (tape_version_def) is listed by `want`, not by the versions the release uses
         for keys in key_sets(spec):
             for stage in (self.stages if "stage" in keys else [None]):
-                dirs = "/".join(f"{k}={stage if k == 'stage' else fixed.get(k, want.get(k, '*'))}" for k in keys)
-                for p in io.part_files(base, f"{dirs}/*.parquet" if dirs else "*.parquet"):
-                    hit = classify(p.relative_to(self.root).as_posix())
-                    if hit is not None and hit[0].name == name:
-                        out.append((p, hit[1]))
+                for rnd in (self.rounds if "round" in keys else [None]):
+                    dirs = "/".join(
+                        f"{k}={stage if k == 'stage' else rnd if k == 'round' else fixed.get(k, want.get(k, '*'))}"
+                        for k in keys
+                    )
+                    for p in io.part_files(base, f"{dirs}/*.parquet" if dirs else "*.parquet"):
+                        hit = classify(p.relative_to(self.root).as_posix())
+                        if hit is not None and hit[0].name == name:
+                            out.append((p, hit[1]))
         return out
 
     def artifact(self, name: str) -> list[Path]:
@@ -565,6 +1385,7 @@ def build_manifest(root: Path, release_id: str, stages) -> dict:
     and bad paths anywhere under `root`, and schema drift in the release's files."""
     root = Path(root).resolve()
     stages = verify_release_def(root, release_id, stages)
+    rounds = release_rounds(root, release_id)
     hits = []
     for path in sorted(root.rglob("*.parquet")):
         rel = path.relative_to(root).as_posix()
@@ -574,11 +1395,11 @@ def build_manifest(root: Path, release_id: str, stages) -> dict:
         if hit is None:
             raise LayoutError(f"{rel}: no registered table claims this path (LY-10)")
         hits.append((path, rel, *hit))
-    # (a), (b) and (d) first (no tape version given: no (c) file is kept): the tape versions their files
+    # (a), (b), (d) and (e) first (no tape version given: no (c) file is kept): the tape versions their files
     # use decide which definitions (c) are the release's
-    direct = _in_release(set(stages), release_id)
+    direct = _in_release(set(stages), release_id, rounds=set(rounds))
     used = _used_tape_versions(parts for _, _, spec, parts in hits if direct(spec.name, parts))
-    in_release = _in_release(set(stages), release_id, used)
+    in_release = _in_release(set(stages), release_id, used, rounds=set(rounds))
     picked = [h for h in hits if in_release(h[2].name, h[3])]
     present = {parts.get("stage") for _, _, _, parts in picked} | {
         s for spec in ARTIFACTS.values() if spec.partition_keys[:1] == ("stage",)
@@ -586,6 +1407,10 @@ def build_manifest(root: Path, release_id: str, stages) -> dict:
     missing = [s for s in stages if s not in present]
     if missing:
         raise FileNotFoundError(f"release {release_id}: listed stages {missing} have no files under {root}")
+    present_rounds = {parts.get("round") for _, _, _, parts in picked if "round" in parts}
+    missing_rounds = [r for r in rounds if r not in present_rounds]
+    if missing_rounds:
+        raise FileNotFoundError(f"release {release_id}: listed rounds {missing_rounds} have no files under {root}")
     files = []
     for path, rel, spec, parts in picked:
         pf = pq.ParquetFile(path)
@@ -680,18 +1505,33 @@ def verify_manifest(manifest: dict, root: Path | None = None) -> list[str]:
     tape version none of the listed files uses is not the release's and is ignored; so is a file under a
     listed stage of a library, producer, version or step the release does not use there (`_owner_key`: no
     listed file has its table, stage and partitions), such as a library scanned on the stage after the
-    release was built. Any other stray is reported: a second part beside a listed file, a file of a stage
-    table with no such partition, and one no table claims, except in the trees `build_manifest` leaves out
-    (`EXCLUDED_TREES`: the search pack and runs, written after the release, card B-28)."""
+    release was built; and a `contig_label` file of a listed stage for which the manifest lists none (card C-34,
+    `STAGE_ADDED_TABLES`: label files `bio-box stage labels` gave a stage after the release was built). Any other
+    stray is reported: a second part beside a listed file, a file of a stage table with no such partition, and one
+    no table claims, except in the trees `build_manifest` leaves out (`EXCLUDED_TREES`: the search pack and runs,
+    written after the release, card B-28)."""
     root = Path(root or manifest["root"])
     used = _used_tape_versions(f["partitions"] for f in manifest["files"])
-    in_release = _in_release(set(manifest["stages"]), manifest["release_id"], used)
+    rounds = _manifest_rounds(manifest, root)
+    in_release = _in_release(set(manifest["stages"]), manifest["release_id"], used, rounds=rounds)
     problems = []
+    valid_retired: set[str] = set()
+    apath = archived_path(root, manifest["release_id"])
+    if apath.is_file():
+        try:
+            arch_rec = json.loads(apath.read_text())
+        except (OSError, ValueError):
+            problems.append(f"archived record invalid: archived/release={manifest['release_id']}.json")
+        else:
+            arch_probs, valid_retired = _validate_archived_record(arch_rec, manifest, root)
+            problems.extend(arch_probs)
     listed = set()
     owned = {None}  # with the (table, stage, partitions) of every listed stage file that has more than a stage
     for f in manifest["files"] + manifest.get("artifacts", []):
         listed.add(f["path"])
         owned.add(_owner_key(f.get("table") or f["artifact"], f["partitions"]))
+        if f["path"] in valid_retired:
+            continue
         p = root / f["path"]
         if not p.exists():
             problems.append(f"missing: {f['path']}")
@@ -754,24 +1594,31 @@ def _sql_str(s: str) -> str:
     return "'" + s.replace("'", "''") + "'"
 
 
-def _view_sql(spec: TableSpec, files: list[tuple[str, tuple[str, ...]]], n_columns: int | None = None) -> str:
+def _view_sql(spec: TableSpec, files: list[tuple[str, tuple[str, ...]]],
+              n_columns: int | dict[tuple[str, ...], int] | None = None) -> str:
     """The view over `files`, (path, the partition keys of its path). One `read_parquet` per key set: a
-    table with several (the ledger, card B-28) is their UNION ALL, each key a set lacks a typed NULL."""
+    table with several (the ledger, card B-28; round tables, card C-38e) is their UNION ALL, each key a
+    set lacks a typed NULL. `n_columns` may be an int or a mapping from partition key set tuple to the
+    widest file column count in that branch so an 8-column pre-C-38d `stage=` ledger unions cleanly with
+    10-column `release=` / `round=` ledgers (card C-38e, LY-09)."""
     keys_all = all_keys(spec)
     if not files:
         cols = [f'CAST(NULL AS {duck_type(f.type)}) AS "{f.name}"' for f in spec.schema]
         cols += [f'CAST(NULL AS VARCHAR) AS "{k}"' for k in keys_all]
         return f"CREATE VIEW {spec.name} AS SELECT {', '.join(cols)} WHERE false"
-    # union_by_name reads files written before a nullable column was added (LY-09); a column no
-    # file has yet is a typed NULL
-    n = len(spec.schema) if n_columns is None else n_columns
-    data = [f'"{f.name}"' if i < n else f'CAST(NULL AS {duck_type(f.type)}) AS "{f.name}"'
-            for i, f in enumerate(spec.schema)]
     groups: dict[tuple[str, ...], list[str]] = {}
     for path, keys in files:
         groups.setdefault(tuple(keys), []).append(path)
     selects = []
     for keys in sorted(groups, key=lambda ks: key_sets(spec).index(ks) if ks in key_sets(spec) else len(key_sets(spec))):
+        # union_by_name reads files written before a nullable column was added (LY-09); a column no
+        # file in this branch has yet is a typed NULL
+        if isinstance(n_columns, dict):
+            n = n_columns.get(keys, len(spec.schema))
+        else:
+            n = len(spec.schema) if n_columns is None else n_columns
+        data = [f'"{f.name}"' if i < n else f'CAST(NULL AS {duck_type(f.type)}) AS "{f.name}"'
+                for i, f in enumerate(spec.schema)]
         listing = "[" + ", ".join(_sql_str(p) for p in groups[keys]) + "]"
         if keys:
             types = "{" + ", ".join(f"{_sql_str(k)}: 'VARCHAR'" for k in keys) + "}"
@@ -786,7 +1633,25 @@ def _view_sql(spec: TableSpec, files: list[tuple[str, tuple[str, ...]]], n_colum
 _FIRST = "(l0_object_sha256, record_ordinal)"
 
 
-def label_view_sql(files: list[str], n_stages: int) -> str:
+def unlabelled_stages(manifest: dict) -> list[str]:
+    """Card W-36: the stages of the release, in its order, whose `contig_label` files the manifest does not list,
+    when it lists some (a release over stages ingested before and after card B-27, as `rM.2`); [] when every stage
+    has them or none has (card W-18's release built before B-27)."""
+    have = {f["partitions"].get("stage") for f in manifest["files"] if f["table"] == "contig_label"}
+    if not have:
+        return []
+    return [s for s in manifest.get("stages", []) if s not in have]
+
+
+def _label_fallback(manifest: dict) -> list[str]:
+    """The `contig_occurrence` files the manifest lists for its `unlabelled_stages`, as paths relative to its root,
+    sorted: what `label_view_sql` reads for those stages."""
+    missing = set(unlabelled_stages(manifest))
+    return sorted(f["path"] for f in manifest["files"]
+                  if f["table"] == "contig_occurrence" and f["partitions"].get("stage") in missing)
+
+
+def label_view_sql(files: list[str], n_stages: int, fallback: list[str] = ()) -> str:
     """The catalog's `contig_label` (card B-27; card W-08 made it a view over `contig_occurrence`): one row
     per contig of the release, the accession and header of its first source record by (l0_object_sha256,
     record_ordinal) over the release's stages, and its number of records (`n_occurrences`, as W-08 named it;
@@ -799,7 +1664,13 @@ def label_view_sql(files: list[str], n_stages: int) -> str:
     still prunes, but DuckDB 2.0 pushes no join filter through an aggregate (16 of 16 row groups for one
     joined key, measured on wilkcomp02, 2026-11-10, planning/measurements/2026-11-10_label_and_membership_lookups.md),
     so there joined keys scan the label table; the exports filter the rows by key before they merge them
-    (`biobox.search.export`) and prune in both cases."""
+    (`biobox.search.export`) and prune in both cases.
+
+    `fallback` (card W-36): the `contig_occurrence` files of the release's stages that have no label file while
+    others have (`unlabelled_stages`, `_label_fallback`). Their records join the label rows, one row each with
+    `n_records` 1, before the merge, so their contigs have the labels card W-18's view gives a release with no label
+    file at all (their first record, their records counted); a literal key still prunes the label files, and those
+    stages' files are read whole, as W-18's are. Without `fallback` the view is the one before the card."""
     cols = ("contig_uid, accession, original_header, n_records, l0_object_sha256, record_ordinal, "
             "n_records::BIGINT AS n_occurrences")
     if not files:
@@ -812,6 +1683,13 @@ def label_view_sql(files: list[str], n_stages: int) -> str:
                 f"arg_min(record_ordinal, {_FIRST}) AS record_ordinal, count(*)::BIGINT AS n_occurrences "
                 "FROM contig_occurrence GROUP BY contig_uid")
     rows = f"read_parquet([{', '.join(_sql_str(p) for p in files)}], hive_partitioning = false)"
+    if fallback:
+        lab = "contig_uid, accession, original_header, n_records, l0_object_sha256, record_ordinal"
+        occ = (f"SELECT contig_uid, accession, original_header, 1::UINTEGER AS n_records, l0_object_sha256, "
+               f"record_ordinal FROM read_parquet([{', '.join(_sql_str(p) for p in fallback)}], "
+               "hive_partitioning = false)")
+        rows = f"(SELECT {lab} FROM {rows} UNION ALL {occ})"
+        n_stages = 2  # several stages' rows: merged per contig below
     if n_stages <= 1:
         return f"CREATE VIEW contig_label AS SELECT {cols} FROM {rows}"
     return ("CREATE VIEW contig_label AS SELECT contig_uid, "
@@ -876,6 +1754,88 @@ def _add_genome_objects(con: duckdb.DuckDBPyConnection) -> None:
     for name, stmt in zip(GENOME_MACROS, genome_macro_sql("CREATE TEMP MACRO")):
         if name not in macros:
             con.execute(stmt)
+
+
+def domain_state_view_sql(annotated: dict[str, list[str]], *, has_inferred: bool = False,
+                          round_libs: tuple[str, ...] | list[str] = (),
+                          release_id: str | None = None,
+                          create: str = "CREATE VIEW") -> str:
+    """The catalog's `domain_state` view `(protein_uid, library, domain_state)` (cards C-38b, C-38g,
+    `planning/design/C-38_import_depths.md` §3.4):
+      - `measured`: `protein_uid` has a measured row in `l1_domains` for `library` (`inferred_from` null, or no
+        `inferred_from` column yet), or a row in the release's merged `round_domains` / `round_coverage` (`n_rows > 0`);
+      - `inferred`: `protein_uid` has rows in `l1_domains` for `library`, all with `inferred_from` non-null;
+      - `none`: no domain row for `library`, and `protein_uid` is in `protein_seq` of at least one stage
+        the release lists as annotated for `library`, or in the release's merged `round_coverage` (`n_rows = 0`);
+      - `not scanned`: none of the above.
+    Empty and typed when the release lists no domain library (neither stage nor round)."""
+    all_libs = sorted(set(annotated) | set(round_libs))
+    if not all_libs:
+        return (f'{create} domain_state AS SELECT CAST(NULL AS BLOB) AS "protein_uid", '
+                'CAST(NULL AS VARCHAR) AS "library", CAST(NULL AS VARCHAR) AS "domain_state" WHERE false')
+    dom_rank = "CASE WHEN inferred_from IS NULL THEN 3 ELSE 2 END" if has_inferred else "3"
+    branches = [f"SELECT protein_uid, library, {dom_rank} AS rank FROM l1_domains"]
+    if round_libs:
+        rel_filt = f" WHERE release = {_sql_str(release_id)}" if release_id is not None else ""
+        branches.append(f"SELECT protein_uid, library, 3 AS rank FROM round_domains{rel_filt}")
+        branches.append(
+            f"SELECT protein_uid, library, CASE WHEN n_rows > 0 THEN 3 ELSE 1 END AS rank "
+            f"FROM round_coverage{rel_filt}"
+        )
+    for lib in all_libs:
+        stages = annotated.get(lib, [])
+        cov = (f"CASE WHEN p.stage IN ({', '.join(_sql_str(s) for s in stages)}) THEN 1 ELSE 0 END"
+               if stages else "0")
+        branches.append(f"SELECT p.protein_uid, {_sql_str(lib)} AS library, {cov} AS rank FROM protein_seq p")
+    return (f"{create} domain_state AS SELECT protein_uid, library, "
+            "CASE max(rank) WHEN 3 THEN 'measured' WHEN 2 THEN 'inferred' "
+            "WHEN 1 THEN 'none' ELSE 'not scanned' END AS domain_state "
+            f"FROM ({' UNION ALL '.join(branches)}) GROUP BY protein_uid, library")
+
+
+def domains_of_macro_sql(create: str = "CREATE MACRO") -> str:
+    """Table macro `domains_of(_puid)` returning stage rows (`source = 'stage'`) plus merged release round
+    rows (`source = 'round'`, `stage = NULL`) for libraries not already measured by a stage (§3.3, C-38g)."""
+    stage_cols = ", ".join(f'"{f.name}"' for f in TABLES["l1_domains"].schema)
+    rd_names = set(TABLES["round_domains"].schema.names)
+    round_cols = ", ".join(
+        f'"{f.name}"' if f.name in rd_names else f'CAST(NULL AS {duck_type(f.type)}) AS "{f.name}"'
+        for f in TABLES["l1_domains"].schema
+    )
+    return (
+        f"{create} domains_of(_puid) AS TABLE "
+        f"SELECT {stage_cols}, \"library\", \"stage\", 'stage' AS \"source\" FROM l1_domains WHERE protein_uid = _puid "
+        "UNION ALL "
+        f"SELECT {round_cols}, \"library\", CAST(NULL AS VARCHAR) AS \"stage\", 'round' AS \"source\" FROM round_domains "
+        "WHERE release IS NOT NULL AND release = catalog_release() AND protein_uid = _puid "
+        "AND NOT EXISTS (SELECT 1 FROM l1_domains d WHERE d.protein_uid = _puid AND d.library = round_domains.library) "
+        "ORDER BY env_start, model_acc"
+    )
+
+
+def domain_state_macro_sql(create: str = "CREATE MACRO") -> str:
+    """Scalar macro `domain_state(_puid, _lib)` stored in the catalog for plain DuckDB connections;
+    `open_catalog` shadows it with `bb_domain_state_udf` (`DomainStateLookup`) so joined keys prune too."""
+    return (f"{create} domain_state(_puid, _lib) AS "
+            "CASE WHEN _puid IS NULL OR _lib IS NULL THEN NULL "
+            "ELSE coalesce((SELECT d.domain_state FROM domain_state d "
+            "WHERE d.protein_uid = _puid AND d.library = _lib), 'not scanned') END")
+
+
+def _add_domain_state_view(con: duckdb.DuckDBPyConnection) -> None:
+    """Card C-38b for a catalog built before it: create `domain_state` as a temporary view on this connection when
+    the catalog does not hold it."""
+    db = con.execute("SELECT current_database()").fetchone()[0]
+    views = {r[0] for r in con.execute("SELECT view_name FROM duckdb_views() WHERE database_name = ?", [db]).fetchall()}
+    if "domain_state" in views:
+        return
+    info = dict(con.execute("SELECT key, value FROM catalog_info").fetchall())
+    stages = json.loads(info["stages"]) if "stages" in info else []
+    rows = con.execute("SELECT path, \"table\" FROM catalog_files WHERE \"table\" = 'l1_domains' ORDER BY path").fetchall()
+    man = {"stages": stages, "files": [{"path": p, "table": t, "partitions": classify(p)[1]} for p, t in rows]}
+    dom_cols = {r[0] for r in con.execute("DESCRIBE l1_domains").fetchall()}
+    con.execute(domain_state_view_sql(annotated_stages_by_library(man), has_inferred="inferred_from" in dom_cols,
+                                      create="CREATE TEMP VIEW"))
 
 
 # DuckDB 2.0 turns the keys of a hash join's build side into a filter on the probe side's scan. Up to
@@ -1171,9 +2131,10 @@ def macro_sql() -> list[str]:
         "WHERE protein_prefix IN ('all', left(lower(hex((_puid)[1:1])), 1), lower(hex((_puid)[1:1]))) "
         "AND protein_uid = _puid)",
         "CREATE MACRO slots_of(_puid) AS TABLE SELECT * FROM protein_occurrence WHERE protein_uid = _puid",
-        "CREATE MACRO domains_of(_puid) AS TABLE SELECT * FROM l1_domains WHERE protein_uid = _puid ORDER BY env_start, model_acc",
+        domain_state_macro_sql(),
         # --- L3 (Q1-Q4); release-scoped tables are read for this catalog's release only ---
         "CREATE MACRO catalog_release() AS (SELECT value FROM catalog_info WHERE key = 'release_id')",
+        domains_of_macro_sql(),
         "CREATE MACRO token_of(_level, _key) AS "
         "(SELECT token_id FROM token_dict WHERE release = catalog_release() AND level = _level AND key = _key)",
         # dimension rows of this catalog's release only (card B-12)
@@ -1287,15 +2248,36 @@ def generate_catalog(manifest: dict, out_path: Path | None = None, root: Path | 
         by_table[f["table"]].append((str(root / f["path"]), tuple(f["partitions"])))
     con = duckdb.connect(str(tmp))
     try:
-        widest = {}
+        widest: dict[str, dict[tuple[str, ...], int]] = {}
         for f in manifest["files"]:
-            widest[f["table"]] = max(widest.get(f["table"], 0), f.get("n_columns", len(TABLES[f["table"]].schema)))
+            t = f["table"]
+            ks = tuple(f["partitions"])
+            by_ks = widest.setdefault(t, {})
+            by_ks[ks] = max(by_ks.get(ks, 0), f.get("n_columns", len(TABLES[t].schema)))
         for name in sorted(TABLES):
             if name != "contig_label":  # the release's labels, merged over its stages (label_view_sql)
                 con.execute(_view_sql(TABLES[name], sorted(by_table[name]), widest.get(name)))
         label_stages = {f["partitions"].get("stage") for f in manifest["files"] if f["table"] == "contig_label"}
-        con.execute(label_view_sql([p for p, _ in sorted(by_table["contig_label"])], len(label_stages)))
+        fallback = [str(root / p) for p in _label_fallback(manifest)]  # card W-36: stages without label files
+        con.execute(label_view_sql([p for p, _ in sorted(by_table["contig_label"])], len(label_stages), fallback))
         con.execute(genome_member_sql())  # the release's membership over its stages' genome_input (card C-21b)
+        rel_id = manifest["release_id"]
+        rel_round_libs = sorted({
+            f["partitions"]["library"]
+            for f in manifest["files"]
+            if f["table"] in ("round_domains", "round_coverage") and f["partitions"].get("release") == rel_id
+        })
+        any_round_libs = sorted({
+            f["partitions"]["library"]
+            for f in manifest["files"]
+            if f["table"] in ("round_domains", "round_coverage") and "library" in f["partitions"]
+        })
+        con.execute(domain_state_view_sql(
+            annotated_stages_by_library(manifest),
+            has_inferred="inferred_from" in TABLES["l1_domains"].schema.names,
+            round_libs=any_round_libs,
+            release_id=rel_id if rel_round_libs else None,
+        ))
         con.execute("CREATE TABLE catalog_info (key VARCHAR, value VARCHAR)")
         con.executemany("INSERT INTO catalog_info VALUES (?, ?)", [
             ("release_id", manifest["release_id"]),
@@ -1920,6 +2902,41 @@ def _domain_files(con: duckdb.DuckDBPyConnection, root: Path) -> list[tuple[Path
     return [(Path(root) / p, classify(p)[1].get("library", "")) for (p,) in rows]
 
 
+def _round_table_files(con: duckdb.DuckDBPyConnection, root: Path, table_name: str) -> list[tuple[Path, str]]:
+    """The catalog's `round_domains` or `round_coverage` files under `root`, preferring the release's merged
+    `release=` copy per library (O(1) row-group lookup, card C-38g) and falling back to `round=` files only
+    for a library without a merged `release=` file."""
+    rows = con.execute("SELECT path FROM catalog_files WHERE \"table\" = ? ORDER BY path", [table_name]).fetchall()
+    by_lib_rel: dict[str, list[Path]] = {}
+    by_lib_rnd: dict[str, list[Path]] = {}
+    for (p,) in rows:
+        parts = classify(p)[1]
+        lib = parts.get("library", "")
+        if "release" in parts:
+            by_lib_rel.setdefault(lib, []).append(Path(root) / p)
+        else:
+            by_lib_rnd.setdefault(lib, []).append(Path(root) / p)
+    out: list[tuple[Path, str]] = []
+    for lib in sorted(set(by_lib_rel) | set(by_lib_rnd)):
+        for p in by_lib_rel.get(lib) or by_lib_rnd.get(lib, ()):
+            out.append((p, lib))
+    return out
+
+
+def _annotated_protein_files(con: duckdb.DuckDBPyConnection, root: Path) -> dict[str, list[Path]]:
+    """For each domain library in `catalog_files`, the `protein_seq` files of the stages annotated with that library
+    (`annotated_stages_by_library`), under `root`."""
+    rows = con.execute("""SELECT path, "table" FROM catalog_files
+                          WHERE "table" IN ('l1_domains', 'protein_seq') ORDER BY path""").fetchall()
+    man = {"files": [{"path": p, "table": t, "partitions": classify(p)[1]} for p, t in rows]}
+    by_stage: dict[str, list[Path]] = {}
+    for f in man["files"]:
+        if f["table"] == "protein_seq" and "stage" in f["partitions"]:
+            by_stage.setdefault(f["partitions"]["stage"], []).append(Path(root) / f["path"])
+    return {lib: [p for s in stages for p in by_stage.get(s, ())]
+            for lib, stages in annotated_stages_by_library(man).items()}
+
+
 FAMILY_LEVEL = 1  # `token_id >> 61` of a family token (biobox.l3.tokens.LEVELS; tokens imports this module)
 
 
@@ -2219,6 +3236,233 @@ def _register_token_udf(con: duckdb.DuckDBPyConnection, tokens: _Lazy) -> None:
     con.execute("CREATE OR REPLACE TEMP MACRO token_of(_level, _key) AS bb_token_of_udf(_level, _key)")
 
 
+class DomainStateLookup(_Touches):
+    """Point lookup of `(protein_uid, library) -> domain_state` (`measured`, `inferred`, `none`, `not scanned`)
+    over the release's `l1_domains` and annotated stages' `protein_seq` footer statistics (card C-38b, AGENTS §4.4).
+
+    `l1_domains` and `protein_seq` are both sorted by `protein_uid` with min/max statistics per row group. For a
+    `(protein_uid, library)` pair, candidate row groups in `library`'s `l1_domains` files are bisected first; only
+    proteins with no row in `l1_domains` for `library` then bisect the `protein_seq` files of the stages annotated
+    for `library` (reading `protein_uid` alone, never `seq`), so called stages' `protein_seq` files are never opened.
+    """
+
+    _STATE_NAMES = {3: "measured", 2: "inferred", 1: "none", 0: "not scanned"}
+
+    def __init__(self, domain_files: list[tuple[Path, str]], annotated_protein_files: dict[str, list[Path]],
+                 cache_row_groups: int = 16,
+                 round_domain_files: list[tuple[Path, str]] = (),
+                 round_coverage_files: list[tuple[Path, str]] = ()):
+        self.cache_row_groups = cache_row_groups
+        self.row_groups_read = 0
+        self._cache: OrderedDict = OrderedDict()
+        self._lock = threading.Lock()
+        self._touches_init()
+
+        file_index: dict[Path, int] = {}
+        self.files: list[Path] = []
+        for p, _ in (*domain_files, *round_domain_files, *round_coverage_files):
+            path = Path(p)
+            if path not in file_index:
+                file_index[path] = len(self.files)
+                self.files.append(path)
+        for lib in sorted(annotated_protein_files):
+            for p in annotated_protein_files[lib]:
+                path = Path(p)
+                if path not in file_index:
+                    file_index[path] = len(self.files)
+                    self.files.append(path)
+        self.files_hit = [0] * len(self.files)
+        self._metadata = [pq.read_metadata(p) for p in self.files]
+        self._has_inferred = [
+            "inferred_from" in {md.schema.column(i).path for i in range(md.num_columns)}
+            for md in self._metadata
+        ]
+        self._where: list[tuple[int, int, tuple[str, ...]]] = []  # rg_id -> (fi, g, columns)
+        file_rgs: dict[tuple[int, str], tuple[list, list, list[int]]] = {}
+
+        def index_file(fi: int, kind: str) -> tuple[list, list, list[int]]:
+            hit = file_rgs.get((fi, kind))
+            if hit is not None:
+                return hit
+            md = self._metadata[fi]
+            leaf = {md.schema.column(i).path: i for i in range(md.num_columns)}["protein_uid"]
+            if kind == "dom":
+                cols = ("protein_uid", "inferred_from") if self._has_inferred[fi] else ("protein_uid",)
+            elif kind == "rcov":
+                cols = ("protein_uid", "n_rows")
+            else:
+                cols = ("protein_uid",)
+            kmins, kmaxs, rg_ids = [], [], []
+            for g in range(md.num_row_groups):
+                rg = md.row_group(g)
+                if rg.num_rows == 0:
+                    continue
+                st = rg.column(leaf).statistics
+                if st is None or not st.has_min_max:
+                    raise ValueError(f"{self.files[fi]}: row group {g} has no min/max statistics on protein_uid (LY-03)")
+                rg_id = len(self._where)
+                self._where.append((fi, g, cols))
+                kmins.append(st.min)
+                kmaxs.append(st.max)
+                rg_ids.append(rg_id)
+            res = (kmins, kmaxs, rg_ids)
+            file_rgs[(fi, kind)] = res
+            return res
+
+        self._dom_by_lib: dict[str, list[tuple[list, list, list[int]]]] = {}
+        for p, lib in domain_files:
+            r = index_file(file_index[Path(p)], "dom")
+            if r[2]:
+                self._dom_by_lib.setdefault(lib, []).append(r)
+        self._rdom_by_lib: dict[str, list[tuple[list, list, list[int]]]] = {}
+        for p, lib in round_domain_files:
+            r = index_file(file_index[Path(p)], "rdom")
+            if r[2]:
+                self._rdom_by_lib.setdefault(lib, []).append(r)
+        self._rcov_by_lib: dict[str, list[tuple[list, list, list[int]]]] = {}
+        for p, lib in round_coverage_files:
+            r = index_file(file_index[Path(p)], "rcov")
+            if r[2]:
+                self._rcov_by_lib.setdefault(lib, []).append(r)
+        self._prot_by_lib: dict[str, list[tuple[list, list, list[int]]]] = {}
+        for lib in sorted(annotated_protein_files):
+            seen_fi: set[int] = set()
+            for p in annotated_protein_files[lib]:
+                fi = file_index[Path(p)]
+                if fi in seen_fi:
+                    continue
+                seen_fi.add(fi)
+                r = index_file(fi, "prot")
+                if r[2]:
+                    self._prot_by_lib.setdefault(lib, []).append(r)
+        self.row_groups_total = len(self._where)
+
+    @staticmethod
+    def _candidates(entries: list[tuple[list, list, list[int]]], puid: bytes) -> list[int]:
+        out: list[int] = []
+        for kmins, kmaxs, rg_ids in entries:
+            idx = bisect.bisect_left(kmaxs, puid)
+            while idx < len(kmins) and kmins[idx] <= puid:
+                out.append(rg_ids[idx])
+                idx += 1
+        return out
+
+    def _decoded(self, rg_id: int) -> pa.Table:
+        fi, g, cols = self._where[rg_id]
+        hit = self._cache.pop(rg_id, None)
+        if hit is not None:
+            self._cache[rg_id] = hit
+            self._touch(rg_id, fi, False)
+            return hit
+        t = pq.ParquetFile(self.files[fi], metadata=self._metadata[fi]).read_row_group(g, columns=list(cols))
+        self.row_groups_read += 1
+        self.files_hit[fi] += 1
+        self._touch(rg_id, fi, True)
+        if self.cache_row_groups > 0:
+            self._cache[rg_id] = t
+            if len(self._cache) > self.cache_row_groups:
+                self._cache.popitem(last=False)
+        return t
+
+    def states(self, pairs) -> dict[tuple[bytes, str], str]:
+        """`{(protein_uid, library): state}` for each distinct pair in `pairs`; each candidate row group is read at
+        most once per call."""
+        unique = list(dict.fromkeys(pairs))
+        rank: dict[tuple[bytes, str], int] = {pair: 0 for pair in unique}
+        dom_need: dict[int, list[tuple[bytes, str]]] = {}
+        for puid, lib in unique:
+            for rg_id in self._candidates(self._dom_by_lib.get(lib, ()), puid):
+                dom_need.setdefault(rg_id, []).append((puid, lib))
+        with self._lock:
+            for rg_id in sorted(dom_need):
+                t = self._decoded(rg_id)
+                want_uids = sorted({pu for pu, _ in dom_need[rg_id]})
+                hit = t.filter(pc.is_in(t.column("protein_uid"), value_set=pa.array(want_uids, pa.binary(16))))
+                if hit.num_rows == 0:
+                    continue
+                pu_col = hit.column("protein_uid").to_pylist()
+                if "inferred_from" in hit.column_names:
+                    inf_col = hit.column("inferred_from").to_pylist()
+                    best: dict[bytes, int] = {}
+                    for pu, inf in zip(pu_col, inf_col):
+                        r = 3 if inf is None else 2
+                        if r > best.get(pu, 0):
+                            best[pu] = r
+                else:
+                    best = {pu: 3 for pu in set(pu_col)}
+                for pu, lib in dom_need[rg_id]:
+                    r = best.get(pu, 0)
+                    if r > rank[(pu, lib)]:
+                        rank[(pu, lib)] = r
+            # Card C-38g: check merged release round_coverage (gives both measured [n_rows>0] and none [n_rows==0]
+            # in O(1) = 1 row group); fall back to round_domains only if round_coverage is absent for that library
+            rcov_need: dict[int, list[tuple[bytes, str]]] = {}
+            rdom_need: dict[int, list[tuple[bytes, str]]] = {}
+            for puid, lib in unique:
+                if rank[(puid, lib)] < 3:
+                    if lib in self._rcov_by_lib:
+                        for rg_id in self._candidates(self._rcov_by_lib[lib], puid):
+                            rcov_need.setdefault(rg_id, []).append((puid, lib))
+                    elif lib in self._rdom_by_lib:
+                        for rg_id in self._candidates(self._rdom_by_lib[lib], puid):
+                            rdom_need.setdefault(rg_id, []).append((puid, lib))
+            for rg_id in sorted(rcov_need):
+                t = self._decoded(rg_id)
+                want_uids = sorted({pu for pu, _ in rcov_need[rg_id]})
+                hit = t.filter(pc.is_in(t.column("protein_uid"), value_set=pa.array(want_uids, pa.binary(16))))
+                if hit.num_rows == 0:
+                    continue
+                best_r: dict[bytes, int] = {}
+                for pu, nr in zip(hit.column("protein_uid").to_pylist(), hit.column("n_rows").to_pylist()):
+                    r = 3 if nr > 0 else 1
+                    if r > best_r.get(pu, 0):
+                        best_r[pu] = r
+                for pu, lib in rcov_need[rg_id]:
+                    r = best_r.get(pu, 0)
+                    if r > rank[(pu, lib)]:
+                        rank[(pu, lib)] = r
+            for rg_id in sorted(rdom_need):
+                t = self._decoded(rg_id)
+                want_uids = sorted({pu for pu, _ in rdom_need[rg_id]})
+                hit = t.filter(pc.is_in(t.column("protein_uid"), value_set=pa.array(want_uids, pa.binary(16))))
+                if hit.num_rows == 0:
+                    continue
+                found = set(hit.column("protein_uid").to_pylist())
+                for pu, lib in rdom_need[rg_id]:
+                    if pu in found and rank[(pu, lib)] < 3:
+                        rank[(pu, lib)] = 3
+            prot_need: dict[int, list[tuple[bytes, str]]] = {}
+            for puid, lib in unique:
+                if rank[(puid, lib)] == 0:
+                    for rg_id in self._candidates(self._prot_by_lib.get(lib, ()), puid):
+                        prot_need.setdefault(rg_id, []).append((puid, lib))
+            for rg_id in sorted(prot_need):
+                t = self._decoded(rg_id)
+                want_uids = sorted({pu for pu, _ in prot_need[rg_id]})
+                hit = t.filter(pc.is_in(t.column("protein_uid"), value_set=pa.array(want_uids, pa.binary(16))))
+                if hit.num_rows == 0:
+                    continue
+                found = set(hit.column("protein_uid").to_pylist())
+                for pu, lib in prot_need[rg_id]:
+                    if pu in found and rank[(pu, lib)] < 1:
+                        rank[(pu, lib)] = 1
+        return {pair: self._STATE_NAMES[r] for pair, r in rank.items()}
+
+
+def _register_domain_state_udf(con: duckdb.DuckDBPyConnection, dom_state: _Lazy) -> None:
+    """`domain_state(protein_uid, library)` as a point lookup over `DomainStateLookup` (card C-38b)."""
+
+    def bb_domain_state(puids: pa.Array, libs: pa.Array) -> pa.Array:
+        rows = list(zip(puids.to_pylist(), libs.to_pylist()))
+        valid = [(pu, lib) for pu, lib in rows if pu is not None and lib is not None]
+        got = dom_state.get().states(valid) if valid else {}
+        return pa.array([None if (pu is None or lib is None) else got[(pu, lib)] for pu, lib in rows], pa.string())
+
+    con.create_function("bb_domain_state_udf", bb_domain_state, ["BLOB", "VARCHAR"], "VARCHAR",
+                        type="arrow", null_handling="special", side_effects=False)
+    con.execute("CREATE OR REPLACE TEMP MACRO domain_state(_puid, _lib) AS bb_domain_state_udf(_puid, _lib)")
+
+
 SEQ_TABLES = ("seq_locator", "contig_index", "contig_occurrence")  # what SeqStore reads
 
 
@@ -2235,6 +3479,29 @@ def catalog_release_files(con: duckdb.DuckDBPyConnection, root: Path) -> Release
         stages = sorted({f["partitions"]["stage"] for f in files if "stage" in f["partitions"]})
     rel = info["release_id"]
     return ReleaseFiles(root, rel, stages, {"release_id": rel, "stages": stages, "files": files, "artifacts": []})
+
+
+def _shadow_partial_labels(con: duckdb.DuckDBPyConnection, built: Path) -> None:
+    """Card W-36: when the catalog's release has `contig_label` files for some of its stages and not for others
+    (`unlabelled_stages`, from `catalog_files` and the stages in `catalog_info`), shadow the stored `contig_label`
+    view on this connection with a temporary view of the same name over the label files and those stages'
+    `contig_occurrence` files (`label_view_sql` with `fallback`): the view `generate_catalog` stores since the card.
+    A catalog built before it held the label files only, so the other stages' contigs had no label. Nothing is
+    created for a release whose stages are all labelled or none is (card W-18), nor for a catalog without stages."""
+    info = dict(con.execute("SELECT key, value FROM catalog_info").fetchall())
+    if "stages" not in info:
+        return
+    rows = con.execute("""SELECT path, "table" FROM catalog_files WHERE "table" IN ('contig_label', 'contig_occurrence')
+                          ORDER BY path""").fetchall()
+    man = {"stages": json.loads(info["stages"]),
+           "files": [{"path": p, "table": t, "partitions": classify(p)[1]} for p, t in rows]}
+    if not unlabelled_stages(man):
+        return
+    labels = [f for f in man["files"] if f["table"] == "contig_label"]
+    sql = label_view_sql(sorted(str(built / f["path"]) for f in labels),
+                         len({f["partitions"].get("stage") for f in labels}),
+                         [str(built / p) for p in _label_fallback(man)])
+    con.execute("CREATE OR REPLACE TEMP VIEW" + sql.removeprefix("CREATE VIEW"))
 
 
 def seq_reader(con: duckdb.DuckDBPyConnection):
@@ -2283,11 +3550,18 @@ def open_catalog(path: Path, local_dir: Path | None = None, threads: int | None 
     try:
         con.execute(f"ATTACH {_sql_str(str(path))} AS {name} (READ_ONLY)")
         con.execute(f"USE {name}")
+        built = Path(con.execute("SELECT value FROM catalog_info WHERE key = 'root'").fetchall()[0][0])
+        rel = con.execute("SELECT value FROM catalog_info WHERE key = 'release_id'").fetchall()[0][0]
+        check_root = Path(root) if root is not None else built
+        if is_archived(check_root, rel):
+            raise ValueError(archived_error(check_root, rel))
+        if built != check_root and is_archived(built, rel):
+            raise ValueError(archived_error(built, rel))
     except BaseException:
         con.close()
         raise
     if root is None:
-        root = Path(con.execute("SELECT value FROM catalog_info WHERE key = 'root'").fetchall()[0][0])
+        root = built
     # keys from a joined table prune to the row groups that hold them (card B-27; set_join_key_filter)
     (largest,), = con.execute('SELECT coalesce(max(n), 0)::BIGINT FROM (SELECT sum(row_groups) AS n FROM catalog_files '
                               'GROUP BY "table")').fetchall()
@@ -2319,12 +3593,26 @@ def open_catalog(path: Path, local_dir: Path | None = None, threads: int | None 
                                                     _domain_files(con, built), tmp=temp_directory))
     # a catalog built before card C-21b has no genome_member, genome_dim, genomes_of or genome_dim_now
     _add_genome_objects(con)
+    # a catalog built before card C-38b has no domain_state view
+    _add_domain_state_view(con)
+    # a catalog of a partly labelled release built before card W-36 stores a contig_label view over the label files
+    _shadow_partial_labels(con, built)
     # a catalog built before card C-21c has no q1_genomes, and a q1_count whose tier filter reads contig_dim only
     for stmt in q1_macro_sql("CREATE OR REPLACE TEMP MACRO"):
         con.execute(stmt)
     keys = _Lazy(TokenKeyLookup, _token_dict_files(con, built))
     _register_token_udf(con, keys)
-    _LOOKUPS[id(con)] = [("bb_partner_counts", tapes), ("bb_token_of", keys)]
+    dom_state = _Lazy(
+        lambda args: DomainStateLookup(args[0], args[1], round_domain_files=args[2], round_coverage_files=args[3]),
+        (
+            _domain_files(con, built),
+            _annotated_protein_files(con, built),
+            _round_table_files(con, built, "round_domains"),
+            _round_table_files(con, built, "round_coverage"),
+        ),
+    )
+    _register_domain_state_udf(con, dom_state)
+    _LOOKUPS[id(con)] = [("bb_partner_counts", tapes), ("bb_token_of", keys), ("bb_domain_state", dom_state)]
     attach_search(con, runs, pack)
     return con
 
