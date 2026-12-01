@@ -1057,8 +1057,8 @@ def retire_release(
     sha256 is the operator's statement (the pod cannot reach `tower`) and is recorded with `stated_by: operator`.
     """
     root = Path(root)
-    if keep_latest < 1:
-        raise ValueError(f"--keep-latest must be >= 1, got {keep_latest}")
+    if keep_latest < 0:
+        raise ValueError(f"--keep-latest must be >= 0, got {keep_latest}")
     if release == LATEST:
         raise ValueError("release retire requires an explicit release name, not 'latest'")
     if SIGNED_RELEASE_NAME.fullmatch(release):
@@ -1131,22 +1131,23 @@ def retire_release(
             "pack_removed": pack_removed,
         }
 
-    # Check newest-N protection against non-archived releases
-    live_rolling = [n for n in manifest_releases(root) if ROLLING_NAME.fullmatch(n) and not is_archived(root, n)]
-    if release in live_rolling[-keep_latest:]:
-        raise ValueError(
-            f"release {release} is among the {keep_latest} newest non-archived rolling releases "
-            f"({', '.join(live_rolling[-keep_latest:])}) and cannot be retired (DEC-66)"
-        )
-    if len(live_rolling) < keep_latest:
-        live_non_signed = [
-            n for n in manifest_releases(root) if not SIGNED_RELEASE_NAME.fullmatch(n) and not is_archived(root, n)
-        ]
-        if release in live_non_signed[-keep_latest:]:
+    # Check newest-N protection against non-archived releases (keep_latest == 0 allows retiring all rolling releases, DEC-98)
+    if keep_latest > 0:
+        live_rolling = [n for n in manifest_releases(root) if ROLLING_NAME.fullmatch(n) and not is_archived(root, n)]
+        if release in live_rolling[-keep_latest:]:
             raise ValueError(
-                f"release {release} is among the {keep_latest} newest non-archived releases "
-                f"({', '.join(live_non_signed[-keep_latest:])}) and cannot be retired (DEC-66)"
+                f"release {release} is among the {keep_latest} newest non-archived rolling releases "
+                f"({', '.join(live_rolling[-keep_latest:])}) and cannot be retired (DEC-66)"
             )
+        if len(live_rolling) < keep_latest:
+            live_non_signed = [
+                n for n in manifest_releases(root) if not SIGNED_RELEASE_NAME.fullmatch(n) and not is_archived(root, n)
+            ]
+            if release in live_non_signed[-keep_latest:]:
+                raise ValueError(
+                    f"release {release} is among the {keep_latest} newest non-archived releases "
+                    f"({', '.join(live_non_signed[-keep_latest:])}) and cannot be retired (DEC-66)"
+                )
 
     # Full verification before touching anything
     problems = verify_manifest(man, root)

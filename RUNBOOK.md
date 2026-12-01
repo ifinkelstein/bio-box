@@ -1088,11 +1088,15 @@ is refused. `r26.11.3` was launched without it, and so is every launch below.
    scratch, so the scratch and those two need not be on disk together, but do not start where the free space is below
    the scratch figure, and the train itself refuses below `START_MIN_GB=250`. Free was 426 GiB at 13:20 on 2026-11-26
    (*measured*, `df -B1G`, by the review) before the stages still to build, which add perhaps 100 GB (*estimate*).
-5. If the space is short, retire the oldest release that may be retired, as DEC-83 allows: oldest first, through
-   `bio-box release retire` only, with the tar and `tower` checks of "Retiring an old release" (section 9), never the
-   newest published release and never a signed `rS` release; record it in `STATUS.md` with the command, the tar and
-   both sha256 values. `r26.11.2` may go before the train although it leaves `r26.11.3` the only release that can be
-   searched until the train ends. Check `df -B1G /tmp` again.
+5. If the space is short, retire eligible rolling releases oldest first through `bio-box release retire` only, with the
+   tar and `tower` checks of "Retiring an old release" (section 9), never a signed `rS` release (DEC-66, DEC-83,
+   DEC-98 (1), card A-34); record each retirement in `STATUS.md` with the command, the tar and both sha256 values.
+   `--keep-latest 1` (DEC-83 (3)) retires the second-newest rolling release before a release train while leaving the
+   newest published release hot; `--keep-latest 0` (DEC-98 (1)) retires even the newest published rolling release during
+   stage-build waves once its worked examples (`AGENTS.md` section 5.7) have passed and its `added_<release>.tar` is
+   sha256-verified on both `/stor/work` and `tower` (`train_est.py` streams `removed_plan_files` from
+   `archived/release=<R>.json`'s recorded tar via read-only `BACKUP_DIR` when calibrating the next train). Check
+   `df -B1G /tmp` again.
 6. Only then launch.
 
 To cut the release on the pod, launch `release_train.sh run` in a small host-side driver unit. It
@@ -1687,7 +1691,7 @@ Never delete:
 
 ### Retiring an old release
 
-Under DEC-66 (`S-4`, card C-54), the newest two rolling releases (`r<YY>.<MM>.<n>`) and any signed milestone release (`rS<k>.<n>`) keep their large `release=` files on `/tmp`. An older release whose durable backup `.tar` is verified on both `/stor/work` and `tower` may be retired with `bio-box release retire`:
+Under DEC-66 (`S-4`, card C-54), `--keep-latest` defaults to `2`, keeping the newest two rolling releases (`r<YY>.<MM>.<n>`) and any signed milestone release (`rS<k>.<n>`, which can never be retired) live on `/tmp`. Under DEC-83 (3), `--keep-latest 1` retires the second-newest rolling release before a release train; under DEC-98 (1) (card A-34), once a rolling release's worked examples (`AGENTS.md` section 5.7) have passed and its `added_<release>.tar` is sha256-verified on both `/stor/work` and `tower`, `--keep-latest 0` may retire even the newest published rolling release during stage-build waves (`--keep-latest < 0` is refused). A release whose durable backup `.tar` is verified on both `/stor/work` and `tower` is retired with `bio-box release retire`:
 
 - It verifies the release in full (`verify_manifest`), then reads each local `--tar <PATH>=<SHA256>` once, as a stream (card R-04): the tar's sha256 must be the one given, and every file it is about to remove must be a regular-file member of the tars, named as `tar -C "$ROOT"` stores it (`l2/...` or `./l2/...`), with the manifest's size and sha256 (a plan file: its size and sha256 on disk), and no tar may hold it with other bytes. A release's files may be spread over several tars (`l1_and_records.tar`, `l2.tar`, `l3.tar`): give each with its own `--tar`. A tar of another release, a partial tar, or one with another version of a file is refused (`exit 2`) and nothing is written or removed. One pass over each tar gives both its sha256 and every member's, so a tar is read once.
 - At least one `--copy <LOCATION>=<SHA256>` is required, and each sha256 must equal one of the `--tar`s'. The pod cannot reach `tower`, so read the sha256 from `tower`'s `SHA256SUMS` (on the laptop, as in "Mirror to tower") and type it: `bio-box` does not check the copy, and the record stores it as the operator's statement (`{"location": ..., "sha256": ..., "stated_by": "operator"}`). Records written before card R-04 hold each copy as one string and still verify.
@@ -1701,11 +1705,12 @@ On the laptop, read the copy's sha256 from `tower` (`BIOBOX_TOWER` as in "Mirror
 ssh "${BIOBOX_TOWER:-root@tower}" grep "$TAR_NAME" /mnt/user/research-bulk/bio-box/root_backups/SHA256SUMS
 ```
 
-Then on the pod (pass `--keep-latest 1` when retiring the second-newest rolling release before a release train under DEC-83 (3), leaving only the newest published release hot during the cut):
+Then on the pod (pass `--keep-latest 1` when retiring the second-newest rolling release before a release train under DEC-83 (3), or `--keep-latest 0` when retiring even the newest rolling release during stage-build waves under DEC-98 (1) after its worked examples and `/stor/work` + `tower` tar checks pass):
 
 ```bash
 bio-box release retire --root "$ROOT" --release rM.2 --tar "$TAR_PATH=$TAR_SHA" --copy "tower:/mnt/user/research-bulk/bio-box/root_backups/$TAR_NAME=$TOWER_SHA" --profile "$PROFILE"
 bio-box release verify --root "$ROOT" --release rM.2
+bio-box release retire --root "$ROOT" --release r26.11.4 --keep-latest 0 --tar "$TAR_PATH=$TAR_SHA" --copy "tower:/mnt/user/research-bulk/bio-box/root_backups/$TAR_NAME=$TOWER_SHA" --profile "$PROFILE"
 ```
 
 To restore a retired release, extract its files from the recorded tar(s) and remove its archive record, then verify again:

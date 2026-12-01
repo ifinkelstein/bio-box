@@ -325,8 +325,8 @@ def test_c54_retire_refusals_and_keep_latest_policy(tmp_path, capsys):
     assert not (root / "archived" / "release=rS0.1.json").exists()
     # Refuse missing manifest
     assert cli.main(["release", "retire", "--root", str(root), "--release", "r26.11.99", "--tar", tar_arg, *cp]) == 2
-    # Refuse --keep-latest 0
-    assert cli.main(["release", "retire", "--root", str(root), "--release", "r26.11.1", "--keep-latest", "0", "--tar", tar_arg, *cp]) == 2
+    # Refuse --keep-latest -1
+    assert cli.main(["release", "retire", "--root", str(root), "--release", "r26.11.1", "--keep-latest", "-1", "--tar", tar_arg, *cp]) == 2
     # Refuse empty --tar, malformed --tar, missing tar file, wrong tar sha256
     assert cli.main(["release", "retire", "--root", str(root), "--release", "r26.11.1", *cp]) == 2
     assert cli.main(["release", "retire", "--root", str(root), "--release", "r26.11.1", "--tar", "not-valid", *cp]) == 2

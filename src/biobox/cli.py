@@ -2917,7 +2917,7 @@ def _main(argv: list[str] | None = None) -> int:
     rl.add_argument("--previous", help="verify: an earlier release; every file of its manifest outside its own "
                                        "release= partition must be in this release's with the same sha256 (R-09)")
     rl.add_argument("--keep-latest", type=int, default=2,
-                    help="retire: newest non-archived rolling releases to keep live on disk (default 2, >= 1; DEC-66)")
+                    help="retire: newest non-archived rolling releases to keep live on disk (default 2, >= 0; DEC-66, DEC-98)")
     rl.add_argument("--tar", action="append", default=[], metavar="PATH=SHA256",
                     help="retire: local durable backup tar holding the release's files and its expected 64-hex sha256 "
                          "(read once before anything is removed: its sha256, and every file to be removed must be a "
