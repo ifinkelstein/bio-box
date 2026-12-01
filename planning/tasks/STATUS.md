@@ -2,8 +2,9 @@
 
 The running record of the cards in [`TASKS.md`](TASKS.md). Updated at every merge. Branch
 `plan/task-cards` holds merged card work and merges into `main` via pull request at rolling-release boundaries
-(`DEC-99`; pull request `#6` on `2026-12-01` catches `main` up from pull request `#5` at `faec1f4`, and merged task
-branches are pruned once landed in `main`). Each card was done
+(`DEC-99`; pull request `#6` on `2026-12-01` merged `plan/task-cards` into `main` at `d5001d2`, catching `main` up by
+`859` commits from pull request `#5` at `faec1f4`, and pruned `409` merged local branches plus `188` merged `origin`
+branches, *measured*). Each card was done
 by an agent on its own branch `task/<ID>`, audited by the orchestrating session, and merged after its
 tests passed on the merged tree.
 
