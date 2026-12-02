@@ -113,9 +113,10 @@ fail() {
 }
 
 bb_ro() {
-  # Short read-only command in the runtime image (capped scope, nice 19, OMP_NUM_THREADS=2).
-  local what=$1 img=${IMG:-$IMAGE} quota=${BB_RO_QUOTA:-200%} omp=${BB_RO_OMP:-2} ro_binds=()
+  # Short read-only command in the runtime image (capped scope, idle I/O, nice 19, OMP_NUM_THREADS=2).
+  local what=$1 img=${IMG:-$IMAGE} quota=${BB_RO_QUOTA:-200%} omp=${BB_RO_OMP:-2} ro_binds=() io=()
   shift
+  command -v ionice > /dev/null 2>&1 && io=(ionice -c 3)
   case "$what" in
     cli) set -- python -m biobox.cli "$@" ;;
     py) set -- python "$@" ;;
@@ -124,7 +125,7 @@ bb_ro() {
   [ -d "$REAL_ROOT" ] && [ "$ROOT" != "$REAL_ROOT" ] && ro_binds+=(--bind "$REAL_ROOT:$REAL_ROOT:ro")
   [ -d "$PFAMDIR" ] && ro_binds+=(--bind "$PFAMDIR:$PFAMDIR:ro")
   [ -d "$BACKUP_DIR" ] && [ "$BACKUP_DIR" != "$ROOT" ] && ro_binds+=(--bind "$BACKUP_DIR:$BACKUP_DIR:ro")
-  systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p "CPUQuota=$quota" nice -n 19 \
+  systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p "CPUQuota=$quota" "${io[@]}" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env "OMP_NUM_THREADS=$omp" --env PYTHONUNBUFFERED=1 \
     --bind /tmp/if2453 "${ro_binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$img" "$@"
 }

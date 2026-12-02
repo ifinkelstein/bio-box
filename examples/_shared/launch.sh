@@ -98,10 +98,11 @@ bb() {  # bb NAME ARGS...: one bio-box command in its own unit through the runbo
 }
 
 tool() {  # tool LOG ARGS...: one non-bio-box command of the image (HMMER, python) in a capped scope
-  local log=$1
+  local log=$1 io=()
   shift
+  command -v ionice > /dev/null 2>&1 && io=(ionice -c 3)
   room
   systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p CPUQuota=$((THREADS * 100))% \
-    nice -n 19 /usr/bin/time -v -a -o "$log" singularity exec --cleanenv --bind "$BIND" --bind "$ROOT:$ROOT:ro" \
+    "${io[@]}" nice -n 19 /usr/bin/time -v -a -o "$log" singularity exec --cleanenv --bind "$BIND" --bind "$ROOT:$ROOT:ro" \
     ${PFAM_DIR:+--bind "$PFAM_DIR:$PFAM_DIR:ro"} "$IMAGE" "$@"
 }

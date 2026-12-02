@@ -34,13 +34,13 @@ export WORK=/tmp/if2453/c06                          # your scratch directory fo
 export BBTMP=/tmp/if2453/c06/tmp                     # the profile's tmp (real: /tmp/if2453/bio-box)
 export ROOT=/tmp/if2453/c06/root                     # the data root you build into
 export DURABLE=/tmp/if2453/w28/one/bulk              # the profile's bulk (real: /stor/scratch/Wilke/if2453/all-the-data; card W-33)
-SCOPE=(systemd-run --user --scope --quiet -p MemoryMax="$MEM" -p MemorySwapMax=0 nice -n 19)
+SCOPE=(systemd-run --user --scope --quiet -p MemoryMax="$MEM" -p MemorySwapMax=0 ionice -c 3 nice -n 19)
 SING=(singularity exec --cleanenv --env PYTHONPATH="$PYTHONPATH_POD" --env OMP_NUM_THREADS=2 --bind /tmp/if2453 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro)
 bio-box() { "${SCOPE[@]}" "${SING[@]}" "$IMAGE" python -m biobox.cli "$@"; }
 biopy() { "${SCOPE[@]}" "${SING[@]}" "$IMAGE" python "$@"; }
 ```
 
-`bio-box` and `biopy` run a short command in its own capped scope at nice 19 (AGENTS 7.2). Do not
+`bio-box` and `biopy` run a short command in its own capped scope at idle I/O priority (`ionice -c 3`) and nice 19 (AGENTS 7.2). Do not
 use them for a long job: use `scripts/pod_run.sh` (sections 2 and 7).
 
 The image (card C-32). `bio-box_faec1f4.sif` is the runtime image built from `main` at `faec1f4`,
@@ -767,7 +767,7 @@ the wait *derived* from the `waiting for room` lines; `planning/measurements/202
 ```bash
 export OUT="$WORK/examples-rN.3"
 bash "$TREE/scripts/release_examples.sh" --dry-run rN.3
-systemd-run --user --unit ex-rN3 --collect --quiet -p MemoryMax=2G -p MemorySwapMax=0 -p StandardOutput=append:"$WORK/examples-rN3.log" -p StandardError=append:"$WORK/examples-rN3.log" --setenv=TREE="$TREE" --setenv=PROFILE="$PROFILE" --setenv=IMAGE="$IMAGE" --setenv=DIGEST="$DIGEST" --setenv=ROOT="$ROOT" --setenv=OUT="$OUT" --setenv=UNIT=ex-rN3 --setenv=USER="$USER" /usr/bin/nice -n 19 bash "$TREE/scripts/release_examples.sh" rN.3
+systemd-run --user --unit ex-rN3 --collect --quiet -p MemoryMax=2G -p MemorySwapMax=0 -p IOSchedulingClass=idle -p StandardOutput=append:"$WORK/examples-rN3.log" -p StandardError=append:"$WORK/examples-rN3.log" --setenv=TREE="$TREE" --setenv=PROFILE="$PROFILE" --setenv=IMAGE="$IMAGE" --setenv=DIGEST="$DIGEST" --setenv=ROOT="$ROOT" --setenv=OUT="$OUT" --setenv=UNIT=ex-rN3 --setenv=USER="$USER" ionice -c 3 /usr/bin/nice -n 19 bash "$TREE/scripts/release_examples.sh" rN.3
 tail -n 1 "$WORK/examples-rN3.log"
 ```
 
@@ -870,11 +870,11 @@ modes and stops at the first that fails or leaves no marker). Its log is `queue.
 
 ```bash
 mkdir -p /tmp/if2453/stages/v2
-systemd-run --user --unit=v2-drv-estimate --collect -p MemoryMax=4G -p MemorySwapMax=0 \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_driver.sh" V2 estimate
-systemd-run --user --unit=v2-queue --collect -p MemoryMax=4G -p MemorySwapMax=0 -p TimeoutStopSec=300 \
+systemd-run --user --unit=v2-drv-estimate --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle \
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_driver.sh" V2 estimate
+systemd-run --user --unit=v2-queue --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle -p TimeoutStopSec=300 \
   -p StandardOutput=append:/tmp/if2453/stages/v2/queue.out -p StandardError=append:/tmp/if2453/stages/v2/queue.out \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_queue.sh" V2
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_queue.sh" V2
 ```
 
 `TimeoutStopSec=300`: a stop of the queue (or of a driver's own unit) sends TERM, and the driver's trap then stops its
@@ -914,9 +914,9 @@ Launch it in one unit of its own at `nice 19`, the log beside the stages' (the u
 names after the log are the whole plan, so put them in a file of the tree or in the note that orders the wave):
 
 ```bash
-systemd-run --user --unit=r26-11-4-wave-3 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p TimeoutStopSec=300 \
+systemd-run --user --unit=r26-11-4-wave-3 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle -p TimeoutStopSec=300 \
   -p StandardOutput=append:/tmp/if2453/stages/r26-11-4-wave-3.out -p StandardError=append:/tmp/if2453/stages/r26-11-4-wave-3.out \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" /tmp/if2453/stages/r26-11-4-wave-3.log PL2 PL3 CG1
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" /tmp/if2453/stages/r26-11-4-wave-3.log PL2 PL3 CG1
 ```
 
 When it stops, read in this order: the last line of the wave's log (stage, mode, status; `systemctl --user status
@@ -932,9 +932,9 @@ mode and each mode after it, needing each mode's `DONE` before the next, and the
 the queue. For `V2` stopped after `estimate`, `rehearse` and `before`, with `PL2` and `PL3` still to build:
 
 ```bash
-systemd-run --user --unit=r26-11-4-wave-4 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p TimeoutStopSec=300 \
+systemd-run --user --unit=r26-11-4-wave-4 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle -p TimeoutStopSec=300 \
   -p StandardOutput=append:/tmp/if2453/stages/r26-11-4-wave-4.out -p StandardError=append:/tmp/if2453/stages/r26-11-4-wave-4.out \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" --resume-at V2 --from-mode run /tmp/if2453/stages/r26-11-4-wave-4.log V2 PL2 PL3
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" --resume-at V2 --from-mode run /tmp/if2453/stages/r26-11-4-wave-4.log V2 PL2 PL3
 ```
 
 A mode run this way still refuses without the markers before it and with a marker made for another conf; the wave does
@@ -1146,10 +1146,10 @@ mkdir -p /tmp/if2453/c46/train_next
 ```
 
 ```bash
-systemd-run --user --unit=c46-driver-run --collect -p MemoryMax=4G -p MemorySwapMax=0 \
+systemd-run --user --unit=c46-driver-run --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle \
   -p StandardOutput=append:/tmp/if2453/c46/train_next/driver.out \
   -p StandardError=append:/tmp/if2453/c46/train_next/driver.out \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/release_train.sh" run \
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/release_train.sh" run \
   --root /tmp/if2453/r10/root --work /tmp/if2453/c46/train_next
 ```
 

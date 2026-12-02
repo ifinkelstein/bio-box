@@ -113,7 +113,7 @@ Once, write `$SCR/img.sh` (runs one short command in the image, capped; the bind
 #!/bin/bash
 IMAGE=/path/to/the.sif                      # $IMAGE
 TREE=/tmp/if2453/ci/<task>                  # $TREE; the image runs this source
-exec systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p CPUQuota=400% nice -n 19 \
+exec systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p CPUQuota=400% ionice -c 3 nice -n 19 \
   singularity exec --cleanenv --env PYTHONPATH="$TREE/src" --env OMP_NUM_THREADS=2 \
   --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro \
   --bind /stor/scratch/Wilke/if2453/all-the-data/l0/refdb:/refdb:ro --bind /sys/fs/cgroup:/sys/fs/cgroup:ro \
