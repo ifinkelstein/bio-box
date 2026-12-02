@@ -143,6 +143,13 @@ bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "
 bio-box sql --root "$ROOT" --release latest --reseek st="$WORK/reseek_out" -e "SELECT contig_accession, model_standard, target_id, ts, pvalue, lddt, dali_score FROM st_orf_hits ORDER BY pvalue LIMIT 20"
 ```
 
+When a rare hit is a singleton or truncated at a short metagenomic contig edge, expand it across `Logan` SRA assemblies (`s3://logan-pub/`) with `bio-box search logan` (card W-48) — either by nucleotide $k$-mer discovery (`--mode kmer` via NCBI Pebblescout or offline `--runs-tsv`) or streaming `logan50` byte-range HMM slices (`--mode hmm`) — deduplicating contigs against `--release` by `contig_uid`, trimming `DEC-65` terminal repeats, calling full neighborhoods locally, and mounting results in SQL with `bio-box sql --logan NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$PYTHONPATH_POD" pi-logan search logan --root "$ROOT" --release latest --profile "$PROFILE" --mode kmer --contig NZ_AP026781.1:426340-427525 --hmm "$WORK/anchors.hmm" --cutoff gathering --max-runs 100 --min-models 2 --out "$WORK/logan_out" --cpus 4
+bio-box sql --root "$ROOT" --release latest --logan lg="$WORK/logan_out" -e "SELECT logan_contig_id, contig_len, is_circular, models_hit FROM lg_contigs ORDER BY contig_len DESC LIMIT 20"
+```
+
 The worked example is this exact search, kept as a directory that reruns it and checks its answer on every
 milestone release: `examples/rnap/` (card E-11; `examples/README.md` explains the examples). Its README holds the
 numbers this guide used to hold twice: how many proteins and genes it finds in phages and prokaryotes, the control's
