@@ -66,7 +66,9 @@ so the bytes are the same). The sort is stable, so rows with equal keys keep the
 and duplicates resolve as before. Regions are made one contig at a time. A contig's genes come from
 `protein_occurrence` (sorted by protein) regrouped by contig through the same sort; its tape (length,
 topology, feature strands), its IGRs and its genetic code are read from files that are each sorted by
-`contig_uid`, merged on it a batch per file at a time (`_merged`).
+`contig_uid`, merged on it a batch per file at a time (`_merged`); its nucleotide sequence is resolved in one
+streaming merge over `contig_index` and `seq_locator` and read from the BGZF shards in bounded `(shard, raw_digest)`
+batches (`_ContigSeqStream`, card W-49).
 
 So what is held at a time is: one sorter's buffer (`RUN_ROWS` rows: about 550 bytes per region with its
 sequence, about 400 per protein plus its length, so tens of MB), `FAN_IN` runs' read batches, the meta
@@ -159,7 +161,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
@@ -174,6 +176,7 @@ from blake3 import blake3
 
 from biobox import ids, io, layout, provenance, runstep
 from biobox.catalog import ReleaseFiles
+from biobox.l0seq.bgzf import BgzfFasta
 from biobox.l0seq.store import SeqStore
 from biobox.l1 import domains
 from biobox.l1.genecall import GENE_CALL_VERSION
@@ -213,6 +216,18 @@ _PROTEIN_SORT = pa.schema([pa.field("protein_uid", UID), pa.field("seq", pa.stri
 _GENE_SORT = pa.schema([table("protein_occurrence").schema.field(c) for c in ("contig_uid", "start", "end", "strand")])
 _SEQ_BUCKET = pa.schema([pa.field("name", pa.string()), pa.field("seq", pa.string())])
 MAX_WRITE_SHARDS = 8  # card W-46: at most 8 shards written per `write-<target>-<g>-of-<G>` process
+# card W-49: single-pass `contig_index` -> `seq_locator` resolution and shard-ordered BGZF batch sequence reads
+_LOC_WANT = pa.schema([pa.field("raw_digest", pa.binary(32)), pa.field("contig_uid", UID)])
+_LOC_CU = pa.schema([
+    pa.field("contig_uid", UID),
+    pa.field("shard", pa.string()),
+    pa.field("raw_digest", pa.binary(32)),
+    pa.field("contig_len", pa.int64()),
+])
+SEQ_BATCH_CONTIGS = 4_096
+SEQ_BATCH_BASES = 32 * 2**20
+MAX_OPEN_SHARDS = 8
+SHARD_CACHE_BLOCKS = 8
 
 
 class NoPack(FileNotFoundError):
@@ -573,6 +588,297 @@ class _Sorter:
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
+class _ArrayKeys:
+    """Read-only sequence view of an Arrow binary array so `bisect` probes O(log n) entries without `.to_pylist()`."""
+
+    __slots__ = ("_a",)
+
+    def __init__(self, a: pa.Array):
+        self._a = a
+
+    def __len__(self) -> int:
+        return len(self._a)
+
+    def __getitem__(self, i: int):
+        return self._a[i].as_py()
+
+
+class _LocatorCursor:
+    """Monotonic forward cursor over one sorted `seq_locator` Parquet file (card W-49).
+
+    Skips row groups whose footer `max < target_rd` without decoding them, defers decoding when `min > target_rd`,
+    and decodes each touched row group at most once across an ascending stream of `raw_digest` lookups.
+    """
+
+    def __init__(self, path: Path):
+        self._path = Path(path)
+        self._pf: pq.ParquetFile | None = pq.ParquetFile(self._path)
+        md = self._pf.metadata
+        self._rgs: list[tuple[int, tuple[bytes, bytes] | None]] = []
+        prev_max: bytes | None = None
+        for g in range(md.num_row_groups):
+            if md.row_group(g).num_rows == 0:
+                continue
+            bounds = _group_bounds(md, g, "raw_digest")
+            if bounds is not None:
+                lo, hi = bounds
+                if lo > hi or (prev_max is not None and lo < prev_max):
+                    raise ValueError(f"{self._path}: row group {g} is not sorted by raw_digest (LY-02)")
+                prev_max = hi
+            self._rgs.append((g, bounds))
+        self._rg_pos = 0
+        self._table: pa.Table | None = None
+        self._keys: _ArrayKeys | None = None
+        self._cur_max: bytes | None = None
+        self._row_pos = 0
+
+    def find(self, target_rd: bytes) -> tuple[str, int] | None:
+        if self._table is not None and self._cur_max is not None and self._cur_max < target_rd:
+            self._table = self._keys = self._cur_max = None
+            self._row_pos = 0
+        while self._table is None:
+            if self._rg_pos >= len(self._rgs):
+                return None
+            g, bounds = self._rgs[self._rg_pos]
+            if bounds is not None:
+                if bounds[1] < target_rd:
+                    self._rg_pos += 1
+                    continue
+                if bounds[0] > target_rd:
+                    return None
+            self._rg_pos += 1
+            assert self._pf is not None
+            t = self._pf.read_row_group(g, columns=["raw_digest", "shard", "contig_len"], use_threads=False)
+            if t.num_rows == 0:
+                continue
+            keys = _ArrayKeys(t.column("raw_digest").combine_chunks())
+            cur_max = keys[len(keys) - 1]
+            if cur_max < target_rd:
+                continue
+            self._table = t
+            self._keys = keys
+            self._cur_max = cur_max
+            self._row_pos = 0
+        assert self._keys is not None and self._table is not None
+        pos = bisect.bisect_left(self._keys, target_rd, lo=self._row_pos)
+        self._row_pos = pos
+        if pos < len(self._keys) and self._keys[pos] == target_rd:
+            return (
+                self._table.column("shard")[pos].as_py(),
+                self._table.column("contig_len")[pos].as_py(),
+            )
+        return None
+
+    def close(self) -> None:
+        self._table = self._keys = self._cur_max = self._pf = None
+
+
+def _index_file_defaults(fi: int, path: Path, rng: _Range | None) -> Iterator[tuple[bytes, int, bytes]]:
+    """First `(contig_uid, fi, raw_digest)` with `is_default_variant == True` per `contig_uid` in `path` (within `rng`),
+    streamed one row group / batch at a time (card W-49)."""
+    prev_all: bytes | None = None
+    emitted_cu: bytes | None = None
+    for b in _batches(path, ["contig_uid", "raw_digest", "is_default_variant"], BATCH_ROWS, rng):
+        if b.num_rows == 0:
+            continue
+        cu_col = b.column("contig_uid")
+        first_cu = cu_col[0].as_py()
+        last_cu = cu_col[len(cu_col) - 1].as_py()
+        if prev_all is not None and first_cu < prev_all:
+            raise ValueError(f"{path}: rows are not sorted by contig_uid")
+        prev_all = last_cu
+        fb = b.filter(b.column("is_default_variant"))
+        del b, cu_col
+        if fb.num_rows == 0:
+            continue
+        cuids = fb.column("contig_uid").to_pylist()
+        rds = fb.column("raw_digest").to_pylist()
+        del fb
+        if any(a > c for a, c in zip(cuids, cuids[1:])):
+            raise ValueError(f"{path}: rows are not sorted by contig_uid")
+        if rng is not None:
+            a, z = rng.cut(cuids)
+            if a >= z:
+                continue
+            if (a, z) != (0, len(cuids)):
+                cuids = cuids[a:z]
+                rds = rds[a:z]
+        for cu, rd in zip(cuids, rds):
+            if cu != emitted_cu:
+                emitted_cu = cu
+                yield cu, fi, rd
+
+
+class _ContigSeqStream:
+    """Stream full forward contig sequences in ascending `contig_uid` order (card W-49).
+
+    Resolves `(contig_uid -> shard, raw_digest, contig_len)` for `rng` in one streaming pass over `contig_index` and
+    `seq_locator` (decoding each `seq_locator` row group at most once, keeping earliest-stage precedence to match
+    `SeqStore`), then reads BGZF sequences in bounded batches (`<= SEQ_BATCH_CONTIGS`, `<= SEQ_BATCH_BASES`) sorted
+    internally by `(shard, raw_digest)` (exact BGZF file-offset order) with at most `MAX_OPEN_SHARDS` open
+    `BgzfFasta` handles.
+    """
+
+    def __init__(self, root: Path, rf: ReleaseFiles, scratch: Path, rng: _Range | None = None):
+        self._root = Path(root)
+        self._rf = rf
+        self._scratch = Path(scratch)
+        self._rng = rng
+        self._loc_files = rf.table("seq_locator")
+        self._prepared = False
+        self._loc_cu: _Sorter | None = None
+        self._loc_keyed: _Keyed | None = None
+        self._last_cu: bytes | None = None
+        self._last_loc: tuple | None = None
+        self._shards: OrderedDict[str, BgzfFasta] = OrderedDict()
+
+    def _prepare(self) -> None:
+        if self._prepared:
+            return
+        if not self._loc_files:
+            raise FileNotFoundError(f"{self._root / 'l0seq/seq_locator'}: no seq_locator files in stages {self._rf.stages}")
+        idx_files = self._rf.table("contig_index")
+        loc_want = _Sorter(self._scratch / "loc_want", _LOC_WANT, itemgetter(0), None)
+        loc_cu = _Sorter(self._scratch / "loc_cu", _LOC_CU, itemgetter(0), None)
+        try:
+            try:
+                merged_idx = heapq.merge(
+                    *(_index_file_defaults(fi, f, self._rng) for fi, f in enumerate(idx_files)),
+                    key=itemgetter(0, 1),
+                )
+                last_cu: bytes | None = None
+                for cu, _, rd in merged_idx:
+                    if cu != last_cu:
+                        last_cu = cu
+                        loc_want.add((rd, cu))
+                if loc_want.n > 0:
+                    cursors = [_LocatorCursor(f) for f in self._loc_files]
+                    try:
+                        for rd, grp in _grouped(loc_want.rows()):
+                            hit: tuple[str, int] | None = None
+                            for cur in cursors:
+                                hit = cur.find(rd)
+                                if hit is not None:
+                                    break
+                            shard, clen = hit if hit is not None else (None, 0)
+                            for _, cu in grp:
+                                loc_cu.add((cu, shard, rd, clen))
+                    finally:
+                        for cur in cursors:
+                            cur.close()
+                        cursors.clear()
+            finally:
+                loc_want.close()
+            self._loc_cu = loc_cu
+            self._loc_keyed = _Keyed(((r[0], r[1:]) for r in loc_cu.rows()), None)
+            self._prepared = True
+        except BaseException:
+            loc_cu.close()
+            raise
+
+    def _take_loc(self, cu: bytes) -> tuple[str, bytes, int]:
+        assert self._loc_keyed is not None
+        if self._last_cu is not None:
+            if cu < self._last_cu:
+                raise ValueError("stream_contigs requires items in non-decreasing contig_uid order")
+            if cu == self._last_cu:
+                loc = self._last_loc
+            else:
+                loc = self._loc_keyed.take(cu)
+                self._last_cu, self._last_loc = cu, loc
+        else:
+            loc = self._loc_keyed.take(cu)
+            self._last_cu, self._last_loc = cu, loc
+        if loc is None:
+            raise KeyError(f"contig_uid {cu.hex()} is in none of the stages {self._rf.stages} this store reads")
+        shard, rd, clen = loc
+        if shard is None:
+            raise KeyError(f"raw_digest {rd.hex()} is in none of the stages {self._rf.stages} this store reads")
+        return shard, rd, clen
+
+    def _get_shard(self, shard: str) -> BgzfFasta:
+        bf = self._shards.pop(shard, None)
+        if bf is not None:
+            self._shards[shard] = bf
+            return bf
+        while len(self._shards) >= MAX_OPEN_SHARDS:
+            _, old = self._shards.popitem(last=False)
+            old.close()
+        bf = BgzfFasta(self._root / shard, cache_blocks=SHARD_CACHE_BLOCKS)
+        self._shards[shard] = bf
+        return bf
+
+    def stream_contigs(self, items: Iterable[tuple[bytes, object]]) -> Iterator[tuple[bytes, bytes, object]]:
+        it = iter(items)
+        first = next(it, None)
+        if first is None:
+            return
+        self._prepare()
+        shard0, rd0, clen0 = self._take_loc(first[0])
+        pending: tuple[bytes, object, str, bytes, int] | None = (first[0], first[1], shard0, rd0, clen0)
+        while pending is not None:
+            batch = [pending]
+            batch_bases = pending[4]
+            pending = None
+            for cu, payload in it:
+                shard, rd, clen = self._take_loc(cu)
+                if len(batch) >= SEQ_BATCH_CONTIGS or batch_bases + clen > SEQ_BATCH_BASES:
+                    pending = (cu, payload, shard, rd, clen)
+                    break
+                batch.append((cu, payload, shard, rd, clen))
+                batch_bases += clen
+            m = len(batch)
+            by_shard: dict[str, list[tuple[bytes, int, int]]] = defaultdict(list)
+            for idx, (_, _, shard, rd, clen) in enumerate(batch):
+                by_shard[shard].append((rd, clen, idx))
+            seqs: list[bytes] = [b""] * m
+            shard_order = [s for s in self._shards if s in by_shard] + sorted(
+                s for s in by_shard if s not in self._shards
+            )
+            for shard in shard_order:
+                reqs = by_shard[shard]
+                reqs.sort(key=itemgetter(0))
+                bf = self._get_shard(shard)
+                for rd, clen, idx in reqs:
+                    seqs[idx] = bf.fetch(rd.hex(), 0, clen)
+            del by_shard
+            for idx in range(m):
+                cu, payload, _, _, _ = batch[idx]
+                seq = seqs[idx]
+                seqs[idx] = b""
+                yield cu, seq, payload
+            del batch, seqs
+
+    def close(self) -> None:
+        while self._shards:
+            _, bf = self._shards.popitem(last=False)
+            bf.close()
+        self._loc_keyed = None
+        if self._loc_cu is not None:
+            self._loc_cu.close()
+            self._loc_cu = None
+        shutil.rmtree(self._scratch, ignore_errors=True)
+
+    def __enter__(self) -> "_ContigSeqStream":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
+
+def _iter_contig_seqs(
+    store: _ContigSeqStream | SeqStore | None, items: Iterable[tuple[bytes, object]]
+) -> Iterator[tuple[bytes, bytes, object]]:
+    if isinstance(store, _ContigSeqStream):
+        yield from store.stream_contigs(items)
+    elif store is None:
+        for cu, _ in items:
+            raise KeyError(f"contig_uid {cu.hex()}: release has no seq_locator files")
+    else:
+        for cu, payload in items:
+            yield cu, store.get(cu), payload
+
+
 def _gc(seq: bytes) -> float:
     s = seq.upper()
     acgt = sum(s.count(b) for b in (b"A", b"C", b"G", b"T"))
@@ -763,7 +1069,7 @@ class _Progress:
             _log(f"{self.what}: {self.done:,} of {self.total:,} contigs, {self.sorter.n:,} regions so far")
 
 
-def _build_igr(rf: ReleaseFiles, out: Path, iv: str, tv: str, store: SeqStore | None, scratch: Path,
+def _build_igr(rf: ReleaseFiles, out: Path, iv: str, tv: str, store: _ContigSeqStream | SeqStore | None, scratch: Path,
                shard_bytes: int) -> list[dict]:
     files = _igr_files(rf, iv)
     tape_files = _tape_files(rf, tv) if store is not None else []
@@ -778,7 +1084,7 @@ def _build_igr(rf: ReleaseFiles, out: Path, iv: str, tv: str, store: SeqStore | 
     return shards
 
 
-def _igr_regions(rf: ReleaseFiles, iv: str, tv: str, store: SeqStore | None, regions: _Sorter,
+def _igr_regions(rf: ReleaseFiles, iv: str, tv: str, store: _ContigSeqStream | SeqStore | None, regions: _Sorter,
                  rng: _Range | None = None) -> None:
     """The IGRs of at least `IGR_MIN_NT` of the release (of the contigs in `rng`, card W-35) into the sorter, contig by
     contig in contig_uid order."""
@@ -786,15 +1092,18 @@ def _igr_regions(rf: ReleaseFiles, iv: str, tv: str, store: SeqStore | None, reg
     tape_files = _tape_files(rf, tv) if store is not None else []
     tapes = _Keyed(_contig_tapes(tape_files, True, rng))
     cols = ["contig_uid", "start", "end", "left_feature_uid", "right_feature_uid"]
-    for cu, rows in _grouped(_merged(files, cols, rng=rng)):
-        rows = [r for r in rows if r[2] - r[1] >= IGR_MIN_NT]
-        if not rows:
-            continue
-        tape = tapes.take(cu)
-        if tape is None:
-            raise ValueError(f"IGR on contig {cu.hex()}, which has no tape of tape version {tv} in the release")
-        L, circ, strands = tape
-        contig = store.get(cu)  # the whole contig once; each IGR is a slice of it
+
+    def wanted():
+        for cu, rows in _grouped(_merged(files, cols, rng=rng)):
+            rows = [r for r in rows if r[2] - r[1] >= IGR_MIN_NT]
+            if not rows:
+                continue
+            tape = tapes.take(cu)
+            if tape is None:
+                raise ValueError(f"IGR on contig {cu.hex()}, which has no tape of tape version {tv} in the release")
+            yield cu, (rows, tape)
+
+    for cu, contig, (rows, (L, circ, strands)) in _iter_contig_seqs(store, wanted()):
         for _, s, e, lf, rt in rows:
             seq = _slice(contig, s, e, circ)
             # flanks of an IGR never nest, so only their strands matter
@@ -823,8 +1132,8 @@ def _contig_genes(occ: list[Path], scratch: Path, rng: _Range | None = None) -> 
     return genes
 
 
-def _build_dark_orf(rf: ReleaseFiles, out: Path, gcv: str, tv: str, store: SeqStore | None, scratch: Path,
-                    shard_bytes: int) -> list[dict]:
+def _build_dark_orf(rf: ReleaseFiles, out: Path, gcv: str, tv: str, store: _ContigSeqStream | SeqStore | None,
+                    scratch: Path, shard_bytes: int) -> list[dict]:
     tape_files = _tape_files(rf, tv) if store is not None else []
     occ = _occurrence_files(rf, gcv)
     n_contigs = _n_rows(tape_files)
@@ -839,8 +1148,8 @@ def _build_dark_orf(rf: ReleaseFiles, out: Path, gcv: str, tv: str, store: SeqSt
     return shards
 
 
-def _dark_orf_regions(rf: ReleaseFiles, gcv: str, tv: str, store: SeqStore | None, scratch: Path, regions: _Sorter,
-                      n_contigs: int, rng: _Range | None = None) -> None:
+def _dark_orf_regions(rf: ReleaseFiles, gcv: str, tv: str, store: _ContigSeqStream | SeqStore | None, scratch: Path,
+                      regions: _Sorter, n_contigs: int, rng: _Range | None = None) -> None:
     """The dark ORFs of the release's contigs (those in `rng`, card W-35) into the sorter, contig by contig in
     contig_uid order; the genes are sorted by contig under `scratch` first."""
     tape_files = _tape_files(rf, tv) if store is not None else []
@@ -852,9 +1161,10 @@ def _dark_orf_regions(rf: ReleaseFiles, gcv: str, tv: str, store: SeqStore | Non
         genes = _Keyed(((cu, [r[1:] for r in rows]) for cu, rows in _grouped(gene_rows.rows())), [])
         codes = _Keyed(_contig_codes(rf.table("feature_protein", gene_call_version=gcv), rng), 11)
         progress = _Progress("dark_orf", n_contigs, regions)
-        for cu, (_, circ, _) in _contig_tapes(tape_files, False, rng):
+        tapes_it = ((cu, circ) for cu, (_, circ, _) in _contig_tapes(tape_files, False, rng))
+        for cu, contig, circ in _iter_contig_seqs(store, tapes_it):
             code = codes.take(cu)
-            for o, frac, at_end in orfs.dark_orfs(store.get(cu), circ, genes.take(cu), code):
+            for o, frac, at_end in orfs.dark_orfs(contig, circ, genes.take(cu), code):
                 row = _region("dark_orf", cu, o.start, o.end, o.strand, len(o.aa), partial=o.partial,
                               at_contig_end=at_end, gene_overlap_frac=frac, genetic_code=code)
                 regions.add(_region_row(row, o.aa))
@@ -1053,17 +1363,18 @@ def _build_into(out: Path, root: Path, rf: ReleaseFiles, head: dict, sources: di
     """Write the pack's files and its manifest into the empty directory `out`, with scratch files in the empty
     directory `scratch`; (manifest, manifest bytes)."""
     # a protein-only root (a synthetic world) has no sequence store: its nucleotide targets are empty
-    store = SeqStore(root, rf) if rf.table("seq_locator") else None
-    try:
-        built = {
-            "unique": _build_unique(rf, out, gcv, scratch, shard_text_bytes),
-            "igr": _build_igr(rf, out, iv, tv, store, scratch, shard_text_bytes),
-            "dark_orf": _build_dark_orf(rf, out, gcv, tv, store, scratch, shard_text_bytes),
-            "models": _build_models(out, models),
-        }
-    finally:
-        if store is not None:
-            store.close()
+    has_seqs = bool(rf.table("seq_locator"))
+    unique_shards = _build_unique(rf, out, gcv, scratch, shard_text_bytes)
+    with (_ContigSeqStream(root, rf, scratch / "igr_seq") if has_seqs else contextlib.nullcontext(None)) as igr_seqs:
+        igr_shards = _build_igr(rf, out, iv, tv, igr_seqs, scratch, shard_text_bytes)
+    with (_ContigSeqStream(root, rf, scratch / "dark_orf_seq") if has_seqs else contextlib.nullcontext(None)) as orf_seqs:
+        orf_shards = _build_dark_orf(rf, out, gcv, tv, orf_seqs, scratch, shard_text_bytes)
+    built = {
+        "unique": unique_shards,
+        "igr": igr_shards,
+        "dark_orf": orf_shards,
+        "models": _build_models(out, models),
+    }
     return _write_manifest(out, head, sources, built)
 
 
@@ -2461,15 +2772,13 @@ def _run_part(plan: dict, wdir: Path, name: str) -> None:
         else:
             schema = _REGION_SORT
             sorter = _Sorter(tmp / "sort", schema, itemgetter(0, 1), target)
-            store = SeqStore(root, rf) if rf.table("seq_locator") else None
-            try:
+            has_seqs = bool(rf.table("seq_locator"))
+            with (_ContigSeqStream(root, rf, tmp / f"{target}_seq", rng) if has_seqs
+                  else contextlib.nullcontext(None)) as seqs:
                 if target == "igr":
-                    _igr_regions(rf, plan["igr_version"], plan["tape_version"], store, sorter, rng)
+                    _igr_regions(rf, plan["igr_version"], plan["tape_version"], seqs, sorter, rng)
                 else:
-                    _dark_orf_regions(rf, gcv, plan["tape_version"], store, tmp, sorter, part["contigs"], rng)
-            finally:
-                if store is not None:
-                    store.close()
+                    _dark_orf_regions(rf, gcv, plan["tape_version"], seqs, tmp, sorter, part["contigs"], rng)
         try:
             if not buckets:
                 _log(f"{target}: sorting {sorter.n:,} rows into one run")
