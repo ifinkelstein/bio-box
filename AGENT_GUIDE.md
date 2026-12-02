@@ -176,6 +176,13 @@ For multi-HMM panels (`--hmm`, `--library`, `--decoy-hmm`, `--decoy-library`, `-
 bash "$TREE/scripts/pod_run.sh" --profile "$TREE/profiles/wilkcomp02.yaml" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$TREE/src" --log "$SCR/logs/panel-1.log" panel-1 search panel --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --hmm "$SCR/anchors.hmm" --cutoff gathering --positive NZ_AP026781.1:426340-427525 --min-models 2 --max-gap-genes 10 --out "$SCR/out/panel" --cpus 4
 ```
 
+For candidate-stage 3D structural homology follow-up on folded candidate `protein_uid`s or `NR50`/`NR90` representatives against external Reseek v3 `.bcb` databases (`--structures`, `--db`, `--mode`, `--standard`, `--expand-cluster`, `--carry-from`), use `search reseek` (card W-47), and mount saved outputs in SQL with `bio-box sql --reseek NAME=DIR` (`<NAME>_queries`, `<NAME>_databases`, `<NAME>_struct_hits`, `<NAME>_protein_hits`, `<NAME>_orf_hits`):
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$TREE/profiles/wilkcomp02.yaml" --image "$IMAGE" --digest "$DIGEST" --mem 16G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$TREE/src" --log "$SCR/logs/reseek-1.log" reseek-1 search reseek --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --structures "$SCR/folded_reps" --panel "$SCR/out/panel" --db afdb50="$SCR/dbs/afdb50.bcb" --standard family,superfamily,fold --expand-cluster nr50 --out "$SCR/out/reseek" --cpus 4
+bash "$SCR/img.sh" python -m biobox.cli sql --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --reseek st="$SCR/out/reseek" -e "SELECT contig_accession, model_standard, target_id, pvalue, lddt, dali_score FROM st_orf_hits ORDER BY pvalue LIMIT 20"
+```
+
 **5. Watch.** The log names the run id (`search run: <id> running; ...`) within about 10 s (measured, [T3]).
 
 ```bash
