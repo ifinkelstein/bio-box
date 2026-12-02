@@ -1508,6 +1508,24 @@ bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "
 bio-box sql --root "$ROOT" --release latest --profile "$PROFILE" --panel p="$WORK/panel" -e "SELECT count(*) FROM p_loci"
 ```
 
+**Post-hit Logan SRA contig expansion** (card W-48). `search logan` expands rare or truncated loci across
+`Logan` SRA assemblies (`s3://logan-pub/`) in two modes: `--mode kmer` (queries pre-registered NCBI
+Pebblescout `ncbi_pebblescout_api` with scrubbed `ACGTN`-only bytes, or reads `--runs-tsv` offline) and
+`--mode hmm` (streams resumable `--start-byte` / `--max-compressed-bytes` HTTP `Range:` slices of
+`logan50` + seekable zstd frames of `cluster-to-protein.tsv.zst`, `0` archive bytes persisted to `/tmp`).
+It enforces `<= 4` concurrent HTTP requests, `User-Agent: curl/8.5.0`, and a 5-consecutive-refusal
+(`403`/`429`/`503`) circuit breaker, applies `DEC-65` exact `20..1,000` bp DTR trimming, deduplicates
+`contig_uid` against `--release`'s `contig_index` (`KeyLookup`), calls genes locally (`--genecall-mode
+gv-meta|default`), writes `logan_runs.parquet`, `logan_contigs.parquet`, `contigs.fna.gz`,
+`protein_hits.parquet`, `orf_hits.parquet`, `loci_summary.parquet`, `loci/*.tsv`, `coverage.json`, and
+`RUN` (plus optional `--export-stage DIR` for `s2_check_inputs.py`), and mounts read-only views in
+`bio-box sql` via repeatable `--logan NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" w48-logan search logan --root "$ROOT" --release latest --profile "$PROFILE" --mode hmm --hmm "$WORK/anchors.hmm" --cutoff gathering --start-byte 0 --max-compressed-bytes 536870912 --max-runs 100 --min-models 2 --out "$WORK/logan" --cpus 4
+bio-box sql --root "$ROOT" --release latest --profile "$PROFILE" --logan lg="$WORK/logan" -e "SELECT count(*) FROM lg_contigs"
+```
+
 **Keep the results** (card W-28, DEC-33). The runs directory and every `--out` are on `/tmp`, which
 a reboot may clear. `results` keeps a closed run under the profile's `bulk` area (DEC-42, card W-33),
 in the results area `$DURABLE/results` (`$DURABLE` here is the profile's `bulk`; real:

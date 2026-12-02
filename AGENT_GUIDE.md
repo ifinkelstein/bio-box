@@ -176,6 +176,13 @@ For multi-HMM panels (`--hmm`, `--library`, `--decoy-hmm`, `--decoy-library`, `-
 bash "$TREE/scripts/pod_run.sh" --profile "$TREE/profiles/wilkcomp02.yaml" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$TREE/src" --log "$SCR/logs/panel-1.log" panel-1 search panel --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --hmm "$SCR/anchors.hmm" --cutoff gathering --positive NZ_AP026781.1:426340-427525 --min-models 2 --max-gap-genes 10 --out "$SCR/out/panel" --cpus 4
 ```
 
+To expand a singleton or truncated contig-edge hit across `Logan` SRA assemblies (`s3://logan-pub/`, card W-48), run `search logan` (`--mode kmer` via scrubbed `ACGTN`-only Pebblescout query or offline `--runs-tsv`, or `--mode hmm` over resumable HTTP `Range:` slices of `logan50` + seekable `cluster-to-protein.tsv.zst` frames; `<= 4` HTTP connections, `DEC-65` DTR trim, `O(1)` `contig_uid` dedup against `--release`, optional `--export-stage DIR`) and mount its outputs with `bio-box sql --logan NAME=DIR` (`<NAME>_runs`, `<NAME>_contigs`, `<NAME>_protein_hits`, `<NAME>_orf_hits`, `<NAME>_loci`):
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$TREE/profiles/wilkcomp02.yaml" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$TREE/src" --log "$SCR/logs/logan-1.log" logan-1 search logan --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --mode kmer --contig NZ_AP026781.1:426340-427525 --hmm "$SCR/anchors.hmm" --cutoff gathering --max-runs 100 --min-models 2 --out "$SCR/out/logan" --cpus 4
+bash "$SCR/img.sh" python -m biobox.cli sql --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --logan lg="$SCR/out/logan" -e "SELECT count(*) FROM lg_loci"
+```
+
 **5. Watch.** The log names the run id (`search run: <id> running; ...`) within about 10 s (measured, [T3]).
 
 ```bash
