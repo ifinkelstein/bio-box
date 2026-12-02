@@ -136,6 +136,13 @@ bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "
 bio-box sql --root "$ROOT" --release latest --panel p="$WORK/panel_out" -e "SELECT contig_accession, models_ordered, span_bp FROM p_loci ORDER BY contig_accession"
 ```
 
+For candidate-stage 3D structural homology follow-up on folded `protein_uid`s or `NR50`/`NR90` representatives (`.pdb`, `.cif`, `.cal`, `.bca`, or a manifest TSV) against external Reseek `.bcb` databases (`AFDB50`, `BFVD`, `PDB100`), use `bio-box search reseek` (card W-47) and mount its Parquet outputs in DuckDB with `bio-box sql --reseek NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 16G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$PYTHONPATH_POD" pi-reseek search reseek --root "$ROOT" --release latest --profile "$PROFILE" --structures "$WORK/folded_reps" --db afdb50="$WORK/dbs/afdb50.bcb" --mode sensitive --standard family,superfamily,fold --expand-cluster nr50 --out "$WORK/reseek_out" --cpus 4
+bio-box sql --root "$ROOT" --release latest --reseek st="$WORK/reseek_out" -e "SELECT contig_accession, model_standard, target_id, ts, pvalue, lddt, dali_score FROM st_orf_hits ORDER BY pvalue LIMIT 20"
+```
+
 The worked example is this exact search, kept as a directory that reruns it and checks its answer on every
 milestone release: `examples/rnap/` (card E-11; `examples/README.md` explains the examples). Its README holds the
 numbers this guide used to hold twice: how many proteins and genes it finds in phages and prokaryotes, the control's

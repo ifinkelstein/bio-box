@@ -1416,6 +1416,131 @@ def _search_panel(a) -> int:
     return 0
 
 
+def _reseek_parser() -> argparse.ArgumentParser:
+    """`bio-box search reseek` (card W-47): candidate-stage 3D structural homology follow-up via Reseek v3."""
+    from biobox.search import reseek
+
+    p = argparse.ArgumentParser(
+        prog="bio-box search reseek",
+        description="candidate-stage 3D structural homology follow-up via Reseek v3 over .bcb target DBs (card W-47)",
+    )
+    p.add_argument("--root", required=True)
+    p.add_argument("--gene-call-version", default=GENE_CALL_VERSION)
+    p.add_argument("--release", required=True)
+    p.add_argument("--structures", action="append", required=True, metavar="PATH",
+                   help="repeatable: directory of <protein_uid_hex>.{pdb,cif,mmcif,cal,bca}, single structure file, "
+                        "or manifest TSV (protein_uid<TAB>path[<TAB>plddt_mean])")
+    p.add_argument("--proteins-file", help="optional candidate protein_uid filter (32 hex digits per line or .parquet)")
+    p.add_argument("--panel", help="optional prior `search panel` directory to intersect candidate protein_uids with")
+    p.add_argument("--verify-seq", dest="verify_seq", action="store_true", default=True,
+                   help="verify C-alpha AA sequence matches protein_uid and release protein_seq (default)")
+    p.add_argument("--no-verify-seq", dest="verify_seq", action="store_false",
+                   help="skip C-alpha sequence verification (for external structures or trimmed domains)")
+    p.add_argument("--db", action="append", required=True, metavar="[DB_KEY=]PATH",
+                   help="repeatable: target .bcb structure database outside mutable --root")
+    p.add_argument("--db-structures", action="append", default=[], metavar="DB_KEY=N",
+                   help="optional structure count hint for a --db key (overrides byte-size estimate)")
+    p.add_argument("--reseek-bin", help="path to reseek binary (default: $BIOBOX_RESEEK_BIN, else PATH)")
+    p.add_argument("--mode", choices=reseek.MODES, default="sensitive",
+                   help="Reseek speed/sensitivity mode (default sensitive)")
+    p.add_argument("--standard", default="family,superfamily,fold",
+                   help="comma-separated subset of family,superfamily,fold (default family,superfamily,fold)")
+    p.add_argument("--evalue-max", type=float, default=10.0, help="maximum E-value cutoff (default 10.0)")
+    p.add_argument("--pvalue-max", type=float, help="optional maximum P-value cutoff")
+    p.add_argument("--min-ts", type=float, help="optional minimum Reseek test-statistic (ts) cutoff")
+    p.add_argument("--top-targets", type=int, help="optional cap on retained targets per (query, db, standard)")
+    p.add_argument("--expand-cluster", choices=reseek.EXPAND_LEVELS, default="nr50",
+                   help="project folded query hits across release cluster members: none, nr90, or nr50 (default nr50)")
+    p.add_argument("--max-queries-per-shard", type=int, help="optional cap on queries per subprocess shard")
+    p.add_argument("--carry-from", help="previous `search reseek` output DIR for byte-identical incremental reuse")
+    p.add_argument("--out", required=True, help="new or empty output directory outside the data root")
+    p.add_argument("--profile", help="host profile YAML (default: $BIOBOX_PROFILE)")
+    p.add_argument("--pack-dir", help=PACK_DIR_HELP)
+    p.add_argument("--runs", help=RUNS_HELP)
+    p.add_argument("--work", help="parent of the run's work directory")
+    p.add_argument("--cpus", type=int, help=f"reseek threads per shard subprocess (default {DEFAULT_CPUS})")
+    p.add_argument("--jobs", type=int, default=1, help="concurrent shard subprocesses (default 1)")
+    p.add_argument("--mem-gb", type=float, help="memory cap in GB")
+    p.add_argument("--cpu-min", type=float, default=200.0, help="max estimated CPU-min per shard subprocess (default 200)")
+    p.add_argument("--wall-s", type=float, default=6 * 3600.0)
+    p.add_argument("--domain-library", help="release domain library for pfam_architecture")
+    p.add_argument("--threads", type=int, help=f"DuckDB threads for ORF expansion/exports (default {export.EXPORT_THREADS})")
+    return p
+
+
+def _search_reseek(a) -> int:
+    """`bio-box search reseek` (card W-47)."""
+    from biobox.search import reseek
+
+    root = Path(a.root)
+
+    def refuse(msg) -> int:
+        print(f"refused: {msg}", file=sys.stderr)
+        return 2
+
+    if a.jobs < 1:
+        return refuse(f"--jobs {a.jobs}: must be at least 1")
+    try:
+        limits = _limits(a)
+        eff_cpus = a.cpus if a.cpus is not None else limits.cpus
+        prof_path = a.profile or os.environ.get("BIOBOX_PROFILE")
+        if prof_path:
+            from biobox import profile, runstep
+
+            prof = profile.load(prof_path)
+            cap = runstep.choose_threads(prof, datetime.now(), runstep.read_cpu())
+            if a.jobs * eff_cpus > cap:
+                if a.cpus is None and a.jobs <= cap:
+                    eff_cpus = max(1, cap // a.jobs)
+                else:
+                    return refuse(
+                        f"--jobs {a.jobs} * --cpus {eff_cpus} ({a.jobs * eff_cpus}) exceeds the profile's thread cap of {cap}"
+                    )
+        packs = _packs(a) if (a.pack_dir or a.profile or os.environ.get("BIOBOX_PROFILE")) else None
+        runs = _runs(a)
+        work = Path(a.work) if a.work else runner.default_work_base(_profile_tmp(a))
+        stds = tuple(x.strip() for x in a.standard.split(",") if x.strip())
+        row, _ = reseek.run_reseek(
+            root, a.release,
+            structure_sources=list(a.structures),
+            db_specs_raw=list(a.db),
+            db_structures=list(a.db_structures),
+            proteins_file=Path(a.proteins_file) if a.proteins_file else None,
+            panel_dir=Path(a.panel) if a.panel else None,
+            verify_seq=bool(a.verify_seq),
+            reseek_bin_arg=a.reseek_bin,
+            mode=a.mode,
+            standards=stds,
+            evalue_max=float(a.evalue_max),
+            pvalue_max=a.pvalue_max,
+            min_ts=a.min_ts,
+            top_targets=a.top_targets,
+            expand_cluster=a.expand_cluster,
+            max_queries_per_shard=a.max_queries_per_shard,
+            max_substep_cpu_min=min(200.0, float(a.cpu_min)),
+            carry_from=Path(a.carry_from) if a.carry_from else None,
+            out_dir=Path(a.out),
+            packs_dir=packs,
+            runs_dir=runs,
+            work_base=work,
+            cpus=eff_cpus,
+            jobs=a.jobs,
+            gene_call_version=a.gene_call_version,
+            library=a.domain_library,
+            threads=a.threads,
+            user_command=a.user_command,
+        )
+    except reseek.ReseekStopped as e:
+        print(f"search reseek: stopped cleanly ({e})", file=sys.stderr)
+        return 75
+    except (reseek.ReseekError, ValueError, OSError) as e:
+        return refuse(e)
+
+    rid, status = row["run_id"].hex(), row["status"]
+    print(f"{rid}\t{status}")
+    return 0 if status == "ok" else 1
+
+
 def _export(a) -> int:
     """`export proteins` (card W-05): the release's distinct proteins as FASTA named by protein uid."""
     root = Path(a.root)
@@ -1647,16 +1772,17 @@ def _seq(a) -> int:
     return 0
 
 
-def sql_connection(root: Path, release: str, *, runs=(), panels=(), tmp: Path | None = None, threads: int = 4,
-                   memory_limit: str = "4GB"):
+def sql_connection(root: Path, release: str, *, runs=(), panels=(), reseeks=(), tmp: Path | None = None,
+                   threads: int = 4, memory_limit: str = "4GB"):
     """(a read-only connection to the release's catalog, its scratch directory) for `bio-box sql` (card W-23). The
     caller closes the connection and removes the scratch directory.
 
     The catalog is opened with `catalog.open_catalog`, so the sequence functions, `partners_of` and `token_of` work,
     from a copy in a scratch directory made under `tmp` (the profile's; default: the system's temporary directory;
     refused under the data root), which also holds DuckDB's temporary directory (card W-18: never under the root).
-    The search runs in `runs` (run directories) are attached (`catalog.attach_search`). The protections it relies on,
-    each enforced by DuckDB on this connection, not by reading the query's text:
+    The search runs in `runs` (run directories) are attached (`catalog.attach_search`), and optional saved
+    `search panel` (`panels`) and `search reseek` (`reseeks`, card W-47) directories are mounted as read-only views.
+    The protections it relies on, each enforced by DuckDB on this connection, not by reading the query's text:
 
     - the catalog is attached READ_ONLY and is the default database, so CREATE, INSERT, UPDATE, DELETE, DROP and
       ALTER on it fail;
@@ -1676,6 +1802,11 @@ def sql_connection(root: Path, release: str, *, runs=(), panels=(), tmp: Path | 
     if not path.is_file():
         raise FileNotFoundError(f"release {release} has no catalog at {path}; it is built by: bio-box release catalog "
                                 f"--root {root} --release {release}")
+    seen_mounts: set[str] = set()
+    for m_name, _ in [*list(panels), *list(reseeks)]:
+        if m_name in seen_mounts:
+            raise ValueError(f"duplicate mount name {m_name!r} in bio-box sql")
+        seen_mounts.add(m_name)
     if tmp is not None:
         Path(tmp).mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="biobox-sql-", dir=tmp))
@@ -1694,13 +1825,26 @@ def sql_connection(root: Path, release: str, *, runs=(), panels=(), tmp: Path | 
             for name in catalog.SEARCH_RUN_FILES.values():
                 if (Path(d) / name).is_file():
                     allowed |= {str(Path(d) / name), str((Path(d) / name).resolve())}
+        mounted_pq: list[Path] = []
         if panels:
             from biobox.search import panel as panel_mod
 
-            for p in panel_mod.panel_parquet_paths(list(panels)):
+            p_paths = panel_mod.panel_parquet_paths(list(panels))
+            for p in p_paths:
                 allowed |= {str(p), str(p.resolve())}
             panel_mod.register_panel_views(con, list(panels), release)
-            max_rg = max(catalog.row_groups_of(panel_mod.panel_parquet_paths(list(panels))), 1)
+            mounted_pq.extend(p_paths)
+        if reseeks:
+            from biobox.search import reseek as reseek_mod
+
+            r_paths = reseek_mod.reseek_parquet_paths(list(reseeks))
+            for p in r_paths:
+                allowed |= {str(p), str(p.resolve())}
+            reseek_mod.register_reseek_views(con, list(reseeks), release)
+            mounted_pq.extend(r_paths)
+        if mounted_pq:
+            cur_thresh = int(con.execute("SELECT current_setting('dynamic_or_filter_threshold')").fetchone()[0])
+            max_rg = max(cur_thresh, catalog.row_groups_of(mounted_pq), 1)
             catalog.set_join_key_filter(con, max_rg)
         con.execute("SET autoinstall_known_extensions = false")
         con.execute("SET autoload_known_extensions = false")
@@ -1800,8 +1944,13 @@ def _sql(a) -> int:
             from biobox.search import panel as panel_mod
 
             panels = [panel_mod.resolve_panel_mount(spec) for spec in a.panel]
-        con, scratch = sql_connection(root, a.release, runs=runs, panels=panels, tmp=tmp, threads=a.threads,
-                                      memory_limit=a.memory_limit)
+        reseeks = []
+        if getattr(a, "reseek", None):
+            from biobox.search import reseek as reseek_mod
+
+            reseeks = [reseek_mod.resolve_reseek_mount(spec) for spec in a.reseek]
+        con, scratch = sql_connection(root, a.release, runs=runs, panels=panels, reseeks=reseeks, tmp=tmp,
+                                      threads=a.threads, memory_limit=a.memory_limit)
     except (ValueError, OSError) as e:
         return refuse(e)
     if others:
@@ -2667,6 +2816,11 @@ def _main(argv: list[str] | None = None) -> int:
         ns.user_command = user_command
         code = _resolve_latest(ns, "search" if ns.release == catalog.LATEST else None)
         return code if code is not None else _search_panel(ns)
+    if argv[:2] == ["search", "reseek"]:  # card W-47: candidate-stage 3D structural homology follow-up via Reseek v3
+        ns = _reseek_parser().parse_args(argv[2:])
+        ns.user_command = user_command
+        code = _resolve_latest(ns, "read" if ns.release == catalog.LATEST else None)
+        return code if code is not None else _search_reseek(ns)
     command: list[str] = []
     if argv[:1] == ["run-step"] and "--" in argv:  # everything after the first `--` is the step command
         i = argv.index("--")
@@ -2770,6 +2924,9 @@ def _main(argv: list[str] | None = None) -> int:
     ql.add_argument("--panel", action="append", default=[], metavar="NAME=DIR",
                     help="repeatable: mount a saved `search panel` directory as read-only views "
                          "<NAME>_models, <NAME>_protein_hits, <NAME>_orf_hits, <NAME>_loci (card W-39)")
+    ql.add_argument("--reseek", action="append", default=[], metavar="NAME=DIR",
+                    help="repeatable: mount a saved `search reseek` directory as read-only views "
+                         "<NAME>_queries, <NAME>_databases, <NAME>_struct_hits, <NAME>_protein_hits, <NAME>_orf_hits (card W-47)")
     ql.add_argument("--profile", help="host profile YAML (default: $BIOBOX_PROFILE): its tmp holds the scratch "
                                       "directory, and its runs directory is attached")
     ql.add_argument("--format", choices=["tsv", "json"], default="tsv", help="tsv: a table per statement; json: one "

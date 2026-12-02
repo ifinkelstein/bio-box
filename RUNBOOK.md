@@ -1508,6 +1508,24 @@ bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "
 bio-box sql --root "$ROOT" --release latest --profile "$PROFILE" --panel p="$WORK/panel" -e "SELECT count(*) FROM p_loci"
 ```
 
+**Candidate-stage 3D structural follow-up** (card W-47). `search reseek` runs Reseek v3 (invoked strictly as an
+isolated child process via `--reseek-bin`, `$BIOBOX_RESEEK_BIN`, or `PATH`, never downloaded at runtime) over
+folded 3D query structures (`<protein_uid_hex>.{pdb,cif,mmcif,cal,bca}` or a manifest TSV, sequence-verified
+against the release's `protein_seq` by default) and external `.bcb` target databases outside mutable `--root`,
+splitting `(query_shard, db_key, model_standard)` tasks to at most `200` CPU-minutes each (calibrated to `3.90`
+CPU-minutes/query in `fast` mode and `15.36` CPU-minutes/query in `sensitive` mode per `54,000,000` targets,
+*derived* from Edgar 2026 Table 1: `61 * 64 / 1000` and `240 * 64 / 1000`), converting 1-based inclusive
+coordinates to 0-based half-open `[qstart, qend)` / `[tstart, tend)`, projecting folded representative hits
+across `NR50`/`NR90` cluster members and ORFs, and writing `queries.parquet`, `databases.parquet`,
+`struct_hits.parquet`, `protein_hits.parquet`, `orf_hits.parquet`, `coverage.json`, and `RUN` (with
+crash/STOP shard resume and `--carry-from`). Saved directories mount read-only into `bio-box sql` via
+repeatable `--reseek NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" w47-reseek search reseek --root "$ROOT" --release latest --profile "$PROFILE" --structures "$WORK/folded_reps" --db afdb50="$WORK/dbs/afdb50.bcb" --mode sensitive --standard family,superfamily,fold --expand-cluster nr50 --out "$WORK/reseek" --cpus 4
+bio-box sql --root "$ROOT" --release latest --profile "$PROFILE" --reseek st="$WORK/reseek" -e "SELECT count(*) FROM st_orf_hits"
+```
+
 **Keep the results** (card W-28, DEC-33). The runs directory and every `--out` are on `/tmp`, which
 a reboot may clear. `results` keeps a closed run under the profile's `bulk` area (DEC-42, card W-33),
 in the results area `$DURABLE/results` (`$DURABLE` here is the profile's `bulk`; real:
