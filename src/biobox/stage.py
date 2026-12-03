@@ -196,6 +196,16 @@ run record is the step's. The files are those of postings in one process, byte f
 (`l3/postings_plan/`) are a build's own, never in a manifest. A published part whose runs are lost from scratch is
 made again to its record before a later phase needs it (`_redo_lost_postings`).
 
+Tokens in parts (card B-79b, `biobox.l3.tokens`), as postings: when the tokens step has no run record and its
+one-process estimate over the release's tape slots (`tokens.cpu_min`) is above `tokens.PART_TARGET_CPU_MIN`, or
+`Build`'s `tokens_parts` forces it, or its plan is already published, the step runs as steps of its own
+(`tokens_steps`, each `python -m biobox.l3.tokens ...`): `tokens.plan`, then `tokens.route-<g>`, `tokens.join-<r>`,
+`tokens.number-<q>`, then `tokens.slot-<r>` beside `tokens.dict-<d>`, then `tokens.write-<w>`, each single-threaded
+and run up to J × C at once within the allowance, then the merge under the step name `tokens`. The files are those of
+tokens in one process, byte for byte; the records (`l3/tokens_plan/`) are a build's own, never in a manifest. A
+published part whose runs are lost from scratch is made again to its record before a later phase needs it
+(`_redo_lost_tokens`).
+
 An earlier release's clustering (card B-49, DEC-45 (2); `biobox.l2.cluster` "Reuse"). Before the cluster step,
 when it has no run record and the release has no cluster plan record or table of its own, build-stage compares the
 plan this build's clustering would write (`cluster_cut`, the stages' `protein_seq` files by path and size, then their
@@ -293,7 +303,7 @@ from biobox.l0seq import store
 from biobox.l1 import crispr, domains, genecall, ncrna
 from biobox.l1.genecall import GENE_CALL_VERSION
 from biobox.l2 import cluster as l2cluster
-from biobox.l3 import postings
+from biobox.l3 import postings, tokens
 from biobox.profile import Profile
 from biobox.registry.schemas import table
 
@@ -484,6 +494,7 @@ class Build:
     genecall_mode: str = genecall.DEFAULT_GENECALL_MODE  # card B-67 (DEC-71): default (policy p2) or gv-meta
     cluster_method: str = l2cluster.DEFAULT_CLUSTERING_MODE  # card B-71 (DEC-77): cascade, hybrid-a, hybrid-b1, linclust
     postings_parts: int | None = None  # card B-79a: postings in this many parts; None: by the estimate
+    tokens_parts: int | None = None  # card B-79b: tokens in this many parts; None: by the estimate
 
 
 @dataclass(frozen=True)
@@ -1346,6 +1357,8 @@ def build_stage(prof: Profile, b: Build, *, run: Runner | None = None,
                 code = one(with_seq_stages(step, root, b.stage))
             elif step.name == "genecall":  # card B-48: in one process within the margin, else in batches
                 code = _genecall(prof, b, root, step, one, _hook, jobs, cpus, batch_run, allow)
+            elif step.name == "tokens" and not _record(root, step).exists() and _tokens_split(prof, b, root, step):
+                code = _tokens_in_parts(prof, b, root, step, one, _hook, jobs, cpus, shard_run, allow)
             elif step.name == "postings" and not _record(root, step).exists() and _postings_split(prof, b, root, step):
                 code = _postings_in_parts(prof, b, root, step, one, _hook, jobs, cpus, shard_run, allow)
             else:
@@ -2740,4 +2753,132 @@ def _redo_lost_postings(prof: Profile, b: Build, root: Path, tv: str, parts: lis
     if code is not None and code != runstep.EXIT_STOP:
         _say(f"{b.release}.postings: a part could not be made again to its record (above); the postings do not go on. "
              f"A record that is not reproduced is not the postings of these inputs: tell the PI")
+    return code
+
+
+# --- tokens in parts (card B-79b) ------------------------------------------------------------------------------
+
+TOKENS_PHASE_GROUPS = (("route",), ("join",), ("number",), ("slot", "dict"), ("write",))  # dict needs only number
+
+
+def _tokens_tv(b: Build, step: Step) -> str:
+    prods = _argv_value(step.argv, "--producers")
+    return tokens.tape_version_of(b.gene_call_version, None if prods is None else prods.split(","))
+
+
+def _tokens_split(prof: Profile, b: Build, root: Path, step: Step) -> bool:
+    """Whether the tokens step runs in parts (card B-79b): `tokens_parts` given, its plan already published, or the
+    one-process estimate over the release's tape slots (`tokens.cpu_min`) above `tokens.PART_TARGET_CPU_MIN`; said
+    in one line when it does. A release whose stages or tapes cannot be read runs in one process, which names it."""
+    tv = _tokens_tv(b, step)
+    if b.tokens_parts is not None or (root / tokens.plan_rel(b.release, tv) / "plan.json").exists():
+        return True
+    try:
+        slots = tokens.release_slots(root, _release_stages(b, root), tv)
+    except (FileNotFoundError, ValueError, TypeError):
+        return False
+    est = tokens.cpu_min(slots)
+    if est <= tokens.PART_TARGET_CPU_MIN:
+        return False
+    _say(f"{b.release}.tokens: {slots:,} tape slots are estimated at {est:,.1f} CPU-minutes in one process "
+         f"({tokens.TOKENS_CPU_MIN_PER_M_SLOTS:.4f} per million slots, derived from r26.11.4's record), over "
+         f"{tokens.PART_TARGET_CPU_MIN:g}; the tokens run in parts, each a step of its own (card B-79b)")
+    return True
+
+
+def tokens_steps(prof: Profile, b: Build, step: Step, counts: dict | None, parts: int) -> list[Step]:
+    """The steps of tokens in parts (`biobox.l3.tokens`, card B-79b): the plan, then (with `counts`, the parts of each
+    phase from the published plan and records) the route, join, number, slot, dict and write parts as far as they are
+    known, then the merge under the step name `tokens`, so its run record is the step's. Every step is given the
+    scratch directory (`--tmp`) the parts' runs live in."""
+    prods = _argv_value(step.argv, "--producers")
+    stages = _argv_value(step.argv, "--stages")
+    libs = _argv_value(step.argv, "--libraries")
+    base = ("--root", str(Path(b.root).resolve()), "--release", b.release, "--gene-call-version", b.gene_call_version,
+            *(() if prods is None else ("--producers", prods)), "--tmp", str(scratch_of(prof, b)))
+
+    def st(name: str, *argv: str) -> Step:
+        return Step(b.release, name, argv, module="biobox.l3.tokens")
+
+    out = [st("tokens.plan", "plan", *base, *(() if stages is None else ("--stages", stages)),
+              *(() if libs is None else ("--libraries", libs)),
+              *(("--without-clusters",) if "--without-clusters" in (step.argv or ()) else ()), "--parts", str(parts))]
+    for phase in tokens.PHASES:
+        n = None if counts is None else counts.get(phase)
+        out += [st(f"tokens.{phase}-{k:05d}", phase, *base, "--part", str(k)) for k in range(n or 0)]
+    return [*out, st("tokens", "merge", *base)]
+
+
+def _tokens_in_parts(prof: Profile, b: Build, root: Path, step: Step, one: Callable[[Step], int | None],
+                     hook: Hook | None, jobs: int, cpus: int, run: Runner | None,
+                     allow: Callable[[int], int]) -> int | None:
+    """The tokens step in parts (card B-79b), as `_postings_in_parts`: the plan step (`one`), then each group of
+    phases' parts (`TOKENS_PHASE_GROUPS`), single-threaded, up to J × C at once within the allowance (`_run_shards`),
+    then the merge (`one`) under the step's name. Before a group with a part to run, and before the merge, a published
+    part of an earlier phase whose runs are lost from scratch is made again to its record (`_redo_lost_tokens`). A
+    part with a record is passed over, so a call after a kill runs only the parts without one. The work directory is
+    removed once the merge is published."""
+    tv = _tokens_tv(b, step)
+    plan_path = root / tokens.plan_rel(b.release, tv) / "plan.json"
+    if plan_path.exists():
+        parts = tokens.read_plan(root, b.release, tv)[0]["parts"]
+    else:
+        parts = b.tokens_parts or tokens.parts_for(tokens.release_slots(root, _release_stages(b, root), tv),
+                                                   prof.cpu_min_per_process)
+    first = tokens_steps(prof, b, step, None, parts)[0]
+    code = one(first)
+    if code is not None:
+        return code
+    if hook is not None:
+        hook(f"after:{first.name}")
+    if run is None:
+        run = _process_runner(_profile_file(prof, scratch_of(prof, b)))
+    total = max(1, jobs * cpus)
+    done: list[Step] = []
+    for group in TOKENS_PHASE_GROUPS:
+        counts = tokens.phase_counts(root, b.release, tv)
+        subs = [s for s in tokens_steps(prof, b, step, counts, parts)
+                if any(s.name.startswith(f"tokens.{phase}-") for phase in group)]
+        if any(not _record(root, s).exists() or _intent(root, s).exists() for s in subs):
+            code = _redo_lost_tokens(prof, b, root, tv, done, total, hook, allow)
+            if code is not None:
+                return code
+        code = _run_shards(prof, root, step, subs, total, 1, run, hook, allow)
+        if code is not None:
+            return code
+        done += subs
+    code = _redo_lost_tokens(prof, b, root, tv, [s for s in done if s.name.startswith(("tokens.write-",
+                                                                                      "tokens.dict-"))],
+                             total, hook, allow)
+    if code is not None:
+        return code
+    code = one(tokens_steps(prof, b, step, None, parts)[-1])  # the merge; its hook is the step's
+    if code is not None:
+        return code
+    shutil.rmtree(tokens.work_dir(scratch_of(prof, b), root, b.release, tv), ignore_errors=True)
+    return None
+
+
+def _redo_lost_tokens(prof: Profile, b: Build, root: Path, tv: str, parts: list[Step], jobs: int,
+                      hook: Hook | None, allow: Callable[[int], int]) -> int | None:
+    """Each published part of `parts` whose runs in scratch are missing or differ from its record
+    (`tokens.part_problem`) is made again (`python -m biobox.l3.tokens <phase> --redo`, each its own process under
+    the cap and nice of a run-step, `_rescan_process`), up to `jobs` at once within the allowance, `after:<part>.redo`
+    to `hook` as each ends. A part made again must reproduce its record, and one that does not stops the build naming
+    it. Return None when every run is in place, else the failing code (75 for STOP)."""
+    scratch = scratch_of(prof, b)
+    todo = []
+    for s in parts:
+        why = tokens.part_problem(root, b.release, tv, s.name.removeprefix("tokens."), scratch)
+        if why is None:
+            continue
+        _say(f"{b.release}.{s.name}: its run record exists, but its runs in scratch {why}; making them again to the "
+             f"published record")
+        todo.append(dataclasses.replace(s, name=f"{s.name}.redo", argv=(*s.argv, "--redo")))
+    if not todo:
+        return None
+    code = _launch(prof, root, todo, jobs, 1, _rescan_process, hook, allow)
+    if code is not None and code != runstep.EXIT_STOP:
+        _say(f"{b.release}.tokens: a part could not be made again to its record (above); the tokens do not go on. "
+             f"A record that is not reproduced is not the tokens of these inputs: tell the PI")
     return code
