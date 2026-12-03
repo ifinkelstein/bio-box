@@ -84,12 +84,12 @@ def build_in_parts(root: Path, release: str, stages: list[str], parts: int, tmp:
     for i, phase in enumerate(("route", "join", "number")):
         n = tokens.phase_counts(root, release, tv)
         for k in _order(n[phase], None if seed is None else seed + i):
-            getattr(tokens, phase)(root, release, k, producers=producers, tmp=tmp, out=root)
+            tokens.PARTS[phase](root, release, k, producers=producers, tmp=tmp, out=root)
     n = tokens.phase_counts(root, release, tv)
     late = [("slot", k) for k in range(n["slot"])] + [("dict", k) for k in range(n["dict"])]
     for j in _order(len(late), None if seed is None else seed + 5):
         phase, k = late[j]
-        getattr(tokens, phase)(root, release, k, producers=producers, tmp=tmp, out=root)
+        tokens.PARTS[phase](root, release, k, producers=producers, tmp=tmp, out=root)
     for k in _order(n["write"], None if seed is None else seed + 6):
         tokens.write(root, release, k, producers=producers, tmp=tmp, out=root)
     return tokens.merge(root, release, producers=producers, tmp=tmp, out=root)
@@ -141,7 +141,8 @@ def test_micro_s0_parts_equal_one_process(micro_root, tmp_path, parts, seed):
 
 @pytest.mark.parametrize("parts", [3, 8])
 def test_micro_s0_parts_with_small_files(micro_root, tmp_path, parts):
-    """Files of a few rows (many dictionary and tape-token files, several write ranges): byte-identical."""
+    """Files of a few rows (many dictionary files; a tape-token file per tape): byte-identical. micro-S0 has 3 tapes,
+    so one write range; several are the B-46 store's case below."""
     src, _, _ = micro_root
     kw = {"max_file_bytes": 3_000}
     one = _copy_inputs(src, tmp_path / "one")
@@ -151,7 +152,7 @@ def test_micro_s0_parts_with_small_files(micro_root, tmp_path, parts):
     assert got == want and got["files"] > 4
     assert _token_files(root) == _token_files(one)
     plan = tokens.read_plan(root, REL, TV)[0]
-    assert len(plan["write_ranges"]) > 1
+    assert plan["tape_files"] == want["contigs"] == 3 and plan["tapes_per_file"] == 1
 
 
 def test_parts_refuse_written_and_record_paths(micro_root, tmp_path):
@@ -298,16 +299,20 @@ def test_synthetic_parts_equal_one_process(synth, tmp_path, parts, seed, kw):
         assert got["files"] > 4
 
 
+# The peak of the process's own address space, VmHWM in /proc/self/status (kB). Not getrusage's ru_maxrss: Linux keeps
+# it across execve, so a child of this pytest process reports at least the parent's resident size at the fork (every
+# step read 841,828 KB in the first run, measured, wilkcomp02, 2026-12-03).
 _RSS = """
-import json, resource, sys
+import json, sys
 from pathlib import Path
 from biobox.l3 import tokens
 a = json.loads(sys.argv[1])
-fn = getattr(tokens, a.pop("fn"))
+name = a.pop("fn")
+fn = tokens.PARTS.get(name) or getattr(tokens, name)
 root = Path(a.pop("root"))
 args = a.pop("args")
 fn(root, *args, **{k: (Path(v) if k in ("tmp", "out") else v) for k, v in a.items()})
-print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+print(next(int(x.split()[1]) for x in open("/proc/self/status") if x.startswith("VmHWM:")))
 """
 
 
