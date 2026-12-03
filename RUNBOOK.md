@@ -1140,17 +1140,25 @@ method. `--dry-run` does not print the method (card R-16, above); it is in `$WOR
 once `run` has started. With a hybrid method the finish is two steps
 (`cluster.finish.nr90`, `cluster.finish.nr50`), and intermediates of MMseqs2 that no later step reads are
 removed from the scratch as soon as the step after them is recorded (`clean_consumed`; the removals are
-listed in `<work dir>/.pruned.json`). The train's guards default to `TMP_MIN_GB=100`, `SCRATCH_MAX_GB=350`
-and `START_MIN_GB=250`. A `cluster_uid` is made from a cluster's members and the level's parameters and does
+listed in `<work dir>/.pruned.json`). The train's guards default to `TMP_MIN_GB=100` and `START_MIN_GB=250`;
+since card A-42 (DEC-103, amending DEC-77 (4)) an unset `SCRATCH_MAX_GB` is set when the build unit is launched to the
+free space of `/tmp` plus the scratch already there (a resume's), less `TMP_MIN_GB`, and `driver.log` says it in a
+`scratch guard:` line; an explicit value wins. A `cluster_uid` is made from a cluster's members and the level's parameters and does
 not contain the method: a cluster whose members are the same keeps its `cluster_uid` across methods, and the
 share of clusters whose members change with the method is measured in
 `planning/measurements/2026-11-24_c38c_linclust_vs_cascade.md`. The first release train with a hybrid method
 (`r26.11.4`) was held for the PI's review of the three cards (DEC-77 (5)); he signed it on 2026-11-26 (DEC-82), on the
 conditions that the rehearsal has passed, the dry run shows what is listed above and `df` shows the space.
 
-Launch, once the steps above are done. No `--parts`; the thread defaults of DEC-82 (5) are `T=18 J=2 CPUS=18 Q=40`
-(`release_train.sh` lines 50 to 53) and are not set here: do not pass 80 threads for clustering (the parts then pass
-280 CPU-minutes, STATUS W1, W3). With them the clustering is planned at about 15 to 19 h (*derived*, DEC-82 (5)). The
+Launch, once the steps above are done. No `--parts`, and no thread settings: since card A-42 (DEC-103) the train takes
+them from the host profile. `T` and `CPUS` (build-stage's `--threads` and `--scan-cpus`) default to `min(18, the
+profile's smaller cap)`, 18 on `wilkcomp02` and on OCI, from the profile only, so a resume at another hour launches
+the same command; do not pass 80 threads a part for clustering (the parts then pass 280 CPU-minutes, STATUS W1, W3).
+`J` (`--scan-jobs`) is passed only when set: without it build-stage runs cluster parts as many at once as the
+allowance admits at each launch (2 x 18 by day and 3 x 18 at night on `wilkcomp02`, less ours elsewhere; 4 x 18 on
+OCI, *derived*: the cap // 18). `Q`, the build unit's CPU quota, defaults to the profile's larger cap (56; 72 on OCI),
+and the pack's jobs and the examples' threads to the live allowance, else the hour's cap (DEC-103, amending DEC-75
+(1)'s 16 by day and 24 at night). `r26.11.4` ran with the earlier defaults `T=18 J=2 CPUS=18 Q=40` (DEC-82 (5)). The
 `WORK` is the one the dry run used; the log directory is made first because `systemd-run` does not make it:
 
 ```bash
@@ -1192,8 +1200,9 @@ entry; `tests/r1/test_a13_train_accepted.py` checks that every entry's row exist
 `train_est.py rates` by hand, read-only, as `release_train.sh` runs it, to see that the stopped release now exits 0,
 then resume with the same `release_train.sh run` from a tree that carries the commit: the published steps are skipped.
 
-Resuming (cards A-15, A-20). Rerun `release_train.sh run` with the same `WORK`, `ROOT`, profile and options (`--parts`, `T`,
-`J`, `CPUS`) as the first launch, after `--dry-run` with the same ones says
+Resuming (cards A-15, A-20). Rerun `release_train.sh run` with the same `WORK`, `ROOT`, profile and options (`--parts`, and
+`T`, `J`, `CPUS` if the first launch set them; unset ones are taken from the first launch's `launch` line in
+`driver.log`, card A-42) as the first launch, after `--dry-run` with the same ones says
 `Action: resume <release> (<k> run records published; unit <n>)` and "the same as the first launch's". The train
 treats a run as a resume when `$WORK/plan.json` names a release that (1) has run records (or a run-step intent) under
 `runs/stage=<release>/` and no manifest, and the plan names it again with the same stages and earlier releases (or,
