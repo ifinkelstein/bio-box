@@ -2637,15 +2637,18 @@ def _redo_lost_cluster(prof: Profile, b: Build, root: Path, hook: Hook | None, a
     whose outputs are not in the work directory as its record holds them (`l2cluster.lost`) is made again, in step
     order, one at a time (`bio-box release cluster redo`, each its own process under the cap and nice of a run-step,
     `_rescan_process`; `STOP` checked before each), `after:<step>.redo` to `hook` as each ends. The records stay as
-    published: each must be reproduced, and one that is not stops the build naming the step. Return None when every
-    output is in place, else the failing code (75 for STOP)."""
+    published: each must be reproduced, and one that is not stops the build naming the step. An output whose files
+    are as its publish kept them is not read again (card B-80); the line says how many were hashed. Return None when
+    every output is in place, else the failing code (75 for STOP)."""
     scratch = scratch_of(prof, b)
-    names = l2cluster.lost(root, b.release, scratch)
+    seen: dict[str, int] = {}
+    names = l2cluster.lost(root, b.release, scratch, stats=seen)
     if not names:
         return None
     _say(f"{b.release}.cluster: {len(names)} published step(s) have no outputs in scratch as their records hold them, "
          f"from {names[0]} (in {l2cluster.work_dir(scratch, root, b.release)}); making them again in order, each to "
-         f"its record")
+         f"its record (outputs checked: {seen['kept']} by their kept digests, {seen['hashed']} hashed, "
+         f"{seen['hashed_bytes']:,} bytes read; card B-80)")
     make = cluster_steps(prof, b)
     code = _launch(prof, root, [make("redo", x) for x in names], 1, threads_of(prof, b), _rescan_process, hook, allow)
     if code is not None and code != runstep.EXIT_STOP:

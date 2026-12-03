@@ -116,6 +116,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -718,7 +719,9 @@ def _write_tables(mm: MMseqs, w: Path, f: Path, out: Path, release: str, n_prot:
 # The parts are a pure function of the input's sorted keys, their sizes and the plan's cut, never of threads or
 # the hour: a forced count (`parts`, for tests and trials), or what fits `part_cpu_min` (80% of the budget in
 # build-stage) at the call's estimate (`call_cpu_min`, from the call's own input, card C-22). Lost scratch: `lost` names every recorded step whose
-# outputs are missing or are not its record's, and `redo` makes each again, which must reproduce its record.
+# outputs are missing or are not its record's, and `redo` makes each again, which must reproduce its record. Each
+# publish keeps the digests it took beside the work (`<work_dir>/.digests/`, card B-80), so `lost` hashes only files
+# whose stat keys moved since.
 
 PLAN_FORMAT = 2
 WORK_DIR = "biobox-cluster"  # under the scratch directory: one work directory per root, release and plan
@@ -1208,14 +1211,129 @@ def db_digest(base: Path) -> str:
 
 
 def _digest(path: Path) -> str | None:
-    """A database's `db_digest`, a plain file's sha256, or None when it is not there."""
+    """A database's `db_digest`, a plain file's sha256, or None when it is not there. A digest taken over files whose
+    stat keys did not move while it ran is remembered in this process (`_SEEN`), so the step's publish can keep it
+    (`_keep_digests`, card B-80)."""
     path = Path(path)
+    before = _stat_key(path)
     try:
         if Path(f"{path}.dbtype").is_file():
-            return db_digest(path)
-        return ids.sha256_file(path).hex() if path.is_file() else None
+            d = db_digest(path)
+        else:
+            d = ids.sha256_file(path).hex() if path.is_file() else None
     except (FileNotFoundError, ValueError):
         return None
+    if d is not None and before is not None and _stat_key(path) == before:
+        _SEEN[os.path.abspath(path)] = (d, before, time.time_ns())
+    return d
+
+
+# --- digests kept at publish (card B-80) ---------------------------------------------------------------------------
+#
+# A resume of `r26.11.4`'s clustering spent about an hour in `lost()` before any step ran (`c46-train-rel-2.log`
+# 17:42:34 -> 18:43:12, `rel-3.log` 20:18:12 -> 21:15:04; measured, wilkcomp02): it digested every recorded step's
+# outputs again, `db_digest` being a Python loop over every entry of a database. So each publish of a step's scratch
+# (`plan`, `step`, `redo`) keeps the digests it took in `<work_dir>/.digests/<step>.json` (`DIGEST_DIR`), each with
+# the stat key of every file the digest reads (`_stat_key`: the `.dbtype`, `.index` and data files of a database, or
+# the plain file; by name in its directory, with st_dev, st_ino, st_size, st_mtime_ns, st_ctime_ns), and `lost()`
+# trusts a kept digest only while every one of those keys is as kept; otherwise it hashes the file, as before. A
+# write, truncation, rename over it or a set-back mtime moves the ctime (which no call sets) or another key, so it is
+# hashed and found. A digest is kept only when the files' keys did not move while it ran, and when every file was last
+# changed at least `DIGEST_RACY_NS` before it ended ("racy git": a later write within the same timestamp tick would
+# leave every key as it was); a file that young took less than that to digest, so hashing it again costs little. The
+# keys are this host's and the files are named relative to the work directory: the kept records stay in scratch and
+# reach no record, table or manifest (AGENTS §4.3); a published record is the same byte for byte with or without them.
+# `lost()` only reads them; one that is missing or unreadable is hashing, as before this card.
+DIGEST_DIR = ".digests"
+DIGEST_FORMAT = 1
+DIGEST_RACY_NS = 2_000_000_000  # ext4 stamps in ns at the kernel's tick; 2 s covers file systems that stamp seconds
+_SEEN: dict[str, tuple[str, list[list], int]] = {}  # this process's digests: abs path -> (digest, key, ended ns)
+
+
+def _digest_files(path: Path) -> list[Path] | None:
+    """The files `_digest` reads for `path`, or None when it is not there (FileNotFoundError: a database without data)."""
+    if Path(f"{path}.dbtype").is_file():
+        return [Path(f"{path}.dbtype"), Path(f"{path}.index"), *_data_files(path)]
+    return [path] if path.is_file() else None
+
+
+def _stat_key(path: Path) -> list[list] | None:
+    """`[name, st_dev, st_ino, st_size, st_mtime_ns, st_ctime_ns]` of each file `_digest` reads for `path` (a link
+    followed: its target's), or None when one is not there."""
+    try:
+        files = _digest_files(Path(path))
+        if files is None:
+            return None
+        key = []
+        for f in files:
+            st = os.stat(f)
+            key.append([f.name, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns])
+        return key
+    except OSError:
+        return None
+
+
+def _keep_digests(w: Path, name: str, outputs: dict[str, str]) -> None:
+    """After step `name`'s record is published: keep each output digest this process took (`_SEEN`) while its files'
+    keys are still those it was taken over and none is racy (`DIGEST_RACY_NS`), in `<w>/.digests/<name>.json`, written
+    to a temporary name and renamed; the file is written for every published step, with or without entries. Never
+    raises: a digest not kept is hashed again by `lost()`."""
+    w = Path(w)
+    entries = {}
+    for rel, d in sorted(outputs.items()):
+        seen = _SEEN.get(os.path.abspath(w / rel))
+        if seen is None or seen[0] != d:
+            continue
+        _, key, ended = seen
+        if any(max(f[4], f[5]) > ended - DIGEST_RACY_NS for f in key) or _stat_key(w / rel) != key:
+            continue
+        entries[rel] = {"digest": d, "stat": key}
+    path = w / DIGEST_DIR / f"{name}.json"
+    tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_bytes(_json_bytes({"format": DIGEST_FORMAT, "step": name, "entries": entries}))
+        os.replace(tmp, path)
+    except OSError:
+        pass
+    finally:
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
+
+
+def _kept_digests(w: Path) -> dict[str, list[dict]]:
+    """Every kept digest of the work directory, by output path (an output may be kept by more than one step: a level's
+    last step keeps its parts' files)."""
+    d = Path(w) / DIGEST_DIR
+    got: dict[str, list[dict]] = {}
+    if not d.is_dir():
+        return got
+    for f in sorted(d.glob("*.json")):
+        try:
+            doc = json.loads(f.read_bytes())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict) or doc.get("format") != DIGEST_FORMAT or not isinstance(doc.get("entries"), dict):
+            continue
+        for rel, e in doc["entries"].items():
+            if isinstance(e, dict):
+                got.setdefault(rel, []).append(e)
+    return got
+
+
+def _output_ok(w: Path, rel: str, want: str, kept: dict[str, list[dict]] | None, stats: dict | None) -> bool:
+    """Whether output `rel` of the work directory has digest `want`: by a kept digest whose every key is the file's
+    now (`kept`, `_kept_digests`), else by hashing it. `stats` counts each way, and the bytes hashed."""
+    key = _stat_key(Path(w) / rel) if kept is not None and rel in kept else None
+    if key is not None and any(e.get("stat") == key and e.get("digest") == want for e in kept[rel]):
+        if stats is not None:
+            stats["kept"] = stats.get("kept", 0) + 1
+        return True
+    if stats is not None:
+        key = key if key is not None else _stat_key(Path(w) / rel)
+        stats["hashed"] = stats.get("hashed", 0) + 1
+        stats["hashed_bytes"] = stats.get("hashed_bytes", 0) + sum(f[3] for f in key or ())
+    return _digest(Path(w) / rel) == want
 
 
 _DB_FILE = r"(_h)?(\.(\d+|index|dbtype|lookup|source))?"
@@ -1525,6 +1643,7 @@ def plan(root: Path, release: str, gene_call_version: str, stages: list[str], tm
 
     doc = {**inputs, "proteins": n, "release_cpu_min": round(cluster_cpu_min(n), 6), "outputs": outputs}
     _write_record(root, out_root, release, PLAN_STEP, doc)
+    _keep_digests(w, PLAN_STEP, outputs)  # card B-80
     return {"proteins": n, "release_cpu_min": doc["release_cpu_min"], "cut": doc["cut"], "method": mode,
             "one_process": one_process_outlook(n, doc["cut"], mode=mode)}
 
@@ -2704,6 +2823,7 @@ def step(root: Path, release: str, name: str, tmp: Path, threads: int, *, out: P
         raise FileExistsError(f"{_rel(release, name)}: step {name} of release {release} is done once")
     doc = _execute(ctx, name, _self_matches)
     _write_record(root, out_root, release, name, doc)
+    _keep_digests(ctx.w, name, doc.get("outputs", {}))  # card B-80
     return {"step": name, "outputs": sorted(doc.get("outputs", {})),
             **({"parts": len(doc["parts"])} if name.endswith(".cut") else {}),
             **({"one_process": doc["one_process"]} if "one_process" in doc else {})}
@@ -2851,15 +2971,18 @@ def _write_pruned(w: Path, entries: list[dict]) -> None:
     os.replace(tmp, p)
 
 
-def _outputs_ok(root: Path, release: str, w: Path, out: Path | None) -> Callable[[str], bool | None]:
+def _outputs_ok(root: Path, release: str, w: Path, out: Path | None, kept: dict[str, list[dict]] | None = None,
+                stats: dict | None = None) -> Callable[[str], bool | None]:
     """A memoized check of a step's outputs: True when every output of its record is in the work directory `w` with
-    its recorded digest, False when one is not, None when the step has no record."""
+    its recorded digest, False when one is not, None when the step has no record. `kept` (`_kept_digests`, card B-80):
+    an output whose kept digest is the record's and whose files' keys are as kept is not read; `stats` counts."""
     good: dict[str, bool | None] = {}
 
     def ok(name: str) -> bool | None:
         if name not in good:
             rec = read_record(root, release, name, out)
-            good[name] = None if rec is None else all(_digest(w / p) == d for p, d in rec.get("outputs", {}).items())
+            good[name] = None if rec is None else all(_output_ok(w, p, d, kept, stats)
+                                                      for p, d in rec.get("outputs", {}).items())
         return good[name]
 
     return ok
@@ -2945,17 +3068,22 @@ def clean_consumed(root: Path, release: str, step_name: str, tmp: Path, out: Pat
     return removed
 
 
-def lost(root: Path, release: str, tmp: Path, out: Path | None = None) -> list[str]:
+def lost(root: Path, release: str, tmp: Path, out: Path | None = None, *, stats: dict | None = None) -> list[str]:
     """Every step with a record whose outputs are not in the work directory as its record holds them (missing, or
     another digest), in step order: what `redo` must make again before the build goes on (a reboot clears /tmp).
     A cut has no outputs, but a cut that built a shared index is listed when that index is missing; the index and a
     part are not needed again once their call's join is published and in place. Intermediates pruned by
     `clean_consumed` (recorded in `<work_dir>/.pruned.json`, before their removal: card R-02) are skipped while all
-    of their downstream milestones remain verified intact on disk (card B-72)."""
+    of their downstream milestones remain verified intact on disk (card B-72). An output is not read when the digest
+    its publish kept is its record's and its files' stat keys are as kept (card B-80, `_keep_digests`); else it is
+    hashed. Writes nothing. `stats`, when given, gets the outputs checked each way (`kept`, `hashed`) and the bytes
+    hashed (`hashed_bytes`)."""
     if read_record(root, release, PLAN_STEP, out) is None:
         return []
     w, bad = work_dir(tmp, root, release, out), []
-    ok = _outputs_ok(root, release, w, out)
+    if stats is not None:
+        stats.update({"kept": 0, "hashed": 0, "hashed_bytes": 0})
+    ok = _outputs_ok(root, release, w, out, _kept_digests(w), stats)
     skip_calls = _pruned_steps(_read_pruned(w), ok)
 
     names = list(sequence(root, release, out)) + finish_names(root, release, out)  # B-78b: a level's parts too
@@ -2994,11 +3122,14 @@ def redo(root: Path, release: str, name: str, tmp: Path, threads: int, *, out: P
         n, outputs = _make_db(root, w, rec)
         doc = {**rec, "proteins": n, "outputs": outputs}
     else:
-        doc = _execute(_ctx(root, release, tmp, out, threads), name)
+        ctx = _ctx(root, release, tmp, out, threads)
+        w = ctx.w
+        doc = _execute(ctx, name)
     if doc != rec:
         diff = sorted(k for k in set(doc) | set(rec) if doc.get(k) != rec.get(k))
         raise ValueError(f"{name} of release {release}: made again, its record would differ in {diff}; the published "
                          "record is not this step on these inputs, so the build cannot go on (tell the PI)")
+    _keep_digests(w, name, doc.get("outputs", {}))  # card B-80: the files made again, as a publish keeps them
     return {"step": name, "outputs": sorted(doc.get("outputs", {})), "verified": True}
 
 
