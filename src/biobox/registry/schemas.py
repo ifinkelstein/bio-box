@@ -1200,6 +1200,23 @@ ARTIFACTS: dict[str, ArtifactSpec] = {
         in_manifest=False,
         small_ok=True,
     ),
+    # A release's tokens in parts (card B-79b, `biobox.l3.tokens`): the plan and one record per part (its scratch
+    # files' sha256 and row counts, its key and row counts, and its CPU estimate; never a token id), written once each
+    # so that `bio-box run-step` can publish the part's step. A build's own records, like `postings_plan`: never in a
+    # release manifest, so a release is the same whether its tokens were built in one process or in parts.
+    "tokens_plan": ArtifactSpec(
+        name="tokens_plan",
+        layer="L3",
+        location="l3/tokens_plan",
+        partition_keys=("release", "tape_version"),
+        pattern=r"(plan|route-\d{5}|join-\d{5}|number-\d{5}|slot-\d{5}|dict-\d{5}|write-\d{5})\.json",
+        doc="a release's tokens in parts: the plan (plan.json: the inputs by path and size, the route ranges, the tape "
+            "and slot counts, the rows per file and the write ranges' first tapes, and the estimates) and each part's "
+            "record (route-<g>, join-<r>, number-<q>, slot-<r>, dict-<d>, write-<w>.json: its scratch or output files' "
+            "sha256, bytes and rows, and its counts), as sorted-key JSON",
+        in_manifest=False,
+        small_ok=True,
+    ),
     # A release's own records (card C-08): one file per release, the release in the file name
     # (`release=<R>.json`, `release=<R>.duckdb`), so the artifact has no partition directories. Both
     # hold the data root's absolute path (the manifest's `root`; the catalog's `catalog_info.root` and
