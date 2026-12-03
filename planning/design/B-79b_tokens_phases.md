@@ -442,3 +442,28 @@ None of these needs MMseqs2, so they run on GitHub Actions. micro-S0 clusters wi
 otherwise writes stand-in clusters (`test_micro_s0_l3._stand_in_clusters`). The stand-in `cluster_uid` is
 `bytes([p[0] % g, len(level)]) * 8`, so every key lands in the first key range. That is a useful skew case: empty
 number parts and offsets of 0 must still give the same bytes. The synthetic stores have uniform uids.
+
+## 14. Implementation notes (2026-12-03, after review)
+
+The orchestrating session approved the note and answered §11. Keep every run until the merge, as B-79a does. Use the
+`release=<R>/tape_version=<tv>` work directory. Card B-81 handles retire of part records. stage.py repeats B-79a's
+pattern for the tokens step only. The implementation differs from the note in five places:
+
+1. **Fine ranges.** Each join and slot part splits its range into `ceil(k_run / P)` ranges. `k_run` is `run`'s own
+   `n_ranges` over the release totals, computed in the plan. The note had each part apply `n_ranges` to its own
+   inputs, which gives ranges up to twice `run`'s size and ran out of the scaled 50 MB limit on the B-46 store
+   (*measured*, wilkcomp02, 2026-12-03).
+2. **Row groups of the routed runs.** A part routes into few files, so `_route`'s default would write row groups of
+   ~1 M rows, and a DuckDB reader under a 50 MB limit failed on them. `_route` now takes an optional `held_rows`
+   (default unchanged, so `run` is untouched), and the parts pass `io.ROW_GROUP_ROWS`.
+3. **The write part's sort.** The slots without a protein are first written in the slot-token schema. The sort then
+   reads one `read_parquet` over all files, as `run` does. A UNION ALL of two scans ran out of the same 50 MB limit.
+4. **Peak memory.** It is measured as `VmHWM` from `/proc/self/status` in each child process. `getrusage`'s
+   `ru_maxrss` survives `execve` on Linux: every child of the pytest process reported the parent's 841,828 kB
+   (*measured*), so the check passed for no reason. On the 100× store, one process peaks at 427,820 kB and the parts
+   at ≤ 333,104 kB (*measured*, VmHWM, wilkcomp02, 2026-12-03). B-79a's
+   `test_each_part_peak_rss_at_most_one_process` uses `ru_maxrss` and so has the same flaw. That test is not in this
+   card's **Files**.
+5. **Measured CPU within 20% of each part's estimate** (§13 item 7, second half) is not tested. On the 100× store,
+   fixed costs (interpreter and DuckDB start, ~330 MB of imports) dominate each part, as in B-79a, which does not test
+   it either. The 1.1 Tbp estimate test is in place.
