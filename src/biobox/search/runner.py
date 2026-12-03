@@ -572,6 +572,13 @@ def new_run_id(recipe_hash: str, release: str, pack_id: bytes, submitted: dateti
                   + os.urandom(8)).digest(length=16)
 
 
+def negative_seed(recipe_hash: str, query_hash: str) -> int:
+    """The seed of the negative control's shuffle (MR-09; card W-54): a 32-bit integer from the recipe hash and the
+    resolved query's hash, so one search shuffles alike at every submit (AGENTS §4.3), and another query or recipe
+    shuffles otherwise. Never from the run id, which hashes the submit time and random bytes."""
+    return int.from_bytes(blake3(f"negative_seed|{recipe_hash}|{query_hash}".encode()).digest(length=4), "big")
+
+
 def run(root: Path, recipe_src: Path | str, release: str, *, limits: Limits = Limits(),
         work_base: Path | None = None, argv: list[str] | None = None, run_id: bytes | None = None,
         fault: str | None = None, gene_call_version: str = GENE_CALL_VERSION, keep_work: bool = False,
@@ -668,7 +675,7 @@ def run(root: Path, recipe_src: Path | str, release: str, *, limits: Limits = Li
                "meta": str(res["pack_dir"] / f"{r['target']}/{r['target']}_meta.parquet") if r["target"] != "unique" else None,
                "gene_call_version": gene_call_version, "tape_version": pack_tv, "cpus": limits.cpus,
                "max_output_bytes": int(r["max_output_gb"] * GB), "fault": fault,
-               "negative_seed": int.from_bytes(run_id[:4], "big")}
+               "negative_seed": negative_seed(rh, query_hash(res["seed"]))}
         (work / "job.json").write_text(json.dumps(job, sort_keys=True))
         inherited = cap if cap["how"] == "inherited" else None
         cap_bytes = inherited["memory_max_bytes"] if inherited else None
