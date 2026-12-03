@@ -253,6 +253,8 @@ STAGE_ROOT="$ROOT" STAGES_HOME=/tmp/if2453/stages TREE="$TREE" PROFILE="$PROFILE
 
 ## 6. Running `r26.12.1` at Maximum Dedicated CPU & I/O Resources
 
+Scope: `r26.12.1` runs at its planned size (`24` stages, `438.238 Gbp`) as the OCI shakedown; nothing is added to it. The larger `r26.12.2` follows on the same instance only if the gates of §8 pass.
+
 Once `oci-doctor` (`r26.11.4` `manifest hash d695ce471029dbfb6a95c96694914aba`), `GRARE1 rehearse`, and `stage_est.py conf` checksum checks pass for all `24` stages, launch the detached `24`-stage wave (`GRARE1..GBRMGD`) and `r26.12.1` release train at **`72` threads, `nice 0`, `BIOBOX_IO_CLASS=best-effort`, `CAP=72`**:
 
 ```bash
@@ -317,6 +319,8 @@ systemd-run --user --unit=oci-train-r26-12-1 --collect \
 
 ## 7. Relay Outputs to `tower` & Terminate Instance (`$0/hr` Idle)
 
+Steps 1 to 3 run after every release cut on OCI. Step 4 (Terminate) runs after `r26.12.1` unless the §8 go decision for `r26.12.2` on the same instance has been made; it always runs after the last release of the burst.
+
 1. **Create `added_r26_12_1.tar` from `/tmp/if2453/c46/train_r26_12_1/root_added.tsv` on OCI** and verify `sha256sum` across all `24` new stage backup tars (`/tmp/if2453/root_backups/added_*.tar` and `/tmp/if2453/root_backups_small/added_*.tar`) plus `added_r26_12_1.tar`.
 2. **Pull backups, worked-example TSVs, and `saturation.json` directly onto `tower`** (`10 TB/month` free OCI outbound egress):
    ```bash
@@ -331,3 +335,47 @@ systemd-run --user --unit=oci-train-r26-12-1 --collect \
 3. **Verify `sha256sum` of every pulled `.tar` on `tower`** against `/tmp/if2453/stages/*/backup.tsv` and `added_r26_12_1.tar.sha256` **before** touching the OCI instance.
 4. **Terminate (NOT Stop!) the OCI Bare-Metal Instance:**
    - In `https://cloud.oracle.com/compute/instances?region=us-ashburn-1`, select `biobox-bm-opt3-r26-12-1` $\to$ **Actions** $\to$ **Terminate**, check **`Permanently delete the attached boot volume`**, and confirm state reaches **`Terminated`** (`$0.00/hr` ongoing cost; `biobox-vcn` and its gateways carry `$0.00` charge when idle).
+
+---
+
+## 8. Release Scope Plan: `r26.12.1` Shakedown, Then `r26.12.2` at Scale (PI, `2026-12-02 22:26 CST`)
+
+Decision: do not enlarge `r26.12.1`. Run it as planned to prove the host and measure it, then cut one large `r26.12.2` on the same instance if the gates below pass.
+
+### 8.1 Why Not One Large Release Now
+
+A single release of every staged stage (`75` stages, `1,006.58 Gbp` *derived*, `STATUS.md` A1; `1,121.28 Gbp` *derived* with `C-92`'s `114.696 Gbp`) is affordable but not yet safe:
+
+| Item | Value | Label |
+|---|---|---|
+| `r26.11.4` release train build | `25,419.69` CPU-min (`424` CPU-h) | *measured*, `wilkcomp02`, `driver.log` rates at end of `c46-train-rel-4`, `2026-12-01` |
+| `r26.11.4` pack build, killed attempt `c46-train-pack-4` | `448,291` CPU-s (`124.5` CPU-h) before SIGTERM | *measured*, `wilkcomp02`, `c46-train-pack-4.log`, `2026-12-02` |
+| CPU for a `~1 Tbp` release | `2,500–3,500` CPU-h | *estimate* (`r26.11.4` build + pack scaled by `~3.5x` new sequence, plus superlinear clustering) |
+| Wall time and cost on `BM.Optimized3.36` | `40–60 h`, `$110–$165` | *derived* (`2,500–3,500` CPU-h / `72` threads at `~85%` use; `x $2.712/h`) |
+| `cluster.finish.nr90` / `cluster.finish.nr50` at `245,081,508` proteins | `232.80` / `211.45` CPU-min, single process | *measured*, `wilkcomp02`, `r26.11.4`, `STATUS.md` A0 |
+| Same steps at `~850M` proteins (`~1 Tbp`) | `> 800` CPU-min each | *estimate* (linear-or-worse scaling from `245M`) |
+| `nr50` prefilter peak RSS at `245M` proteins | `153.69 GB` | *measured*, `wilkcomp02`, `driver.log` (`cluster.nr50.11.prefilter`), `2026-12-01` |
+| Cluster scratch peak at `245M` proteins | `391.65 GB` | *measured*, `wilkcomp02`, `r26.11.4.cluster`, `STATUS.md` A0 |
+| Host RAM / local NVMe | `512 GB` / `3.84 TB` | *published*, §2 |
+
+1. **A known guard stop.** At `~1 Tbp` the two `cluster.finish` steps exceed the profile's `cpu_min_per_process = 300` and leave `71` of `72` threads idle while they run. The `_prepare_level` split card (`STATUS.md` A2) must land first.
+2. **Unmeasured memory and disk at scale.** Root (`~1 TB` *estimate*) plus cluster scratch (`~0.9 TB` *estimate*) plus inputs may fit `3.84 TB` and the prefilter may fit `460G`, but neither is measured; running out `40 h` in wastes the credit.
+3. **A new host.** Nothing has run on Ubuntu `24.04` with Apptainer on OCI and the cross-host `S0` byte-identity gate (§5.3) has not been passed. An estimate miss above `1.50x` stops the build until the PI's explicit word (`DEC-64`, `DEC-82 (7)`), and a bare-metal box with local NVMe bills `$65.09/day` (*derived*, `24 x $2.712`) even when stopped.
+4. **A coarser saturation curve.** Jumping from `287.03` to `~1,006` Gbp leaves one wide gap in the per-release plots (`DEC-100`).
+
+### 8.2 Sequence
+
+1. **`r26.12.1` as planned** (`24` stages, `438.238 Gbp`, `~18–22 h`, `~$49–$60`, *derived* §2). Record per-step CPU, wall time, peak RSS and scratch on this host; these decide whether `512 GB` and `3.84 TB` hold for `~1.1 Tbp`.
+2. **In parallel, on the laptop:** land the `_prepare_level` split card and recalibrate `stage_est` from the `r26.12.1` OCI rates.
+3. **`r26.12.2` as one large release on the same instance:** all `19` staged templates (`O4..SYMPLNT1B`, `568.342 Gbp`) plus `EXT2A`, `EXT2B`, `EXT2C`, `PHG2` (`114.696 Gbp`) once `C-92`'s stage is promoted, taking the release from `438.238` to `~1,121.28 Gbp` (*derived*). Keep the instance running between the two releases instead of terminating and re-copying `~400 GB`; run the PI search on `r26.12.1` on OCI or after its tars reach `tower`, so the instance does not sit idle.
+4. **Before launching `r26.12.2`:** raise `free-trial-guard` above `$250` (that release alone may cost `~$150` *estimate*) and confirm the remaining promotional credit and its expiry (`$300`, `30` days from `2026-12-02` per §1.1, so `~2027-01-01` *derived*).
+
+### 8.3 Go / No-Go Gates for `r26.12.2` on OCI
+
+Go only if all hold at `r26.12.1` `DONE`:
+- `r26.12.1` passed `S0`, every worked-example invariant, and `train_check`, with no guard stop.
+- The `_prepare_level` split card is merged and in the tree on the instance.
+- Measured `r26.12.1` peaks, scaled to `~1.1 Tbp`, fit the host: `nr50` prefilter `<= ~250 GB` at `r26.12.1` scale, and projected root + scratch + inputs `<= ~3.0 TB` (leaving `~0.8 TB` headroom on `3.84 TB`).
+- Enough credit or budget remains for `~$150` (*estimate*) plus a `30%` margin.
+
+If the prefilter or scratch scales badly, split `r26.12.2` into two releases of `~340 Gbp` each (*derived*, `682.04 / 2`) instead of one. If any other gate fails, relay `r26.12.1` (§7 steps 1–3) and Terminate the instance (§7 step 4).
