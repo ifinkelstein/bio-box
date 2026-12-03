@@ -117,10 +117,16 @@ fail() {
 }
 
 bb_ro() {
-  # Short read-only command in the runtime image (capped scope, idle I/O, nice 19, OMP_NUM_THREADS=2).
+  # Short read-only command in the runtime image (capped scope, idle I/O by default, nice 19, OMP_NUM_THREADS=2).
   local what=$1 img=${IMG:-$IMAGE} quota=${BB_RO_QUOTA:-200%} omp=${BB_RO_OMP:-2} ro_binds=() io=()
   shift
-  command -v ionice > /dev/null 2>&1 && io=(ionice -c 3)
+  if command -v ionice > /dev/null 2>&1; then
+    if [ "${BIOBOX_IO_CLASS:-idle}" = "best-effort" ]; then
+      io=(ionice -c 2 -n 0)
+    else
+      io=(ionice -c 3)
+    fi
+  fi
   case "$what" in
     cli) set -- python -m biobox.cli "$@" ;;
     py) set -- python "$@" ;;

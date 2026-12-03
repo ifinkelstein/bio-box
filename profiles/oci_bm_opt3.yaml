@@ -1,0 +1,38 @@
+# Host profile for dedicated single-tenant Oracle Cloud Bare Metal BM.Optimized3.36 (card A-38).
+# Every key of biobox.profile.Profile is set explicitly; every number carries its label and source (AGENTS.md §6).
+
+# OCI BM.Optimized3.36 hardware specification (published, Oracle Cloud Infrastructure Compute Shapes, 2026-12-02):
+# dual Intel Xeon Gold 8354H @ 3.6 GHz base, 36 physical cores / 72 hardware threads (SMT enabled), dedicated single-tenant.
+max_threads_day: 72
+max_threads_night: 72
+
+# 512 GB physical DDR4 RAM on BM.Optimized3.36 (published, OCI Compute Shapes, 2026-12-02);
+# 460G cgroup MemoryMax leaves ~52 GB (~10%, derived: 512 - 460 = 52) for kernel, XFS metadata, and host services (A-28 §6).
+mem_scope: 460G
+
+# 3.84 TB local PCIe NVMe SSD mounted XFS at /oci with /oci/tmp bind-mounted onto /tmp (A-38):
+# packs live at /tmp/if2453/bio-box/packs (W-22) and --bind /tmp/if2453 exposes root, inputs, packs, and work to Apptainer.
+tmp: /tmp/if2453/bio-box
+durable: /tmp/if2453/root_backups
+bulk: /tmp/if2453/bulk
+
+# Dedicated single-tenant bare metal: normal scheduler priority 0 (A-28 §6; PI instruction 2026-12-02).
+nice_monolithic: 0
+nice_fanout: 0
+
+# Required Profile fields (C-01); max_threads_day == max_threads_night == 72 so threads_at() returns 72 at every hour.
+day_start_hour: 8
+day_end_hour: 20
+
+# DEPLOYMENT-AND-MALLEABILITY.md §2, AGENTS.md §7.2: shard processes stay under 300 CPU-minutes.
+cpu_min_per_process: 300
+
+# DEC-29, cards B-36, B-42, B-45: ceiling (estimate, 1.5x wilkcomp02's 20,000 CPU-min cap for 500M+ protein hybrid-b1 prefilter)
+# for a single uncuttable MMseqs2 clustering step.
+cluster_cpu_min_max: 30000
+
+# planning/data_layer_and_tests.md §4.11, LY-04 (64 MiB small-file floor, preserved across hosts so stage_check/tar match pod).
+small_file_floor_bytes: 67108864
+
+# Card C-07: require systemd MemoryMax cgroup cap around every step and search worker (launch via scripts/pod_run.sh).
+require_mem_cap: true
