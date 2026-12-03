@@ -141,7 +141,10 @@ def test_b78b_the_bucket_count_is_a_function_of_the_plan():
     # the one-process level is anchored at r26.11.4's measured finish (232.80 and 211.45 CPU-min at 245.08 M)
     assert cluster.finish_step_cpu_min("cluster.finish.nr90", R26114_PROTEINS, 1) == pytest.approx(232.80, rel=0.01)
     assert cluster.finish_step_cpu_min("cluster.finish.nr50", R26114_PROTEINS, 1) == pytest.approx(211.45, rel=0.01)
-    # no count fits a tiny budget: refused, naming the card
+    # a budget below one process's own start (a trial's forced budget, as tests/r2/test_build_stage.py's B-45 plans
+    # make): parts cannot fit it either, so the level stays one step
+    assert cluster.finish_buckets(_plan(3_000, part_cpu_min=0.01), "nr90") == 1
+    # no count fits a budget that a part's start fits but its work does not: refused, naming the card
     with pytest.raises(ValueError, match="B-78b"):
         cluster.finish_buckets(_plan(TBP_PROTEINS, part_cpu_min=0.5), "nr90")
 

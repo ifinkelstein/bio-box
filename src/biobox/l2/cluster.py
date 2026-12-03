@@ -2201,6 +2201,10 @@ def finish_buckets(plan_: dict, level: str) -> int:
     n = plan_["proteins"]
     if finish_step_cpu_min(finish_step(level), n, 1) <= budget:
         return 1
+    if budget < max(o for o, _ in (FINISH_LEVEL_FIT, *FINISH_STEP_FIT.values())):
+        # a budget below one process's own start (tests and trials that force a tiny part budget): no count fits it,
+        # and parts would only add starts; the level runs as one step, as before card B-78b
+        return 1
     fixed = max(finish_step_cpu_min(x, n, 2) for x in (finish_tsv_step(level), finish_aln_step(level),
                                                         finish_step(level)))
     if fixed <= budget:
