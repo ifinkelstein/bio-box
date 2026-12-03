@@ -2583,8 +2583,29 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
         l2cluster.clean_consumed(root, b.release, c.name, scratch)
         if hook is not None:
             hook(f"after:{s.name}")
-    for fs in l2cluster.FINISH_LEVEL_STEPS:
+    for level, fs in zip(l2cluster.LEVELS_IN_ORDER, l2cluster.FINISH_LEVEL_STEPS):  # DEC-77 (4): NR90, then NR50
         s = make("step", fs)
+        try:
+            buckets = l2cluster.finish_k(root, b.release, level)
+        except ValueError as e:  # card B-78b: no bucket count fits the part budget
+            _say(f"refused before {b.release}.{fs}: {e}")
+            return runstep.EXIT_REFUSED
+        if buckets > 1 and not (_record(root, s).exists() and not _intent(root, s).exists()):
+            # card B-78b: the level in buckets: its tsv and aln steps (one thread each, one after the other), then
+            # each phase's parts, one thread each, as many at once as the parts of a call take threads (within the
+            # allowance)
+            for pre in (l2cluster.finish_tsv_step(level), l2cluster.finish_aln_step(level)):
+                tsv = make("step", pre, 1)
+                code = one(tsv)
+                if code is not None:
+                    return code
+                if hook is not None:
+                    hook(f"after:{tsv.name}")
+            for phase in l2cluster.FINISH_PHASES:
+                subs = [make("step", l2cluster.finish_part_step(level, phase, k), 1) for k in range(buckets)]
+                code = _run_shards(prof, root, tsv, subs, max(1, min(buckets, jobs * cpus)), 1, run, hook, allow)
+                if code is not None:
+                    return code
         code = one(s)
         if code is not None:
             return code
