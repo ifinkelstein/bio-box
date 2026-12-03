@@ -3002,6 +3002,13 @@ Why: card `W-52` (`planning/measurements/2026-12-03_search_phase_profile.md`): a
 Do, test first: (1) Failing-first test: one pass reads each shard once (count reader calls) and gives byte-identical hits, negative-control result and outputs to today's two passes on `micro_s0`, against the `hmmsearch` binary as the oracle (skips cleanly without it). (2) Implement, keeping later rounds (iterations) as they are; the negative control stays round 1's shuffled seed. (3) One timing run on `r26.11.4` (TniQ, as the example) recorded in the W-52 note's style.
 Accept: the new test fails first and passes on `wilkcomp02`; `tests/r2/test_micro_s0_search.py`, `tests/r2/test_w29_run_file_search.py`, `tests/r2/test_w50_nbr_parallel_reads.py` pass; the timing run's hits are byte-identical to the example's.
 
+### W-55 Search: no absolute work path in stored profiles
+**L** · Pod: yes (single test files) · Depends: W-53 (merged) · AGENTS §4.3, §5.1 · written by the orchestrating session, 2026-12-03
+Files: `src/biobox/search/engine.py` (`_hmm_text`), `tests/r2/test_w55_profile_no_paths.py` (new).
+Why: found by `W-53`'s agent: a stored search profile (`profiles.parquet`, `profile_zst`) keeps HMMER's `COM   [1] -c <work>/<run_id>/job.json` line, so identical runs in different work directories give different `profiles.parquet` bytes (AGENTS §4.3: no absolute paths in an output). `_hmm_text` already drops the `DATE` line.
+Do, test first: the same search run in two work directories gives byte-identical `profiles.parquet`; then drop or normalise the `COM` line in `_hmm_text` as `DATE` is.
+Accept: the new test fails first and passes on `wilkcomp02`; `tests/r2/test_micro_s0_search.py`, `tests/r2/test_w53_one_pass.py` pass.
+
 ### E-18 CRISPR-Cas example: evaluate the "no Cas1/Cas2/Cas3 in transposon-associated I-F" invariants on the Cas7f's gene cluster (DEC-102)
 **M** · Pod: yes (single test files; the SQL checks re-run read-only on `r26.11.4`'s existing example runs at most `8` threads; no writes under `/tmp/if2453/r10/root`, `/tmp/if2453/c46/train_r26_11_4` or `/stor`) · Depends: E-11, E-14 (merged) · AGENTS §3.3, §5.1, §5.2, §5.6, §5.7 · written by the orchestrating session at the PI's word, 2026-12-03
 Files: `examples/crispr_cas_neighbourhoods/sql/checks.sql`, `examples/crispr_cas_neighbourhoods/sql/checks_bp.sql`, `examples/crispr_cas_neighbourhoods/expected.tsv` (the four rows' descriptions only; their kind and expectation `invariant == 0` stay), `examples/crispr_cas_neighbourhoods/README.md` (the checks table), `tests/r1/test_e18_crispr_cluster_invariant.py` (new). Never edit any `recorded/<release>.tsv`.
