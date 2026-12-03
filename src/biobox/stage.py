@@ -186,6 +186,16 @@ parts are removed once it is published, the work directory once the tables are. 
 plan published first makes again every published step whose outputs are not in scratch, in order
 (`_redo_lost_cluster`, `bio-box release cluster redo`), each of which must reproduce its record.
 
+Postings in parts (card B-79a, `biobox.l3.postings`). When the postings step has no run record and its one-process
+estimate over the release's tape slots (`postings.cpu_min`) is above `postings.PART_TARGET_CPU_MIN`, or `Build`'s
+`postings_parts` forces it, or its plan is already published, the step runs as steps of its own (`postings_steps`,
+each `python -m biobox.l3.postings ...`): `postings.plan`, then `postings.explode-<k>` per contig range and
+`postings.family-<r>` per protein range, then `postings.sort-<q>` per bucket group, each single-threaded and run up
+to J × C at once within the allowance, as ingest's batches are, then the merge under the step name `postings`, so its
+run record is the step's. The files are those of postings in one process, byte for byte; the records
+(`l3/postings_plan/`) are a build's own, never in a manifest. A published part whose runs are lost from scratch is
+made again to its record before a later phase needs it (`_redo_lost_postings`).
+
 An earlier release's clustering (card B-49, DEC-45 (2); `biobox.l2.cluster` "Reuse"). Before the cluster step,
 when it has no run record and the release has no cluster plan record or table of its own, build-stage compares the
 plan this build's clustering would write (`cluster_cut`, the stages' `protein_seq` files by path and size, then their
@@ -283,6 +293,7 @@ from biobox.l0seq import store
 from biobox.l1 import crispr, domains, genecall, ncrna
 from biobox.l1.genecall import GENE_CALL_VERSION
 from biobox.l2 import cluster as l2cluster
+from biobox.l3 import postings
 from biobox.profile import Profile
 from biobox.registry.schemas import table
 
@@ -472,6 +483,7 @@ class Build:
     min_contig_len: int | None = None  # card C-38d (DEC-54): least contig length at ingest; None: keep all records
     genecall_mode: str = genecall.DEFAULT_GENECALL_MODE  # card B-67 (DEC-71): default (policy p2) or gv-meta
     cluster_method: str = l2cluster.DEFAULT_CLUSTERING_MODE  # card B-71 (DEC-77): cascade, hybrid-a, hybrid-b1, linclust
+    postings_parts: int | None = None  # card B-79a: postings in this many parts; None: by the estimate
 
 
 @dataclass(frozen=True)
@@ -1334,6 +1346,8 @@ def build_stage(prof: Profile, b: Build, *, run: Runner | None = None,
                 code = one(with_seq_stages(step, root, b.stage))
             elif step.name == "genecall":  # card B-48: in one process within the margin, else in batches
                 code = _genecall(prof, b, root, step, one, _hook, jobs, cpus, batch_run, allow)
+            elif step.name == "postings" and not _record(root, step).exists() and _postings_split(prof, b, root, step):
+                code = _postings_in_parts(prof, b, root, step, one, _hook, jobs, cpus, shard_run, allow)
             else:
                 code = one(step)
             if code is not None:
@@ -2603,4 +2617,127 @@ def _redo_lost_cluster(prof: Profile, b: Build, root: Path, hook: Hook | None, a
     if code is not None and code != runstep.EXIT_STOP:
         _say(f"{b.release}.cluster: a step could not be made again to its record (above); clustering does not go on. "
              f"A record that is not reproduced is not the clustering of these inputs: tell the PI")
+    return code
+
+
+# --- postings in parts (card B-79a) ---------------------------------------------------------------------------
+
+
+def _argv_value(argv: Sequence[str], flag: str) -> str | None:
+    """The value after `flag` in `argv`, or None."""
+    return next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == flag), None)
+
+
+def _postings_tv(b: Build, step: Step) -> str:
+    prods = _argv_value(step.argv, "--producers")
+    return postings.tape_version_of(b.gene_call_version, None if prods is None else prods.split(","))
+
+
+def _postings_split(prof: Profile, b: Build, root: Path, step: Step) -> bool:
+    """Whether the postings step runs in parts (card B-79a): `--postings-parts` given, its plan already published,
+    or the one-process estimate over the release's tape slots (`postings.cpu_min`) above
+    `postings.PART_TARGET_CPU_MIN`; said in one line when it does."""
+    tv = _postings_tv(b, step)
+    if b.postings_parts is not None or (root / postings.plan_rel(b.release, tv) / "plan.json").exists():
+        return True
+    slots = postings.release_slots(root, b.release, tv)
+    est = postings.cpu_min(slots)
+    if est <= postings.PART_TARGET_CPU_MIN:
+        return False
+    _say(f"{b.release}.postings: {slots:,} tape slots are estimated at {est:,.1f} CPU-minutes in one process "
+         f"({postings.POSTINGS_CPU_MIN_PER_M_SLOTS:.4f} per million slots, derived from r26.11.4's record), over "
+         f"{postings.PART_TARGET_CPU_MIN:g}; the postings run in parts, each a step of its own (card B-79a)")
+    return True
+
+
+def postings_steps(prof: Profile, b: Build, step: Step, counts: dict | None, parts: int) -> list[Step]:
+    """The steps of postings in parts (`biobox.l3.postings`, card B-79a): the plan, then (with `counts`, the parts of
+    each phase from the published plan and records) the explode, family and sort parts as far as they are known,
+    then the merge under the step name `postings`, so its run record is the step's. Every step is given the
+    scratch directory (`--tmp`) the parts' runs live in."""
+    prods = _argv_value(step.argv, "--producers")
+    stages = _argv_value(step.argv, "--stages")
+    base = ("--root", str(Path(b.root).resolve()), "--release", b.release, "--gene-call-version", b.gene_call_version,
+            *(() if prods is None else ("--producers", prods)), "--tmp", str(scratch_of(prof, b)))
+
+    def st(name: str, *argv: str) -> Step:
+        return Step(b.release, name, argv, module="biobox.l3.postings")
+
+    out = [st("postings.plan", "plan", *base, *(() if stages is None else ("--stages", stages)), "--parts", str(parts))]
+    for phase in postings.PHASES:
+        n = None if counts is None else counts.get(phase)
+        out += [st(f"postings.{phase}-{k:05d}", phase, *base, "--part", str(k)) for k in range(n or 0)]
+    return [*out, st("postings", "merge", *base)]
+
+
+def _postings_in_parts(prof: Profile, b: Build, root: Path, step: Step, one: Callable[[Step], int | None],
+                       hook: Hook | None, jobs: int, cpus: int, run: Runner | None,
+                       allow: Callable[[int], int]) -> int | None:
+    """The postings step in parts (card B-79a): the plan step (`one`), then each phase's parts, single-threaded,
+    up to J × C at once within the allowance (`_run_shards`), then the merge (`one`) under the step's name. Before a
+    phase with a part to run, and before the merge, a published part of an earlier phase whose runs are lost from
+    scratch is made again to its record (`_redo_lost_postings`). A part with a record is passed over, so a call after
+    a kill runs only the parts without one. The work directory is removed once the merge is published."""
+    tv = _postings_tv(b, step)
+    plan_path = root / postings.plan_rel(b.release, tv) / "plan.json"
+    if plan_path.exists():
+        parts = postings.read_plan(root, b.release, tv)[0]["parts"]
+    else:
+        parts = b.postings_parts or postings.parts_for(postings.release_slots(root, b.release, tv),
+                                                       prof.cpu_min_per_process)
+    first = postings_steps(prof, b, step, None, parts)[0]
+    code = one(first)
+    if code is not None:
+        return code
+    if hook is not None:
+        hook(f"after:{first.name}")
+    if run is None:
+        run = _process_runner(_profile_file(prof, scratch_of(prof, b)))
+    total = max(1, jobs * cpus)
+    done: list[Step] = []
+    for phase in postings.PHASES:
+        counts = postings.phase_counts(root, b.release, tv)
+        subs = [s for s in postings_steps(prof, b, step, counts, parts) if s.name.startswith(f"postings.{phase}-")]
+        if any(not _record(root, s).exists() or _intent(root, s).exists() for s in subs):
+            code = _redo_lost_postings(prof, b, root, tv, done, total, hook, allow)
+            if code is not None:
+                return code
+        code = _run_shards(prof, root, step, subs, total, 1, run, hook, allow)
+        if code is not None:
+            return code
+        done += subs
+    code = _redo_lost_postings(prof, b, root, tv, [s for s in done if s.name.startswith("postings.sort-")], total,
+                               hook, allow)
+    if code is not None:
+        return code
+    code = one(postings_steps(prof, b, step, None, parts)[-1])  # the merge; its hook is the step's
+    if code is not None:
+        return code
+    shutil.rmtree(postings.work_dir(scratch_of(prof, b), root, b.release, tv), ignore_errors=True)
+    return None
+
+
+def _redo_lost_postings(prof: Profile, b: Build, root: Path, tv: str, parts: list[Step], jobs: int,
+                        hook: Hook | None, allow: Callable[[int], int]) -> int | None:
+    """Each published part of `parts` whose runs in scratch are missing or differ from its record
+    (`postings.part_problem`) is made again (`python -m biobox.l3.postings <phase> --redo`, each its own process
+    under the cap and nice of a run-step, `_rescan_process`), up to `jobs` at once within the allowance,
+    `after:<part>.redo` to `hook` as each ends. The records stay as published: a part made again must reproduce its
+    record, and one that does not stops the build naming it. Return None when every run is in place, else the
+    failing code (75 for STOP)."""
+    scratch = scratch_of(prof, b)
+    todo = []
+    for s in parts:
+        why = postings.part_problem(root, b.release, tv, s.name.removeprefix("postings."), scratch)
+        if why is None:
+            continue
+        _say(f"{b.release}.{s.name}: its run record exists, but its runs in scratch {why}; making them again to the "
+             f"published record")
+        todo.append(dataclasses.replace(s, name=f"{s.name}.redo", argv=(*s.argv, "--redo")))
+    if not todo:
+        return None
+    code = _launch(prof, root, todo, jobs, 1, _rescan_process, hook, allow)
+    if code is not None and code != runstep.EXIT_STOP:
+        _say(f"{b.release}.postings: a part could not be made again to its record (above); the postings do not go on. "
+             f"A record that is not reproduced is not the postings of these inputs: tell the PI")
     return code

@@ -50,6 +50,11 @@ GENE_SCALED_STEPS = ("tokens", "postings", "dim", "manifest", "catalog")
 CLUSTERING_MODES = ("cascade", "hybrid-a", "hybrid-b1", "linclust")  # card B-71 / A-27 (DEC-77)
 DEFAULT_TRAIN_CLUSTER_METHOD = "hybrid-b1"
 FINISH_LEVEL_STEPS = ("cluster.finish.nr90", "cluster.finish.nr50")  # card B-72 (DEC-77)
+# Card B-79a: postings in parts. The plan and each part publish a record of `postings_plan` holding its own CPU
+# estimate (`cpu_min_estimate`; the plan's also the merge's, under `merge`); `rates` judges `postings.<part>` and the
+# merge `postings` against those, not against the earlier release's record.
+POSTINGS_PART_PREFIX = "postings."
+POSTINGS_PLAN_DIR = ("l3", "postings_plan")
 
 # Card B-68: stdlib-only model for shared-index `.cut` (`mmseqs createindex`, 18 threads) fitted across the
 # 5 measured records of r26.11.1, r26.11.2, and r26.11.3 (CPU-min per 10^9 residues at 10M targets).
@@ -468,8 +473,17 @@ def before(a) -> int:
             })
         earlier_other_steps = {o["step"] for o in calib["others"]}
         earlier_has_level_finish = any(fs in earlier_other_steps for fs in FINISH_LEVEL_STEPS)
+        # Card B-79a: postings built in parts are one step for the projection: their records (`postings.<part>`
+        # and the merge `postings`) summed under `postings`; `rates` judges each part against its own record.
+        postings_parts = [o for o in calib["others"] if o["step"].startswith(POSTINGS_PART_PREFIX)]
+        if postings_parts:
+            merge = next((o for o in calib["others"] if o["step"] == "postings"), None)
+            steps["postings"] = round((sum(o["cpu_min"] for o in postings_parts)
+                                       + (merge["cpu_min"] if merge else 0.0)) * rg, 3)
         for o in calib["others"]:
             step = o["step"]
+            if step.startswith(POSTINGS_PART_PREFIX) or (step == "postings" and postings_parts):
+                continue
             if step.startswith("cluster"):
                 if step == "cluster":
                     if not earlier_has_level_finish:
@@ -556,6 +570,29 @@ def before(a) -> int:
     return 0
 
 
+def _postings_estimate(root: Path, release: str, step: str) -> tuple[float | None, str | None]:
+    """Card B-79a: the estimate of a step of postings in parts from its `postings_plan` record (the first tape version
+    by name that has it): `postings.plan` and the merge `postings` from the plan, a part from its own record. (None,
+    None) when the release's postings ran in one process (no plan)."""
+    base = Path(root).joinpath(*POSTINGS_PLAN_DIR, f"release={release}")
+    if not base.is_dir():
+        return None, None
+    for tv_dir in sorted(p for p in base.iterdir() if p.is_dir()):
+        plan = _load_json(tv_dir / "plan.json")
+        if plan is None:
+            continue
+        est = plan.get("cpu_min_estimate") or {}
+        if step in ("postings", "postings.plan"):
+            key = "merge" if step == "postings" else "plan"
+            if key in est:
+                return float(est[key]), f"postings plan estimate ({key})"
+            continue
+        rec = _load_json(tv_dir / f"{step[len(POSTINGS_PART_PREFIX):]}.json")
+        if rec is not None and "cpu_min_estimate" in rec:
+            return float(rec["cpu_min_estimate"]), "postings plan estimate (part record)"
+    return None, None
+
+
 def check_rates(root: Path, release: str, est_path: Path, *, out_path: Path | None = None) -> dict:
     """Judge published run records of `release` under DEC-43 (>= 24 CPU-min), DEC-53 (outside 20%: over 1.20 or
     under 0.80) and DEC-64 (over 1.50 stops; over 1.20 and at or under 1.50 is recorded), less the records `ACCEPTED`
@@ -612,6 +649,8 @@ def check_rates(root: Path, release: str, est_path: Path, *, out_path: Path | No
                 fac = factors.get(name) or 1.0
                 e = cut["parts"][0]["cpu_min"] * fac
                 basis = f"one part: cut estimate x factor {fac}"
+        if e is None and (name == "postings" or name.startswith(POSTINGS_PART_PREFIX)):
+            e, basis = _postings_estimate(root, release, name)
         if e is None:
             if legacy_unsplit_finish_est and name in FINISH_LEVEL_STEPS:
                 e, basis = 0.5 * steps["cluster"], "unsplit earlier cluster x 0.5"
