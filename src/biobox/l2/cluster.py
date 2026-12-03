@@ -123,6 +123,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
 from blake3 import blake3
@@ -292,8 +293,13 @@ def _write_fasta(stage_files: list[list[Path]], faa: Path | None, uids: Path) ->
 
 def _tsv_to_parquet(src: Path, dst: Path, columns: dict[str, pa.DataType], line_numbers: bool = False) -> None:
     """An MMseqs2 TSV (no header, no quoting) as flat Parquet, read a block at a time in file order; with
-    `line_numbers`, a column `ln` holds each row's 0-based line number among the non-empty lines."""
+    `line_numbers`, a column `ln` holds each row's 0-based line number among the non-empty lines. An empty TSV (a
+    bucket without entries, card B-78b) gives a file without rows."""
     names = list(columns)
+    if Path(src).stat().st_size == 0:
+        schema = _schema(**columns, **({"ln": pa.int64()} if line_numbers else {}))
+        pq.ParquetWriter(dst, schema, compression="zstd", compression_level=1).close()
+        return
     reader = pacsv.open_csv(src, read_options=pacsv.ReadOptions(column_names=names, use_threads=False,
                                                                   block_size=_CSV_BLOCK),
                             parse_options=pacsv.ParseOptions(delimiter="\t", quote_char=False, escape_char=False),
@@ -506,6 +512,39 @@ def _write_sorted_parquet(con, sql: str, spec, path: Path) -> None:
             w.write_batch(b)
 
 
+def _cm_sql(src: str, level: str, where: str = "") -> str:
+    """`cluster_member`'s rows of the member rows `src` (`read_parquet`'s argument), in its sort order."""
+    return (f"SELECT unhex(member) AS member_uid, '{level}' AS level, cluster_uid, unhex(rep) AS rep_uid, "
+            f"'{params_hash(level)}' AS cluster_params_hash FROM read_parquet({src}){where} "
+            "ORDER BY cluster_uid, member_uid")
+
+
+def _mc_sql(src: str, level: str, where: str = "") -> str:
+    """`member_cluster`'s rows of the member rows `src`, in its sort order."""
+    return (f"SELECT unhex(member) AS member_uid, '{level}' AS level, cluster_uid, unhex(rep) AS rep_uid "
+            f"FROM read_parquet({src}){where} ORDER BY member_uid")
+
+
+# convertalis: query = representative, target = member; coordinates 1-based inclusive. When Smith-Waterman finds no
+# positive-scoring local alignment, MMseqs2 emits 0M with raw -1 starts (convertalis qstart=0, qend=1, tstart=0,
+# tend=0, alnlen=0, cigar='0M' and uninitialized fident); normalize to canonical empty 0-based half-open values (B-70).
+_EMPTY_ALN = "alnlen <= 0 OR cigar = '0M' OR qstart <= 0 OR tstart <= 0"
+
+
+def _aln_sql(src: str, level: str) -> str:
+    """`cluster_member_aln`'s rows of the picked alignments `src`, in its sort order."""
+    e = _EMPTY_ALN
+    return (f"SELECT unhex(target) AS member_uid, '{level}' AS level, unhex(query) AS rep_uid, "
+            f"CASE WHEN {e} THEN 0 ELSE tstart - 1 END AS qstart, "
+            f"CASE WHEN {e} THEN 0 ELSE tend END AS qend, "
+            f"CASE WHEN {e} THEN 0 ELSE qstart - 1 END AS tstart, "
+            f"CASE WHEN {e} THEN 0 ELSE qend END AS tend, "
+            f"CASE WHEN {e} THEN CAST(0.0 AS DOUBLE) ELSE fident END AS pident, "
+            f"CASE WHEN {e} THEN 0 ELSE alnlen END AS alnlen, "
+            f"encode(CASE WHEN {e} THEN '' ELSE cigar END) AS cigar "
+            f"FROM read_parquet({src}) ORDER BY rep_uid, member_uid")
+
+
 def _prepare_level(mm: MMseqs, w: Path, f: Path, level: str, limit: str, member_align: bool) -> tuple[int, int]:
     """Prepare one clustering level (`nr90` or `nr50`) under `f / level`: run `createtsv`, optional
     member `align`, `convertalis`, `_pick_alignments`, `_cluster_members`, and pre-sort all three
@@ -544,48 +583,16 @@ def _prepare_level(mm: MMseqs, w: Path, f: Path, level: str, limit: str, member_
             for p in (f"clu_{level}.parquet", f"by_rep_{level}.parquet"):
                 (stage_dir / p).unlink(missing_ok=True)
 
-            mem_spec = table("cluster_member")
-            mc_spec = table("member_cluster")
-            aln_spec = table("cluster_member_aln")
             mem_src = _sql_path(stage_dir / f"mem_{level}.parquet")
             pick_src = _sql_path(stage_dir / f"pick_{level}.parquet")
 
-            _write_sorted_parquet(
-                con,
-                f"SELECT unhex(member) AS member_uid, '{level}' AS level, cluster_uid, unhex(rep) AS rep_uid, "
-                f"'{params_hash(level)}' AS cluster_params_hash FROM read_parquet({mem_src}) "
-                "ORDER BY cluster_uid, member_uid",
-                mem_spec,
-                level_dir / "cluster_member.parquet",
-            )
-            _write_sorted_parquet(
-                con,
-                f"SELECT unhex(member) AS member_uid, '{level}' AS level, cluster_uid, unhex(rep) AS rep_uid "
-                f"FROM read_parquet({mem_src}) ORDER BY member_uid",
-                mc_spec,
-                level_dir / "member_cluster.parquet",
-            )
+            _write_sorted_parquet(con, _cm_sql(mem_src, level), table("cluster_member"),
+                                  level_dir / "cluster_member.parquet")
+            _write_sorted_parquet(con, _mc_sql(mem_src, level), table("member_cluster"),
+                                  level_dir / "member_cluster.parquet")
             (stage_dir / f"mem_{level}.parquet").unlink(missing_ok=True)
-
-            # convertalis: query = representative, target = member; coordinates 1-based inclusive.
-            # When Smith-Waterman finds no positive-scoring local alignment, MMseqs2 emits 0M with
-            # raw -1 starts (convertalis qstart=0, qend=1, tstart=0, tend=0, alnlen=0, cigar='0M' and
-            # uninitialized fident); normalize to canonical empty 0-based half-open values (card B-70).
-            empty = "alnlen <= 0 OR cigar = '0M' OR qstart <= 0 OR tstart <= 0"
-            _write_sorted_parquet(
-                con,
-                f"SELECT unhex(target) AS member_uid, '{level}' AS level, unhex(query) AS rep_uid, "
-                f"CASE WHEN {empty} THEN 0 ELSE tstart - 1 END AS qstart, "
-                f"CASE WHEN {empty} THEN 0 ELSE tend END AS qend, "
-                f"CASE WHEN {empty} THEN 0 ELSE qstart - 1 END AS tstart, "
-                f"CASE WHEN {empty} THEN 0 ELSE qend END AS tend, "
-                f"CASE WHEN {empty} THEN CAST(0.0 AS DOUBLE) ELSE fident END AS pident, "
-                f"CASE WHEN {empty} THEN 0 ELSE alnlen END AS alnlen, "
-                f"encode(CASE WHEN {empty} THEN '' ELSE cigar END) AS cigar "
-                f"FROM read_parquet({pick_src}) ORDER BY rep_uid, member_uid",
-                aln_spec,
-                level_dir / "cluster_member_aln.parquet",
-            )
+            _write_sorted_parquet(con, _aln_sql(pick_src, level), table("cluster_member_aln"),
+                                  level_dir / "cluster_member_aln.parquet")
             (stage_dir / f"pick_{level}.parquet").unlink(missing_ok=True)
         finally:
             con.close()
@@ -630,15 +637,22 @@ def _cluster_ledger_rows(n_prot: int, counts: dict[str, int], mode: str) -> list
 
 
 def _publish_prepared(f: Path, out: Path, release: str, n_prot: int, counts: dict[str, int],
-                      aligned: dict[str, int], max_file_bytes: int, mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
+                      aligned: dict[str, int], max_file_bytes: int, mode: str = DEFAULT_CLUSTERING_MODE,
+                      files: dict[str, dict[str, list[Path]]] | None = None) -> dict:
     """Stream the pre-sorted per-level Parquet files under `f / <level>` into the release's published
     `cluster_member`, `cluster_member_aln`, `member_cluster` tables and clustering ledger (zero DuckDB
-    sorting; byte-identical to unsplit `_write_tables`, card B-72). The ledger records `mode` (`method_rows`)."""
+    sorting; byte-identical to unsplit `_write_tables`, card B-72). The ledger records `mode` (`method_rows`).
+    `files` (card B-78b): for a level, each table's files in order (a level finished in buckets: one file per
+    bucket, the buckets being consecutive ranges of the table's sort key); default `f / <level> / <table>.parquet`.
+    `io.write_parts` cuts parts from the rows alone, never from how they were batched, so the published files are
+    the same whatever the files of a level."""
     order = sorted(LEVELS)  # `level` leads every sort key: ("nr50", "nr90")
 
     def stream(filename: str) -> Iterator[pa.RecordBatch]:
         for lvl in order:
-            yield from pq.ParquetFile(f / lvl / filename).iter_batches(batch_size=io.ROW_GROUP_ROWS)
+            paths = (files or {}).get(lvl, {}).get(filename.removesuffix(".parquet"), [f / lvl / filename])
+            for p in paths:
+                yield from pq.ParquetFile(p).iter_batches(batch_size=io.ROW_GROUP_ROWS)
 
     io.write_parts(stream("cluster_member.parquet"), table("cluster_member"),
                    out / f"l2/cluster_member/release={release}", EST_MEMBER_ROW, max_file_bytes)
@@ -710,6 +724,7 @@ PLAN_FORMAT = 2
 WORK_DIR = "biobox-cluster"  # under the scratch directory: one work directory per root, release and plan
 PLAN_STEP = "cluster.plan"
 FINISH_LEVEL_STEPS = ("cluster.finish.nr90", "cluster.finish.nr50")
+LEVELS_IN_ORDER = ("nr90", "nr50")  # the levels of FINISH_LEVEL_STEPS, in their order
 _FINISH_LEVEL_MAP = {"cluster.finish.nr90": "nr90", "cluster.finish.nr50": "nr50"}
 _PRUNED_FILE = ".pruned.json"
 FINAL_STEP = "cluster"
@@ -1431,9 +1446,9 @@ def _make_db(root: Path, w: Path, plan_: dict) -> tuple[int, dict[str, str]]:
 
 
 def _plan_cut(parts: int | None, part_cpu_min: float | None, one_process_cpu_min_max: float | None,
-              rebuild_cpu_min: float | None) -> dict:
-    """The plan's `cut` (`plan`): ValueError for a bad value. The two optional keys are written only when given, so a
-    plan without them is the plan of before card B-45, byte for byte."""
+              rebuild_cpu_min: float | None, finish_buckets: int | None = None) -> dict:
+    """The plan's `cut` (`plan`): ValueError for a bad value. The optional keys are written only when given, so a
+    plan without them is the plan of before card B-45 (and B-78b's `finish_buckets`), byte for byte."""
     if (parts is None) == (part_cpu_min is None):
         raise ValueError("give exactly one of parts (a forced count) and part_cpu_min (the budget of a part)")
     if parts is not None and (isinstance(parts, bool) or not isinstance(parts, int) or parts < 1):
@@ -1447,6 +1462,11 @@ def _plan_cut(parts: int | None, part_cpu_min: float | None, one_process_cpu_min
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
             raise ValueError(f"{key} {v!r}: must be a finite number of CPU-minutes, at least 0")
         doc[key] = float(v)
+    if finish_buckets is not None:  # card B-78b: written only when given, so a plan without it is byte for byte as before
+        if isinstance(finish_buckets, bool) or not isinstance(finish_buckets, int) or not \
+                1 <= finish_buckets <= FINISH_MAX_BUCKETS:
+            raise ValueError(f"finish_buckets {finish_buckets!r}: must be an integer from 1 to {FINISH_MAX_BUCKETS}")
+        doc["finish_buckets"] = finish_buckets
     return doc
 
 
@@ -1467,7 +1487,8 @@ def plan_inputs(root: Path, release: str, gene_call_version: str, stages: list[s
 
 def plan(root: Path, release: str, gene_call_version: str, stages: list[str], tmp: Path, *,
          parts: int | None = None, part_cpu_min: float | None = None, one_process_cpu_min_max: float | None = None,
-         rebuild_cpu_min: float | None = None, out: Path | None = None, mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
+         rebuild_cpu_min: float | None = None, out: Path | None = None, mode: str = DEFAULT_CLUSTERING_MODE,
+         finish_buckets: int | None = None) -> dict:
     """Step `cluster.plan`: the release's proteins (the `protein_seq` files of `stages`, card B-25) into the MMseqs2
     database of a fresh work directory, and the plan record under `out` (default `root`): the files, the MMseqs2
     version, the cut (`parts`, a forced count, or `part_cpu_min`, the CPU-minutes a part may be estimated at), the
@@ -1478,14 +1499,15 @@ def plan(root: Path, release: str, gene_call_version: str, stages: list[str], tm
     `one_process_cpu_min_max`, the cap under which a call that cannot be split (`_cut_doc`) runs as one process
     (build-stage gives the profile's `cluster_cpu_min_max`; without it such a call is refused); `rebuild_cpu_min`
     (tests and trials) forces the estimate of a prefilter part's own k-mer table to that many CPU-minutes. The result
-    shows which calls may run as one process and why (`one_process_outlook`)."""
+    shows which calls may run as one process and why (`one_process_outlook`). `finish_buckets` (card B-78b; tests and
+    trials, recorded in the `cut` when given): the bucket count of each level's finish, else `finish_buckets`'s rule."""
     _check_mode(mode)
     root = Path(root)
     out_root = root if out is None else Path(out)
     if tmp is None:
         raise ValueError("clustering in parts needs a scratch directory (--tmp)")
     ledger.check_scratch(tmp, root, out_root)
-    cut_ = _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min)
+    cut_ = _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min, finish_buckets)
     stages = catalog.check_stages(stages)
     catalog.verify_release_def(root, release, stages)
     ledger.refuse_written(root, out_root, _table_dirs(release), f"clustering of release {release}")
@@ -1961,10 +1983,565 @@ def _execute_finish_level(ctx: _Ctx, name: str, limit: str = DUCK_MEMORY_LIMIT) 
     }
 
 
+# --- the finish of a level in parts (card B-78b) -------------------------------------------------------------------
+#
+# `_prepare_level` is one process: at `r26.11.4` (245.08 M proteins) `cluster.finish.nr90` took 232.80 and
+# `cluster.finish.nr50` 211.45 CPU-minutes (measured, wilkcomp02, `STATUS.md`), so above about 250 M proteins a level
+# passes the part budget. With `K > 1` buckets (`finish_buckets`, a function of the plan) a level is these steps:
+#
+#   cluster.finish.<level>.tsv              the level's clustering and member alignment copied in key order
+#                                           (`createsubdb` of all their keys: one data file, entries in key order),
+#                                           `createtsv` and `convertalis` of the copies on one thread, their rows into
+#                                           `K` Parquet files each by the bucket of the representative (the alignment
+#                                           query); one process, the only one that opens the protein database
+#   cluster.finish.<level>.reps.part-<k>    bucket `k`'s representatives: each cluster's uid (`_cluster_members`) and
+#                                           each member's picked alignment (`_pick_alignments`), so this part writes
+#                                           `cluster_member_aln`'s bucket `k` (sorted by rep_uid) and the member rows,
+#                                           twice: sorted by the bucket of the cluster uid and by that of the member
+#   cluster.finish.<level>.tables.part-<k>  `cluster_member`'s bucket `k` (by cluster uid) and `member_cluster`'s (by
+#                                           member uid) from every phase-1 part's rows of bucket `k`, and the check that
+#                                           every protein of the bucket is a member once
+#   cluster.finish.<level>                  the files of every bucket, checked against the parts' records
+#
+# A bucket is a range of uids: `k = int(uid[:8]) * K >> 64` (`uid_bucket`; the uids are BLAKE3 digests, so the
+# buckets are about equal), so each table's buckets, each sorted by the table's sort key, follow one another in that
+# key's order (the cluster uid leads `cluster_member`'s key, the member uid `member_cluster`'s, the representative
+# `cluster_member_aln`'s, and each key is unique within a level), and the files streamed bucket after bucket are the
+# rows of the one-process finish in its order: `_publish_prepared` writes the same bytes. The pick is the same: a
+# member's alignment lines whose query is its representative are all in the representative's bucket, as are all the
+# members of a cluster. Each part reads only its own bucket's rows (the phase-1 member rows are sorted by bucket, so
+# DuckDB reads only the row groups of bucket `k` by their statistics), so its work is about 1/K of the level's.
+# `convertalis` and `createtsv` write rows in the order of their database's data files (with more than one thread,
+# also in another order each run), and a redo of the member alignment writes its data files another way: measured on
+# the micro-S0 fixture, the tsv step's files were not reproduced after `cluster.nr90.members` was made again. So the
+# tsv step reads copies in key order on one thread, and its files hold the rows in key order: a redo reproduces them.
+# An alignment that found nothing carries an uninitialized fident (card B-70); the tsv files write 0, as the table does.
+# Every step records its outputs' digests; the MMseqs2 databases it reads are taken at their producers' records, as a
+# part of a per-query call takes them (`lost` checks them when a build resumes). The parts open no MMseqs2 database, so
+# they hold DuckDB's capped buffers and one cluster's members only, and many can run at once.
+# `K == 1` is the level's one step of before this card, record for record.
+
+FINISH_PHASES = ("reps", "tables")
+FINISH_MAX_BUCKETS = 1024
+_FINISH_TABLES = ("cluster_member", "cluster_member_aln", "member_cluster")
+_FINISH_NAME = re.compile(r"cluster\.finish\.(?P<level>nr90|nr50)"
+                          r"(?:\.(?P<tsv>tsv)|\.(?P<phase>reps|tables)\.part-(?P<k>\d{5}))?")
+_BUCKET_FLUSH_ROWS = 1 << 17  # rows a tsv bucket file collects before it writes them (one row group)
+_HEX_LUT = np.full(256, 255, dtype=np.uint64)
+for _i, _c in enumerate(b"0123456789abcdef"):
+    _HEX_LUT[_c] = _i
+for _i, _c in enumerate(b"ABCDEF"):
+    _HEX_LUT[_c] = 10 + _i
+
+# The estimate of each step (CPU-minutes; `finish_step_cpu_min`). The level in one process is anchored at r26.11.4
+# (measured above, CPU-min per million proteins, *derived*: 232.80 / 245.08 and 211.45 / 245.08). The steps in parts
+# are fitted on the 100x synthetic store (tests/r2/test_b78b_finish_parts.py), each a constant (a process's start,
+# DuckDB's connection) and a rate per million proteins of its own share: the tsv step reads every row of the level, a
+# part 1/K of them, the level's last step digests every file.
+FINISH_LEVEL_CPU_MIN_PER_M = {"nr90": 232.80 / 245.08, "nr50": 211.45 / 245.08}
+FINISH_STEP_CPU_MIN_PER_M = {"tsv": 0.30, "reps": 0.50, "tables": 0.30, "gather": 0.02}
+FINISH_STEP_OVERHEAD_CPU_MIN = {"tsv": 0.01, "reps": 0.01, "tables": 0.01, "gather": 0.001}
+
+
+def finish_step(level: str) -> str:
+    return f"cluster.finish.{level}"
+
+
+def finish_tsv_step(level: str) -> str:
+    return f"{finish_step(level)}.tsv"
+
+
+def finish_part_step(level: str, phase: str, k: int) -> str:
+    return part_name(f"{finish_step(level)}.{phase}", k)
+
+
+def finish_steps(level: str, buckets: int) -> list[str]:
+    """The steps of level `level`'s finish in `buckets` buckets, in order (one step when `buckets` is 1)."""
+    if buckets == 1:
+        return [finish_step(level)]
+    return [finish_tsv_step(level), *(finish_part_step(level, ph, k) for ph in FINISH_PHASES for k in range(buckets)),
+            finish_step(level)]
+
+
+def _tsv_file(level: str, kind: str, k: int) -> str:
+    return f"finish/{level}/in/{kind}-{k:05d}.parquet"
+
+
+def _mem_file(level: str, key: str, k: int) -> str:
+    return f"finish/{level}/mem/{key}-{k:05d}.parquet"
+
+
+def _out_file(level: str, tbl: str, k: int) -> str:
+    return f"finish/{level}/out/{tbl}/b-{k:05d}.parquet"
+
+
+def finish_outputs(name: str, buckets: int) -> list[str]:
+    """The work directory's files that finish step `name` writes when its level has `buckets` buckets."""
+    m = _FINISH_NAME.fullmatch(name)
+    if m is None:
+        raise ValueError(f"{name}: not a step of a level's finish")
+    level = m["level"]
+    if m["tsv"]:
+        return [_tsv_file(level, kind, k) for kind in ("clu", "aln") for k in range(buckets)]
+    if m["phase"] == "reps":
+        k = int(m["k"])
+        return [_mem_file(level, "c", k), _mem_file(level, "m", k), _out_file(level, "cluster_member_aln", k)]
+    if m["phase"] == "tables":
+        k = int(m["k"])
+        return [_out_file(level, "cluster_member", k), _out_file(level, "member_cluster", k)]
+    if buckets == 1:
+        return list(_finish_level_outputs(level))
+    return [_out_file(level, tbl, k) for tbl in _FINISH_TABLES for k in range(buckets)]
+
+
+def _level_files(w: Path, level: str, buckets: int) -> dict[str, list[Path]]:
+    """Each table's files of a level's finish, in bucket order, for `_publish_prepared`."""
+    if buckets == 1:
+        return {tbl: [Path(w) / f"finish/{level}/{tbl}.parquet"] for tbl in _FINISH_TABLES}
+    return {tbl: [Path(w) / _out_file(level, tbl, k) for k in range(buckets)] for tbl in _FINISH_TABLES}
+
+
+def bucket_los(buckets: int) -> list[int]:
+    """The first 64-bit prefix of each of `buckets` buckets: bucket `b` holds the uids whose first 8 bytes `x` have
+    `x * buckets >> 64 == b`, from `ceil(b * 2^64 / buckets)`."""
+    if isinstance(buckets, bool) or not isinstance(buckets, int) or buckets < 1:
+        raise ValueError(f"buckets {buckets!r}: must be a positive integer")
+    return [-(-b * (1 << 64) // buckets) for b in range(buckets)]
+
+
+def uid_bucket(uid: bytes | str, los: Sequence[int]) -> int:
+    """The bucket of a uid (16 bytes, or their hex) among the buckets starting at `los` (`bucket_los`)."""
+    x = int(uid[:16], 16) if isinstance(uid, str) else int.from_bytes(uid[:8], "big")
+    return bisect.bisect_right(los, x) - 1
+
+
+def _hex_buckets(col: pa.Array | pa.ChunkedArray, los: np.ndarray) -> np.ndarray:
+    """The bucket of every uid of a string column of hex uids, vectorized (as `uid_bucket`)."""
+    if isinstance(col, pa.ChunkedArray):
+        col = col.combine_chunks()
+    n = len(col)
+    if n == 0:
+        return np.zeros(0, dtype=np.int32)
+    if col.null_count:
+        raise ValueError("a uid column holds a null")
+    off_t = np.int64 if pa.types.is_large_string(col.type) else np.int32
+    bufs = col.buffers()
+    offs = np.frombuffer(bufs[1], dtype=off_t, count=n + 1, offset=col.offset * np.dtype(off_t).itemsize).astype(np.int64)
+    if np.any(np.diff(offs) < 16):
+        raise ValueError("a uid shorter than 16 hex digits")
+    mat = np.frombuffer(bufs[2], dtype=np.uint8)[offs[:-1, None] + np.arange(16)]
+    d = _HEX_LUT[mat]
+    if np.any(d == 255):
+        raise ValueError("a uid that is not hex")
+    v = np.zeros(n, dtype=np.uint64)
+    for i in range(16):
+        v = (v << np.uint64(4)) | d[:, i]
+    return (np.searchsorted(los, v, side="right") - 1).astype(np.int32)
+
+
+def finish_step_cpu_min(name: str, proteins: int, buckets: int) -> float:
+    """The estimate of finish step `name` (CPU-minutes) for a release of `proteins` proteins whose level has `buckets`
+    buckets (the constants above `finish_step`)."""
+    m = _FINISH_NAME.fullmatch(name)
+    if m is None:
+        raise ValueError(f"{name}: not a step of a level's finish")
+    mp = proteins / 1e6
+    if m["tsv"]:
+        kind, share = "tsv", mp
+    elif m["phase"]:
+        kind, share = m["phase"], mp / buckets
+    elif buckets == 1:
+        return FINISH_LEVEL_CPU_MIN_PER_M[m["level"]] * mp
+    else:
+        kind, share = "gather", mp
+    return FINISH_STEP_OVERHEAD_CPU_MIN[kind] + FINISH_STEP_CPU_MIN_PER_M[kind] * share
+
+
+def finish_buckets(plan_: dict, level: str) -> int:
+    """The bucket count of level `level`'s finish, a function of the plan record `plan_`: its cut's `finish_buckets`
+    when forced; 1 when the cut forces a part count (tests and trials) or the level fits the part budget in one
+    process; else the least count from 2 whose every step fits the budget (`finish_step_cpu_min`). ValueError, naming
+    card B-78b, when no count up to `FINISH_MAX_BUCKETS` fits it (the tsv step, which reads every row, does not
+    shrink with the count)."""
+    cut_ = plan_["cut"]
+    if "finish_buckets" in cut_:
+        return int(cut_["finish_buckets"])
+    budget = cut_.get("part_cpu_min")
+    if budget is None:
+        return 1
+    n = plan_["proteins"]
+    if finish_step_cpu_min(finish_step(level), n, 1) <= budget:
+        return 1
+    fixed = max(finish_step_cpu_min(finish_tsv_step(level), n, 2), finish_step_cpu_min(finish_step(level), n, 2))
+    if fixed <= budget:
+        for k in range(2, FINISH_MAX_BUCKETS + 1):
+            if all(finish_step_cpu_min(finish_part_step(level, ph, 0), n, k) <= budget for ph in FINISH_PHASES):
+                return k
+    raise ValueError(f"cluster.finish.{level}: no bucket count up to {FINISH_MAX_BUCKETS} keeps every step of the "
+                     f"level's finish within the part budget of {budget:g} CPU-minutes at {n:,} proteins (card B-78b; "
+                     f"its tsv step is estimated at {finish_step_cpu_min(finish_tsv_step(level), n, 2):,.1f}); refused")
+
+
+def _finish_k(root: Path, release: str, level: str, out: Path | None, plan_: dict | None) -> int:
+    rec = read_record(root, release, finish_step(level), out)
+    if rec is not None:  # a published level keeps the count it was finished with
+        return int(rec.get("buckets", 1))
+    if plan_ is None:
+        raise FileNotFoundError(f"release {release}: no plan of clustering in parts ({_rel(release, PLAN_STEP)})")
+    return finish_buckets(plan_, level)
+
+
+def finish_k(root: Path, release: str, level: str, out: Path | None = None) -> int:
+    """The bucket count of the release's level `level`: its published finish's, else `finish_buckets` of its plan."""
+    return _finish_k(root, release, level, out, read_record(root, release, PLAN_STEP, out))
+
+
+def finish_names(root: Path, release: str, out: Path | None = None) -> list[str]:
+    """The finish steps of the release with a record, NR90's then NR50's, each level's in step order."""
+    plan_ = read_record(root, release, PLAN_STEP, out)
+    names = []
+    for level in ("nr90", "nr50"):
+        try:
+            k = _finish_k(root, release, level, out, plan_)
+        except (FileNotFoundError, ValueError):
+            k = 1
+        names += [n for n in finish_steps(level, k) if read_record(root, release, n, out) is not None]
+    return names
+
+
+def _finish_doc(ctx: _Ctx, name: str, level: str, buckets: int) -> dict:
+    return {"format": ctx.plan.get("format", PLAN_FORMAT), "release": ctx.release, "step": name,
+            "plan_sha256": ctx.plan_sha256, "module": "finish", "level": level, "buckets": buckets}
+
+
+def _fresh(w: Path, paths: Iterable[str]) -> None:
+    for p in paths:
+        (w / p).parent.mkdir(parents=True, exist_ok=True)
+        (w / p).unlink(missing_ok=True)
+
+
+def _tsv_to_buckets(src: Path, dsts: list[Path], columns: dict[str, pa.DataType], key: str, los: np.ndarray,
+                    line_numbers: bool = False) -> int:
+    """`_tsv_to_parquet` into one file per bucket of column `key` (`dsts[k]`, every one written, empty or not): each
+    block's rows split by bucket in their order (a stable sort), a bucket's rows written `_BUCKET_FLUSH_ROWS` at a
+    time. An alignment that found nothing (`_EMPTY_ALN`) is written with fident 0. Returns the rows."""
+    names = list(columns)
+    schema = _schema(**columns, **({"ln": pa.int64()} if line_numbers else {}))
+    writers = [pq.ParquetWriter(d, schema, compression="zstd", compression_level=1) for d in dsts]
+    bufs: list[list[pa.RecordBatch]] = [[] for _ in dsts]
+    held = [0] * len(dsts)
+
+    def flush(j: int) -> None:
+        if held[j]:
+            writers[j].write_table(pa.Table.from_batches(bufs[j], schema=schema), row_group_size=held[j])
+            bufs[j].clear()
+            held[j] = 0
+
+    n = 0
+    try:
+        if Path(src).stat().st_size == 0:
+            return 0
+        reader = pacsv.open_csv(src, read_options=pacsv.ReadOptions(column_names=names, use_threads=False,
+                                                                      block_size=_CSV_BLOCK),
+                                parse_options=pacsv.ParseOptions(delimiter="\t", quote_char=False, escape_char=False),
+                                convert_options=pacsv.ConvertOptions(column_types=columns, null_values=[],
+                                                                     strings_can_be_null=False))
+        for b in reader:
+            cols = [b.column(c) for c in names]
+            if "fident" in columns:
+                empty = pc.or_(pc.or_(pc.less_equal(b.column("alnlen"), 0), pc.equal(b.column("cigar"), "0M")),
+                               pc.or_(pc.less_equal(b.column("qstart"), 0), pc.less_equal(b.column("tstart"), 0)))
+                cols[names.index("fident")] = pc.if_else(empty, pa.scalar(0.0, pa.float64()), b.column("fident"))
+            if line_numbers:
+                cols.append(pa.array(np.arange(n, n + b.num_rows, dtype=np.int64)))
+            n += b.num_rows
+            batch = pa.RecordBatch.from_arrays(cols, schema=schema)
+            bk = _hex_buckets(b.column(key), los)
+            order = np.argsort(bk, kind="stable")
+            counts = np.bincount(bk, minlength=len(dsts))
+            batch = batch.take(pa.array(order))
+            start = 0
+            for j, c in enumerate(counts.tolist()):
+                if c:
+                    bufs[j].append(batch.slice(start, c))
+                    held[j] += c
+                    start += c
+                    if held[j] >= _BUCKET_FLUSH_ROWS:
+                        flush(j)
+        for j in range(len(dsts)):
+            flush(j)
+    finally:
+        for wr in writers:
+            wr.close()
+    return n
+
+
+def _key_order_copy(mm: MMseqs, w: Path, src: str, dst: str) -> None:
+    """Database `src` copied to `dst` (both relative to the work directory) with one data file whose entries are in key
+    order: `createsubdb` (one thread, `--subdb-mode 0`) of all of `src`'s keys, listed in key order (`index_rows`)."""
+    ids = w / f"{dst}.ids"
+    index = Path(f"{w / src}.index")
+    with open(ids, "w") as fh:
+        if _index_sorted(index):  # as MMseqs2 writes it: a block of keys at a time
+            for k, _, _ in _index_blocks(index):
+                if len(k):
+                    fh.write("\n".join(map(str, k.tolist())) + "\n")
+        else:
+            for k, _, _ in index_rows(w / src):
+                fh.write(f"{k}\n")
+    _clear(w, dst)
+    mm("createsubdb", ids.relative_to(w).as_posix(), src, dst, "--subdb-mode", "0", threaded=False)
+    ids.unlink()
+
+
+def _execute_finish_tsv(ctx: _Ctx, name: str, level: str, buckets: int) -> dict:
+    """Step `cluster.finish.<level>.tsv` (module comment above `FINISH_PHASES`)."""
+    inputs = _input_digests(ctx, _finish_level_inputs(level))
+    clu = _LEVEL_CLU[level]
+    inp = ctx.w / "finish" / level / "in"
+    shutil.rmtree(inp, ignore_errors=True)
+    inp.mkdir(parents=True)
+    los = np.array(bucket_los(buckets), dtype=np.uint64)
+    rel = inp.relative_to(ctx.w).as_posix()
+    mm = MMseqs(ctx.w, 1)  # one thread: see the module comment above `FINISH_PHASES`
+    try:
+        _key_order_copy(mm, ctx.w, clu, f"{rel}/clu")
+        mm("createtsv", "db", "db", f"{rel}/clu", f"{rel}/clu.tsv")
+        _clear(ctx.w, f"{rel}/clu")
+        n_clu = _tsv_to_buckets(inp / "clu.tsv", [ctx.w / _tsv_file(level, "clu", k) for k in range(buckets)],
+                                {"rep": pa.string(), "member": pa.string()}, "rep", los)
+        (inp / "clu.tsv").unlink()
+        _key_order_copy(mm, ctx.w, f"aln_{level}", f"{rel}/aln")
+        mm("convertalis", "db", "db", f"{rel}/aln", f"{rel}/aln.tsv", "--format-output", _ALN_FORMAT)
+        _clear(ctx.w, f"{rel}/aln")
+        n_aln = _tsv_to_buckets(inp / "aln.tsv", [ctx.w / _tsv_file(level, "aln", k) for k in range(buckets)],
+                                _ALN_COLUMNS, "query", los, line_numbers=True)
+        (inp / "aln.tsv").unlink()
+    finally:
+        mm.log.close()
+    n = ctx.plan["proteins"]
+    est = {s_.rsplit(".", 1)[0] if ".part-" in s_ else s_: round(finish_step_cpu_min(s_, n, buckets), 6)
+           for s_ in (finish_tsv_step(level), *(finish_part_step(level, ph, 0) for ph in FINISH_PHASES),
+                      finish_step(level))}
+    return {**_finish_doc(ctx, name, level, buckets), "rows": {"clu": n_clu, "aln": n_aln}, "cpu_min": est,
+            "inputs": inputs, "outputs": _outputs(ctx.w, finish_outputs(name, buckets))}
+
+
+def _duck(work: Path, limit: str):
+    return duckdb.connect(config={"threads": 1, "memory_limit": limit, "temp_directory": str(work / "duckdb"),
+                                  "preserve_insertion_order": True})
+
+
+def _bucket_members(con, clu: Path, work: Path, level: str, los: list[int], out_c: Path, out_m: Path) -> int:
+    """`_cluster_members` over one bucket's member rows `clu` (every member of its representatives): each member with
+    its representative, cluster uid and the buckets of the member (`bm`) and of the cluster uid (`bc`), written twice,
+    sorted by (bc, member) to `out_c` and by (bm, member) to `out_m`. Returns the clusters."""
+    rows = _flat_rows(_sorted(con, f"SELECT rep, member FROM read_parquet({_sql_path(clu)}) ORDER BY rep, member",
+                              work / "by_rep.parquet"), key=2)
+    mem = work / "mem.parquet"
+    out = _Flat(mem, _schema(member=pa.string(), rep=pa.string(), cluster_uid=pa.binary(16), bm=pa.int32(),
+                             bc=pa.int32()))
+    tail = params_hash(level).encode()
+    n, cur, ms = 0, None, []
+
+    def close() -> None:
+        h = blake3()
+        for m in ms:
+            h.update(bytes.fromhex(m))
+        h.update(tail)
+        cu = h.digest(length=16)
+        bc = uid_bucket(cu, los)
+        for m in ms:
+            out.add(m, cur, cu, uid_bucket(m, los), bc)
+
+    try:
+        for r, m in rows:
+            if r != cur:
+                if ms:
+                    close()
+                    n += 1
+                cur, ms = r, []
+            ms.append(m)
+        if ms:
+            close()
+            n += 1
+    finally:
+        rows.close()
+        out.close()
+    src = _sql_path(mem)
+    _sorted(con, f"SELECT member, rep, cluster_uid, bc FROM read_parquet({src}) ORDER BY bc, member", out_c)
+    _sorted(con, f"SELECT member, rep, cluster_uid, bm FROM read_parquet({src}) ORDER BY bm, member", out_m)
+    return n
+
+
+def _bucket_picks(con, clu: Path, aln: Path, work: Path, level: str) -> int:
+    """`_pick_alignments` over one bucket (its members, and the alignment lines whose query is one of its
+    representatives) into `work / pick.parquet`; returns the members with an alignment. Every protein being a member
+    once is checked by the phase-2 parts (`_bucket_tables`); a member twice in this bucket is a RuntimeError here."""
+    members = _flat_rows(_sorted(con, f"SELECT member, rep FROM read_parquet({_sql_path(clu)}) ORDER BY member",
+                                 work / "by_member.parquet"), key=1)
+    lines = _flat_rows(_sorted(con, "SELECT target, ln, query, qstart, qend, tstart, tend, fident, alnlen, cigar "
+                                    f"FROM read_parquet({_sql_path(aln)}) ORDER BY target, ln",
+                               work / "by_target.parquet"), key=2)
+    out = _Flat(work / "pick.parquet", _schema(**_ALN_COLUMNS))
+    picked, last = 0, None
+    try:
+        head = next(lines, None)
+        for m, r in members:
+            if m == last:
+                raise RuntimeError(f"{level}: clustering does not cover every protein once: member {m} is listed "
+                                   "twice or is not a protein")
+            last = m
+            while head is not None and head[0] < m:  # a line whose target is no member of this bucket: passed over
+                head = next(lines, None)
+            got = False
+            while head is not None and head[0] == m:
+                if not got and head[2] == r:
+                    out.add(head[2], head[0], *head[3:])
+                    got = True
+                    picked += 1
+                head = next(lines, None)
+    finally:
+        members.close()
+        lines.close()
+        out.close()
+    return picked
+
+
+def _execute_finish_reps(ctx: _Ctx, name: str, level: str, k: int, buckets: int,
+                         limit: str = DUCK_MEMORY_LIMIT) -> dict:
+    """Phase-1 part `k` of a level's finish (module comment above `FINISH_PHASES`)."""
+    tsv = read_record(ctx.root, ctx.release, finish_tsv_step(level), ctx.out)
+    if tsv is None:
+        raise FileNotFoundError(f"{name}: {finish_tsv_step(level)} has no record; run it first")
+    ins = [_tsv_file(level, "clu", k), _tsv_file(level, "aln", k)]
+    inputs = {p: tsv["outputs"][p] for p in ins}
+    outs = finish_outputs(name, buckets)
+    work = ctx.w / "finish" / level / f"tmp_reps-{k:05d}"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    _fresh(ctx.w, outs)
+    con = _duck(work, limit)
+    try:
+        clusters = _bucket_members(con, ctx.w / ins[0], work, level, bucket_los(buckets), ctx.w / outs[0],
+                                   ctx.w / outs[1])
+        aligned = _bucket_picks(con, ctx.w / ins[0], ctx.w / ins[1], work, level)
+        _write_sorted_parquet(con, _aln_sql(_sql_path(work / "pick.parquet"), level), table("cluster_member_aln"),
+                              ctx.w / outs[2])
+    finally:
+        con.close()
+        shutil.rmtree(work, ignore_errors=True)
+    return {**_finish_doc(ctx, name, level, buckets), "phase": "reps", "part": k, "clusters": clusters,
+            "aligned": aligned, "inputs": inputs, "outputs": _outputs(ctx.w, outs)}
+
+
+def _bucket_tables(con, w: Path, work: Path, level: str, k: int, buckets: int, out_cm: Path, out_mc: Path) -> int:
+    """Phase 2 of bucket `k`: `cluster_member` (cluster uids of bucket `k`) and `member_cluster` (members of bucket
+    `k`) from every phase-1 part's member rows, each sorted by its table's key; then every protein of bucket `k`
+    (`prot.parquet`, uid order) checked against the members just written (`_pick_alignments`'s check). Returns the
+    members."""
+    def listing(key: str) -> str:
+        return "[" + ", ".join(_sql_path(w / _mem_file(level, key, j)) for j in range(buckets)) + \
+            "], hive_partitioning = false"
+
+    _write_sorted_parquet(con, _cm_sql(listing("c"), level, f" WHERE bc = {k}"), table("cluster_member"), out_cm)
+    _write_sorted_parquet(con, _mc_sql(listing("m"), level, f" WHERE bm = {k}"), table("member_cluster"), out_mc)
+    los = bucket_los(buckets)
+    cond = f"uid >= '{los[k]:016x}'" + (f" AND uid < '{los[k + 1]:016x}'" if k + 1 < buckets else "")
+    uids = (u for (u,) in _flat_rows(_sorted(con, f"SELECT uid FROM read_parquet({_sql_path(w / 'prot.parquet')}) "
+                                                  f"WHERE {cond} ORDER BY uid", work / "prot.parquet"), key=1))
+
+    def members() -> Iterator[bytes]:
+        for b in pq.ParquetFile(out_mc).iter_batches(batch_size=SCRATCH_ROWS, columns=["member_uid"]):
+            yield from b.column(0).to_pylist()
+
+    n = 0
+    for m, u in itertools.zip_longest(members(), uids, fillvalue=None):
+        ub = None if u is None else bytes.fromhex(u)
+        if m != ub:
+            lost_ = m is None or (ub is not None and ub < m)
+            raise RuntimeError(f"{level}: clustering does not cover every protein once: "
+                               + (f"protein {u} is in no cluster" if lost_ else
+                                  f"member {m.hex()} is listed twice or is not a protein"))
+        n += 1
+    return n
+
+
+def _execute_finish_tables(ctx: _Ctx, name: str, level: str, k: int, buckets: int,
+                           limit: str = DUCK_MEMORY_LIMIT) -> dict:
+    """Phase-2 part `k` of a level's finish (module comment above `FINISH_PHASES`)."""
+    inputs = {}
+    for j in range(buckets):
+        rec = read_record(ctx.root, ctx.release, finish_part_step(level, "reps", j), ctx.out)
+        if rec is None:
+            raise FileNotFoundError(f"{name}: {finish_part_step(level, 'reps', j)} has no record; run it first")
+        for p in (_mem_file(level, "c", j), _mem_file(level, "m", j)):
+            inputs[p] = rec["outputs"][p]
+    outs = finish_outputs(name, buckets)
+    work = ctx.w / "finish" / level / f"tmp_tables-{k:05d}"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    _fresh(ctx.w, outs)
+    con = _duck(work, limit)
+    try:
+        members = _bucket_tables(con, ctx.w, work, level, k, buckets, ctx.w / outs[0], ctx.w / outs[1])
+    finally:
+        con.close()
+        shutil.rmtree(work, ignore_errors=True)
+    return {**_finish_doc(ctx, name, level, buckets), "phase": "tables", "part": k, "members": members,
+            "inputs": inputs, "outputs": _outputs(ctx.w, outs)}
+
+
+def _execute_finish_gather(ctx: _Ctx, name: str, level: str, buckets: int) -> dict:
+    """The last step of a level finished in buckets: every bucket's files, each its part's (by its record)."""
+    want: dict[str, str] = {}
+    producer: dict[str, str] = {}
+    clusters = aligned = 0
+    for ph in FINISH_PHASES:
+        for j in range(buckets):
+            part = finish_part_step(level, ph, j)
+            rec = read_record(ctx.root, ctx.release, part, ctx.out)
+            if rec is None:
+                raise FileNotFoundError(f"{name}: {part} has no record; run it first")
+            if ph == "reps":
+                clusters, aligned = clusters + rec["clusters"], aligned + rec["aligned"]
+            for p, d in rec["outputs"].items():
+                if p.startswith(f"finish/{level}/out/"):
+                    want[p], producer[p] = d, part
+    outs = finish_outputs(name, buckets)
+    for p in outs:
+        have = _digest(ctx.w / p)
+        if have != want[p]:
+            raise ValueError(f"{name}: {ctx.w / p} {'is missing' if have is None else 'differs from its record'}; make "
+                             f"it again with {producer[p]} (bio-box release cluster redo)")
+    return {**_finish_doc(ctx, name, level, buckets), "clusters": clusters, "aligned": aligned,
+            "inputs": {p: want[p] for p in outs}, "outputs": {p: want[p] for p in outs}}
+
+
+def _execute_finish(ctx: _Ctx, name: str, m: re.Match) -> dict:
+    level = m["level"]
+    buckets = _finish_k(ctx.root, ctx.release, level, ctx.out, ctx.plan)
+    if (m["tsv"] or m["phase"]) and buckets < 2:
+        raise ValueError(f"{name}: level {level} of release {ctx.release} is finished in one step "
+                         f"({finish_step(level)}), not in buckets")
+    if m["tsv"]:
+        return _execute_finish_tsv(ctx, name, level, buckets)
+    if m["phase"]:
+        k = int(m["k"])
+        if not 0 <= k < buckets:
+            raise ValueError(f"{name}: level {level} is finished in {buckets} buckets")
+        run_ = _execute_finish_reps if m["phase"] == "reps" else _execute_finish_tables
+        return run_(ctx, name, level, k, buckets)
+    if buckets == 1:
+        return _execute_finish_level(ctx, name)
+    return _execute_finish_gather(ctx, name, level, buckets)
+
+
 def _execute(ctx: _Ctx, name: str, self_matches: bool = True) -> dict:
     """Do step `name` in the work directory; return its record."""
-    if name in _FINISH_LEVEL_MAP:
-        return _execute_finish_level(ctx, name)
+    fm = _FINISH_NAME.fullmatch(name)
+    if fm is not None:
+        return _execute_finish(ctx, name, fm)
     c, kind, k = _parse(name, plan_method(ctx.plan))
     (ctx.w / "logs").mkdir(parents=True, exist_ok=True)
     log = ctx.w / "logs" / f"{name}.log"
@@ -2056,12 +2633,20 @@ def clean_parts(root: Path, release: str, name: str, tmp: Path, out: Path | None
     shutil.rmtree(work_dir(tmp, root, release, out) / f"parts/{name}", ignore_errors=True)
 
 
-def _prune_spec(step_name: str, mode: str) -> tuple[list[str], list[str], list[tuple[str, str]]] | None:
+def _prune_spec(step_name: str, mode: str, buckets: int = 1) -> tuple[list[str], list[str], list[tuple[str, str]]] | None:
     """For a completed milestone `step_name` under `mode`, return `(milestones, pruned_steps, targets)` where:
     - `milestones`: steps whose outputs must remain intact on disk for `pruned_steps` to stay skipped in `lost()`;
     - `pruned_steps`: upstream call names whose outputs are unlinked (or already covered);
     - `targets`: `(kind, rel_path)` pairs (`"dir"` or `"db"`) safe to unlink in the work directory.
-    Returns None for steps that do not prune anything (card B-72, DEC-77)."""
+    Returns None for steps that do not prune anything (card B-72, DEC-77). `buckets`: the bucket count of a level's
+    finish when `step_name` is one (card B-78b): in buckets, its tsv files and phase-1 member rows go too."""
+    fm = _FINISH_NAME.fullmatch(step_name)
+    if fm is not None and buckets > 1 and not (fm["tsv"] or fm["phase"]):
+        level = fm["level"]
+        return ([step_name],
+                [f"cluster.{level}.members", finish_tsv_step(level),
+                 *(finish_part_step(level, "reps", k) for k in range(buckets))],
+                [("db", f"aln_{level}"), ("dir", f"finish/{level}/in"), ("dir", f"finish/{level}/mem")])
     call_names = [c.name for c in calls(mode)]
     clu90_prod = "cluster.nr90.14.mergeclusters" if mode == "cascade" else "cluster.nr90.09.mergeclusters"
     clu50r_prod = {
@@ -2218,7 +2803,8 @@ def clean_consumed(root: Path, release: str, step_name: str, tmp: Path, out: Pat
     if plan_ is None:
         raise FileNotFoundError(f"release {release}: no plan of clustering in parts ({_rel(release, PLAN_STEP)})")
     mode = plan_method(plan_)
-    spec = _prune_spec(step_name, mode)
+    buckets = _finish_k(root, release, _FINISH_LEVEL_MAP[step_name], out, plan_) if step_name in _FINISH_LEVEL_MAP else 1
+    spec = _prune_spec(step_name, mode, buckets)
     if spec is None:
         return []
     milestones, pruned_steps, targets = spec
@@ -2270,10 +2856,7 @@ def lost(root: Path, release: str, tmp: Path, out: Path | None = None) -> list[s
     ok = _outputs_ok(root, release, w, out)
     skip_calls = _pruned_steps(_read_pruned(w), ok)
 
-    names = list(sequence(root, release, out))
-    for fs in FINISH_LEVEL_STEPS:
-        if read_record(root, release, fs, out) is not None:
-            names.append(fs)
+    names = list(sequence(root, release, out)) + finish_names(root, release, out)  # B-78b: a level's parts too
 
     for name in names:
         rec = read_record(root, release, name, out)
@@ -2347,6 +2930,7 @@ def finish(root: Path, release: str, tmp: Path, threads: int, *, out: Path | Non
     else:
         f.mkdir(parents=True, exist_ok=True)
     mm: MMseqs | None = None
+    files: dict[str, dict[str, list[Path]]] = {}
     try:
         for lvl in ("nr90", "nr50"):
             rec = pre_recs[lvl]
@@ -2357,6 +2941,7 @@ def finish(root: Path, release: str, tmp: Path, threads: int, *, out: Path | Non
                                          "again with bio-box release cluster redo (build-stage does this itself)")
                 counts[lvl] = rec["clusters"]
                 aligned[lvl] = rec["aligned"]
+                files[lvl] = _level_files(ctx.w, lvl, int(rec.get("buckets", 1)))  # card B-78b
             else:
                 want = _input_digests(ctx, _finish_level_inputs(lvl))
                 for p, d in want.items():
@@ -2370,7 +2955,8 @@ def finish(root: Path, release: str, tmp: Path, threads: int, *, out: Path | Non
             mm.log.close()
             mm = None
         catalog.define_release(root, release, stages, out=out_root)
-        res = _publish_prepared(f, out_root, release, ctx.plan["proteins"], counts, aligned, max_file_bytes, mode)
+        res = _publish_prepared(f, out_root, release, ctx.plan["proteins"], counts, aligned, max_file_bytes, mode,
+                                files=files)
         shutil.rmtree(f, ignore_errors=True)
         return res
     except BaseException:
@@ -2386,14 +2972,15 @@ def run_split(root: Path, release: str, gene_call_version: str, stages: list[str
               one_process_cpu_min_max: float | None = None, rebuild_cpu_min: float | None = None, threads: int = 1,
               out: Path | None = None, until: str | None = None, max_file_bytes: int = layout.MAX_FILE_BYTES,
               memory_limit: str | None = None, mode: str = DEFAULT_CLUSTERING_MODE,
-              prune: bool = False, split_finish: bool = False,
+              prune: bool = False, split_finish: bool = False, finish_buckets: int | None = None,
               _self_matches: bool = True, _shared_index: bool = True) -> dict | None:
     """Clustering in parts in this process: the plan, every step without a record in order (each join's parts
     removed once it is recorded), optional `clean_consumed` pruning (`prune`), optional level-split finish steps
-    (`split_finish`), `finish`, then the work directory removed. A step with a record is passed over,
-    so a call resumes; `until` stops before that step (`FINAL_STEP`: before `finish`). The files are `run`'s.
-    `one_process_cpu_min_max`, `rebuild_cpu_min`: as `plan` (card B-45). `mode`: `CLUSTERING_MODES` (card B-71).
-    `_self_matches`, `_shared_index`: as `step` (tests only)."""
+    (`split_finish`; each level in buckets when it has more than one, card B-78b), `finish`, then the work directory
+    removed. A step with a record is passed over, so a call resumes; `until` stops before that step (`FINAL_STEP`:
+    before `finish`). The files are `run`'s. `one_process_cpu_min_max`, `rebuild_cpu_min`, `finish_buckets`: as
+    `plan` (cards B-45, B-78b). `mode`: `CLUSTERING_MODES` (card B-71). `_self_matches`, `_shared_index`: as `step`
+    (tests only)."""
     _check_mode(mode)
     root, tmp = Path(root), Path(tmp)
     tmp.mkdir(parents=True, exist_ok=True)
@@ -2401,7 +2988,8 @@ def run_split(root: Path, release: str, gene_call_version: str, stages: list[str
         if until == PLAN_STEP:
             return None
         plan(root, release, gene_call_version, stages, tmp, parts=parts, part_cpu_min=part_cpu_min,
-             one_process_cpu_min_max=one_process_cpu_min_max, rebuild_cpu_min=rebuild_cpu_min, out=out, mode=mode)
+             one_process_cpu_min_max=one_process_cpu_min_max, rebuild_cpu_min=rebuild_cpu_min, out=out, mode=mode,
+             finish_buckets=finish_buckets)
     active_mode = plan_method(read_record(root, release, PLAN_STEP, out))
     if prune:  # on a resume, first finish what a killed call left of a recorded prune, as build-stage does (R-02)
         for name in [c.name for c in calls(active_mode)] + list(FINISH_LEVEL_STEPS):
@@ -2421,13 +3009,14 @@ def run_split(root: Path, release: str, gene_call_version: str, stages: list[str
             if prune:
                 clean_consumed(root, release, c.name, tmp, out)
     if split_finish:
-        for fs in FINISH_LEVEL_STEPS:
-            if read_record(root, release, fs, out) is None:
-                if until == fs:
-                    return None
-                step(root, release, fs, tmp, threads, out=out)
-                if prune:
-                    clean_consumed(root, release, fs, tmp, out)
+        for level in ("nr90", "nr50"):  # DEC-77 (4): level after level; each in buckets when it has more than one
+            for fs in finish_steps(level, finish_k(root, release, level, out)):
+                if read_record(root, release, fs, out) is None:
+                    if until == fs:
+                        return None
+                    step(root, release, fs, tmp, threads, out=out)
+                    if prune and fs in _FINISH_LEVEL_MAP:
+                        clean_consumed(root, release, fs, tmp, out)
     if until == FINAL_STEP:
         return None
     res = finish(root, release, tmp, threads, out=out, max_file_bytes=max_file_bytes, memory_limit=memory_limit)
@@ -2444,9 +3033,9 @@ _LEDGER_TOOLS = ("mmseqs2", "pyarrow")  # what `_write_tables` records
 
 
 def cut_of(parts: int | None = None, part_cpu_min: float | None = None, one_process_cpu_min_max: float | None = None,
-           rebuild_cpu_min: float | None = None) -> dict:
+           rebuild_cpu_min: float | None = None, finish_buckets: int | None = None) -> dict:
     """The plan's `cut` for these options, as `plan` records it (`release cluster plan --parts | --part-cpu-min`)."""
-    return _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min)
+    return _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min, finish_buckets)
 
 
 def inputs_sha256(plan_doc: dict) -> str:
@@ -2546,7 +3135,7 @@ def _source_problem(root: Path, release: str, source: str, want: dict) -> str | 
                 return f"its record of {name} ran other MMseqs2 arguments than this code's"
         elif "argv" in doc and doc["argv"] != list(c.argv):  # a call run whole (a join records its parts instead)
             return f"its record of {name} ran other MMseqs2 arguments than this code's"
-    for fs in FINISH_LEVEL_STEPS:
+    for fs in finish_names(root, source):  # a level's finish in buckets has more steps (card B-78b)
         r = _record_raw(root, source, fs)
         if r is None:
             continue
@@ -2724,7 +3313,7 @@ def reuse(root: Path, release: str, gene_call_version: str, stages: list[str], t
     for t, dst in moves:
         os.replace(t, dst)
     catalog.define_release(root, release, stages, out=out_root)
-    names = sequence(root, src) + [fs for fs in FINISH_LEVEL_STEPS if _record_raw(root, src, fs) is not None]
+    names = sequence(root, src) + finish_names(root, src)
     _write_record(root, out_root, release, PLAN_STEP, plan2)
     for name in names[1:]:
         _write_record(root, out_root, release, name,
