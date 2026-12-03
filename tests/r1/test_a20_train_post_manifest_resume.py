@@ -255,7 +255,9 @@ def test_a20_run_post_manifest_resume_reuses_verified_pack_and_writes_done(tmp_p
     assert (listing.read_bytes(), listing.stat().st_mtime_ns) == listing_snap
     assert (w.work / "before" / "verify-r26.11.1.log").read_text() == FIRST_VERIFY
     assert (w.work / "estimate" / "before.json").read_text() == FIRST_ESTIMATE
-    assert (w.work / "resume-2" / "verify-r26.11.1.log").is_file()
+    # card A-41: the manifest is published, so the pre-build verify is skipped; the one after the build remains
+    assert not list((w.work / "resume-2").glob("verify-*.log"))
+    assert (w.work / "after" / "verify-r26.11.1.log").is_file()
 
     calls = w.calls()
     assert "train_est.py before" not in calls

@@ -9,7 +9,8 @@
 # Card A-15: `run` in a $WORK whose release it launched and left unfinished (its plan.json names a release with run
 # records in the root and no manifest, and the plan names it again with the same stages) resumes it: it keeps the first
 # launch's before/listing.tsv, before/verify-*.log and estimate/before.json, verifies the earlier releases again into
-# $WORK/resume-<n>/ (each manifest hash must equal the first launch's), launches the same build-stage command (checked
+# $WORK/resume-<n>/ (each manifest hash must equal the first launch's; card A-41: not when the release's manifest is
+# published, which step 5 checks after the build), launches the same build-stage command (checked
 # against the first launch's line in driver.log, with the same profile copy) as unit <prefix>-rel-<n>, a name not used
 # before in this $WORK, and judges the rate guard against the first launch's estimate. Another release or other
 # stages while such a release is unfinished are refused. `--dry-run` says `Action: resume ...` in that state.
@@ -30,7 +31,9 @@
 #   DIGEST      expected sha256: digest of IMAGE
 #   PFAMDIR     Pfam directory to bind read-only
 #   PFAM        Pfam-A.hmm.gz path for pack build
-#   T, J, CPUS, Q, PARTS, CLUSTER_METHOD (hybrid-b1), PACK_PARTS, PACK_JOBS, MEM, PACK_MEM, EX_THREADS, EX_MEM
+#   T, J, CPUS, Q, PARTS, CLUSTER_METHOD (hybrid-b1), PACK_PARTS (48), PACK_JOBS, MEM, PACK_MEM, EX_THREADS, EX_MEM
+#   VERIFY_JOBS  release verifies at once (card A-41; default: the live allowance, else the profile's cap for the
+#                hour, divided by 2, at least 1, at most the number of releases)
 #   CPU_MAX (280), TMP_MIN_GB (100), SCRATCH_MAX_GB (350), START_MIN_GB (250)
 set -u
 
@@ -57,6 +60,7 @@ PARTS=${PARTS:-}
 CLUSTER_METHOD=${CLUSTER_METHOD:-hybrid-b1}
 PACK_PARTS=${PACK_PARTS:-}
 PACK_JOBS=${PACK_JOBS:-}
+VERIFY_JOBS=${VERIFY_JOBS:-}
 PACK_MEM=${PACK_MEM:-}
 EX_THREADS=${EX_THREADS:-}
 EX_MEM=${EX_MEM:-}
@@ -262,12 +266,153 @@ listing() {
   find "$1" ! -type d ! -name STOP -printf '%P\t%s\t%T@\n' | LC_ALL=C sort > "$2"
 }
 
-verify_rel() {
-  local root=$1 rel=$2 outdir=$3
-  ROOT=$root bb_ro cli release verify --root "$root" --release "$rel" > "$outdir/verify-$rel.log" 2>&1
-  local rc=$?
-  log "verify $rel ($root): exit $rc: $(grep -E '^release ' "$outdir/verify-$rel.log" | tail -n 1)"
-  return $rc
+hour_cap() {  # PROFILE: the profile's thread cap for this hour (card A-41; the window of profile_budget, card A-25)
+  python3 -I - "$1" "${BIOBOX_TRAIN_NOW:-}" <<'PY'
+import sys
+from datetime import datetime
+from pathlib import Path
+
+kv = {}
+try:
+    for line in Path(sys.argv[1]).read_text().splitlines():
+        s = line.split("#", 1)[0].strip()
+        if ":" in s:
+            k, v = s.split(":", 1)
+            kv[k.strip()] = v.strip().strip("'\"")
+except OSError:
+    pass
+
+
+def _int(name, default):
+    try:
+        return int(kv[name])
+    except (KeyError, ValueError):
+        return default
+
+
+max_day = _int("max_threads_day", 40)
+max_night = _int("max_threads_night", max_day)
+now = datetime.fromisoformat(sys.argv[2]) if sys.argv[2] else datetime.now().astimezone()
+is_day = now.weekday() < 5 and _int("day_start_hour", 8) <= now.hour < _int("day_end_hour", 20)
+print(max_day if is_day else max_night)
+PY
+}
+
+VERIFY_ALLOW=""  # the thread allowance the verifies share (card A-41): set in do_run when VERIFY_JOBS is not given
+VERIFY_PIDS=""   # the verifies running, for on_exit
+
+verify_jobs() {  # N: how many of N release verifies run at once: VERIFY_JOBS, else min(N, allowance // 2), at least 1
+  local n=$1 j
+  if [ -n "$VERIFY_JOBS" ]; then
+    j=$VERIFY_JOBS
+  else
+    j=$(( ${VERIFY_ALLOW:-2} / 2 ))
+    [ "$j" -gt "$n" ] && j=$n
+  fi
+  [ "$j" -ge 1 ] || j=1
+  echo "$j"
+}
+
+verify_rels() {  # ROOT OUTDIR REL...: `release verify` of each release into OUTDIR/verify-<REL>.log, at most
+  # verify_jobs at once (card A-41; each in a 200% scope, so allowance // 2); then one line per release in the order
+  # given, the line a serial verify wrote; non-zero when any release did not verify
+  local root=$1 outdir=$2 nj r rc p alive bad=0
+  shift 2
+  nj=$(verify_jobs $#)
+  for r in "$@"; do
+    while :; do  # a free slot: fewer than nj of these verifies alive. `wait -n` also returns when another child of
+      # the train ends (a process substitution), so the slots are counted from the verifies' own pids
+      alive=0
+      for p in $VERIFY_PIDS; do
+        kill -0 "$p" 2> /dev/null && alive=$((alive + 1))
+      done
+      [ "$alive" -lt "$nj" ] && break
+      wait -n 2> /dev/null
+      [ $? = 127 ] && break  # no child left to wait for
+    done
+    (
+      ROOT=$root bb_ro cli release verify --root "$root" --release "$r" > "$outdir/verify-$r.log" 2>&1
+      echo $? > "$outdir/.verify-$r.rc"
+    ) &
+    VERIFY_PIDS="$VERIFY_PIDS $!"
+  done
+  for p in $VERIFY_PIDS; do  # the exit statuses are in the .rc files: one reaped by `wait -n` is not a child any more
+    wait "$p" 2> /dev/null
+  done
+  VERIFY_PIDS=""
+  for r in "$@"; do
+    rc=$(cat "$outdir/.verify-$r.rc" 2> /dev/null)
+    rm -f "$outdir/.verify-$r.rc"
+    [ -n "$rc" ] || rc=1
+    log "verify $r ($root): exit $rc: $(grep -E '^release ' "$outdir/verify-$r.log" | tail -n 1)"
+    [ "$rc" = 0 ] || bad=1
+  done
+  return $bad
+}
+
+record_names_pack() {  # PACK_DIR PACK_ID: 0 when PACK_DIR/pack_verified.json (the build's record, card W-19) names
+  # PACK_ID in its pack_id (card A-41: pack build's finalize verified that pack; it is not verified again)
+  [ -n "$2" ] && [ -f "$1/pack_verified.json" ] || return 1
+  python3 -I -c '
+import json, sys
+try:
+    sys.exit(0 if json.load(open(sys.argv[1])).get("pack_id") == sys.argv[2] else 1)
+except (OSError, ValueError, AttributeError):
+    sys.exit(1)
+' "$1/pack_verified.json" "$2"
+}
+
+pack_plan_check() {  # REL STAGES PARTS: the pack's part plan before any verify (card A-41), by the estimator of
+  # biobox.search.pack that `pack build --parts` refuses with (_cut, Counts, _planned_processes, parts_refusal), over
+  # the release's manifest when it is published, else over the plan's stages. Fails the train when a planned process is
+  # over budget (exit 3) or the check itself fails.
+  local rel=$1 stages=$2 parts=$3 libs=0 rc
+  [ -f "$PFAM" ] && libs=1
+  bb_ro py - pack-plan --root "$ROOT" --release "$rel" --stages "$stages" --parts "$parts" --profile "$PROF_COPY" \
+    --libraries "$libs" > "$WORK/pack/plan.out" 2> "$WORK/pack/plan.err" <<'PY'
+import argparse
+import sys
+from pathlib import Path
+
+from biobox import catalog, profile
+from biobox.search import pack
+
+ap = argparse.ArgumentParser(prog="pack-plan")
+ap.add_argument("--root", required=True)
+ap.add_argument("--release", required=True)
+ap.add_argument("--stages", required=True)
+ap.add_argument("--parts", type=int, required=True)
+ap.add_argument("--profile", required=True)
+ap.add_argument("--libraries", type=int, default=0)
+a = ap.parse_args(sys.argv[2:])
+if a.parts < 1:
+    sys.exit(f"--parts {a.parts}: must be at least 1")
+root = Path(a.root).resolve()
+if catalog.manifest_path(root, a.release).exists():
+    rf, src = catalog.ReleaseFiles.of(root, a.release), "its manifest"
+else:
+    stages = [s for s in a.stages.split(",") if s]
+    rf, src = catalog.ReleaseFiles(root, a.release, stages, rounds=[]), f"stages {','.join(stages)}"
+gcv = pack.GENE_CALL_VERSION
+cut = pack._cut(rf, pack.tape_version([gcv]), a.parts)
+c = pack.Counts(pack._n_rows(pack._protein_files(rf, gcv)), sum(p["bases"] for p in cut),
+                sum(p["contigs"] for p in cut), a.libraries)
+budget = profile.load(a.profile).cpu_min_per_process
+procs = pack._planned_processes(c, cut, budget, a.parts)
+why = pack.parts_refusal(procs, budget, a.parts)
+if why is not None:
+    print(why)
+    sys.exit(3)
+worst = max(p["estimate_cpu_min"] for p in procs)
+print(f"release {a.release} ({src}) in {a.parts} parts: {len(procs)} planned processes, the largest "
+      f"{worst:,.1f} CPU-minutes; budget {pack._margin() * budget:g} CPU-minutes per process")
+PY
+  rc=$?
+  case "$rc" in
+    0) log "pack plan: $(cat "$WORK/pack/plan.out")" ;;
+    3) fail "pack plan refused before any verify (PACK_PARTS=$parts): $(cat "$WORK/pack/plan.out")" ;;
+    *) fail "the pack plan check failed (exit $rc; see $WORK/pack/plan.err)" ;;
+  esac
 }
 
 plan_args() {
@@ -584,8 +729,12 @@ bgcall() {  # OUT CMD...: CMD in the background, its output into OUT, waited for
 }
 
 on_exit() {  # the train is leaving while its unit runs (a signal, a crash): stop the unit, as far as it can
-  local rc=$? k=0
+  local rc=$? k=0 p
   [ -n "$BGPID" ] && kill "$BGPID" 2> /dev/null
+  for p in $VERIFY_PIDS; do  # card A-41: the verifies running (each a subshell around its bb_ro)
+    pkill -TERM -P "$p" 2> /dev/null
+    kill "$p" 2> /dev/null
+  done
   if [ -n "$RUNNING_UNIT" ]; then
     log "the driver exits (status $rc) while $RUNNING_UNIT runs: stopping it"
     while ! unit_ended "$RUNNING_UNIT" "$RUNNING_LOGS" && [ "$k" -lt 60 ]; do
@@ -707,13 +856,30 @@ do_run() {
   fi
   [ -n "$stages" ] || fail "no complete stages found in $ROOT"
 
+  # 1b. Card A-41: the pack's part plan, before any verify, so that a part over budget is refused in the first minute
+  # and not after the verifies and the build. The verifies share the thread allowance of the hour, two threads each.
+  local eff_pack_parts=${PACK_PARTS:-48}
+  pack_plan_check "$rel" "$stages" "$eff_pack_parts"
+  if [ -n "$VERIFY_JOBS" ]; then
+    [[ "$VERIFY_JOBS" =~ ^[1-9][0-9]*$ ]] || fail "VERIFY_JOBS=$VERIFY_JOBS: must be a whole number, at least 1"
+  else
+    VERIFY_ALLOW=$(live_allowance)
+    [ -n "$VERIFY_ALLOW" ] || VERIFY_ALLOW=$(hour_cap "$PROF_COPY")
+    [[ "$VERIFY_ALLOW" =~ ^[0-9]+$ ]] || VERIFY_ALLOW=2
+  fi
+
   # 2. Before: verify every earlier manifest release & snapshot listing. A resume keeps the first launch's listing and
   # verify logs (taken before anything of the release was written) and verifies again into its own directory: each
-  # manifest hash must equal the first launch's.
+  # manifest hash must equal the first launch's. A resume whose manifest is published (card A-20) skips this verify
+  # (card A-41): nothing of the earlier releases is written after it, and step 5 verifies them all once, against the
+  # first launch's hashes.
   local r ok=1 h0 h1
-  if [ "$resume" = 1 ]; then
+  if [ "$resume" = 1 ] && [ -e "$ROOT/manifests/release=$rel.json" ]; then
+    log "resume: the manifest of $rel is published; skips the pre-build verify of the earlier releases (verified after the build against the first launch's hashes)"
+  elif [ "$resume" = 1 ]; then
+    # shellcheck disable=SC2086
+    verify_rels "$ROOT" "$rdir" $earlier_rels || ok=0
     for r in $earlier_rels; do
-      verify_rel "$ROOT" "$r" "$rdir" || ok=0
       h0=$(hash_of "$WORK/before/verify-$r.log")
       h1=$(hash_of "$rdir/verify-$r.log")
       [ -n "$h1" ] && [ "$h0" = "$h1" ] || { log "resume: $r hash '$h1' != the first launch's '$h0'"; ok=0; }
@@ -721,9 +887,8 @@ do_run() {
     [ "$ok" = 1 ] || fail "an earlier release did not verify before the resume, or its manifest hash is not the first launch's (see $rdir/verify-*.log and $WORK/before/verify-*.log)"
     log "resume: keeps the first launch's before/listing.tsv ($(wc -l < "$WORK/before/listing.tsv") files), its verify logs and estimate/before.json"
   else
-    for r in $earlier_rels; do
-      verify_rel "$ROOT" "$r" "$WORK/before" || ok=0
-    done
+    # shellcheck disable=SC2086
+    verify_rels "$ROOT" "$WORK/before" $earlier_rels || ok=0
     [ "$ok" = 1 ] || fail "an earlier release did not verify before launch (see $WORK/before/verify-*.log)"
     listing "$ROOT" "$WORK/before/listing.tsv"
     log "before: $(wc -l < "$WORK/before/listing.tsv") files in $ROOT"
@@ -771,11 +936,11 @@ do_run() {
   # 5. After: verify new release and every earlier release (hashes unchanged)
   listing "$ROOT" "$WORK/after/listing.tsv"
   ok=1
-  verify_rel "$ROOT" "$rel" "$WORK/after" || ok=0
+  # shellcheck disable=SC2086
+  verify_rels "$ROOT" "$WORK/after" "$rel" $earlier_rels || ok=0
   local new_hash h0 h1
   new_hash=$(hash_of "$WORK/after/verify-$rel.log")
   for r in $earlier_rels; do
-    verify_rel "$ROOT" "$r" "$WORK/after" || ok=0
     h0=$(hash_of "$WORK/before/verify-$r.log")
     h1=$(hash_of "$WORK/after/verify-$r.log")
     [ -n "$h1" ] && [ "$h0" = "$h1" ] || { log "after: $r hash '$h1' != '$h0'"; ok=0; }
@@ -812,7 +977,7 @@ do_run() {
     fi
   fi
   if [ "$pack_reused" = 0 ]; then
-    local eff_pack_parts=${PACK_PARTS:-24} eff_pack_jobs=$PACK_JOBS eff_pack_mem=$PACK_MEM
+    local eff_pack_jobs=$PACK_JOBS eff_pack_mem=$PACK_MEM  # eff_pack_parts: step 1b (card A-41)
     if [ -z "$eff_pack_jobs" ] || [ -z "$eff_pack_mem" ]; then
       local _pa="" _pj _pm
       [ -z "$eff_pack_jobs" ] && _pa=$(live_allowance)
@@ -839,10 +1004,16 @@ do_run() {
     done
     rc=$(exit_of "$punit")
     [ "$rc" = 0 ] || fail "pack build exited '$rc' (see $LOGS/$punit.log)"
-    bb_ro cli pack verify --root "$ROOT" --release "$rel" --profile "$PROF_COPY" > "$WORK/pack/verify.log" 2>&1 \
-      || fail "pack verify failed (see $WORK/pack/verify.log)"
     pack_id=$(sed -n 's/.*pack \([0-9a-f]\{32\}\).*/\1/p' "$LOGS/$punit.log" | tail -n 1)
     [ -n "$pack_id" ] || pack_id=$(find_verified_pack "$WORK/tmp/packs" "$rel")
+    # card A-41: pack build's finalize verified the pack it placed (verify_dir) and wrote its record; a pack whose
+    # record names it is not verified again
+    if record_names_pack "$WORK/tmp/packs/release=$rel/$pack_id" "$pack_id"; then
+      log "pack: $WORK/tmp/packs/release=$rel/$pack_id/pack_verified.json names pack $pack_id (verified by pack build); pack verify not run again"
+    else
+      bb_ro cli pack verify --root "$ROOT" --release "$rel" --profile "$PROF_COPY" > "$WORK/pack/verify.log" 2>&1 \
+        || fail "pack verify failed (see $WORK/pack/verify.log)"
+    fi
   fi
   if [ "$ROOT" = "$REAL_ROOT" ] && [ -n "$real_packs" ] && [ "$real_packs" != "$WORK/tmp/packs" ] && [ -n "$pack_id" ]; then
     local src_pack="$WORK/tmp/packs/release=$rel/$pack_id"
@@ -863,7 +1034,9 @@ do_run() {
       log "pack: published $pack_id into $dst_pack"
     fi
     if [ -d "$dst_pack" ]; then
-      if [ "$pack_in_real" != 1 ]; then
+      if [ "$pack_in_real" != 1 ] && record_names_pack "$dst_pack" "$pack_id"; then  # card A-41
+        log "pack: $dst_pack/pack_verified.json names pack $pack_id (verified by pack build); pack verify with $REALPROF not run again"
+      elif [ "$pack_in_real" != 1 ]; then
         bb_ro cli pack verify --root "$ROOT" --release "$rel" --profile "$REALPROF" > "$WORK/pack/verify-realprof.log" 2>&1 \
           || fail "pack verify with $REALPROF failed (see $WORK/pack/verify-realprof.log)"
       fi
