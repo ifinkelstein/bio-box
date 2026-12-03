@@ -98,7 +98,9 @@ The build in parts (`build_in_parts`, `bio-box pack build --parts N --jobs J`). 
 its own process (`python -m biobox.search.pack part`), then one last process (`... assemble`):
 
 - The driver checks the genetic codes, hashes the inputs (the manifest's `sources`, and so the fingerprint a
-  pack is matched by, as `build` does), is a no-op when a pack of the same fingerprint is there and verifies, cuts
+  pack is matched by, as `build` does; card W-51: both in a pool of at most `PREAMBLE_MAX_THREADS` of the build's own
+  threads, `--jobs`, with the same verdicts and sources as one after another: `_check_codes`, `_head_and_sources`),
+  is a no-op when a pack of the same fingerprint is there and verifies, cuts
   the release (below) and writes the plan, `<work>/plan-of-<N>.json`. It launches the parts that have no output yet,
   at most J at once, one thread each, within the allowance of the hour (`stage._launch`, as `build-stage` launches
   scan shards), each under the memory cap it inherits (or a `MemoryMax` scope: `runstep.memory_cap`) at the
@@ -163,6 +165,7 @@ import threading
 import time
 from collections import Counter, OrderedDict, defaultdict
 from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from operator import itemgetter
@@ -228,6 +231,9 @@ SEQ_BATCH_CONTIGS = 4_096
 SEQ_BATCH_BASES = 32 * 2**20
 MAX_OPEN_SHARDS = 8
 SHARD_CACHE_BLOCKS = 8
+# card W-51: the preamble (the genetic-code check and the hashes of the input files) runs in a pool of at most this
+# many threads (and no more than the build's own threads)
+PREAMBLE_MAX_THREADS = 8
 
 
 class NoPack(FileNotFoundError):
@@ -297,10 +303,42 @@ def _rel(root: Path, p: Path) -> str:
     return p.relative_to(root).as_posix()
 
 
-def _source_hash(root: Path, paths: list[Path]) -> dict:
+def _preamble_threads(jobs: int | None = None) -> int:
+    """The threads of the preamble's pool (card W-51): the build's own (`jobs` of a build in parts, else the
+    `BIOBOX_THREADS` that run-step gives a step), at least 1 and at most `PREAMBLE_MAX_THREADS`."""
+    if jobs is None:
+        try:
+            jobs = int(os.environ.get("BIOBOX_THREADS", "1"))
+        except ValueError:
+            jobs = 1
+    return max(1, min(PREAMBLE_MAX_THREADS, jobs))
+
+
+def _pooled(fn: Callable, items: list, threads: int) -> list:
+    """`[fn(x) for x in items]`, in that order, by a pool of at most `threads` threads (card W-51); the work must
+    release the GIL to gain from it (file reads, hashlib, Arrow)."""
+    if threads <= 1 or len(items) <= 1:
+        return [fn(x) for x in items]
+    with ThreadPoolExecutor(max_workers=min(threads, len(items)), thread_name_prefix="pack-preamble") as ex:
+        return list(ex.map(fn, items))
+
+
+def _sha256_hex(path: Path) -> str:
+    return ids.sha256_file(path).hex()
+
+
+def _digests(paths: Iterable[Path], threads: int = 1) -> dict[Path, str]:
+    """The sha256 (hex) of each distinct file of `paths`, hashed in a pool of `threads` (card W-51)."""
+    uniq = sorted(set(paths))
+    return dict(zip(uniq, _pooled(_sha256_hex, uniq, threads)))
+
+
+def _source_hash(root: Path, paths: list[Path], digests: dict[Path, str] | None = None) -> dict:
+    """The files and the BLAKE3 of `<path>:<sha256>` lines over `paths` in path order; the sha256s from `digests`
+    when given (card W-51: hashed beforehand in a pool), the bytes the same either way."""
     h = blake3()
     for p in sorted(paths):
-        h.update(f"{_rel(root, p)}:{ids.sha256_file(p).hex()}\n".encode())
+        h.update(f"{_rel(root, p)}:{digests[p] if digests is not None else _sha256_hex(p)}\n".encode())
     return {"files": len(paths), "blake3": h.hexdigest()}
 
 
@@ -474,8 +512,53 @@ def _contig_codes(files: list[Path], rng: _Range | None = None) -> Iterator[tupl
         yield cu, Counter(r[1] for r in rows).most_common(1)[0][0]
 
 
-def _check_codes(rf: ReleaseFiles, gcv: str) -> None:
-    """Fail fast, before anything is written, on a genetic code the dark-ORF stage cannot translate."""
+def _file_codes(path: Path) -> tuple[set, bool]:
+    """(the distinct genetic codes of one `feature_protein` file, whether its rows are in `contig_uid` order), read a
+    row group of two columns at a time with Arrow (card W-51; no Python object per row)."""
+    codes: set = set()
+    prev: bytes | None = None
+    pf = pq.ParquetFile(path)
+    for i in range(pf.metadata.num_row_groups):
+        t = pf.read_row_group(i, columns=["contig_uid", "genetic_code"], use_threads=False)
+        if t.num_rows == 0:
+            continue
+        codes.update(pc.unique(t.column("genetic_code")).to_pylist())
+        cu = t.column("contig_uid").combine_chunks()
+        if cu.null_count or cu.type.byte_width != 16:
+            return codes, False
+        raw = np.frombuffer(cu.buffers()[1], dtype=np.uint8)[cu.offset * 16:(cu.offset + len(cu)) * 16]
+        k = raw.reshape(-1, 16).copy().view(">u8")  # (rows, 2): the uid as two big-endian halves, compared in order
+        hi, lo = k[:, 0], k[:, 1]
+        if bool(np.any((hi[1:] < hi[:-1]) | ((hi[1:] == hi[:-1]) & (lo[1:] < lo[:-1])))):
+            return codes, False
+        first, last = raw[:16].tobytes(), raw[-16:].tobytes()
+        if prev is not None and first < prev:
+            return codes, False
+        prev = last
+    return codes, True
+
+
+def _check_codes(rf: ReleaseFiles, gcv: str, threads: int = 1) -> None:
+    """Fail fast, before anything is written, on a genetic code the dark-ORF stage cannot translate.
+
+    Card W-51: the files are scanned in a pool of `threads` for their distinct codes and their order. When every file
+    is in `contig_uid` order and every code met is one the dark-ORF stage translates, no contig's commonest code can
+    fail, so the check passes, as the contig-by-contig check below would. Otherwise that check runs as it did (the same
+    verdict and message: the first contig in uid order whose commonest code fails, or the file out of order)."""
+    files = rf.table("feature_protein", gene_call_version=gcv)
+    scans = _pooled(_file_codes, files, threads)
+    if all(ordered for _, ordered in scans):
+        try:
+            for code in {c for codes, _ in scans for c in codes}:
+                orfs.check_code(code)
+            return
+        except (ValueError, TypeError):
+            pass
+    _check_codes_by_contig(rf, gcv)
+
+
+def _check_codes_by_contig(rf: ReleaseFiles, gcv: str) -> None:
+    """The check contig by contig (before card W-51, the only one): each contig's commonest code (`_contig_codes`)."""
     ok: set[int] = set()
     for cu, code in _contig_codes(rf.table("feature_protein", gene_call_version=gcv)):
         if code in ok:
@@ -1249,11 +1332,12 @@ def _build(root: Path, release: str, gcv: str, models: dict[str, Path] | None, s
            producers: list[str] | None, release_manifest: dict | None, packs: Path, verify_scratch: Path | None
            ) -> dict:
     rf = ReleaseFiles.of(root, release, release_manifest)
+    threads = _preamble_threads()
     _log(f"release {release}: checking genetic codes")
-    _check_codes(rf, gcv)
+    _check_codes(rf, gcv, threads)
     producers = sorted(producers) if producers is not None else [gcv]
     tv, iv = tape_version(producers), igr_version(producers)
-    head, sources = _head_and_sources(root, rf, release, gcv, iv, tv, models, shard_text_bytes)
+    head, sources = _head_and_sources(root, rf, release, gcv, iv, tv, models, shard_text_bytes, threads)
     want = _fingerprint({**head, "targets": {t: {"sources": s} for t, s in sources.items()}})
     have = _existing(root, release, packs, want, release_manifest, verify_scratch)
     if have is not None:
@@ -1286,19 +1370,23 @@ def _build(root: Path, release: str, gcv: str, models: dict[str, Path] | None, s
 
 
 def _head_and_sources(root: Path, rf: ReleaseFiles, release: str, gcv: str, iv: str, tv: str,
-                      models: dict[str, Path] | None, shard_text_bytes: int) -> tuple[dict, dict]:
+                      models: dict[str, Path] | None, shard_text_bytes: int, threads: int = 1) -> tuple[dict, dict]:
     """The manifest's head (rules, versions, tools) and each target's `sources` (every input file by path and
-    sha256, the libraries by sha256): what the pack is built from (`_fingerprint`)."""
-    seq_files = rf.artifact("seq_shards")
-    _log(f"release {release}: hashing the input files")
-    seq_hash = _source_hash(root, seq_files)
+    sha256, the libraries by sha256): what the pack is built from (`_fingerprint`). Card W-51: every file is hashed
+    once, in a pool of `threads`; the sources are the same bytes as hashed one after another."""
+    groups = {"seq_shards": rf.artifact("seq_shards"), "protein_seq": _protein_files(rf, gcv),
+              "igr": _igr_files(rf, iv), "protein_occurrence": _occurrence_files(rf, gcv),
+              "contig_tapes": _tape_files(rf, tv)}
+    libs = sorted((models or {}).items())
+    _log(f"release {release}: hashing the input files ({threads} threads)")
+    dg = _digests([p for ps in groups.values() for p in ps] + [Path(p) for _, p in libs], threads)
+    src = {k: _source_hash(root, ps, dg) for k, ps in groups.items()}
     sources = {
-        "unique": {"protein_seq": _source_hash(root, _protein_files(rf, gcv))},
-        "igr": {"igr": _source_hash(root, _igr_files(rf, iv)), "seq_shards": seq_hash},
-        "dark_orf": {"protein_occurrence": _source_hash(root, _occurrence_files(rf, gcv)),
-                     "contig_tapes": _source_hash(root, _tape_files(rf, tv)),
-                     "seq_shards": seq_hash},
-        "models": {lib: {"files": 1, "sha256": ids.sha256_file(p).hex()} for lib, p in sorted((models or {}).items())},
+        "unique": {"protein_seq": src["protein_seq"]},
+        "igr": {"igr": src["igr"], "seq_shards": src["seq_shards"]},
+        "dark_orf": {"protein_occurrence": src["protein_occurrence"], "contig_tapes": src["contig_tapes"],
+                     "seq_shards": src["seq_shards"]},
+        "models": {lib: {"files": 1, "sha256": dg[Path(p)]} for lib, p in libs},
     }
     head = {
         "pack_format": PACK_FORMAT,
@@ -2547,9 +2635,12 @@ def _build_in_parts(root: Path, release: str, gcv: str, models: dict[str, Path] 
         except runstep.NoCap as e:
             raise ValueError(f"no part can start: {e}") from None
         run = _part_runner(cap)
+    allow = allow if allow is not None else _allowance(prof)
+    jobs = jobs if jobs is not None else max(1, allow(1))
+    threads = _preamble_threads(jobs)  # card W-51: the preamble in a pool of the build's own threads
     _log(f"release {release}: checking genetic codes")
-    _check_codes(rf, gcv)
-    head, sources = _head_and_sources(root, rf, release, gcv, iv, tv, models, shard_text_bytes)
+    _check_codes(rf, gcv, threads)
+    head, sources = _head_and_sources(root, rf, release, gcv, iv, tv, models, shard_text_bytes, threads)
     want = _fingerprint({**head, "targets": {t: {"sources": s} for t, s in sources.items()}})
     wdir = base_work / f"release={release}" / blake3(json.dumps(want, sort_keys=True).encode()).hexdigest()[:32]
     have = _existing(root, release, packs, want, release_manifest, verify_scratch)
@@ -2599,9 +2690,6 @@ def _build_in_parts(root: Path, release: str, gcv: str, models: dict[str, Path] 
             plan["finalize_step"] = lay["finalize_step"]
         plan_path = wdir / f"plan-of-{n}.json"
         _atomic_json(plan_path, plan)
-
-        allow = allow if allow is not None else _allowance(prof)
-        jobs = jobs if jobs is not None else max(1, allow(1))
 
         # --- Wave 1: unique / igr / dark_orf parts ---
         todo = [p for p in plan_parts if _done(wdir, p, buckets) is None]
