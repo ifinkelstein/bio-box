@@ -15,7 +15,8 @@
 # What it does, each bio-box step through scripts/pod_run.sh (a capped unit, nice 19), each other tool in a
 # capped scope: fetch the anchor HMMs TniQ (PF06527) and Cas_Csy3 (Cas7f, PF09615) from Pfam by name; search
 # both with their gathering cutoffs; nbr summarize at the paper's windows (20 kb for TniQ, 10 kb for Cas7f); nbr
-# flanks with figures; the SQL checks (sql/checks.sql, and sql/checks_arrays.sql for CRISPR arrays, card E-14:
+# flanks with figures (the two searches, the two summaries and the first two flanks each run two at once on half
+# of THREADS, card A-39); the SQL checks (sql/checks.sql, and sql/checks_arrays.sql for CRISPR arrays, card E-14:
 # `not applicable` on a release without them); the hmmsearch oracle (oracle.py); then the shared
 # check.py against expected.tsv and recorded/$RELEASE.tsv. Writes nothing under ROOT. Exit: check.py's (1 when an
 # invariant fails). The launcher (room, bb, tool) and check.py are shared by every example: examples/_shared/.
@@ -73,13 +74,21 @@ note "anchors: TniQ GA $GA_TNIQ, Cas_Csy3 GA $GA_CAS7F"
 bb find-tniq find --root "$ROOT" --release "$RELEASE" --accession "$POS_TNIQ"
 bb find-cas7f find --root "$ROOT" --release "$RELEASE" --accession "$POS_CAS7F"
 
-# 3. The searches, at the models' gathering cutoffs, with 10 genes on each side in the run's neighbourhoods.
+# 3. The searches, at the models' gathering cutoffs, with 10 genes on each side in the run's neighbourhoods. The two
+#    run at once (card A-39), each on half the threads (a search is bound by its one shard reader, ~1.6 CPUs at 16
+#    threads; W-52) and the example's MEM per unit (--mem-gb as A-25b derives it); both are waited for.
+HALF=$(split_threads 2)
+note "searches, summaries and flanks two at a time: $HALF threads each of $THREADS, $MEM per unit"
 SEARCH_MEM=$(search_mem_gb)
 S="--root $ROOT --release $RELEASE --profile $PROFILE --runs $OUT/runs --work $OUT/work --neighbors 10"
-S="$S --cpus $THREADS --mem-gb $SEARCH_MEM --threads $THREADS"
-bb search-tniq search hmm $S --hmm "$OUT/hmm/TniQ.hmm" --bits "$GA_TNIQ" --positive "$POS_TNIQ" --out "$OUT/tniq"
-bb search-cas7f search hmm $S --hmm "$OUT/hmm/Cas_Csy3.hmm" --bits "$GA_CAS7F" --positive "$POS_CAS7F" \
-  --out "$OUT/cas7f"
+S="$S --cpus $HALF --mem-gb $SEARCH_MEM --threads $HALF"
+THREADS=$HALF bb search-tniq search hmm $S --hmm "$OUT/hmm/TniQ.hmm" --bits "$GA_TNIQ" --positive "$POS_TNIQ" \
+  --out "$OUT/tniq" &
+PID_TNIQ=$!
+THREADS=$HALF bb search-cas7f search hmm $S --hmm "$OUT/hmm/Cas_Csy3.hmm" --bits "$GA_CAS7F" --positive "$POS_CAS7F" \
+  --out "$OUT/cas7f" &
+PID_CAS7F=$!
+wait_jobs search-tniq "$PID_TNIQ" search-cas7f "$PID_CAS7F"
 RUN_TNIQ=$(run_id "$OUT/logs/search-tniq.log")
 RUN_CAS7F=$(run_id "$OUT/logs/search-cas7f.log")
 [ -n "$RUN_TNIQ" ] && [ -n "$RUN_CAS7F" ] || die "no run id in the search logs"
@@ -87,20 +96,27 @@ note "runs: TniQ $RUN_TNIQ, Cas7f $RUN_CAS7F"
 
 # 4. Neighbours at the paper's windows (Peters et al. 2017, Methods), every family and cluster.
 N="--root $ROOT --profile $PROFILE --runs $OUT/runs --by pfam,nr50 --top 0 --format tsv"
-bb sum-tniq nbr summarize "$RUN_TNIQ" $N --window 20kb --out "$OUT/summary/tniq_20kb.tsv"
-bb sum-cas7f nbr summarize "$RUN_CAS7F" $N --window 10kb --out "$OUT/summary/cas7f_10kb.tsv"
+THREADS=$HALF bb sum-tniq nbr summarize "$RUN_TNIQ" $N --window 20kb --out "$OUT/summary/tniq_20kb.tsv" &
+PID_TNIQ=$!
+THREADS=$HALF bb sum-cas7f nbr summarize "$RUN_CAS7F" $N --window 10kb --out "$OUT/summary/cas7f_10kb.tsv" &
+PID_CAS7F=$!
+wait_jobs sum-tniq "$PID_TNIQ" sum-cas7f "$PID_CAS7F"
 
 # 5. Loci grouped by their flanks. (a) Every TniQ locus as the guide does it (NR50 tokens, one group per anchor
 #    NR90 cluster), no figures. (b) Every Cas7f locus in one group, NR50 tokens, 6 genes a side, one figure.
 #    (c) Only the TniQ loci with a Cas domain within 10 genes (their uids from sql/uids_tniq_cas.sql), Pfam
-#    tokens, 10 genes a side, one figure.
+#    tokens, 10 genes a side, one figure. (a) and (b) run at once, on half the threads each (card A-39).
 F="--root $ROOT --profile $PROFILE --runs $OUT/runs --threads $THREADS"
+F2="--root $ROOT --profile $PROFILE --runs $OUT/runs --threads $HALF"
 Q="--root $ROOT --release $RELEASE --runs $OUT/runs --threads $THREADS"
 TV=$(sed -n 's/^# tape_version\t"\(.*\)"$/\1/p' "$OUT/tniq/neighbors.tsv")
 [ -n "$TV" ] || die "no tape_version in $OUT/tniq/neighbors.tsv"
-bb flanks-tniq nbr flanks "$RUN_TNIQ" $F --window 10g --level nr50 --out "$OUT/flanks/tniq_nr50"
-bb flanks-cas7f nbr flanks "$RUN_CAS7F" $F --window 6g --level nr50 --group-by none --figure \
-  --out "$OUT/flanks/cas7f_all_nr50"
+THREADS=$HALF bb flanks-tniq nbr flanks "$RUN_TNIQ" $F2 --window 10g --level nr50 --out "$OUT/flanks/tniq_nr50" &
+PID_TNIQ=$!
+THREADS=$HALF bb flanks-cas7f nbr flanks "$RUN_CAS7F" $F2 --window 6g --level nr50 --group-by none --figure \
+  --out "$OUT/flanks/cas7f_all_nr50" &
+PID_CAS7F=$!
+wait_jobs flanks-tniq "$PID_TNIQ" flanks-cas7f "$PID_CAS7F"
 bb sql-tniq-cas sql $Q "$EX/sql/uids_tniq_cas.sql" --out "$OUT/uids_tniq_cas.txt"
 bb flanks-tniq-cas nbr flanks --anchors-file "$OUT/uids_tniq_cas.txt" --release "$RELEASE" --tape-version "$TV" $F \
   --window 10g --level pfam --group-by none --figure --out "$OUT/flanks/tniq_cas_pfam"

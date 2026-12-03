@@ -4,7 +4,10 @@
 #
 #   . "$TREE/examples/_shared/launch.sh"
 #
-# Defines die, note, cap, room, search_mem_gb, bb and tool. They read, when called: ROOT (the data root, bound read-only), OUT
+# Defines die, note, cap, room, search_mem_gb, split_threads, wait_jobs, bb and tool. Jobs that run at once (card
+# A-39) are `bb` calls sent to the background with THREADS=$(split_threads N) each, then `wait_jobs`: their threads
+# together stay within THREADS, so `room` admits them together exactly when THREADS fits; MEM is per unit, never
+# divided. They read, when called: ROOT (the data root, bound read-only), OUT
 # (the caller's scratch directory; `bb` writes OUT/logs/NAME.log and NAME.launch), TREE, PROFILE, IMAGE, DIGEST,
 # THREADS (threads of one launch), MEM (pod_run.sh --mem), SEARCH_MEM_GB (optional override for `search_mem_gb`),
 # BIND (the directory bound read-write into the image,
@@ -79,6 +82,28 @@ search_mem_gb() {  # derive `search hmm --mem-gb` from MEM (2G headroom, min 1);
   else
     echo 1
   fi
+}
+
+split_threads() {  # split_threads N: THREADS shared between N jobs at once, at least 1 each (A-39; MEM is never split)
+  local n=$1 t
+  [[ "$n" =~ ^[1-9][0-9]*$ ]] || die "split_threads: '$n' is not a positive integer"
+  t=$((THREADS / n))
+  [ "$t" -ge 1 ] || t=1
+  echo "$t"
+}
+
+wait_jobs() {  # wait_jobs NAME PID [NAME PID ...]: wait for each background job; die naming every one that failed (A-39)
+  local name pid rc failed=""
+  while [ $# -ge 2 ]; do
+    name=$1 pid=$2
+    shift 2
+    rc=0
+    wait "$pid" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      failed="$failed${failed:+, }$name (exit $rc)"
+    fi
+  done
+  [ -z "$failed" ] || die "failed: $failed"
 }
 
 bb() {  # bb NAME ARGS...: one bio-box command in its own unit through the runbook's launcher; waits for it
