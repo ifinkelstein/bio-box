@@ -1989,11 +1989,14 @@ def _execute_finish_level(ctx: _Ctx, name: str, limit: str = DUCK_MEMORY_LIMIT) 
 # `cluster.finish.nr50` 211.45 CPU-minutes (measured, wilkcomp02, `STATUS.md`), so above about 250 M proteins a level
 # passes the part budget. With `K > 1` buckets (`finish_buckets`, a function of the plan) a level is these steps:
 #
-#   cluster.finish.<level>.tsv              the level's clustering and member alignment copied in key order
-#                                           (`createsubdb` of all their keys: one data file, entries in key order),
-#                                           `createtsv` and `convertalis` of the copies on one thread, their rows into
-#                                           `K` Parquet files each by the bucket of the representative (the alignment
-#                                           query); one process, the only one that opens the protein database
+#   cluster.finish.<level>.tsv              the level's clustering copied in key order (`createsubdb` of all its
+#                                           keys: one data file, entries in key order), `createtsv` of the copy on one
+#                                           thread, the rows counted by the representative's top 16 bits and cut into
+#                                           `K` ranges of about equal rows (`rep_los`), then into `K` Parquet files by
+#                                           those ranges
+#   cluster.finish.<level>.aln              the same for the member alignment (`convertalis`), by the alignment query
+#                                           (the representative) and the tsv step's ranges; the tsv and aln steps are
+#                                           the only processes that open the protein database, one after the other
 #   cluster.finish.<level>.reps.part-<k>    bucket `k`'s representatives: each cluster's uid (`_cluster_members`) and
 #                                           each member's picked alignment (`_pick_alignments`), so this part writes
 #                                           `cluster_member_aln`'s bucket `k` (sorted by rep_uid) and the member rows,
@@ -2003,8 +2006,12 @@ def _execute_finish_level(ctx: _Ctx, name: str, limit: str = DUCK_MEMORY_LIMIT) 
 #                                           every protein of the bucket is a member once
 #   cluster.finish.<level>                  the files of every bucket, checked against the parts' records
 #
-# A bucket is a range of uids: `k = int(uid[:8]) * K >> 64` (`uid_bucket`; the uids are BLAKE3 digests, so the
-# buckets are about equal), so each table's buckets, each sorted by the table's sort key, follow one another in that
+# A bucket is a range of uids. Phase 2's are `k = int(uid[:8]) * K >> 64` (`uid_bucket`; member and cluster uids are
+# BLAKE3 digests, so its buckets are about equal). Phase 1's are not: MMseqs2 breaks a tie in length by the key, which
+# follows the uid, so representatives lie at low uids (on the 100x synthetic store, 84,578 of 85,400 NR90 rows fell in
+# the first of three equal ranges, measured); the tsv step counts the rows by the top 16 bits of the representative and
+# cuts `K` ranges of about equal rows (`balanced_los`, recorded as `rep_los`). Either way each table's buckets, each
+# sorted by the table's sort key, follow one another in that
 # key's order (the cluster uid leads `cluster_member`'s key, the member uid `member_cluster`'s, the representative
 # `cluster_member_aln`'s, and each key is unique within a level), and the files streamed bucket after bucket are the
 # rows of the one-process finish in its order: `_publish_prepared` writes the same bytes. The pick is the same: a
@@ -2025,7 +2032,7 @@ FINISH_PHASES = ("reps", "tables")
 FINISH_MAX_BUCKETS = 1024
 _FINISH_TABLES = ("cluster_member", "cluster_member_aln", "member_cluster")
 _FINISH_NAME = re.compile(r"cluster\.finish\.(?P<level>nr90|nr50)"
-                          r"(?:\.(?P<tsv>tsv)|\.(?P<phase>reps|tables)\.part-(?P<k>\d{5}))?")
+                          r"(?:\.(?P<pre>tsv|aln)|\.(?P<phase>reps|tables)\.part-(?P<k>\d{5}))?")
 _BUCKET_FLUSH_ROWS = 1 << 17  # rows a tsv bucket file collects before it writes them (one row group)
 _HEX_LUT = np.full(256, 255, dtype=np.uint64)
 for _i, _c in enumerate(b"0123456789abcdef"):
@@ -2033,14 +2040,32 @@ for _i, _c in enumerate(b"0123456789abcdef"):
 for _i, _c in enumerate(b"ABCDEF"):
     _HEX_LUT[_c] = 10 + _i
 
-# The estimate of each step (CPU-minutes; `finish_step_cpu_min`). The level in one process is anchored at r26.11.4
-# (measured above, CPU-min per million proteins, *derived*: 232.80 / 245.08 and 211.45 / 245.08). The steps in parts
-# are fitted on the 100x synthetic store (tests/r2/test_b78b_finish_parts.py), each a constant (a process's start,
-# DuckDB's connection) and a rate per million proteins of its own share: the tsv step reads every row of the level, a
-# part 1/K of them, the level's last step digests every file.
-FINISH_LEVEL_CPU_MIN_PER_M = {"nr90": 232.80 / 245.08, "nr50": 211.45 / 245.08}
-FINISH_STEP_CPU_MIN_PER_M = {"tsv": 0.30, "reps": 0.50, "tables": 0.30, "gather": 0.02}
-FINISH_STEP_OVERHEAD_CPU_MIN = {"tsv": 0.01, "reps": 0.01, "tables": 0.01, "gather": 0.001}
+# The estimate of each step (CPU-minutes; `finish_step_cpu_min`): a constant `o` (the process's start, its imports,
+# DuckDB's connection) and a rate `s` per million of the rows the step handles (every row of the level for the tsv,
+# aln and last steps, about 1/K of them for a part), fitted on the synthetic stores of tests/r2/test_b78b_finish_parts.py
+# (micro-S0's proteins copied 100 and 1,000 times: 85,400 and 854,000 proteins; each step in a process of its own;
+# measured, wilkcomp02, 2026-12-03, `pod_pytest.sh` of that file and of a fit at 1,000 copies, 1, 3 and 8 buckets).
+# (o, s) by least squares over the mean CPU of each phase's parts at each size and bucket count (two runs), and for
+# the steps run whole through the two sizes (*derived* from those measurements). The level took 0.571 CPU-min per
+# million rows on the synthetic stores and 0.950 (NR90) and 0.863 (NR50) at r26.11.4's 245.08 M proteins (measured
+# above), so above the larger store every rate is multiplied by `(rows / 854,000) ** g`, `g` the level's exponent
+# through those two points (*derived*: ln(0.950 / 0.571) / ln(245.08 M / 854,000) = 0.090 for NR90, 0.073 for NR50).
+# That growth comes from the level's sorts; the tsv and aln steps only stream, and get it too (on the safe side). The
+# one-process level is then r26.11.4's measured CPU at 245.08 M proteins. At ~1 Tbp (1.023 G proteins, *derived*:
+# 1.1 Tbp at 0.93 M distinct proteins per Gbp) this gives each level 3 buckets, NR90's parts at most 206 CPU-min and its
+# aln step 174; at r26.12.1's ~412 M proteins, 2 buckets (*derived*, `finish_buckets` at the 240 CPU-min part budget).
+FINISH_SYN_PROTEINS = 854_000
+FINISH_ANCHOR_PROTEINS = 245_080_000
+FINISH_LEVEL_CPU_MIN_PER_M = {"nr90": 232.80 / 245.08, "nr50": 211.45 / 245.08}  # at the anchor (r26.11.4, measured)
+FINISH_LEVEL_FIT = (0.0292, 0.571)  # (o, s) of the one-process level on the synthetic stores
+FINISH_STEP_FIT = {"tsv": (0.0211, 0.0640), "aln": (0.0241, 0.0901), "reps": (0.0270, 0.3526),
+                   "tables": (0.0260, 0.1293), "gather": (0.024, 0.003)}
+
+
+def _finish_growth(level: str) -> float:
+    """The exponent `g` of a level's rate per row (the comment above `FINISH_SYN_PROTEINS`)."""
+    return math.log(FINISH_LEVEL_CPU_MIN_PER_M[level] / FINISH_LEVEL_FIT[1]) / \
+        math.log(FINISH_ANCHOR_PROTEINS / FINISH_SYN_PROTEINS)
 
 
 def finish_step(level: str) -> str:
@@ -2051,6 +2076,10 @@ def finish_tsv_step(level: str) -> str:
     return f"{finish_step(level)}.tsv"
 
 
+def finish_aln_step(level: str) -> str:
+    return f"{finish_step(level)}.aln"
+
+
 def finish_part_step(level: str, phase: str, k: int) -> str:
     return part_name(f"{finish_step(level)}.{phase}", k)
 
@@ -2059,7 +2088,8 @@ def finish_steps(level: str, buckets: int) -> list[str]:
     """The steps of level `level`'s finish in `buckets` buckets, in order (one step when `buckets` is 1)."""
     if buckets == 1:
         return [finish_step(level)]
-    return [finish_tsv_step(level), *(finish_part_step(level, ph, k) for ph in FINISH_PHASES for k in range(buckets)),
+    return [finish_tsv_step(level), finish_aln_step(level),
+            *(finish_part_step(level, ph, k) for ph in FINISH_PHASES for k in range(buckets)),
             finish_step(level)]
 
 
@@ -2081,8 +2111,8 @@ def finish_outputs(name: str, buckets: int) -> list[str]:
     if m is None:
         raise ValueError(f"{name}: not a step of a level's finish")
     level = m["level"]
-    if m["tsv"]:
-        return [_tsv_file(level, kind, k) for kind in ("clu", "aln") for k in range(buckets)]
+    if m["pre"]:
+        return [_tsv_file(level, "clu" if m["pre"] == "tsv" else "aln", k) for k in range(buckets)]
     if m["phase"] == "reps":
         k = int(m["k"])
         return [_mem_file(level, "c", k), _mem_file(level, "m", k), _out_file(level, "cluster_member_aln", k)]
@@ -2145,16 +2175,15 @@ def finish_step_cpu_min(name: str, proteins: int, buckets: int) -> float:
     m = _FINISH_NAME.fullmatch(name)
     if m is None:
         raise ValueError(f"{name}: not a step of a level's finish")
-    mp = proteins / 1e6
-    if m["tsv"]:
-        kind, share = "tsv", mp
+    if m["pre"]:
+        (o, rate), rows = FINISH_STEP_FIT[m["pre"]], proteins
     elif m["phase"]:
-        kind, share = m["phase"], mp / buckets
+        (o, rate), rows = FINISH_STEP_FIT[m["phase"]], proteins / buckets
     elif buckets == 1:
-        return FINISH_LEVEL_CPU_MIN_PER_M[m["level"]] * mp
+        (o, rate), rows = FINISH_LEVEL_FIT, proteins
     else:
-        kind, share = "gather", mp
-    return FINISH_STEP_OVERHEAD_CPU_MIN[kind] + FINISH_STEP_CPU_MIN_PER_M[kind] * share
+        (o, rate), rows = FINISH_STEP_FIT["gather"], proteins
+    return o + rate * max(1.0, rows / FINISH_SYN_PROTEINS) ** _finish_growth(m["level"]) * rows / 1e6
 
 
 def finish_buckets(plan_: dict, level: str) -> int:
@@ -2172,14 +2201,16 @@ def finish_buckets(plan_: dict, level: str) -> int:
     n = plan_["proteins"]
     if finish_step_cpu_min(finish_step(level), n, 1) <= budget:
         return 1
-    fixed = max(finish_step_cpu_min(finish_tsv_step(level), n, 2), finish_step_cpu_min(finish_step(level), n, 2))
+    fixed = max(finish_step_cpu_min(x, n, 2) for x in (finish_tsv_step(level), finish_aln_step(level),
+                                                        finish_step(level)))
     if fixed <= budget:
         for k in range(2, FINISH_MAX_BUCKETS + 1):
             if all(finish_step_cpu_min(finish_part_step(level, ph, 0), n, k) <= budget for ph in FINISH_PHASES):
                 return k
     raise ValueError(f"cluster.finish.{level}: no bucket count up to {FINISH_MAX_BUCKETS} keeps every step of the "
                      f"level's finish within the part budget of {budget:g} CPU-minutes at {n:,} proteins (card B-78b; "
-                     f"its tsv step is estimated at {finish_step_cpu_min(finish_tsv_step(level), n, 2):,.1f}); refused")
+                     f"its tsv and aln steps are estimated at {finish_step_cpu_min(finish_tsv_step(level), n, 2):,.1f} "
+                     f"and {finish_step_cpu_min(finish_aln_step(level), n, 2):,.1f}); refused")
 
 
 def _finish_k(root: Path, release: str, level: str, out: Path | None, plan_: dict | None) -> int:
@@ -2221,10 +2252,11 @@ def _fresh(w: Path, paths: Iterable[str]) -> None:
 
 
 def _tsv_to_buckets(src: Path, dsts: list[Path], columns: dict[str, pa.DataType], key: str, los: np.ndarray,
-                    line_numbers: bool = False) -> int:
+                    line_numbers: bool = False) -> list[int]:
     """`_tsv_to_parquet` into one file per bucket of column `key` (`dsts[k]`, every one written, empty or not): each
     block's rows split by bucket in their order (a stable sort), a bucket's rows written `_BUCKET_FLUSH_ROWS` at a
-    time. An alignment that found nothing (`_EMPTY_ALN`) is written with fident 0. Returns the rows."""
+    time. An alignment that found nothing (`_EMPTY_ALN`) is written with fident 0. Returns each bucket's rows."""
+    per = [0] * len(dsts)
     names = list(columns)
     schema = _schema(**columns, **({"ln": pa.int64()} if line_numbers else {}))
     writers = [pq.ParquetWriter(d, schema, compression="zstd", compression_level=1) for d in dsts]
@@ -2240,7 +2272,7 @@ def _tsv_to_buckets(src: Path, dsts: list[Path], columns: dict[str, pa.DataType]
     n = 0
     try:
         if Path(src).stat().st_size == 0:
-            return 0
+            return per
         reader = pacsv.open_csv(src, read_options=pacsv.ReadOptions(column_names=names, use_threads=False,
                                                                       block_size=_CSV_BLOCK),
                                 parse_options=pacsv.ParseOptions(delimiter="\t", quote_char=False, escape_char=False),
@@ -2265,6 +2297,7 @@ def _tsv_to_buckets(src: Path, dsts: list[Path], columns: dict[str, pa.DataType]
                 if c:
                     bufs[j].append(batch.slice(start, c))
                     held[j] += c
+                    per[j] += c
                     start += c
                     if held[j] >= _BUCKET_FLUSH_ROWS:
                         flush(j)
@@ -2273,7 +2306,46 @@ def _tsv_to_buckets(src: Path, dsts: list[Path], columns: dict[str, pa.DataType]
     finally:
         for wr in writers:
             wr.close()
-    return n
+    return per
+
+
+REP_BINS_BITS = 16  # a representative's bin for the phase-1 bounds: the top 16 bits of its uid
+
+
+def balanced_los(counts: Sequence[int], buckets: int) -> list[int]:
+    """The first 64-bit prefix of each of `buckets` consecutive ranges of the `2^REP_BINS_BITS` bins whose rows are
+    `counts` (bin `i` holds the uids whose top bits are `i`): bucket `k` starts at the first bin before which at least
+    `k / buckets` of the rows lie, so the buckets hold about equal rows (a bin is never split; a bucket may be empty).
+    Bucket 0 starts at 0. A function of the counts alone."""
+    c = np.asarray(counts, dtype=np.int64)
+    if len(c) != 1 << REP_BINS_BITS:
+        raise ValueError(f"{len(c)} bins: there are {1 << REP_BINS_BITS}")
+    total = int(c.sum())
+    before = np.concatenate(([0], np.cumsum(c)[:-1]))  # rows before each bin
+    shift = 64 - REP_BINS_BITS
+    los = [0]
+    for k in range(1, buckets):
+        i = int(np.searchsorted(before * buckets, k * total, side="left"))  # first bin with k/K of the rows before it
+        los.append(min(i, (1 << REP_BINS_BITS) - 1) << shift if i < len(c) else (1 << 64) - 1)
+    return [max(los[: j + 1]) for j in range(len(los))]
+
+
+def _rep_bin_counts(src: Path, key: str, names: list[str]) -> np.ndarray:
+    """The rows of a TSV (`names` its columns) by the bin (`REP_BINS_BITS`) of its uid column `key`, a block at a
+    time."""
+    counts = np.zeros(1 << REP_BINS_BITS, dtype=np.int64)
+    if Path(src).stat().st_size == 0:
+        return counts
+    reader = pacsv.open_csv(src, read_options=pacsv.ReadOptions(column_names=names, use_threads=False,
+                                                                  block_size=_CSV_BLOCK),
+                            parse_options=pacsv.ParseOptions(delimiter="\t", quote_char=False, escape_char=False),
+                            convert_options=pacsv.ConvertOptions(include_columns=[key],
+                                                                 column_types={key: pa.string()},
+                                                                 strings_can_be_null=False))
+    bins = np.arange(1 << REP_BINS_BITS, dtype=np.uint64) << np.uint64(64 - REP_BINS_BITS)
+    for b in reader:
+        counts += np.bincount(_hex_buckets(b.column(key), bins), minlength=len(counts))
+    return counts
 
 
 def _key_order_copy(mm: MMseqs, w: Path, src: str, dst: str) -> None:
@@ -2294,36 +2366,59 @@ def _key_order_copy(mm: MMseqs, w: Path, src: str, dst: str) -> None:
     ids.unlink()
 
 
+def _finish_est(ctx: _Ctx, level: str, buckets: int) -> dict:
+    n = ctx.plan["proteins"]
+    return {s_.rsplit(".", 1)[0] if ".part-" in s_ else s_: round(finish_step_cpu_min(s_, n, buckets), 6)
+            for s_ in (finish_tsv_step(level), finish_aln_step(level),
+                       *(finish_part_step(level, ph, 0) for ph in FINISH_PHASES), finish_step(level))}
+
+
 def _execute_finish_tsv(ctx: _Ctx, name: str, level: str, buckets: int) -> dict:
-    """Step `cluster.finish.<level>.tsv` (module comment above `FINISH_PHASES`)."""
-    inputs = _input_digests(ctx, _finish_level_inputs(level))
-    clu = _LEVEL_CLU[level]
+    """Step `cluster.finish.<level>.tsv` (module comment above `FINISH_PHASES`): the clustering's rows by the ranges of
+    representatives it cuts (`rep_los`)."""
+    inputs = _input_digests(ctx, ("db", "db_h", _LEVEL_CLU[level]))
     inp = ctx.w / "finish" / level / "in"
-    shutil.rmtree(inp, ignore_errors=True)
-    inp.mkdir(parents=True)
-    los = np.array(bucket_los(buckets), dtype=np.uint64)
+    inp.mkdir(parents=True, exist_ok=True)
+    _fresh(ctx.w, [*finish_outputs(name, buckets), f"finish/{level}/in/clu.tsv"])  # and a killed attempt's TSV
     rel = inp.relative_to(ctx.w).as_posix()
     mm = MMseqs(ctx.w, 1)  # one thread: see the module comment above `FINISH_PHASES`
     try:
-        _key_order_copy(mm, ctx.w, clu, f"{rel}/clu")
+        _key_order_copy(mm, ctx.w, _LEVEL_CLU[level], f"{rel}/clu")
         mm("createtsv", "db", "db", f"{rel}/clu", f"{rel}/clu.tsv")
         _clear(ctx.w, f"{rel}/clu")
-        n_clu = _tsv_to_buckets(inp / "clu.tsv", [ctx.w / _tsv_file(level, "clu", k) for k in range(buckets)],
-                                {"rep": pa.string(), "member": pa.string()}, "rep", los)
+        rep_los = balanced_los(_rep_bin_counts(inp / "clu.tsv", "rep", ["rep", "member"]), buckets)
+        rows = _tsv_to_buckets(inp / "clu.tsv", [ctx.w / _tsv_file(level, "clu", k) for k in range(buckets)],
+                               {"rep": pa.string(), "member": pa.string()}, "rep", np.array(rep_los, dtype=np.uint64))
         (inp / "clu.tsv").unlink()
+    finally:
+        mm.log.close()
+    return {**_finish_doc(ctx, name, level, buckets), "rep_los": rep_los, "rows": rows,
+            "cpu_min": _finish_est(ctx, level, buckets), "inputs": inputs,
+            "outputs": _outputs(ctx.w, finish_outputs(name, buckets))}
+
+
+def _execute_finish_aln(ctx: _Ctx, name: str, level: str, buckets: int) -> dict:
+    """Step `cluster.finish.<level>.aln` (module comment above `FINISH_PHASES`): the member alignment's rows by the
+    tsv step's ranges of representatives."""
+    tsv = read_record(ctx.root, ctx.release, finish_tsv_step(level), ctx.out)
+    if tsv is None:
+        raise FileNotFoundError(f"{name}: {finish_tsv_step(level)} has no record; run it first")
+    inputs = _input_digests(ctx, ("db", "db_h", f"aln_{level}"))
+    inp = ctx.w / "finish" / level / "in"
+    inp.mkdir(parents=True, exist_ok=True)
+    _fresh(ctx.w, [*finish_outputs(name, buckets), f"finish/{level}/in/aln.tsv"])  # and a killed attempt's TSV
+    rel = inp.relative_to(ctx.w).as_posix()
+    mm = MMseqs(ctx.w, 1)  # one thread: see the module comment above `FINISH_PHASES`
+    try:
         _key_order_copy(mm, ctx.w, f"aln_{level}", f"{rel}/aln")
         mm("convertalis", "db", "db", f"{rel}/aln", f"{rel}/aln.tsv", "--format-output", _ALN_FORMAT)
         _clear(ctx.w, f"{rel}/aln")
-        n_aln = _tsv_to_buckets(inp / "aln.tsv", [ctx.w / _tsv_file(level, "aln", k) for k in range(buckets)],
-                                _ALN_COLUMNS, "query", los, line_numbers=True)
+        rows = _tsv_to_buckets(inp / "aln.tsv", [ctx.w / _tsv_file(level, "aln", k) for k in range(buckets)],
+                               _ALN_COLUMNS, "query", np.array(tsv["rep_los"], dtype=np.uint64), line_numbers=True)
         (inp / "aln.tsv").unlink()
     finally:
         mm.log.close()
-    n = ctx.plan["proteins"]
-    est = {s_.rsplit(".", 1)[0] if ".part-" in s_ else s_: round(finish_step_cpu_min(s_, n, buckets), 6)
-           for s_ in (finish_tsv_step(level), *(finish_part_step(level, ph, 0) for ph in FINISH_PHASES),
-                      finish_step(level))}
-    return {**_finish_doc(ctx, name, level, buckets), "rows": {"clu": n_clu, "aln": n_aln}, "cpu_min": est,
+    return {**_finish_doc(ctx, name, level, buckets), "rep_los": tsv["rep_los"], "rows": rows,
             "inputs": inputs, "outputs": _outputs(ctx.w, finish_outputs(name, buckets))}
 
 
@@ -2411,11 +2506,13 @@ def _bucket_picks(con, clu: Path, aln: Path, work: Path, level: str) -> int:
 def _execute_finish_reps(ctx: _Ctx, name: str, level: str, k: int, buckets: int,
                          limit: str = DUCK_MEMORY_LIMIT) -> dict:
     """Phase-1 part `k` of a level's finish (module comment above `FINISH_PHASES`)."""
-    tsv = read_record(ctx.root, ctx.release, finish_tsv_step(level), ctx.out)
-    if tsv is None:
-        raise FileNotFoundError(f"{name}: {finish_tsv_step(level)} has no record; run it first")
     ins = [_tsv_file(level, "clu", k), _tsv_file(level, "aln", k)]
-    inputs = {p: tsv["outputs"][p] for p in ins}
+    inputs = {}
+    for step_, p in zip((finish_tsv_step(level), finish_aln_step(level)), ins):
+        rec = read_record(ctx.root, ctx.release, step_, ctx.out)
+        if rec is None:
+            raise FileNotFoundError(f"{name}: {step_} has no record; run it first")
+        inputs[p] = rec["outputs"][p]
     outs = finish_outputs(name, buckets)
     work = ctx.w / "finish" / level / f"tmp_reps-{k:05d}"
     shutil.rmtree(work, ignore_errors=True)
@@ -2521,11 +2618,12 @@ def _execute_finish_gather(ctx: _Ctx, name: str, level: str, buckets: int) -> di
 def _execute_finish(ctx: _Ctx, name: str, m: re.Match) -> dict:
     level = m["level"]
     buckets = _finish_k(ctx.root, ctx.release, level, ctx.out, ctx.plan)
-    if (m["tsv"] or m["phase"]) and buckets < 2:
+    if (m["pre"] or m["phase"]) and buckets < 2:
         raise ValueError(f"{name}: level {level} of release {ctx.release} is finished in one step "
                          f"({finish_step(level)}), not in buckets")
-    if m["tsv"]:
-        return _execute_finish_tsv(ctx, name, level, buckets)
+    if m["pre"]:
+        run_pre = _execute_finish_tsv if m["pre"] == "tsv" else _execute_finish_aln
+        return run_pre(ctx, name, level, buckets)
     if m["phase"]:
         k = int(m["k"])
         if not 0 <= k < buckets:
@@ -2641,10 +2739,10 @@ def _prune_spec(step_name: str, mode: str, buckets: int = 1) -> tuple[list[str],
     Returns None for steps that do not prune anything (card B-72, DEC-77). `buckets`: the bucket count of a level's
     finish when `step_name` is one (card B-78b): in buckets, its tsv files and phase-1 member rows go too."""
     fm = _FINISH_NAME.fullmatch(step_name)
-    if fm is not None and buckets > 1 and not (fm["tsv"] or fm["phase"]):
+    if fm is not None and buckets > 1 and not (fm["pre"] or fm["phase"]):
         level = fm["level"]
         return ([step_name],
-                [f"cluster.{level}.members", finish_tsv_step(level),
+                [f"cluster.{level}.members", finish_tsv_step(level), finish_aln_step(level),
                  *(finish_part_step(level, "reps", k) for k in range(buckets))],
                 [("db", f"aln_{level}"), ("dir", f"finish/{level}/in"), ("dir", f"finish/{level}/mem")])
     call_names = [c.name for c in calls(mode)]

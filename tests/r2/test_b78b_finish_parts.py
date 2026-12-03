@@ -1,7 +1,8 @@
 """Ring R2: each clustering level's finish (`_prepare_level`) built in parts (card B-78b; AGENTS §4.1, §4.3, §4.6, §7.2).
 
-With `K > 1` buckets a level's finish is: `cluster.finish.<level>.tsv` (createtsv, convertalis, the rows into `K`
-Parquet files by the BLAKE3 bucket of the representative), phase-1 parts `cluster.finish.<level>.reps.part-<k>` (the
+With `K > 1` buckets a level's finish is: `cluster.finish.<level>.tsv` and `.aln` (createtsv and convertalis, the rows
+into `K` Parquet files by ranges of the representative cut to about equal rows; the card's one tsv step as two, each
+about half of it), phase-1 parts `cluster.finish.<level>.reps.part-<k>` (the
 cluster uids of the representatives of bucket `k`, and the alignment picked for each of their members), phase-2 parts
 `cluster.finish.<level>.tables.part-<k>` (one sorted file per table: `cluster_member` by `cluster_uid`,
 `member_cluster` by `member_uid`, `cluster_member_aln` by `rep_uid`), then `cluster.finish.<level>`, whose files the
@@ -82,10 +83,28 @@ def test_b78b_the_bucket_of_a_uid_is_its_leading_64_bits_scaled(k):
                                 np.array(los, dtype=np.uint64)).tolist() == want[7:107]
 
 
+@pytest.mark.parametrize("k", [1, 3, 8])
+def test_b78b_phase_1_bounds_hold_about_equal_rows_and_are_contiguous(k):
+    """Representatives skewed to low uids (as MMseqs2's tie-break makes them): the bounds from the bin counts give each
+    bucket at most its share plus the largest bin, checked by a brute-force count of rows per bucket."""
+    rng = np.random.default_rng(k)
+    nbins = 1 << cluster.REP_BINS_BITS
+    counts = np.zeros(nbins, dtype=np.int64)
+    np.add.at(counts, (rng.beta(0.3, 3.0, 50_000) * nbins).astype(int), rng.integers(1, 200, 50_000))
+    los = cluster.balanced_los(counts.tolist(), k)
+    assert los[0] == 0 and los == sorted(los) and len(los) == k
+    shift = 64 - cluster.REP_BINS_BITS
+    per = [0] * k
+    for i in np.nonzero(counts)[0]:  # brute force: each bin's rows to the bucket its first uid falls in
+        per[max(j for j in range(k) if los[j] <= (int(i) << shift))] += int(counts[i])
+    assert sum(per) == counts.sum()
+    assert max(per) <= counts.sum() / k + counts.max()
+
+
 def test_b78b_the_steps_of_a_level():
     assert cluster.finish_steps("nr90", 1) == ["cluster.finish.nr90"]
     assert cluster.finish_steps("nr50", 3) == [
-        "cluster.finish.nr50.tsv",
+        "cluster.finish.nr50.tsv", "cluster.finish.nr50.aln",
         "cluster.finish.nr50.reps.part-00000", "cluster.finish.nr50.reps.part-00001",
         "cluster.finish.nr50.reps.part-00002",
         "cluster.finish.nr50.tables.part-00000", "cluster.finish.nr50.tables.part-00001",
@@ -125,6 +144,39 @@ def test_b78b_the_bucket_count_is_a_function_of_the_plan():
     # no count fits a tiny budget: refused, naming the card
     with pytest.raises(ValueError, match="B-78b"):
         cluster.finish_buckets(_plan(TBP_PROTEINS, part_cpu_min=0.5), "nr90")
+
+
+# The finish steps measured on the synthetic stores (module docstring; 100x: 85,400 proteins, 1000x: 854,000), each step
+# in a process of its own, CPU-minutes of the process and its MMseqs2 children (`_Timer(fresh=True)`); measured on
+# wilkcomp02, 2026-12-03, `pod_pytest.sh` of this file's syn100 test (three runs) and of a fit at 1,000 copies (two runs),
+# phase 1's buckets balanced (`balanced_los`). Each value is the mean over the runs, both levels and a phase's parts:
+# (step kind, proteins, buckets, CPU-minutes of one step).
+MEASURED = [
+    ("level", 85_400, 1, 0.0766), ("level", 854_000, 1, 0.5175),
+    ("tsv", 85_400, 3, 0.0293), ("tsv", 854_000, 3, 0.0758),
+    ("aln", 85_400, 3, 0.0353), ("aln", 854_000, 3, 0.1011),
+    ("reps", 85_400, 3, 0.0413), ("reps", 85_400, 8, 0.0323), ("reps", 854_000, 3, 0.1277), ("reps", 854_000, 8, 0.0615),
+    ("tables", 85_400, 3, 0.0315), ("tables", 85_400, 8, 0.0280), ("tables", 854_000, 3, 0.0634),
+    ("tables", 854_000, 8, 0.0377),
+]
+
+
+def test_b78b_each_estimate_is_within_20_percent_of_its_measured_runs():
+    """`finish_step_cpu_min` against the measured runs (`MEASURED`; AGENTS §6), and the one-process level against
+    r26.11.4's measured finish (232.80 and 211.45 CPU-min at 245.08 M proteins, `STATUS.md`). The records are
+    measurements, not the estimate's own output."""
+    names = {"level": "cluster.finish.nr90", "tsv": "cluster.finish.nr90.tsv", "aln": "cluster.finish.nr90.aln",
+             "reps": "cluster.finish.nr90.reps.part-00000", "tables": "cluster.finish.nr90.tables.part-00000"}
+    bad = []
+    for kind, n, k, cpu in MEASURED:
+        for lvl in cluster.LEVELS:
+            est = cluster.finish_step_cpu_min(names[kind].replace("nr90", lvl), n, k)
+            if not 0.8 * cpu <= est <= 1.2 * cpu:
+                bad.append((kind, lvl, n, k, round(est, 4), cpu))
+    assert not bad, f"(step, level, proteins, buckets, estimate, measured) outside 20%: {bad}"
+    for lvl, cpu in (("nr90", 232.80), ("nr50", 211.45)):
+        est = cluster.finish_step_cpu_min(f"cluster.finish.{lvl}", R26114_PROTEINS, 1)
+        assert 0.99 * cpu <= est <= 1.01 * cpu, (lvl, est, cpu)
 
 
 def test_b78b_a_forced_bucket_count_is_written_only_when_given():
@@ -254,16 +306,16 @@ def test_b78b_build_stage_runs_each_level_in_parts_nr90_first(tmp_path, monkeypa
     assert max(got.index(x) for x in cluster.finish_steps("nr90", buckets)) < \
         min(got.index(x) for x in cluster.finish_steps("nr50", buckets))
     for level in cluster.LEVELS:
-        tsv, *parts, gather = cluster.finish_steps(level, buckets)
+        tsv, aln, *parts, gather = cluster.finish_steps(level, buckets)
         reps = [p for p in parts if ".reps." in p]
         tables = [p for p in parts if ".tables." in p]
-        assert got.index(tsv) < min(got.index(p) for p in reps)
+        assert got.index(tsv) < got.index(aln) < min(got.index(p) for p in reps)
         assert max(got.index(p) for p in reps) < min(got.index(p) for p in tables)  # phase 2 after all of phase 1
         assert max(got.index(p) for p in tables) < got.index(gather)
         # the parts run as run-steps of their own (the shard runner), one thread each; the tsv step and the
         # level's last step run whole with the build's threads
         assert all(world.via[p] == "run" and world.threads[p] == 1 for p in parts)
-        assert world.via[tsv] == "one" and world.via[gather] == "one"
+        assert world.via[tsv] == world.via[aln] == world.via[gather] == "one"
     # the level's intermediates (the tsv files, phase 1's member rows) are pruned once the level is published
     assert world.final is not None
     assert not any(p.startswith(f"finish/{lvl}/in/") or p.startswith(f"finish/{lvl}/mem/")
@@ -271,7 +323,8 @@ def test_b78b_build_stage_runs_each_level_in_parts_nr90_first(tmp_path, monkeypa
     assert all(o in world.final for lvl in cluster.LEVELS for o in cluster.finish_outputs(f"cluster.finish.{lvl}", buckets))
 
 
-@pytest.mark.parametrize("kill_after", ["cluster.finish.nr90.tsv", "cluster.finish.nr90.reps.part-00001",
+@pytest.mark.parametrize("kill_after", ["cluster.finish.nr90.tsv", "cluster.finish.nr90.aln",
+                                        "cluster.finish.nr90.reps.part-00001",
                                         "cluster.finish.nr90.tables.part-00000", "cluster.finish.nr90",
                                         "cluster.finish.nr50.reps.part-00002"])
 def test_b78b_build_stage_resumes_only_the_unpublished_steps_of_a_level(tmp_path, kill_after):
@@ -462,15 +515,24 @@ def test_b78b_syn100_the_tables_are_the_one_process_finish_and_parts_match_their
             if buckets > 1 and name in cluster.FINISH_LEVEL_STEPS:
                 continue  # the level's last step only digests the parts' files
             got[name] = (timer.cpu[name] / 60, cluster.finish_step_cpu_min(name, proteins, buckets))
-    print(json.dumps({"proteins": proteins, "buckets": buckets,
+    rows = {lvl: cluster.read_record(root, rel, cluster.finish_tsv_step(lvl))["rows"] for lvl in cluster.LEVELS} \
+        if buckets > 1 else None
+    print(json.dumps({"proteins": proteins, "buckets": buckets, "rows": rows,
                       "steps": {k: {"cpu_min": round(m, 5), "est": round(e, 5)} for k, (m, e) in got.items()}},
                      sort_keys=True))
-    off = {k: (m, e) for k, (m, e) in got.items() if not 0.8 * e <= m <= 1.2 * e}
-    assert not off, f"measured CPU-min outside 20% of the estimate: {off}"
+    for lvl, r in (rows or {}).items():  # phase 1's buckets hold about equal rows (`balanced_los`)
+        assert sum(r) == proteins and max(r) <= 1.5 * proteins / buckets, (lvl, r)
+    # A step here takes 1.5 to 3 CPU-seconds, mostly its process's start, and the same step's CPU varied by up to 30%
+    # between runs on the shared pod (measured, 2026-12-03): the 20% check of the estimate is against the recorded runs
+    # (`test_b78b_each_estimate_is_within_20_percent_of_its_measured_runs`); this live run only checks it is not off by
+    # more than a factor of 2 (a model that is wrong, not a pod that is busy).
+    off = {k: (round(m, 5), round(e, 5)) for k, (m, e) in got.items() if not 0.5 * e <= m <= 2.0 * e}
+    assert not off, f"measured CPU-min more than a factor of 2 from the estimate: {off}"
 
 
 @NEED_MMSEQS
-@pytest.mark.parametrize("kill", ["cluster.finish.nr90.tsv", "cluster.finish.nr90.reps.part-00001",
+@pytest.mark.parametrize("kill", ["cluster.finish.nr90.tsv", "cluster.finish.nr90.aln",
+                                  "cluster.finish.nr90.reps.part-00001",
                                   "cluster.finish.nr90.tables.part-00002", "cluster.finish.nr90",
                                   "cluster.finish.nr50.reps.part-00000"])
 def test_b78b_micro_s0_a_kill_in_a_step_resumes_only_that_step(micro, tmp_path, monkeypatch, kill):
