@@ -2228,10 +2228,10 @@ def test_5_the_cap_of_the_hour_comes_from_the_profile_by_the_code_of_run_step():
 
     est = _module("stage_est")
     prof = REPO / "profiles" / "wilkcomp02.yaml"
-    assert est.cap_at(prof, datetime(2026, 11, 21, 3, 0)) == 80, "Saturday night"
-    assert est.cap_at(prof, datetime(2026, 11, 23, 7, 59)) == 80, "Monday before 08:00"
+    assert est.cap_at(prof, datetime(2026, 11, 21, 3, 0)) == 56, "Saturday night"
+    assert est.cap_at(prof, datetime(2026, 11, 23, 7, 59)) == 56, "Monday before 08:00"
     assert est.cap_at(prof, datetime(2026, 11, 23, 10, 0)) == 40, "Monday by day"
-    assert est.cap_at(prof, datetime(2026, 11, 23, 20, 0)) == 80, "Monday evening"
+    assert est.cap_at(prof, datetime(2026, 11, 23, 20, 0)) == 56, "Monday evening"
 
 
 def test_5_the_unit_quota_follows_the_hours_cap(tmp_path):
