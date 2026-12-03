@@ -252,9 +252,10 @@ def _cluster_world(tmp_path: Path, monkeypatch, scan_jobs: int | None):
 
 
 @pytest.mark.parametrize("allowance,scan_jobs,parts_at_once,finish_at_once", [
-    (12, None, 6, 6),  # J unset: the allowance at each launch (12 // 2 parts of 2 threads; 6 one-thread parts)
+    # the B-78b finish parts keep their bound, J x C of the build's start (2 x 2 = 4), within the allowance
+    (12, None, 6, 4),  # J unset: the call's parts as many as the allowance admits at each launch (12 // 2)
     (4, None, 2, 4),   # never above the allowance
-    (12, 2, 2, 4),     # J set: it wins (2 parts; finish parts J x C = 4)
+    (12, 2, 2, 4),     # J set: it wins
 ])
 def test_a42_cluster_parts_follow_the_allowance_at_each_launch(tmp_path, monkeypatch, allowance, scan_jobs,
                                                               parts_at_once, finish_at_once):
