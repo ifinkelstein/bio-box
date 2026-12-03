@@ -522,11 +522,11 @@ def _a25_parse_capture(capture: Path) -> tuple[str, str]:
     return pack_line, ex_line
 
 
-@pytest.mark.covers("A-25", "C-46", "C-28")
-@pytest.mark.parametrize("now_iso,expected_threads", [
-    ("2026-11-24T14:00:00", 16),  # Tuesday day window: min(16, 40) = 16
-    ("2026-11-24T22:00:00", 24),  # Tuesday night window: min(24, 80) = 24
-    ("2026-11-28T14:00:00", 24),  # Saturday weekend window: min(24, 80) = 24
+@pytest.mark.covers("A-25", "C-46", "C-28", "A-42")
+@pytest.mark.parametrize("now_iso,expected_threads", [  # card A-42 (DEC-103, amending DEC-75 (1)): the hour's cap
+    ("2026-11-24T14:00:00", 40),  # Tuesday day window: the day cap, 40
+    ("2026-11-24T22:00:00", 80),  # Tuesday night window: this world's night cap, 80
+    ("2026-11-28T14:00:00", 80),  # Saturday weekend window: the night cap, 80
 ])
 def test_a25_train_defaults_day_and_night_on_750g_profile(tmp_path, now_iso, expected_threads):
     drv, capture, _, env = _a25_make_train_world(tmp_path, mem_scope="750G", max_day=40, max_night=80)

@@ -1382,7 +1382,7 @@ def test_b41_a_release_clustered_in_parts_equals_the_build_that_clusters_in_one_
     recs = {p.name.removesuffix(".json") for p in (root / PLAN_RECORDS / f"release={REL}").glob("*.json")}
     assert recs == set(done) - {l2cluster.FINAL_STEP} - set(NAMES[8:])
     # in order: the plan, each call (its parts before its join), the level-split finish steps, then `cluster`
-    order = [p.removeprefix("after:") for p in seen]
+    order = [p.removeprefix("after:") for p in seen if p.startswith("after:")]
     i, j = order.index(l2cluster.PLAN_STEP), order.index(l2cluster.FINAL_STEP)
     assert order[j - len(l2cluster.FINISH_LEVEL_STEPS):j] == list(l2cluster.FINISH_LEVEL_STEPS)
     assert order[j - len(l2cluster.FINISH_LEVEL_STEPS) - 1] == calls[-1].name and set(order[i:j]) == recs

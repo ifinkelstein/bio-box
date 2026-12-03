@@ -255,7 +255,7 @@ STAGE_ROOT="$ROOT" STAGES_HOME=/tmp/if2453/stages TREE="$TREE" PROFILE="$PROFILE
 
 Scope: `r26.12.1` runs at its planned size (`24` stages, `438.238 Gbp`) as the OCI shakedown; nothing is added to it. The larger `r26.12.2` follows on the same instance only if the gates of §8 pass.
 
-Once `oci-doctor` (`r26.11.4` `manifest hash d695ce471029dbfb6a95c96694914aba`), `GRARE1 rehearse`, and `stage_est.py conf` checksum checks pass for all `24` stages, launch the detached `24`-stage wave (`GRARE1..GBRMGD`) and `r26.12.1` release train at **`72` threads, `nice 0`, `BIOBOX_IO_CLASS=best-effort`, `CAP=72`**:
+Once `oci-doctor` (`r26.11.4` `manifest hash d695ce471029dbfb6a95c96694914aba`), `GRARE1 rehearse`, and `stage_est.py conf` checksum checks pass for all `24` stages, launch the detached `24`-stage wave (`GRARE1..GBRMGD`) and `r26.12.1` release train at **`72` threads, `nice 0`, `BIOBOX_IO_CLASS=best-effort`, `CAP=72`**. The release train takes its thread and job counts and its scratch guard from `profiles/oci_bm_opt3.yaml` and free space (card `A-42`, `DEC-103`), so none is set below: `T = CPUS = 18` per cluster part, parts at once from the allowance (`4 x 18 = 72`, *derived*), unit quota `Q = 72`, pack jobs and example threads `72`, and `SCRATCH_MAX_GB` = free `/tmp` plus scratch present less `TMP_MIN_GB`:
 
 ```bash
 export TREE=/tmp/if2453/tree
@@ -292,7 +292,7 @@ systemd-run --user --unit=oci-wave-r26-12-1 --collect \
   GRARE1 GRARE2 GRARE3 LR2 SAG1 NX1 GV1 EGV1 ECE2 MIR1 SAG2 DPN1 \
   SYM2 LRP1 MIR2 MV2 MVEUKV KAVHIFI INPH2604 GWV1 SAG3 WET1 RMD1 GBRMGD
 
-# 3. Cut release r26.12.1 (56 stages, 438.238 Gbp) + pack build (48 shards/jobs) + worked examples (48 threads)
+# 3. Cut release r26.12.1 (56 stages, 438.238 Gbp) + pack build (48 parts) + worked examples (threads from the profile)
 systemd-run --user --unit=oci-train-r26-12-1 --collect \
   -p StandardOutput=append:/tmp/if2453/c46/train_r26_12_1_launch.log \
   -p StandardError=append:/tmp/if2453/c46/train_r26_12_1_launch.log \
@@ -304,10 +304,10 @@ systemd-run --user --unit=oci-train-r26-12-1 --collect \
   -E DIGEST=sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a \
   -E PFAMDIR=/tmp/if2453/runtime/pfam_38_2 \
   -E BACKUP_DIR=/tmp/if2453/root_backups \
-  -E T=36 -E J=2 -E CPUS=36 -E Q=72 -E MEM=460G \
-  -E PACK_PARTS=48 -E PACK_JOBS=48 -E PACK_MEM=256G \
-  -E EX_THREADS=48 -E EX_MEM=128G \
-  -E SCRATCH_MAX_GB=1500 -E START_MIN_GB=250 -E TMP_MIN_GB=100 \
+  -E MEM=460G \
+  -E PACK_PARTS=48 -E PACK_MEM=256G \
+  -E EX_MEM=128G \
+  -E START_MIN_GB=250 -E TMP_MIN_GB=100 \
   bash /tmp/if2453/tree/scripts/stress/build_stage_pod/release_train.sh run \
   --root /tmp/if2453/oci_root \
   --work /tmp/if2453/c46/train_r26_12_1 \

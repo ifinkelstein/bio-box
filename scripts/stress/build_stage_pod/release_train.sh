@@ -31,10 +31,17 @@
 #   DIGEST      expected sha256: digest of IMAGE
 #   PFAMDIR     Pfam directory to bind read-only
 #   PFAM        Pfam-A.hmm.gz path for pack build
-#   T, J, CPUS, Q, PARTS, CLUSTER_METHOD (hybrid-b1), PACK_PARTS (48), PACK_JOBS, MEM, PACK_MEM, EX_THREADS, EX_MEM
+#   PARTS, CLUSTER_METHOD (hybrid-b1), PACK_PARTS (48), MEM, PACK_MEM, EX_MEM
+#   T, CPUS     build-stage's --threads and --scan-cpus (card A-42, DEC-103; default: min(18, the profile's smaller
+#               cap), from the profile only; a resume takes unset ones from its first launch's line in driver.log)
+#   J           build-stage's --scan-jobs, passed only when set (or on a resume whose first launch passed it);
+#               otherwise build-stage runs cluster parts as many at once as the allowance admits at each launch
+#   Q           the build unit's CPU quota (pod_run.sh --threads; default: the profile's larger cap)
+#   PACK_JOBS, EX_THREADS  pack jobs and example threads (default: the live allowance, else the hour's cap)
 #   VERIFY_JOBS  release verifies at once (card A-41; default: the live allowance, else the profile's cap for the
 #                hour, divided by 2, at least 1, at most the number of releases)
-#   CPU_MAX (280), TMP_MIN_GB (100), SCRATCH_MAX_GB (350), START_MIN_GB (250)
+#   CPU_MAX (280), TMP_MIN_GB (100), START_MIN_GB (250)
+#   SCRATCH_MAX_GB  the scratch guard (default: free /tmp at launch plus the scratch present, less TMP_MIN_GB)
 set -u
 
 BIN=$(cd "$(dirname "$0")" && pwd)
@@ -51,10 +58,10 @@ PFAM=${PFAM:-$PFAMDIR/Pfam-A.hmm.gz}
 BACKUP_DIR=${BACKUP_DIR:-/stor/work/Wilke/if2453/all-the-data/root_backups}
 REAL_ROOT=${REAL_ROOT:-/tmp/if2453/r10/root}
 
-T=${T:-18}
-J=${J:-2}
-CPUS=${CPUS:-18}
-Q=${Q:-40}
+T=${T:-}  # card A-42 (DEC-103): unset ones come from the profile (thread_counts) or a resume's first launch
+J=${J:-}
+CPUS=${CPUS:-}
+Q=${Q:-}
 MEM=${MEM:-750G}
 PARTS=${PARTS:-}
 CLUSTER_METHOD=${CLUSTER_METHOD:-hybrid-b1}
@@ -66,7 +73,7 @@ EX_THREADS=${EX_THREADS:-}
 EX_MEM=${EX_MEM:-}
 CPU_MAX=${CPU_MAX:-280}
 TMP_MIN_GB=${TMP_MIN_GB:-100}
-SCRATCH_MAX_GB=${SCRATCH_MAX_GB:-350}
+SCRATCH_MAX_GB=${SCRATCH_MAX_GB:-}  # card A-42 (DEC-103): unset, set at launch from free space (scratch_limit)
 START_MIN_GB=${START_MIN_GB:-250}
 ALLOW_EXAMPLES_FAIL=${ALLOW_EXAMPLES_FAIL:-0}
 UNIT_PREFIX=${UNIT_PREFIX:-c46-train}
@@ -162,7 +169,7 @@ except OSError:
 PY
 }
 
-profile_budget() {  # PROFILE DEFAULT_MEM [LIVE_ALLOWANCE]: print "<threads>\t<mem>" (card A-25, DEC-75)
+profile_budget() {  # PROFILE DEFAULT_MEM [LIVE_ALLOWANCE]: print "<threads>\t<mem>" (cards A-25, A-42; DEC-75, DEC-103)
   python3 -I - "$1" "$2" "${3:-}" "${BIOBOX_TRAIN_NOW:-}" <<'PY'
 import re, sys
 from datetime import datetime
@@ -196,10 +203,10 @@ mem_scope = kv.get("mem_scope", "")
 now = datetime.fromisoformat(now_iso) if now_iso else datetime.now().astimezone()
 is_day = now.weekday() < 5 and day_start <= now.hour < day_end
 window_cap = max_day if is_day else max_night
-cap_limit = 16 if is_day else 24
 
+# card A-42 (DEC-103, amending DEC-75 (1)): the live allowance (the hour's cap less ours elsewhere), else the hour's cap
 allowance = int(live_raw) if (live_raw and re.fullmatch(r"[0-9]+", live_raw)) else window_cap
-threads = max(1, min(cap_limit, allowance))
+threads = max(1, min(window_cap, allowance))
 
 size_re = re.compile(r"^([0-9]+)([KMGTPE]?)$", re.IGNORECASE)
 
@@ -301,6 +308,84 @@ max_night = _int("max_threads_night", max_day)
 now = datetime.fromisoformat(sys.argv[2]) if sys.argv[2] else datetime.now().astimezone()
 is_day = now.weekday() < 5 and _int("day_start_hour", 8) <= now.hour < _int("day_end_hour", 20)
 print(max_day if is_day else max_night)
+PY
+}
+
+profile_caps() {  # PROFILE: "<smaller cap> <larger cap>" of the profile's day and night caps (card A-42), whatever the hour
+  python3 -I - "$1" <<'PY'
+import sys
+from pathlib import Path
+
+kv = {}
+try:
+    for line in Path(sys.argv[1]).read_text().splitlines():
+        s = line.split("#", 1)[0].strip()
+        if ":" in s:
+            k, v = s.split(":", 1)
+            kv[k.strip()] = v.strip().strip("'\"")
+except OSError:
+    pass
+
+
+def _int(name, default):
+    try:
+        return int(kv[name])
+    except (KeyError, ValueError):
+        return default
+
+
+max_day = _int("max_threads_day", 40)
+max_night = _int("max_threads_night", max_day)
+print(min(max_day, max_night), max(max_day, max_night))
+PY
+}
+
+arg_of() {  # CMD FLAG: the number after FLAG in the command line CMD, or nothing
+  local re=" $2 ([0-9]+) "
+  [[ " $1 " =~ $re ]] && echo "${BASH_REMATCH[1]}"
+  return 0
+}
+
+T_EFF="" J_EFF="" CPUS_EFF=""
+thread_counts() {  # [FIRST_CMD]: build-stage's --threads, --scan-jobs, --scan-cpus into T_EFF, J_EFF, CPUS_EFF (card
+  # A-42, DEC-103). Explicit T, J, CPUS win; on a resume an unset one is the first launch's (A-15: the command must be
+  # the same); else T = CPUS = min(18, the profile's smaller cap), from the profile only (never the hour), and J stays
+  # unset: build-stage then takes it from the allowance, and runs cluster parts as many at once as it admits
+  local first=${1:-} lo hi d
+  read -r lo hi < <(profile_caps "$REALPROF")
+  d=18
+  [[ "$lo" =~ ^[0-9]+$ ]] && [ "$lo" -lt "$d" ] && d=$lo
+  [ "$d" -ge 1 ] || d=1
+  T_EFF=$T J_EFF=$J CPUS_EFF=$CPUS
+  if [ -n "$first" ]; then
+    [ -n "$T_EFF" ] || T_EFF=$(arg_of "$first" --threads)
+    [ -n "$J_EFF" ] || J_EFF=$(arg_of "$first" --scan-jobs)
+    [ -n "$CPUS_EFF" ] || CPUS_EFF=$(arg_of "$first" --scan-cpus)
+  fi
+  [ -n "$T_EFF" ] || T_EFF=$d
+  [ -n "$CPUS_EFF" ] || CPUS_EFF=$d
+  return 0
+}
+
+scratch_limit() {  # SCRATCH_DIR TMP_MIN_GB: "<limit>\t<free GB>\t<scratch GB>": free /tmp plus the bytes under
+  # SCRATCH_DIR (as r50_watch.py counts them, 1e9 bytes a GB), less TMP_MIN_GB, at least 0 (card A-42, DEC-103)
+  python3 -I - "$1" "$2" <<'PY'
+import math
+import os
+import shutil
+import sys
+
+scratch, tmp_min = sys.argv[1], float(sys.argv[2])
+free = shutil.disk_usage("/tmp").free
+used = 0
+for top, _, files in os.walk(scratch):
+    for f in files:
+        try:
+            used += os.lstat(os.path.join(top, f)).st_size
+        except OSError:
+            pass
+limit = max(0, math.floor((free + used) / 1e9 - tmp_min))
+print(f"{limit}\t{free / 1e9:.1f}\t{used / 1e9:.1f}")
 PY
 }
 
@@ -581,7 +666,10 @@ for a in args:
     print(a)
 PY
 )
-  BS_ARGS+=(--threads "$T" --scan-jobs "$J" --scan-cpus "$CPUS")
+  thread_counts "$first_cmd"  # card A-42: from the profile, or a resume's first launch; explicit values win
+  BS_ARGS+=(--threads "$T_EFF")
+  [ -n "$J_EFF" ] && BS_ARGS+=(--scan-jobs "$J_EFF")
+  BS_ARGS+=(--scan-cpus "$CPUS_EFF")
   [ -n "$PARTS" ] && BS_ARGS+=(--cluster-parts "$PARTS")
   plan_cm=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("cluster_method") or "")' "$1" 2> /dev/null)
   if [ -n "$plan_cm" ]; then
@@ -922,11 +1010,26 @@ do_run() {
   local ro_binds=()
   [ -d "$REAL_ROOT" ] && [ "$ROOT" != "$REAL_ROOT" ] && ro_binds+=(--bind "$REAL_ROOT:$REAL_ROOT:ro")
   [ -d "$PFAMDIR" ] && ro_binds+=(--bind "$PFAMDIR:$PFAMDIR:ro")
+  # card A-42 (DEC-103): the unit's CPU quota defaults to the profile's larger cap (build-stage and run-step hold the
+  # cap of the hour within it); an unset scratch guard is free /tmp now plus the scratch already present (a resume's),
+  # less TMP_MIN_GB
+  local q=$Q lim_line _lim _free _used
+  [ -n "$q" ] || q=$(profile_caps "$REALPROF" | awk '{print $2}')
+  [[ "$q" =~ ^[1-9][0-9]*$ ]] || fail "Q='$q': the unit's CPU quota must be a whole number, at least 1"
+  if [ -n "$SCRATCH_MAX_GB" ]; then
+    log "scratch guard: SCRATCH_MAX_GB=$SCRATCH_MAX_GB (set)"
+  else
+    lim_line=$(scratch_limit "$SCRATCH" "$TMP_MIN_GB") || fail "could not read /tmp's free space for the scratch guard"
+    IFS=$'\t' read -r _lim _free _used <<< "$lim_line"
+    [[ "$_lim" =~ ^[0-9]+$ ]] || fail "the scratch guard's limit could not be computed: '$lim_line'"
+    SCRATCH_MAX_GB=$_lim
+    log "scratch guard: SCRATCH_MAX_GB=$SCRATCH_MAX_GB (unset: free /tmp $_free GB + scratch $_used GB present - TMP_MIN_GB $TMP_MIN_GB)"
+  fi
   log "launch $unit: build-stage --profile $PROF_COPY --root $ROOT ${bs_args[*]}"
   RUNNING_UNIT=$unit  # the trap stops it if the train itself is stopped while it runs (card A-14)
   RUNNING_LOGS=$LOGS
   bash "$TREE/scripts/pod_run.sh" --profile "$PROF_COPY" --image "$IMAGE" --digest "$DIGEST" --mem "$MEM" \
-    --threads "$Q" --bind /tmp/if2453 "${ro_binds[@]}" --env "PYTHONPATH=$PYPATH" \
+    --threads "$q" --bind /tmp/if2453 "${ro_binds[@]}" --env "PYTHONPATH=$PYPATH" \
     --log "$LOGS/$unit.log" "$unit" build-stage --profile "$PROF_COPY" --root "$ROOT" "${bs_args[@]}" >> "$LOG" 2>&1
   sleep 2
   watch_unit "$ROOT" "$rel" "$unit" "$WORK/run/$unit" "$WORK/estimate/before.json" "${UNIT_PREFIX}-rel-" "$SCRATCH"
