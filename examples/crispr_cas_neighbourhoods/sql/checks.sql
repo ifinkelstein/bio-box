@@ -2,7 +2,9 @@
 -- Run with both search runs attached (`bio-box sql --runs OUT/runs`): the TniQ run (seed PF06527) and the Cas7f
 -- run (seed PF09615), each searched with --neighbors 10. Windows here are the runs' own neighbourhoods
 -- (`neighborhoods`, 10 genes on each side of every hit gene); roles are the release's Pfam domains of the window's
--- proteins (l1_domains). Keys are feature_uid and protein_uid, never an ordinal (AGENTS 3.3).
+-- proteins (l1_domains). Keys are feature_uid and protein_uid, never an ordinal (AGENTS 3.3). The two "no Cas1,
+-- Cas2 or Cas3" invariants read the co-directional gene cluster of the anchor in its window (card E-18, DEC-102;
+-- the CTEs cdim to cast_cluster); every other check reads the whole window as before.
 -- Control genes (Photobacterium damselae subsp. damselae 04Ya311, chromosome 2, NZ_AP026781.1; 0-based half-open):
 --   TniQ  NZ_AP026781.1:426340-427525 (-1)  feature f76022e1d2b79430f7a0ff9febf01a47  protein 28e32e6533f7f55e5bca64f44c89b426
 --   Cas7f NZ_AP026781.1:423377-424433 (-1)  feature b5ab7b2fd228711801fbdf56af1f5fc4  protein cf65ec9336feb980ebf09b593078bf7d
@@ -35,7 +37,7 @@ runs AS (
 ),
 nb AS (  -- every window slot, with its run's anchor model; the anchor itself is offset 0
   SELECT r.anchor, n.anchor_feature_uid, n.anchor_protein_uid, n.contig_uid, n.feature_uid, n.protein_uid,
-         n.offset_rel, n.flags
+         n.offset_rel, n.flags, n.start, n."end", n.strand
   FROM neighborhoods n JOIN runs r ON r.run = n.run
 ),
 win AS (  -- one row per locus: the roles of its window (the anchor gene excluded)
@@ -43,6 +45,55 @@ win AS (  -- one row per locus: the roles of its window (the anchor gene exclude
          list_distinct(list(dom.role) FILTER (WHERE nb.offset_rel <> 0 AND dom.role IS NOT NULL)) AS roles
   FROM nb LEFT JOIN dom ON dom.protein_uid = nb.protein_uid
   GROUP BY nb.anchor, nb.anchor_feature_uid
+),
+-- The co-directional gene cluster (card E-18, DEC-102), from the slots' coordinates and strands: a maximal run of
+-- consecutive genes on one strand, with no gene on the other strand between them and no gap above 1,000 bp between
+-- neighbours (a gene's start minus the greatest end of the genes before it). 1,000 bp is over twice the largest gap
+-- on the path from TniQ to Cas7f in the 225 one-strand TniQ-Cas7f pairs of r26.11.4 (431 bp; measured, card E-18).
+-- A window is a run of consecutive genes, so the run inside it that holds two of its genes is the one on the
+-- contig. On a circular contig the slots are placed round the anchor (shifted by the contig length when more than
+-- half of it away), so a cluster continues across the origin.
+cdim AS (
+  SELECT contig_uid, any_value(contig_len) AS contig_len, bool_or(is_circular) AS is_circular
+  FROM contig_dim_now() WHERE contig_uid IN (SELECT contig_uid FROM nb) GROUP BY contig_uid
+),
+upos AS (  -- every window slot at its place along the contig, unwrapped round its anchor
+  SELECT s.anchor, s.anchor_feature_uid, s.feature_uid, s.protein_uid, s.offset_rel, s.strand,
+         s.start + sh AS ustart, s."end" + sh AS uend
+  FROM (SELECT nb.*, CASE WHEN coalesce(d.is_circular, false) AND nb.start - a.start > d.contig_len / 2
+                          THEN -d.contig_len
+                          WHEN coalesce(d.is_circular, false) AND a.start - nb.start > d.contig_len / 2
+                          THEN d.contig_len ELSE 0 END AS sh
+        FROM nb JOIN nb a ON a.anchor = nb.anchor AND a.anchor_feature_uid = nb.anchor_feature_uid AND a.offset_rel = 0
+        LEFT JOIN cdim d ON d.contig_uid = nb.contig_uid) s
+),
+ubrk AS (  -- true where a slot starts a new run within its window
+  SELECT *, coalesce(strand <> lag(strand) OVER (PARTITION BY anchor, anchor_feature_uid
+                                                 ORDER BY ustart, uend, feature_uid)
+                     OR ustart - max(uend) OVER (PARTITION BY anchor, anchor_feature_uid ORDER BY ustart, uend, feature_uid
+                                                 ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) > 1000,
+                     true) AS brk
+  FROM upos
+),
+useg AS (
+  SELECT *, sum(CASE WHEN brk THEN 1 ELSE 0 END) OVER (PARTITION BY anchor, anchor_feature_uid
+                                                       ORDER BY ustart, uend, feature_uid ROWS UNBOUNDED PRECEDING) AS cl
+  FROM ubrk
+),
+clu AS (  -- one row per locus: the roles of the window's genes in the anchor's cluster (the anchor gene excluded).
+          -- A TniQ is in a Cas7f's cluster exactly when the two share one, so for a TniQ locus this is the cluster
+          -- of the Cas7f of its window that holds it.
+  SELECT s.anchor, s.anchor_feature_uid,
+         list_distinct(list(dom.role) FILTER (WHERE s.offset_rel <> 0 AND dom.role IS NOT NULL)) AS roles
+  FROM useg s JOIN useg a ON a.anchor = s.anchor AND a.anchor_feature_uid = s.anchor_feature_uid AND a.offset_rel = 0
+                         AND a.cl = s.cl
+  LEFT JOIN dom ON dom.protein_uid = s.protein_uid
+  GROUP BY s.anchor, s.anchor_feature_uid
+),
+cast_cluster AS (  -- loci whose anchor's cluster holds the other anchor's gene and a Cas1, Cas2 or Cas3 gene
+  SELECT anchor, anchor_feature_uid FROM clu
+  WHERE list_contains(roles, CASE anchor WHEN 'tniq' THEN 'cas7f' ELSE 'tniQ' END)
+    AND list_has_any(roles, ['cas1', 'cas2', 'cas3'])
 ),
 loc AS (
   SELECT w.*, coalesce(g.kind, '?') AS kind,  -- the genome kind (virus, prokaryote, plasmid) of the contig
@@ -96,10 +147,11 @@ UNION ALL SELECT 'pdam_complete_if_window_has_cas1_and_cas3',
 UNION ALL SELECT 'icp1_cas7f_window_has_cas1_and_cas3',
   CAST(coalesce(bool_and(list_contains(roles, 'cas1') AND list_contains(roles, 'cas3')), false) AS VARCHAR)
   FROM loc WHERE anchor = 'cas7f' AND anchor_feature_uid = unhex('23032ea6b24e8cc12738c0ef18f3a114')
-UNION ALL SELECT 'tniq_cas7f_loci_with_cas1_cas2_cas3', CAST(count(*) FILTER (WHERE has_adapt_or_cas3) AS VARCHAR)
-  FROM cast_if
-UNION ALL SELECT 'cas7f_tniq_loci_with_cas1_cas2_cas3', CAST(count(*) FILTER (WHERE has_adapt_or_cas3) AS VARCHAR)
-  FROM loc WHERE anchor = 'cas7f' AND has_tniq
+UNION ALL SELECT 'tniq_cas7f_loci_with_cas1_cas2_cas3', CAST(count(*) AS VARCHAR)
+  FROM cast_if c JOIN cast_cluster k ON k.anchor = c.anchor AND k.anchor_feature_uid = c.anchor_feature_uid
+UNION ALL SELECT 'cas7f_tniq_loci_with_cas1_cas2_cas3', CAST(count(*) AS VARCHAR)
+  FROM loc l JOIN cast_cluster k ON k.anchor = l.anchor AND k.anchor_feature_uid = l.anchor_feature_uid
+  WHERE l.anchor = 'cas7f' AND l.has_tniq
 UNION ALL SELECT 'tniq_cas7f_share_cas5f_at_plus1',
   CAST(round(avg(CASE WHEN list_contains(roles, 'cas5f') THEN 1.0 ELSE 0.0 END), 3) AS VARCHAR) FROM plus1
 UNION ALL SELECT 'tniq_pfam_proteins_not_hit', CAST(count(*) AS VARCHAR) FROM pfam p
