@@ -418,10 +418,17 @@ def main(job_path: str) -> int:
     last = None
     cap = job["max_output_bytes"]
     status, error = "ok", None
+    # the negative control's profile depends on the seed only: round 1 searches it in its own pass over the target
+    # (card W-53); its verdict is reported below, as before, only for a run still `ok` after the rounds
+    neg_hmm = (engine.control_profile(seed_seq or hmm.consensus.upper(), job["negative_seed"])
+               if recipe["controls"]["negative"] == "shuffled_seed" else None)
+    neg_hits = None
     for rnd in engine.iterate(hmm, msa_text, seed_seq, target, settings, seed_families,
                               families if fams is not None else None,
                               context if (target.kind == "protein" and have_tapes and fams is not None) else None,
-                              partial, recipe["recipe"]):
+                              partial, recipe["recipe"], control=neg_hmm):
+        if rnd.control_hits is not None:
+            neg_hits = len(rnd.control_hits)
         _round_fault(job.get("fault"), rnd.k)
         if not rnd.checks.get("revert"):
             for u, (lab, _) in rnd.labels.items():
@@ -448,8 +455,8 @@ def main(job_path: str) -> int:
         controls["positive"].append({**p, "recovered": found})
     if status == "ok" and not all(p["recovered"] for p in controls["positive"]):
         status, error = "failed", "positive control not recovered"
-    if recipe["controls"]["negative"] == "shuffled_seed" and status == "ok":
-        neg = engine.negative_control(seed_seq or hmm.consensus.upper(), target, settings, job["negative_seed"])
+    if neg_hmm is not None and status == "ok":
+        neg = engine.control_result(neg_hmm, neg_hits, settings, target.size)
         controls["negative"] = neg
         if not neg["pass"]:
             status, error = "failed", f"negative control: {neg['n_hits']} hits, expectation {neg['expectation']:.3g}"
@@ -463,7 +470,8 @@ def main(job_path: str) -> int:
     result = {"status": status, "error": error, "rounds": last.k, "final_round": final_round,
               "stop_reason": last.checks.get("stop"), "controls": controls, "warnings": warnings,
               "target_size": target.size, "rounds_log": rounds_log, "n_final": len(final), "n_neighborhood_rows": n_nbr,
-              "tape_version": tv, "threads": peaks.report(), "target_blocks": target.blocks_read}
+              "tape_version": tv, "threads": peaks.report(), "target_blocks": target.blocks_read,
+              "target_passes": target.passes}
     (out / "result.json").write_text(json.dumps(result, sort_keys=True, default=str))
     return 0
 
