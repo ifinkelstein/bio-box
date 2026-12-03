@@ -1,0 +1,333 @@
+# Oracle Cloud (`OCI`) Bare-Metal Burst Guide (`oracle-compute.md`)
+
+End-to-end operational runbook and measured account record for bursting `bio-box` stage waves and rolling releases (`r26.12.1` and later) onto dedicated single-tenant Oracle Cloud Infrastructure (`OCI`) Bare Metal, staged directly from `tower` (`root@tower:/mnt/user/research-bulk/bio-box/`) at full CPU (`nice 0`, `72` threads) and I/O (`BIOBOX_IO_CLASS=best-effort`) priority.
+
+*Number labeling convention (`AGENTS.md` §6): every number carries its provenance label — **measured** (host/API, date, command), **published** (Oracle Cloud list price / hardware spec), **derived** (formula and inputs), or **estimate**.*
+
+---
+
+## 1. Tenancy, Budget Guard, Pay-As-You-Go Upgrade & Dynamic Limit Unblock
+
+### 1.1 Tenancy & Budget Guard (`2026-12-02`)
+
+| Item | Value | Source |
+|---|---|---|
+| Tenancy name | `finkelsteinlab` | *measured*, OCI Console, `2026-12-02` |
+| Tenancy / root compartment OCID | `ocid1.tenancy.oc1..aaaaaaaaxezdst3qhpmdpa3zrfx5qjfubit62iii5pwby736j75vmdgkmipa` | *measured*, OCI IAM API, `2026-12-02` |
+| Home region | `us-ashburn-1` (`US East (Ashburn)`, ADs `AD-1`, `AD-2`, `AD-3`) | *measured*, OCI Console, `2026-12-02` |
+| Initial promotional credit | `$300.00` USD (valid 30 days; preserved across PAYG conversion) | *published* / *measured*, OCI Billing, `2026-12-02` |
+| Payment method | UT Austin ProCard (attached `2026-12-02`; note UT ProCard MCC cloud/software scrutiny effective Dec 2026 — retain itemized OCI invoices and terminate instances immediately after each burst) | *measured*, `2026-12-02` |
+| Monthly budget guard | **`free-trial-guard`** (`$250.00`/month recurring on root compartment `finkelsteinlab`, OCID `ocid1.budget.oc1.iad.amaaaaaax6leg7yakmijyawaib2yihuj32g7n5xgkyxa2wq56heaxk6qig4a`) | *measured*, OCI Cost Management API, `2026-12-02` |
+| Active email alert rules (`ilya@finkelsteinlab.org`) | 1. **`80%` Actual Spend** (`$200.00`)<br>2. **`100%` Actual Spend** (`$250.00`)<br>3. **`100%` Forecasted Spend** (`$250.00`) | *measured*, OCI Budget Alert Rules, `2026-12-02` |
+
+### 1.2 Pay-As-You-Go Conversion & New-Account `Dynamic` Throttle (`2026-12-02`)
+
+1. **Free Trial (`Promo`) baseline limits (*measured*, `us-ashburn-1`, pre-upgrade `2026-12-02`):**
+   - `standard-e5-core-count = 13` OCPUs, `standard-e5-memory-count = 208` GB, `total-storage-gb = 30,720` GB (`30 TB`)/AD, all `BM.*` shapes `0`, and `limitIncrease: false` (`"Your tenancy is not eligible to submit a limit request"`).
+2. **Pay As You Go (`PAYG`) conversion (*measured*, `2026-12-02`):**
+   - `GET /20230301/compartments/.../capabilities?accountInfoOnly=true` confirmed `promotionStatus: "converted_to_paid"`, `freeTierOnly: false`, `accountStatus: "active"`, `limitsProvisioned: true`, `limitIncrease: true`, and `total-storage-gb = 61,440` GB (`60 TB`)/AD.
+3. **Post-conversion `Dynamic` limit anti-abuse hold & Service Limit Increase ticket:**
+   - Immediately after same-day Free-Trial-to-PAYG conversion, OCI sets `optimized3-core-count` and `standard-e6-core-count` to **`Service Limit: Dynamic`** in the UI (raw API caps `46` OCPUs / `1,666` GB for `Optimized3` and `83` OCPUs / `1,250` GB for `Standard.E6`, *measured* `2026-12-02`).
+   - Calling `POST /20160918/instances` for `BM.Optimized3.36` in `AD-1`, `AD-2`, and `AD-3` returned HTTP `400` `LimitExceeded` (`opc-request-id: csid26b7e67343f8a02acf458e47827a/861a9341f769417b958034973504c191/415F67704C0EE7FFA0787AC98D19CA0F`, *measured* `2026-12-02`):
+     > `"Your resource creation has been temporarily reduced. To unblock resource creation, please file a service limit increase request so that our support team can assist with restoring your resource creation capability."`
+   - **Submitted Service Limit Increase Request (`2026-12-02 20:57:23 CST` / `2026-12-03 02:57:23 UTC`):**
+     - **Request Name:** `Unblock BM.Optimized3.36 Compute Creation - UT Austin Genomics`
+     - **Request OCID:** `ocid1.limitsincreaserequest.oc1.iad.amaaaaaax6leg7ya7dseqig5glm2yxv2wc2q4sbtpmq6dy74olfx74lxrdnq`
+     - **Requested Items (`Compute`, `us-ashburn-1`):** `optimized3-core-count = 72` and `optimized3-memory-count = 1024` in both `AOAR:US-ASHBURN-AD-1` and `AOAR:US-ASHBURN-AD-2`.
+     - **Status Check URL:** `https://cloud.oracle.com/support/limit-increases/ocid1.limitsincreaserequest.oc1.iad.amaaaaaax6leg7ya7dseqig5glm2yxv2wc2q4sbtpmq6dy74olfx74lxrdnq?region=us-ashburn-1`
+
+---
+
+## 2. Shape Selection, Quotas & Pricing (`us-ashburn-1`, `2026-12-02`)
+
+We selected **`BM.Optimized3.36`** as the dedicated single-tenant bare-metal workhorse for `r26.12.1`: reasonable hourly rate (`$2.712/hr` flat including `3.84 TB` local PCIe NVMe), `72` dedicated `3.6 GHz` Xeon threads, `512 GB` RAM, `100 Gbps` networking, and **`10 TB/month` free outbound egress** (*published*).
+
+| OCI Shape (`us-ashburn-1`) | Hardware (CPU / Threads / RAM / Local NVMe) | Hourly Rate (*published*) | 24/7 Monthly Estimator (*derived* / *measured*) | Measured Post-PAYG Quota (`AD-1`, `2026-12-02`) | Verdict for `r26.12.1` (`24` stages + `438.24 Gbp` release) |
+|---|---|---|---|---|---|
+| **`BM.Optimized3.36`** (**Selected**) | Bare metal, dual Xeon 8354H @ `3.6 GHz`, **`36` OCPU / `72` threads**, **`512 GB` RAM**, **`3.84 TB` local NVMe**, `100 Gbps` NIC | **`$2.712/hr`** (`$0.07533/OCPU-hr` $\times 36$, local NVMe included; boot vol `$0.0027/hr` = `$2.00/mo`) | **`$2,019.73/mo`** (`$2,017.73` shape + `$2.00` boot over `744 h`, *measured* OCI UI) | `Dynamic` (`46` OCPU / `1,666 GB` raw API; limit ticket submitted) | **Selected:** **`~$49–$60` total** (*derived*: `18–22 h` $\times$ `$2.715/hr`), 100% covered by `$300` Free Trial credit |
+| `VM.Standard.E6.Flex` (`64 OCPU / 512 GB` + `4 TB` Block) | VM, EPYC Turin, `64` OCPU / `128` vCPU, `512 GB` RAM + `4 TB` Block Vol | `$2.944/hr` compute (`$0.030/OCPU-hr` + `$0.002/GB-hr`) + `$0.24–$0.68/hr` block = **`$3.18–$3.62/hr`** (*derived*) | `~$2,366–$2,693/mo` | `Dynamic` (`83` OCPU / `1,250 GB` raw API; `61,440 GB` block) | Clean VM fallback if physical `Optimized3` hosts are out of capacity; network-attached block I/O is slower than local PCIe NVMe |
+| `BM.Standard3.64` | Bare metal, Xeon Ice Lake, `64` OCPU / `128` threads, `1,024 GB` RAM (block storage only) | `$2.560/hr` compute + `$0.24/hr` 4 TB block = `$2.80/hr` (*published* / *derived*) | `~$2,083/mo` | `62` OCPUs (`< 64` required, *measured*) | Blocked without `standard3-core-count >= 64` limit increase + lacks local NVMe |
+| `BM.Standard.E3.128` / `BM.Standard.E4.128` | Bare metal, EPYC Rome/Milan, `128` OCPU / `256` threads, `2,048 GB` RAM (block storage only) | `$6.272/hr` compute (`$0.030/OCPU-hr` + `$0.0012/GB-hr` *published*) | `~$4,666/mo` | `100` (`E3`) / `0` (`E4`) OCPUs (`< 128`, *measured*) | Needs limit increase + lacks local NVMe |
+| `BM.DenseIO.E6.Ax.192` | Bare metal, EPYC Turin, `192` OCPU / `384` threads, `2,304 GB` RAM, `81.6 TB` local NVMe | **`$34.502/hr`** (*derived* from `$0.0108/OCPU-hr` + `$0.009/GB-hr` + `$0.1433/NVMe-TB-hr` *published*) | `~$25,670/mo` (*derived*; **Note:** OCI Console UI cost widget erroneously displayed `$0` compute / `$2.00/mo` on `2026-12-02`!) | `576` OCPUs / `6,912 GB` (*measured*) | **Rejected:** `12.7x` more expensive per hour than `BM.Optimized3.36` (`~$345` for 10 h vs `~$54` for 20 h) |
+
+> [!CAUTION]
+> **Mandatory Termination Rule for Local-NVMe Bare Metal (`BM.Optimized3.36`, `BM.DenseIO.*`):**
+> On OCI, **Stopping** an instance that has local NVMe SSDs keeps the physical host reserved and **continues billing `$2.712/hr` (`$65.09/day`) 24/7** (*published*, OCI Compute Billing). Always **Terminate** (destroy) the instance — and delete its `46.6 GB` boot volume — immediately after syncing stage/release backups back to `tower`.
+
+---
+
+## 3. Pre-Provisioned VCN & Dual SSH Keys (`us-ashburn-1` & `tower`)
+
+### 3.1 Networking (`biobox-vcn`, Ready in `us-ashburn-1`)
+
+Created via OCI VCN Wizard on `2026-12-02`:
+- **VCN Name / CIDR:** `biobox-vcn` (`10.0.0.0/16`, DNS `bioboxvcn.oraclevcn.com`)
+- **VCN OCID:** `ocid1.vcn.oc1.iad.amaaaaaax6leg7yam6mczrstcpxr3hfxdfhytbtxsonjwjynpchatgrysntq`
+- **Public Subnet:** `public subnet-biobox-vcn` (`10.0.0.0/24`, regional across `AD-1..AD-3`, `Internet gateway-biobox-vcn` attached, TCP port `22` ingress open)
+
+### 3.2 Dual SSH Public Keys (Authorized on `ubuntu@<OCI_IP>`)
+
+1. **PI Laptop (`ifinkelstein`, `/Users/ilya/.ssh/id_ed25519.pub`):**
+   ```text
+   ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICmgWVhcWU4v9InlJZvke+rVhyGxbAWnaohuhcwDLXoG ifinkelstein
+   ```
+2. **Unraid `tower` Direct Transfer Key (`tower-oci`, `root@tower:/root/.ssh/id_ed25519_oci.pub`):**
+   ```text
+   ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIESDvmPzOE34vrVP8Fvk0cAAt8S6KIKZcFC7OWQrLvYz tower-oci
+   ```
+
+### 3.3 Instance Launch Specification (Once Limit Ticket `...4lxrdnq` Approves)
+
+In `https://cloud.oracle.com/compute/instances/create?region=us-ashburn-1`:
+- **Name:** `biobox-bm-opt3-r26-12-1`
+- **Compartment:** `finkelsteinlab (root)`
+- **Placement:** `AD-1` (fallback `AD-2` if physical host capacity is full in `AD-1`), `On-demand`
+- **Image:** `Canonical Ubuntu 24.04` (`x86_64`)
+- **Shape:** `BM.Optimized3.36` (`36` OCPUs / `72` threads, `512 GB` RAM, `3.84 TB` local NVMe, `100 Gbps` NIC, SMT `Enabled`)
+- **Networking:** `biobox-vcn` $\to$ `public subnet-biobox-vcn`, **`Automatically assign public IPv4 address: Enabled`**
+- **SSH keys:** Paste both `ifinkelstein` and `tower-oci` Ed25519 public keys above
+- **Storage:** Default `46.6 GB` boot volume (all compute data and scratch go on the `3.84 TB` local PCIe NVMe)
+
+---
+
+## 4. Bare-Metal Host Bootstrap & `profiles/oci_bm_opt3.yaml`
+
+### 4.1 Why `/oci/tmp` Is Bind-Mounted onto `/tmp` (`STAGE_ROOT=/tmp/if2453/oci_root`)
+
+1. Every promoted `stages/<STAGE>.conf` hardcodes `INPUTS=/tmp/if2453/s2/inputs/<STAGE>`, and `scripts/stress/build_stage_pod/stage_driver.sh`, `scripts/stress/build_stage_pod/release_train.sh`, and `scripts/pod_pytest.sh` pass `--bind /tmp/if2453` to `singularity exec` while checking `df -B1G --output=avail /tmp`.
+2. Bind-mounting `/oci/tmp` (on the `3.84 TB` XFS local NVMe) onto `/tmp` exposes **`~3,570 GiB` free on `/tmp`** and places inputs, data root, packs, work directories, repo checkout, and backups inside `/tmp/if2453/` with **zero edits to any `stages/*.conf` or `objects.json`**.
+3. Setting **`STAGE_ROOT=/tmp/if2453/oci_root`** (distinct from `/tmp/if2453/r10/root`) sets `DATAROOT=0` in `stage_driver.sh`, unlocking `PROFILE=/tmp/if2453/tree/profiles/oci_bm_opt3.yaml` and `SCRATCH_MAX_GB=1500`.
+
+### 4.2 Host Bootstrap Commands (Run Once on `ubuntu@<OCI_IP>`)
+
+```bash
+# 1. Identify the unmounted 3.84 TB local PCIe NVMe block device (e.g. /dev/nvme0n1; NEVER touch the 46.6 GB boot disk!)
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
+
+# 2. Format the 3.84 TB local NVMe with XFS and mount at /oci, then bind-mount /oci/tmp onto /tmp
+sudo mkfs.xfs -f -L biobox_nvme /dev/nvme0n1
+sudo mkdir -p /oci
+sudo mount -o noatime,nodiratime /dev/nvme0n1 /oci
+sudo chown ubuntu:ubuntu /oci
+mkdir -p /oci/tmp
+chmod 1777 /oci/tmp
+sudo mount --bind /oci/tmp /tmp
+
+# 3. Create the /tmp/if2453 directory tree (100% backed by the 3.84 TB local NVMe)
+mkdir -p /tmp/if2453/oci_root
+mkdir -p /tmp/if2453/bio-box/packs
+mkdir -p /tmp/if2453/s2/inputs
+mkdir -p /tmp/if2453/stages
+mkdir -p /tmp/if2453/c46
+mkdir -p /tmp/if2453/root_backups
+mkdir -p /tmp/if2453/root_backups_small
+mkdir -p /tmp/if2453/bulk
+mkdir -p /tmp/if2453/runtime/images
+mkdir -p /tmp/if2453/runtime/pfam_38_2
+mkdir -p /tmp/if2453/tree
+
+# 4. Install Apptainer (with `singularity` CLI symlink), zstd, pigz, rsync, jq, pv, and enable systemd user linger
+sudo apt-get update
+sudo apt-get install -y software-properties-common rsync zstd pigz pv jq python3 util-linux time
+sudo add-apt-repository -y ppa:apptainer/ppa
+sudo apt-get update
+sudo apt-get install -y apptainer
+singularity --version
+sudo loginctl enable-linger ubuntu
+```
+
+### 4.3 Dedicated Host Profile (`profiles/oci_bm_opt3.yaml`)
+
+Every key of [`profiles/oci_bm_opt3.yaml`](profiles/oci_bm_opt3.yaml) (`biobox.profile.Profile`):
+
+| Profile Key | Value | Basis & Provenance (`AGENTS.md` §6) |
+|---|---|---|
+| `max_threads_day` | `72` | `BM.Optimized3.36` `36` physical cores / `72` SMT threads (*published*, OCI Compute Shapes) |
+| `max_threads_night` | `72` | Dedicated single-tenant machine: full `72` threads 24/7 (*published*) |
+| `mem_scope` | `460G` | `512 GB` RAM (*published*) less `52 GB` (`~10%`, *derived*) headroom for kernel + XFS cache |
+| `tmp` | `/tmp/if2453/bio-box` | NVMe scratch & host search pack directory `/tmp/if2453/bio-box/packs` (`W-22`) |
+| `durable` | `/tmp/if2453/root_backups` | Local NVMe staging directory for `added_<stage>.tar` (`>= 64 MiB`) before relay to `tower` |
+| `bulk` | `/tmp/if2453/bulk` | Bulk results flush directory (`W-33`) |
+| `nice_monolithic` | `0` | Normal scheduler priority `0` on single-tenant bare metal (`A-28` §6) |
+| `nice_fanout` | `0` | Normal scheduler priority `0` across fan-out shards (`A-28` §6) |
+| `day_start_hour` | `8` | Required `Profile` field (`C-01`); `threads_at()` returns `72` in both windows |
+| `day_end_hour` | `20` | Required `Profile` field (`C-01`); `threads_at()` returns `72` in both windows |
+| `cpu_min_per_process` | `300` | Per-process shard ceiling (`AGENTS.md` §7.2) |
+| `cluster_cpu_min_max` | `30000` | Single-process MMseqs2 prefilter ceiling (*estimate*, `1.5x` `wilkcomp02`'s `20000` for `500M+` proteins, `DEC-29`) |
+| `small_file_floor_bytes` | `67108864` | `64 MiB` `LY-04` small-file floor (kept identical to `wilkcomp02` so `stage_check` / `tar` rules match) |
+| `require_mem_cap` | `true` | Enforces `MemoryMax=460G` systemd cgroup scope via `scripts/pod_run.sh` (`C-07`) |
+
+In addition, exporting **`BIOBOX_IO_CLASS=best-effort`** switches `scripts/pod_run.sh`, `scripts/stress/build_stage_pod/stage_driver.sh`, `scripts/stress/build_stage_pod/release_train.sh`, and `examples/_shared/launch.sh` from shared-pod `IOSchedulingClass=idle` / `ionice -c 3` (`A-37` default) to **`IOSchedulingClass=best-effort` + `ionice -c 2 -n 0`** (highest normal best-effort disk dispatch priority).
+
+---
+
+## 5. Staging From `tower` & Mandatory Cross-Host `S0` Gate
+
+### 5.1 What Was Pre-Staged on `tower` (`2026-12-02`)
+
+Verified on `root@tower:/mnt/user/research-bulk/bio-box/` (`*measured*`, `2026-12-02`):
+1. **Pinned Runtime Container & Pfam 38.2 (`runtime/`):**
+   - `runtime/images/bio-box_faec1f4.sif`: `821,764,096` B (`sha256: d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a`)
+   - `runtime/pfam_38_2/Pfam-A.hmm.gz`: `418,160,514` B (`sha256: 2d82087b6c5c60d762cc767f98e8260b273134c215ab7efccf7440614a4e5dab`)
+2. **All `32` Built Stages Through `r26.11.4` (`root_backups/`):**
+   - `root_rM2_20261114/{l0seq,l1_and_records,l2,l3}.tar`, `root_added_20261115/added_h1_crispr_labels.tar`, `root_added_20261116/added_pl1.tar`, `added_{r26_11_1,c5,v1,r26_11_2,g1,spx1,r26_11_3}.tar`, all `19` `r26.11.4` stage tars `added_{v2,pl2,pl3,cg1,mge1,sat1,ece1,o1,o2,lpl1,sym1,lrv1,lgrt1,mge2,mv1,v3,lr1,gart1,gart2}.tar` (`245 GB`), plus `added_r26_11_4.tar` relayed at `r26.11.4` closeout.
+3. **All `24` `r26.12.1` Input Cohorts (`sources/`):**
+   - `GRARE1`, `GRARE2`, `GRARE3`, `LR2`, `SAG1`, `NX1`, `GV1`, `EGV1`, `ECE2`, `MIR1`, `SAG2`, `DPN1`, `SYM2`, `LRP1`, `MIR2`, `MV2`, `MVEUKV`, `KAVHIFI`, `INPH2604`, `GWV1`, `SAG3`, `WET1`, `RMD1`, `GBRMGD`.
+   - **Restaged Subdirectory Map (MUST copy the restaged files matching `stages/<STAGE>.conf` `SUM=` lines, never stale top-level drafts):**
+     - `LR2` $\to$ `sources/LR2/r19_restage/`
+     - `NX1` $\to$ `sources/NX1/r20_restage/`
+     - `GV1` $\to$ `sources/GV1/r23_restage/`
+     - `ECE2` $\to$ `sources/ECE2/c70_rev2/objects.json` + `sources/ECE2/{genomes.json,ece2_inocles.fna,ece2_tycheposons.fna}`
+     - `DPN1` $\to$ `sources/DPN1/{dpn1_dpann_genomes_rev2.fna.gz,dpn1_dpann_mges.fna,genomes.json,objects.json}`
+
+### 5.2 Sync Runtime, Tree, `r26.11.4` Root & `r26.12.1` Inputs (`tower` $\to$ `OCI`)
+
+Run from `root@tower` using `/root/.ssh/id_ed25519_oci`:
+
+```bash
+export OCI_HOST=ubuntu@203.0.113.10
+export SSH_OCI="ssh -i /root/.ssh/id_ed25519_oci -o BatchMode=yes"
+export SRC_BASE=/mnt/user/research-bulk/bio-box
+
+# 1. Sync pinned runtime image + Pfam 38.2 (1.24 GB)
+rsync -avP -e "$SSH_OCI" "$SRC_BASE/runtime/" "$OCI_HOST:/tmp/if2453/runtime/"
+
+# 2. Sync root_backups tars and unpack in exact chronological order into /tmp/if2453/oci_root
+rsync -avP -e "$SSH_OCI" "$SRC_BASE/root_backups/" "$OCI_HOST:/tmp/if2453/stage_tars/"
+
+# 3. Sync standard r26.12.1 stage input directories
+for S in GRARE1 GRARE2 GRARE3 SAG1 EGV1 MIR1 SAG2 SYM2 LRP1 MIR2 MV2 MVEUKV KAVHIFI INPH2604 GWV1 SAG3 WET1 RMD1 GBRMGD; do
+  rsync -avP -e "$SSH_OCI" "$SRC_BASE/sources/$S/" "$OCI_HOST:/tmp/if2453/s2/inputs/$S/"
+done
+
+# 4. Sync the five restaged r26.12.1 cohorts from their exact promoted subdirectories
+rsync -avP -e "$SSH_OCI" "$SRC_BASE/sources/LR2/r19_restage/" "$OCI_HOST:/tmp/if2453/s2/inputs/LR2/"
+rsync -avP -e "$SSH_OCI" "$SRC_BASE/sources/NX1/r20_restage/" "$OCI_HOST:/tmp/if2453/s2/inputs/NX1/"
+rsync -avP -e "$SSH_OCI" "$SRC_BASE/sources/GV1/r23_restage/" "$OCI_HOST:/tmp/if2453/s2/inputs/GV1/"
+rsync -avP -e "$SSH_OCI" \
+  "$SRC_BASE/sources/ECE2/genomes.json" \
+  "$SRC_BASE/sources/ECE2/ece2_inocles.fna" \
+  "$SRC_BASE/sources/ECE2/ece2_tycheposons.fna" \
+  "$SRC_BASE/sources/ECE2/c70_rev2/objects.json" \
+  "$OCI_HOST:/tmp/if2453/s2/inputs/ECE2/"
+rsync -avP -e "$SSH_OCI" \
+  "$SRC_BASE/sources/DPN1/genomes.json" \
+  "$SRC_BASE/sources/DPN1/objects.json" \
+  "$SRC_BASE/sources/DPN1/dpn1_dpann_mges.fna" \
+  "$SRC_BASE/sources/DPN1/dpn1_dpann_genomes_rev2.fna.gz" \
+  "$OCI_HOST:/tmp/if2453/s2/inputs/DPN1/"
+```
+
+### 5.3 Verify Runtime Digest, Host Doctor, Cross-Host `S0` Byte Identity & Reconstructed Root on OCI
+
+On `ubuntu@<OCI_IP>` after unpacking the chronological stage/release tars into `/tmp/if2453/oci_root` and syncing the `main` repo checkout into `/tmp/if2453/tree`:
+
+```bash
+export TREE=/tmp/if2453/tree
+export PROFILE=/tmp/if2453/tree/profiles/oci_bm_opt3.yaml
+export IMAGE=/tmp/if2453/runtime/images/bio-box_faec1f4.sif
+export DIGEST=sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
+export ROOT=/tmp/if2453/oci_root
+export BIOBOX_IO_CLASS=best-effort
+
+# 1. Host & cgroup v2 doctor check inside pod_run.sh
+bash scripts/pod_run.sh --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" \
+  --bind /tmp/if2453 --env "PYTHONPATH=$TREE/src" \
+  oci-doctor release verify --root "$ROOT" --release r26.11.4
+
+# 2. Verify all published releases in /tmp/if2453/oci_root (r26.11.4 manifest hash d695ce471029dbfb6a95c96694914aba)
+bash scripts/pod_run.sh --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" \
+  --bind /tmp/if2453 --env "PYTHONPATH=$TREE/src" \
+  oci-releases releases --root "$ROOT" --profile "$PROFILE"
+
+# 3. Mandatory first-use cross-host byte-identity gate (AGENTS.md §4.3, A-28 §6):
+#    rehearse GRARE1's 2-contig synthetic fixture inside bio-box_faec1f4.sif before touching ROOT
+STAGE_ROOT="$ROOT" STAGES_HOME=/tmp/if2453/stages TREE="$TREE" PROFILE="$PROFILE" \
+  IMAGE="$IMAGE" DIGEST="$DIGEST" PFAMDIR=/tmp/if2453/runtime/pfam_38_2 \
+  BACKUP_DIR=/tmp/if2453/root_backups SMALL_BACKUP_DIR=/tmp/if2453/root_backups_small \
+  T=72 CPUS=4 SCAN_JOBS=18 RH_T=8 RH_Q=16 MEM=460G \
+  bash scripts/stress/build_stage_pod/stage_driver.sh GRARE1 rehearse
+```
+
+---
+
+## 6. Running `r26.12.1` at Maximum Dedicated CPU & I/O Resources
+
+Once `oci-doctor` (`r26.11.4` `manifest hash d695ce471029dbfb6a95c96694914aba`), `GRARE1 rehearse`, and `stage_est.py conf` checksum checks pass for all `24` stages, launch the detached `24`-stage wave (`GRARE1..GBRMGD`) and `r26.12.1` release train at **`72` threads, `nice 0`, `BIOBOX_IO_CLASS=best-effort`, `CAP=72`**:
+
+```bash
+export TREE=/tmp/if2453/tree
+export PROFILE=/tmp/if2453/tree/profiles/oci_bm_opt3.yaml
+export IMAGE=/tmp/if2453/runtime/images/bio-box_faec1f4.sif
+export DIGEST=sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
+export ROOT=/tmp/if2453/oci_root
+
+# 1. Dry-run the 24-stage wave plan before launching
+STAGE_ROOT="$ROOT" STAGES_HOME=/tmp/if2453/stages TREE="$TREE" PROFILE="$PROFILE" \
+  IMAGE="$IMAGE" DIGEST="$DIGEST" PFAMDIR=/tmp/if2453/runtime/pfam_38_2 \
+  BACKUP_DIR=/tmp/if2453/root_backups SMALL_BACKUP_DIR=/tmp/if2453/root_backups_small \
+  T=72 CPUS=4 SCAN_JOBS=18 Q=72 MEM=460G SCRATCH_MAX_GB=1500 \
+  bash scripts/stress/build_stage_pod/stage_wave.sh --plan \
+  GRARE1 GRARE2 GRARE3 LR2 SAG1 NX1 GV1 EGV1 ECE2 MIR1 SAG2 DPN1 \
+  SYM2 LRP1 MIR2 MV2 MVEUKV KAVHIFI INPH2604 GWV1 SAG3 WET1 RMD1 GBRMGD
+
+# 2. Launch detached 24-stage wave (Linger=yes keeps systemd --user alive if SSH disconnects)
+systemd-run --user --unit=oci-wave-r26-12-1 --collect \
+  -p StandardOutput=append:/tmp/if2453/c46/wave_r26_12_1.log \
+  -p StandardError=append:/tmp/if2453/c46/wave_r26_12_1.log \
+  -E BIOBOX_IO_CLASS=best-effort \
+  -E STAGE_ROOT=/tmp/if2453/oci_root \
+  -E STAGES_HOME=/tmp/if2453/stages \
+  -E TREE=/tmp/if2453/tree \
+  -E PROFILE=/tmp/if2453/tree/profiles/oci_bm_opt3.yaml \
+  -E IMAGE=/tmp/if2453/runtime/images/bio-box_faec1f4.sif \
+  -E DIGEST=sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a \
+  -E PFAMDIR=/tmp/if2453/runtime/pfam_38_2 \
+  -E BACKUP_DIR=/tmp/if2453/root_backups \
+  -E SMALL_BACKUP_DIR=/tmp/if2453/root_backups_small \
+  -E T=72 -E CPUS=4 -E SCAN_JOBS=18 -E Q=72 -E MEM=460G -E SCRATCH_MAX_GB=1500 \
+  bash /tmp/if2453/tree/scripts/stress/build_stage_pod/stage_wave.sh \
+  GRARE1 GRARE2 GRARE3 LR2 SAG1 NX1 GV1 EGV1 ECE2 MIR1 SAG2 DPN1 \
+  SYM2 LRP1 MIR2 MV2 MVEUKV KAVHIFI INPH2604 GWV1 SAG3 WET1 RMD1 GBRMGD
+
+# 3. Cut release r26.12.1 (56 stages, 438.238 Gbp) + pack build (48 shards/jobs) + worked examples (48 threads)
+systemd-run --user --unit=oci-train-r26-12-1 --collect \
+  -p StandardOutput=append:/tmp/if2453/c46/train_r26_12_1_launch.log \
+  -p StandardError=append:/tmp/if2453/c46/train_r26_12_1_launch.log \
+  -E BIOBOX_IO_CLASS=best-effort \
+  -E CAP=72 \
+  -E TREE=/tmp/if2453/tree \
+  -E REAL_ROOT=/tmp/if2453/oci_root \
+  -E IMAGE=/tmp/if2453/runtime/images/bio-box_faec1f4.sif \
+  -E DIGEST=sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a \
+  -E PFAMDIR=/tmp/if2453/runtime/pfam_38_2 \
+  -E BACKUP_DIR=/tmp/if2453/root_backups \
+  -E T=36 -E J=2 -E CPUS=36 -E Q=72 -E MEM=460G \
+  -E PACK_PARTS=48 -E PACK_JOBS=48 -E PACK_MEM=256G \
+  -E EX_THREADS=48 -E EX_MEM=128G \
+  -E SCRATCH_MAX_GB=1500 -E START_MIN_GB=250 -E TMP_MIN_GB=100 \
+  bash /tmp/if2453/tree/scripts/stress/build_stage_pod/release_train.sh run \
+  --root /tmp/if2453/oci_root \
+  --work /tmp/if2453/c46/train_r26_12_1 \
+  --profile /tmp/if2453/tree/profiles/oci_bm_opt3.yaml \
+  --release r26.12.1
+```
+
+---
+
+## 7. Relay Outputs to `tower` & Terminate Instance (`$0/hr` Idle)
+
+1. **Create `added_r26_12_1.tar` from `/tmp/if2453/c46/train_r26_12_1/root_added.tsv` on OCI** and verify `sha256sum` across all `24` new stage backup tars (`/tmp/if2453/root_backups/added_*.tar` and `/tmp/if2453/root_backups_small/added_*.tar`) plus `added_r26_12_1.tar`.
+2. **Pull backups, worked-example TSVs, and `saturation.json` directly onto `tower`** (`10 TB/month` free OCI outbound egress):
+   ```bash
+   export OCI_HOST=ubuntu@203.0.113.10
+   export SSH_OCI="ssh -i /root/.ssh/id_ed25519_oci -o BatchMode=yes"
+   export DST_BASE=/mnt/user/research-bulk/bio-box
+
+   rsync -avP --ignore-existing -e "$SSH_OCI" "$OCI_HOST:/tmp/if2453/root_backups/" "$DST_BASE/root_backups/"
+   rsync -avP --ignore-existing -e "$SSH_OCI" "$OCI_HOST:/tmp/if2453/root_backups_small/" "$DST_BASE/root_backups_small/"
+   rsync -avP -e "$SSH_OCI" "$OCI_HOST:/tmp/if2453/c46/train_r26_12_1/" "$DST_BASE/oci_runs/train_r26_12_1/"
+   ```
+3. **Verify `sha256sum` of every pulled `.tar` on `tower`** against `/tmp/if2453/stages/*/backup.tsv` and `added_r26_12_1.tar.sha256` **before** touching the OCI instance.
+4. **Terminate (NOT Stop!) the OCI Bare-Metal Instance:**
+   - In `https://cloud.oracle.com/compute/instances?region=us-ashburn-1`, select `biobox-bm-opt3-r26-12-1` $\to$ **Actions** $\to$ **Terminate**, check **`Permanently delete the attached boot volume`**, and confirm state reaches **`Terminated`** (`$0.00/hr` ongoing cost; `biobox-vcn` and its gateways carry `$0.00` charge when idle).

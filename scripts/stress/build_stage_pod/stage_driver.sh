@@ -279,7 +279,13 @@ profile_copy() {  # the profile with this driver's own tmp
 bb() {  # a short command in the image, in a capped scope (2 CPUs: HELPER_THREADS), the root bound read-only
   local what=$1 binds=(--bind /tmp/if2453 --bind "$ROOT:$ROOT:ro") io=()
   shift
-  command -v ionice > /dev/null 2>&1 && io=(ionice -c 3)
+  if command -v ionice > /dev/null 2>&1; then
+    if [ "${BIOBOX_IO_CLASS:-idle}" = "best-effort" ]; then
+      io=(ionice -c 2 -n 0)
+    else
+      io=(ionice -c 3)
+    fi
+  fi
   case "$what" in
     cli) set -- python -m biobox.cli "$@" ;;
     py) set -- python "$@" ;;
@@ -878,7 +884,13 @@ check() {  # its report in check/<n>/, one numbered directory per run, kept
 backup() {
   local name=added_$LC.tar
   local dst_dir tar tmp local_tar=$C/$name rec_tar want_tar backup_real small_real sz sha1 sha2 n io=()
-  command -v ionice > /dev/null 2>&1 && io=(ionice -c 3)
+  if command -v ionice > /dev/null 2>&1; then
+    if [ "${BIOBOX_IO_CLASS:-idle}" = "best-effort" ]; then
+      io=(ionice -c 2 -n 0)
+    else
+      io=(ionice -c 3)
+    fi
+  fi
   withdraw backup
   read_conf
   need check

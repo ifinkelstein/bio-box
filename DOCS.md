@@ -10,6 +10,7 @@ Single entrypoint to every document in the repository. All documentation lives d
 | **Scientist running HMM searches & synteny analyses** | [`GUIDE.md`](GUIDE.md) and [`examples/README.md`](examples/README.md) ([`rnap`](examples/rnap/README.md), [`crispr_cas_neighbourhoods`](examples/crispr_cas_neighbourhoods/README.md)) |
 | **LLM agent querying a published release** | [`AGENT_GUIDE.md`](AGENT_GUIDE.md) |
 | **Operator building stages, cutting releases, or managing storage on `wilkcomp02`** | [`RUNBOOK.md`](RUNBOOK.md) and [`profiles/wilkcomp02.yaml`](profiles/wilkcomp02.yaml) |
+| **Operator bursting stages or rolling releases onto Oracle Cloud (`OCI`) bare metal** | [`oracle-compute.md`](oracle-compute.md) and [`profiles/oci_bm_opt3.yaml`](profiles/oci_bm_opt3.yaml) |
 | **PI / planner checking live build progress, catalog scope, or open questions** | [`planning/tasks/STATUS.md`](planning/tasks/STATUS.md), [`planning/CATALOG_GOAL.md`](planning/CATALOG_GOAL.md), and [`planning/DECISIONS.md`](planning/DECISIONS.md) |
 | **Developer / agent implementing a task card** | [`AGENTS.md`](AGENTS.md) (`CLAUDE.md`) and [`planning/tasks/TASKS.md`](planning/tasks/TASKS.md) |
 
