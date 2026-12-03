@@ -31,7 +31,6 @@ import yaml
 from biobox import io as bio
 from biobox import profile, runstep
 from biobox import stage as bs
-from biobox.l1.genecall import GENE_CALL_VERSION as V
 from biobox.l3 import postings
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -134,7 +133,8 @@ def test_parts_refuse_written_and_record_paths(micro_root, tmp_path):
     assert [p.name for p in recs][:1] == ["explode-00000.json"] and (root / postings.plan_rel(REL, TV) / "plan.json").exists()
     for p in recs:
         assert str(tmp_path) not in p.read_text(), p.name
-    assert not postings.work_dir(tmp_path / "tmp", root, REL, TV).exists()  # the merge removes the parts' scratch
+    # the merge leaves the parts' runs (its publish may still fail); build-stage removes them once it is published
+    assert (postings.work_dir(tmp_path / "tmp", root, REL, TV) / "sort-00000").is_dir()
 
 
 # --- the 100x synthetic store -----------------------------------------------------------------------------------
