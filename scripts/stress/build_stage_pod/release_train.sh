@@ -1165,7 +1165,20 @@ do_run() {
     [ -z "$eff_ex_threads" ] && eff_ex_threads=$_et
     [ -z "$eff_ex_mem" ] && eff_ex_mem=$_em
   fi
-  log "examples: threads=$eff_ex_threads mem=$eff_ex_mem"
+  # card A-39: release_examples.sh runs the examples at most EX_JOBS (default: all) at once and divides these
+  # threads between them (at least 1 each); MEM is per unit. Log the split it will make.
+  local _exn=0 _exd _exj _exp
+  for _exd in "$TREE"/examples/*/; do
+    case "$(basename "$_exd")" in _*) continue ;; esac
+    [ -f "$_exd/run.sh" ] && [ -f "$_exd/expected.tsv" ] && _exn=$((_exn + 1))
+  done
+  [ "$_exn" -ge 1 ] || _exn=1
+  _exj=${EX_JOBS:-$_exn}
+  [[ "$_exj" =~ ^[1-9][0-9]*$ ]] || _exj=$_exn
+  [ "$_exj" -le "$_exn" ] || _exj=$_exn
+  _exp=$((eff_ex_threads / _exj))
+  [ "$_exp" -ge 1 ] || _exp=1
+  log "examples: threads=$eff_ex_threads mem=$eff_ex_mem ($_exn examples, $_exj at once, $_exp threads each, $eff_ex_mem per unit)"
   rm -rf "$WORK/examples"
   TREE=$TREE PROFILE=$ex_prof IMAGE=$IMAGE DIGEST=$DIGEST ROOT=$ROOT OUT=$WORK/examples \
     UNIT="${UNIT_PREFIX}-ex" THREADS=$eff_ex_threads MEM=$eff_ex_mem PFAM=$PFAM \

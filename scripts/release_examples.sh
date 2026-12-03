@@ -8,12 +8,15 @@
 # The environment is each example's (examples/README.md): TREE (a checkout of the code, also the image's
 # PYTHONPATH), PROFILE, IMAGE (the .sif, with matplotlib), DIGEST (sha256: of the image), ROOT (the data root, bound
 # read-only), OUT (a new or empty directory outside ROOT), RELEASE (optional; when set it must be the argument).
-# Optional, passed on to every example: THREADS (2), CAP, BIND, MEM, PFAM; UNIT (unit name prefix, default rex; an
-# example's units are named UNIT-<example>-<step>-<pid>).
+# Optional, passed on to every example: THREADS (2: the threads of all examples together), CAP, BIND, MEM (per
+# unit), PFAM; UNIT (unit name prefix, default rex; an example's units are named UNIT-<example>-<step>-<pid>);
+# EX_JOBS (examples at once; default: the number of examples).
 #
-# Every directory examples/<name>/ with a run.sh and an expected.tsv is an example (examples/_shared/ is not). Each
-# runs in turn, read-only on ROOT, into OUT/<name>/, each of its launches waiting for room under the account's thread
-# cap (examples/_shared/launch.sh). Then the checking step: the shared check.py on each example's
+# Every directory examples/<name>/ with a run.sh and an expected.tsv is an example (examples/_shared/ is not). They
+# run read-only on ROOT, into OUT/<name>/, at most EX_JOBS at once (card A-39), each with THREADS divided between the
+# examples running at once (at least 1; MEM is per unit and never divided), each of their launches waiting for room
+# under the account's thread cap (examples/_shared/launch.sh). A STOP file in ROOT stops new launches; the running
+# examples are waited for, then the script exits 2. Then the checking step: the shared check.py on each example's
 # OUT/<name>/observed.tsv against its expected.tsv and recorded/RELEASE.tsv (an example that left no observed.tsv
 # is checked against an empty one, so its invariants are missing), and one summary:
 #
@@ -72,10 +75,17 @@ for d in "$TREE"/examples/*/; do
 done
 [ "${#names[@]}" -gt 0 ] || die "no example under $TREE/examples"
 
+EX_JOBS=${EX_JOBS:-${#names[@]}}
+[[ "$EX_JOBS" =~ ^[1-9][0-9]*$ ]] || die "EX_JOBS must be a positive integer, not '$EX_JOBS'"
+jobs=$EX_JOBS
+[ "$jobs" -le "${#names[@]}" ] || jobs=${#names[@]}
+per=$(split_threads "$jobs")
+split="${#names[@]} examples, $jobs at once, $per threads each of $THREADS, $MEM per unit"
+
 if [ "$mode" = dry ]; then
-  echo "$ME: release $RELEASE, ${#names[@]} examples, root $ROOT (read-only), out $OUT, $THREADS threads per launch"
+  echo "$ME: release $RELEASE, root $ROOT (read-only), out $OUT: $split"
   for name in "${names[@]}"; do
-    echo "run    $name: OUT=$OUT/$name UNIT=$UNIT-$name bash $TREE/examples/$name/run.sh" \
+    echo "run    $name: OUT=$OUT/$name UNIT=$UNIT-$name THREADS=$per bash $TREE/examples/$name/run.sh" \
       "> $OUT/logs/$name.out 2> $OUT/logs/$name.err"
   done
   for name in "${names[@]}"; do
@@ -97,18 +107,36 @@ fi
 mkdir -p "$OUT/logs" "$OUT/checks"
 STARTED=$(date '+%F %T %Z')
 
-declare -A ran
+declare -A ran pid
+reap() {  # reap NAME: wait for that example's run.sh and keep its exit status
+  local rc=0
+  wait "${pid[$1]}" || rc=$?
+  ran[$1]=$rc
+  note "$1: run.sh exited $rc"
+}
 if [ "$mode" = run ]; then
+  note "$split"
+  running=()
+  stopped=""
   for name in "${names[@]}"; do
-    [ ! -e "$ROOT/STOP" ] || die "a STOP file appeared in $ROOT; $name and the examples after it were not run"
-    note "$name: starting (OUT=$OUT/$name)"
-    set +e
-    OUT="$OUT/$name" UNIT="$UNIT-$name" bash "$TREE/examples/$name/run.sh" > "$OUT/logs/$name.out" \
-      2> "$OUT/logs/$name.err"
-    ran[$name]=$?
-    set -e
-    note "$name: run.sh exited ${ran[$name]}"
+    if [ "${#running[@]}" -ge "$jobs" ]; then  # the oldest first: wait per pid, in launch order
+      reap "${running[0]}"
+      running=("${running[@]:1}")
+    fi
+    if [ -e "$ROOT/STOP" ]; then
+      stopped=$name
+      break
+    fi
+    note "$name: starting (OUT=$OUT/$name, $per threads)"
+    OUT="$OUT/$name" UNIT="$UNIT-$name" THREADS=$per bash "$TREE/examples/$name/run.sh" > "$OUT/logs/$name.out" \
+      2> "$OUT/logs/$name.err" &
+    pid[$name]=$!
+    running+=("$name")
   done
+  for name in ${running[@]+"${running[@]}"}; do
+    reap "$name"
+  done
+  [ -z "$stopped" ] || die "a STOP file appeared in $ROOT; $stopped and the examples after it were not run"
 fi
 
 py() {  # py LOG ARGS...: python -I ARGS, in the image (a capped scope) unless LOCAL_PYTHON names an interpreter
@@ -166,7 +194,8 @@ cpu_s() {  # CPU-seconds of an example's launches: the units' CPUUsageNSec plus 
   echo
   echo "*Measured*, $(hostname -s), started $STARTED, by \`scripts/release_examples.sh $RELEASE\`"
   echo "($mode mode): tree \`$TREE\` (commit: TODO), image \`$IMAGE\` (\`$DIGEST\`), data root \`$ROOT\`"
-  echo "(read-only), outputs \`$OUT\`, $THREADS threads per launch. TODO where a person writes the reading."
+  echo "(read-only), outputs \`$OUT\`, $THREADS threads in all and \`$MEM\` per unit. TODO where a person writes the"
+  echo "reading."
   echo
   echo "## Result"
   echo
