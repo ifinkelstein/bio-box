@@ -176,9 +176,10 @@ estimated over `SHARD_MARGIN` of the budget (`cluster_cpu_min`), or `--cluster-p
 plan of it is already published, the cluster step runs as steps of its own (`_cluster_in_parts`):
 `cluster.plan` (the FASTA and `createdb`), then one step per module call of the fixed list
 (`l2cluster.calls()`), a per-query call as `<call>.cut` and, when cut into more than one part,
-`<call>.part-<p>` for each part (run up to J at once with C threads each within the allowance, as scan
-shards) and the join under the call's own name; then `cluster` (`release cluster finish`: the tables)
-under the cluster step's own name, so its run record is the clustering's. Parts are cut at
+`<call>.part-<p>` for each part (run with C threads each within the allowance, as scan shards: up to J at
+once when `--scan-jobs` gives J, else as many as the allowance admits at each launch, card A-42, so a build
+started by day fills the night's cap) and the join under the call's own name; then `cluster` (`release
+cluster finish`: the tables) under the cluster step's own name, so its run record is the clustering's. Parts are cut at
 `SHARD_MARGIN` of the budget from the call's measured share (or into N), never from J, C or the hour;
 the files are those of clustering in one process, byte for byte; the records (`l2/cluster_plan/`) are
 a build's own, never in a manifest. The MMseqs2 databases live in `<scratch>/biobox-cluster/`; a join's
@@ -2532,8 +2533,9 @@ def cluster_steps(prof: Profile, b: Build) -> Callable[..., Step]:
 def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., int | None], hook: Hook | None,
                       jobs: int, cpus: int, run: Runner | None, allow: Callable[[int], int]) -> int | None:
     """The release's clustering in parts (card B-41, `biobox.l2.cluster`): its plan step, then each module call in
-    order, a per-query call as its cut step and, when cut into more than one part, its part steps (up to `jobs` at
-    once with `cpus` threads each within the allowance of the hour, as scan shards run) and its join, each other
+    order, a per-query call as its cut step and, when cut into more than one part, its part steps (`cpus` threads
+    each within the allowance of the hour, as scan shards run: up to `jobs` at once when `--scan-jobs` is given, else
+    as many as the allowance admits at each launch, card A-42) and its join, each other
     call as one step; then `cluster` (the tables) under the cluster step's own name, so its run record is the
     clustering's. Every step is a `run-step` of `--threads` threads (the parts of `cpus`), so a call after a kill
     skips each step already published. A call that finds the plan published first makes again, in order, every
@@ -2577,7 +2579,8 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
             parts = len(rec["parts"])
             if parts > 1:
                 subs = [make("step", l2cluster.part_name(c.name, k), cpus) for k in range(parts)]
-                code = _run_shards(prof, root, cut, subs, jobs, cpus, run, hook, allow)
+                code = _run_shards(prof, root, cut, subs, jobs if b.scan_jobs is not None else parts, cpus, run,
+                                   hook, allow)
                 if code is not None:
                     return code
             if "one_process" in rec and rec["one_process"].get("decision") == l2cluster.DEC29:
