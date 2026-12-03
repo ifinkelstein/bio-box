@@ -20,6 +20,7 @@ its `neighborhoods.parquet` is byte for byte the one the serial reads write.
 
 from __future__ import annotations
 
+import os
 import platform
 import sys
 import threading
@@ -44,7 +45,21 @@ BARRIER_S = 20.0  # how long the first read waits for a second one; only reads t
 N_OCC_PARTS = 4  # files the release's protein_occurrence rows are split into
 MEM_GB = 4 if platform.system() == "Linux" else None  # the memory cap of test_micro_s0_search's limited runs
 
-needs_two_cpus = pytest.mark.skipif(pa.cpu_count() < 2, reason="a pool of reads needs two Arrow CPUs")
+
+
+@pytest.fixture
+def pool_cpus():
+    """Arrow's CPU count is process-wide and an earlier test (a search worker's `cap_threads`) may have lowered it,
+    which makes `nbr._read_workers` read in one thread. Give the test at least `READ_THREADS` Arrow CPUs and put the
+    count back afterwards. Skips only a host with fewer than two CPUs."""
+    if (os.cpu_count() or 1) < 2:
+        pytest.skip("a pool of reads needs two CPUs")
+    before = pa.cpu_count()
+    pa.set_cpu_count(max(before, nbr.READ_THREADS, 2))
+    try:
+        yield
+    finally:
+        pa.set_cpu_count(before)
 
 
 @pytest.fixture(scope="module")
@@ -133,8 +148,7 @@ def _loci(root: Path, rows: list[dict]):
     return list(export.locus_tables(root, rows, release=REL, gene_call_version=V))
 
 
-@needs_two_cpus
-def test_w50_reads_overlap_and_give_the_serial_bytes(world, split, monkeypatch, tmp_path):
+def test_w50_reads_overlap_and_give_the_serial_bytes(pool_cpus, world, split, monkeypatch, tmp_path):
     root = world[0]
     rf, files, anchors, tv = split
     policy = nbr.Policy.parse(window="3g")
@@ -160,8 +174,7 @@ def test_w50_reads_overlap_and_give_the_serial_bytes(world, split, monkeypatch, 
     assert _loci(root, rows) == _loci(root, serial) == _loci(root, whole)
 
 
-@needs_two_cpus
-def test_w50_reads_in_flight_are_bounded(world, split, monkeypatch):
+def test_w50_reads_in_flight_are_bounded(pool_cpus, world, split, monkeypatch):
     root = world[0]
     _, files, anchors, tv = split
     monkeypatch.setattr(nbr, "READ_THREADS", 2)
