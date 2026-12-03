@@ -38,7 +38,7 @@ import pyarrow.parquet as pq
 import pytest
 import yaml
 
-from biobox import fasta, ids, io, profile
+from biobox import fasta, ids, io, profile, runstep
 from biobox import stage as bs
 from biobox.l0seq import SourceObject, ingest
 from biobox.l1.genecall import GENE_CALL_VERSION as V
@@ -211,6 +211,8 @@ class World:
         self.threads: dict[str, int] = {}
         self.via: dict[str, str] = {}
         self.final = None
+        self.cut = cluster.cut_of(parts=1, finish_buckets=buckets)
+        self.proteins = 3
 
     @property
     def w(self) -> Path:
@@ -263,11 +265,11 @@ class World:
     def fake_step(self, name: str) -> None:
         if name == cluster.PLAN_STEP:
             doc = {"format": cluster.PLAN_FORMAT, "release": REL, "stages": ["S0"], "gene_call_version": V,
-                   "mmseqs2": "fake", "files": [], "cut": cluster.cut_of(parts=1, finish_buckets=self.buckets),
+                   "mmseqs2": "fake", "files": [], "cut": self.cut,
                    "method": MODE}
             w = cluster._work_dir(self.scratch, self.root, cluster._plan_input_dict(doc))
             w.mkdir(parents=True)
-            doc |= {"proteins": 3, "release_cpu_min": 0.0, "outputs": self.fake_outputs(name, w)}
+            doc |= {"proteins": self.proteins, "release_cpu_min": 0.0, "outputs": self.fake_outputs(name, w)}
             cluster._write_record(self.root, self.root, REL, name, doc)
             return
         if name == cluster.FINAL_STEP:
@@ -351,6 +353,16 @@ def test_b78b_build_stage_resumes_only_the_unpublished_steps_of_a_level(tmp_path
     assert sorted(world.final) == sorted(ref.final)
     rest = [n for n in _finish_order(ref.executed) if n not in before]
     assert world.executed[0] == rest[0]
+
+
+def test_b78b_build_stage_refuses_a_level_that_no_bucket_count_fits(tmp_path, capsys):
+    """A part budget that a part's start fits but no part's work does (at ~1 Tbp): build-stage refuses before the
+    level's first finish step (exit 2), naming card B-78b."""
+    world = World(tmp_path, 1)
+    world.cut, world.proteins = cluster.cut_of(part_cpu_min=0.5), TBP_PROTEINS
+    assert world.go() == runstep.EXIT_REFUSED
+    assert not any(n.startswith("cluster.finish.") for n in world.executed)
+    assert "B-78b" in capsys.readouterr().err
 
 
 def test_b78b_a_lost_part_output_is_made_again_alone(tmp_path, monkeypatch):

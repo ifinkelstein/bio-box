@@ -2571,7 +2571,11 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
             hook(f"after:{s.name}")
     for level, fs in zip(l2cluster.LEVELS_IN_ORDER, l2cluster.FINISH_LEVEL_STEPS):  # DEC-77 (4): NR90, then NR50
         s = make("step", fs)
-        buckets = l2cluster.finish_k(root, b.release, level)
+        try:
+            buckets = l2cluster.finish_k(root, b.release, level)
+        except ValueError as e:  # card B-78b: no bucket count fits the part budget
+            _say(f"refused before {b.release}.{fs}: {e}")
+            return runstep.EXIT_REFUSED
         if buckets > 1 and not (_record(root, s).exists() and not _intent(root, s).exists()):
             # card B-78b: the level in buckets: its tsv and aln steps (one thread each, one after the other), then
             # each phase's parts, one thread each, as many at once as the parts of a call take threads (within the
