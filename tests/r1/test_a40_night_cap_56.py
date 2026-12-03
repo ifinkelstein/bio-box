@@ -20,7 +20,7 @@ PROFILE = REPO / "profiles" / "wilkcomp02.yaml"
 LAUNCH = REPO / "examples" / "_shared" / "launch.sh"
 STAGE_EST = REPO / "scripts" / "stress" / "build_stage_pod" / "stage_est.py"
 LIVE_DOCS = [
-    REPO / "AGENTS.md",
+    REPO.joinpath("AGENTS.md"),  # not in the test image (container/Dockerfile): skipped there, checked in a checkout
     REPO / "RUNBOOK.md",
     REPO / "GUIDE.md",
     REPO / "AGENT_GUIDE.md",
@@ -85,6 +85,8 @@ def test_stale_pattern_catches_the_old_statements():
 
 @pytest.mark.parametrize("doc", LIVE_DOCS, ids=lambda p: p.name)
 def test_no_live_doc_states_an_80_thread_night_cap(doc):
+    if not doc.is_file():
+        pytest.skip(f"{doc.name} is not in the test image")
     hits = [f"{doc.name}:{i}: {line.strip()}" for i, line in enumerate(doc.read_text().splitlines(), 1)
             if STALE.search(line)]
     assert not hits, "\n".join(hits)
