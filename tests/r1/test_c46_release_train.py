@@ -535,7 +535,7 @@ def test_a25_train_defaults_day_and_night_on_750g_profile(tmp_path, now_iso, exp
     assert got.returncode == 0, got.stdout + got.stderr
     pack_line, ex_line = _a25_parse_capture(capture)
     assert f"mem=128G threads={expected_threads} " in pack_line, pack_line
-    assert f"--parts 24 --jobs {expected_threads}" in pack_line, pack_line
+    assert f"--parts 48 --jobs {expected_threads}" in pack_line, pack_line  # card A-41: PACK_PARTS default 48
     assert f"THREADS={expected_threads} MEM=64G" in ex_line, ex_line
 
 

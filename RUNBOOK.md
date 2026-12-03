@@ -1100,7 +1100,11 @@ is refused. `r26.11.3` was launched without it, and so is every launch below.
 6. Only then launch.
 
 To cut the release on the pod, launch `release_train.sh run` in a small host-side driver unit. It
-checks `$ROOT/STOP`, active build units, and `/tmp` free space; verifies every earlier release and
+checks `$ROOT/STOP`, active build units, and `/tmp` free space; checks the search pack's part plan at
+`PACK_PARTS` (default `48`) with the estimator that `pack build --parts` refuses with, over the plan's stages or, once
+it is published, the release's manifest (card A-41: a planned process over 80% of the profile's
+`cpu_min_per_process` stops the launch in its first minute, before any verify, with the refusal `pack build` would
+give, which names the `--parts` that fits; relaunch with `PACK_PARTS` set to it); verifies every earlier release and
 snapshots the root listing; estimates the release; runs the release steps through `build-stage` and
 `run-step` inside the pinned runtime image by digest with the 280 CPU-minute process guard, free-space
 and scratch guards, and the DEC-43 / DEC-53 / DEC-64 rate guard (steps estimated at 24 CPU-minutes or
@@ -1108,7 +1112,9 @@ more: over 1.50 of the estimate stops the unit at once; over 1.20 and at or unde
 `recorded_over_20pct` without stopping, as more than 20% under is; the ratio compared with 1.50 is the reported
 three-decimal one); runs
 `release verify` on the new release and every earlier release (checking unchanged manifest hashes);
-builds and verifies the search pack in parts (card W-35); runs `scripts/release_examples.sh`; runs `scripts/stress/build_stage_pod/release_saturation.py measure`
+builds the search pack in parts (card W-35), whose last process verifies it and writes `pack_verified.json`
+(card W-19), and runs `pack verify` again only when that record does not name the pack id the build printed (card
+A-41; the same holds for the copy published into the host profile's pack directory); runs `scripts/release_examples.sh`; runs `scripts/stress/build_stage_pod/release_saturation.py measure`
 (card A-33, DEC-86 (1): complete-ORF NR50 family and strand-canonical syntenic adjacent NR50 pair
 saturation curves, Good–Turing coverage `C_hat`, Chao1 richness, and `k >= 3` / `k >= 5` marginal yields
 at up to 4 threads in a 16 GB read-only scope, writing `$WORK/saturation.json` and
@@ -1116,6 +1122,12 @@ at up to 4 threads in a 16 GB read-only scope, writing `$WORK/saturation.json` a
 added to the root, for the `/stor/work` durable tar backup) and `$WORK/announcement.md` (including the
 concise saturation summary line via `train_check.py --saturation-summary`). It never deletes or moves
 anything of an earlier release.
+
+The release verifies, before and after the build, run at once (card A-41): at most `VERIFY_JOBS`, by default the live
+thread allowance (`biobox.runstep`; without `--no-live-cpu`), else the profile's cap for the hour, divided by 2 (each
+verify runs in a 200% scope), at least 1 and at most the number of releases. `$WORK/driver.log` gets one
+`verify <release> (<root>): exit <n>: ...` line per release in the order of the releases once all have ended, and any
+failure stops the launch as a serial verify did.
 
 **The clustering method (DEC-77; cards B-71, B-72, A-27).** `release_train.sh` clusters with
 `CLUSTER_METHOD` (or `--cluster-method`), whose default in the train is `hybrid-b1`: for NR90 the linclust step
@@ -1192,7 +1204,9 @@ post-build failure in `pack`, `release_examples.sh` or `train_check.py`) and no 
 launch's `before/listing.tsv`, `before/verify-*.log` and `estimate/before.json` (they
 were taken before anything of the release was written: `root_added.tsv` is computed from that listing, and the rate
 guard judges against that estimate), verifies every earlier release again into `$WORK/resume-<n>/` and fails unless
-each manifest hash equals the first launch's, and launches the first launch's `build-stage` command, checked against
+each manifest hash equals the first launch's (card A-41: not when the release's manifest is already published; the
+verify after the build, into `$WORK/after/`, then checks every earlier release once against the first launch's hashes),
+and launches the first launch's `build-stage` command, checked against
 its `launch` line in `$WORK/driver.log`, with the same profile copy. On a resume, if a verified search pack
 (`pack_verified.json`) already exists on disk for the release and `pack verify` passes, `pack build` is skipped. When
 cutting into the real root (`ROOT == REAL_ROOT`), once the pack verifies under `$WORK/tmp/packs`, the train publishes
