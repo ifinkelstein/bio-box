@@ -2970,6 +2970,13 @@ Why: each cluster resume spent `~1 h` re-digesting scratch before any step ran (
 Do, test first: (1) Failing-first tests: a resume over unchanged scratch reads no scratch file's bytes (digests come from a record keyed on path, inode, size and mtime written at publish); any change to one of those keys, or a missing record, falls back to hashing that file; a truncated or rewritten file is still detected as lost. (2) Implement.
 Accept: the new test fails first and passes on `wilkcomp02`; existing cluster resume tests pass.
 
+### B-81 Retire removes the postings and tokens part records; part scratch under `release=` directories
+**L** · Pod: yes (single test files) · Depends: B-79a, B-79b · AGENTS §3.4, §5.1 · written by the orchestrating session, 2026-12-03
+Files: `src/biobox/catalog.py` (`retire_release`: remove `l3/postings_plan` and `l3/tokens_plan` records of the release as it removes `cluster_plan`'s), `src/biobox/l3/postings.py` (`work_dir` → `<tmp>/biobox-postings/release=<R>/tape_version=<tv>/<root key>`), `tests/r1/test_b81_retire_part_records.py` (new).
+Why: `release retire` removes `cluster_plan` records but leaves `postings_plan` (`B-79a`) and would leave `tokens_plan` (`B-79b`); the postings parts' scratch runs, which hold release-local token ids, sit in `<release>.<tv>.<key>` rather than a `release=` directory (AGENTS §3.4), unlike `B-79b`'s design.
+Do, test first: a retire of a release built in parts leaves no `postings_plan`/`tokens_plan` record of it and keeps other releases' records; `work_dir` paths carry `release=<R>/tape_version=<tv>`; a resume across the rename finds no stale runs and rebuilds lost parts to their records. Then implement.
+Accept: the new test fails first and passes on `wilkcomp02`; `tests/r1/test_c54_release_retire.py`, `tests/r1/test_a34_retire_keep_latest_zero.py`, `tests/r1/test_r04_retire_guards.py`, `tests/r2/test_b79a_postings_parts.py` pass.
+
 ### Cards written after their merge (audit of 2026-11-25)
 
 Five merges of 2026-11-24 and 25 named a task ID in their commits and had no card here. These records were written by
