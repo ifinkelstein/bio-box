@@ -792,9 +792,10 @@ def plan_rel(release: str, tv: str) -> str:
 
 
 def work_dir(tmp: Path | str, root: Path | str, release: str, tv: str) -> Path:
-    """The parts' runs: under `tmp`, one directory per root, release and tape version."""
+    """The parts' runs: under `tmp`, in a `release=` directory (AGENTS §3.4: the runs hold release-local token ids),
+    one per tape version and root."""
     key = hashlib.sha256(str(Path(root).resolve()).encode()).hexdigest()[:12]
-    return Path(tmp) / "biobox-postings" / f"{release}.{tv}.{key}"
+    return Path(tmp) / "biobox-postings" / f"release={release}" / f"tape_version={tv}" / key
 
 
 def _dumps(doc: dict) -> bytes:

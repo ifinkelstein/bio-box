@@ -722,6 +722,8 @@ RETIRED_TABLES = frozenset({
     "genome_dim",
 })
 _HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
+# the build's own part records, removed with a retired release (card B-81): never in a manifest
+PLAN_ARTIFACTS = ("cluster_plan", "postings_plan", "tokens_plan")
 # DEC-52 (1): the releases named by hand before the scheme, in the order they were built (closed: every later release
 # takes a name of the scheme). Their order agrees with the STATUS records of the 10 Gbp rebuild (`rN.1a`, `rN.1b`,
 # `rN.1`, then Pfam in `rN.2` and the lookup tables in `rN.3`) and of the 50 Gbp set (`rM.1`, then `rM.2`)
@@ -845,13 +847,13 @@ def _validate_archived_record(rec: object, manifest: dict, root: Path) -> tuple[
     if not isinstance(plan_files, list):
         problems.append(f"archived record invalid: {rel_doc} removed_plan_files must be a list")
     else:
-        plan_prefix = f"{ARTIFACTS['cluster_plan'].location}/release={rel}/"
+        plan_prefixes = tuple(f"{ARTIFACTS[n].location}/release={rel}/" for n in PLAN_ARTIFACTS)
         for item in plan_files:
             if not isinstance(item, dict) or not isinstance(item.get("path"), str):
                 problems.append(f"archived record invalid: {rel_doc} has malformed removed_plan_files entry")
                 continue
             p = item["path"]
-            if not p.startswith(plan_prefix):
+            if not p.startswith(plan_prefixes):
                 problems.append(f"archived record lists non-plan file: {p}")
                 continue
             if (root / p).exists():
@@ -1046,7 +1048,8 @@ def retire_release(
     """Retire an old release's large `release=` data files and cluster plans (DEC-66 S-4, card C-54).
 
     Writes `archived/release=<R>.json` atomically, unlinks only eligible `RETIRED_TABLES` files under
-    `release=<R>` and `l2/cluster_plan/release=<R>/*.json`, removes empty `release=<R>` leaf dirs and
+    `release=<R>` and the part records `l2/cluster_plan`, `l3/postings_plan` and `l3/tokens_plan` of `release=<R>`
+    (`*.json`, at any depth; card B-81), removes empty `release=<R>` leaf dirs and
     (when `profile_path` is given) `<profile.tmp>/packs/release=<R>/`. Never touches any `stage=` file,
     `release_def`, `release_round`, `ledger`, `manifests`, `catalog`, or `runs`.
 
@@ -1165,16 +1168,17 @@ def retire_release(
     if not removed_files:
         raise ValueError(f"release {release} has no retirable release= table files in its manifest")
 
-    plan_dir = root / ARTIFACTS["cluster_plan"].location / f"release={release}"
     removed_plan_files: list[dict] = []
-    if plan_dir.is_dir():
-        for p in sorted(plan_dir.glob("*.json")):
-            if p.is_file():
-                removed_plan_files.append({
-                    "path": p.relative_to(root).as_posix(),
-                    "size_bytes": p.stat().st_size,
-                    "sha256": ids.sha256_file(p).hex(),
-                })
+    for name in PLAN_ARTIFACTS:
+        plan_dir = root / ARTIFACTS[name].location / f"release={release}"
+        if plan_dir.is_dir():
+            for p in sorted(plan_dir.rglob("*.json")):
+                if p.is_file():
+                    removed_plan_files.append({
+                        "path": p.relative_to(root).as_posix(),
+                        "size_bytes": p.stat().st_size,
+                        "sha256": ids.sha256_file(p).hex(),
+                    })
 
     # Card R-04: every check of the tars happens before the record is written and before the first file is removed
     problems = _check_tars(tar_entries, removed_files + removed_plan_files)
