@@ -212,9 +212,12 @@ def test_w53_a_run_reads_the_target_once_per_round_and_its_control_changes_no_ou
     assert text.count("}]}\n") == 1
     texts = {"control": text, "none": text.replace("}]}\n", "}], negative: none}\n")}
     rid = b"\x53" * 16
+    # one work directory for both runs, one after the other: a stored profile's `COM` line names the worker's job.json
+    # by its path (HMMER's builder records the command line), so runs in two work directories differ there alone
+    work = tmp_path / "work"
     got = {}
     for label, t in texts.items():
-        runs, work = tmp_path / f"runs-{label}", tmp_path / f"work-{label}"
+        runs = tmp_path / f"runs-{label}"
         row = runner.run(root, t, s0.REL, limits=s0.LIMITS, work_base=work, packs=s0._packs(world), runs=runs,
                          run_id=rid, keep_work=True)
         assert row["status"] == "ok", row["error"]
@@ -223,7 +226,20 @@ def test_w53_a_run_reads_the_target_once_per_round_and_its_control_changes_no_ou
         rdir = runner.run_dir(runs, rid)
         files = {n: (rdir / n).read_bytes() for n in runner.RUN_FILES[1:] if (rdir / n).exists()}
         got[label] = (row, res, job, files)
-    (row, res, job, files), (row_n, res_n, _, files_n) = got["control"], got["none"]
+        if label == "control":
+            # the verdict is that of the control's own pass (engine.negative_control) on the run's staged shards
+            neg = json.loads(row["controls_json"])["negative"]
+            it = job["recipe"]["iterations"]
+            s = engine.Settings(inclusion_bits=it["inclusion_bits"], domain_bits=it["domain_bits"], max_rounds=1,
+                                stop=("no_new_reps",), cpus=2)
+            seed = job["seed"]
+            control_seed = seed.get("sequence") or engine.find_model([Path(p) for p in job["models"]],
+                                                                     seed["value"]).consensus.upper()
+            target = engine.stream_target(job["target_kind"], [Path(p) for p in job["shards"]],
+                                          int(job["target_size"]))
+            assert neg == engine.negative_control(control_seed, target, s, job["negative_seed"])
+            shutil.rmtree(work / rid.hex())
+    (row, res, _, files), (row_n, res_n, _, files_n) = got["control"], got["none"]
     assert json.loads(row_n["controls_json"])["negative"] is None
     # one read of the target per round, the control's included (two passes over the target before card W-53)
     assert res.get("target_passes") == res["rounds"] == res_n.get("target_passes"), (res.get("target_passes"),
@@ -233,13 +249,3 @@ def test_w53_a_run_reads_the_target_once_per_round_and_its_control_changes_no_ou
     assert "hits.parquet" in files and files == files_n
     for k in ("rounds", "final_round", "stop_reason", "rounds_json", "target_size"):
         assert row[k] == row_n[k], k
-    # the verdict is that of the control's own pass (engine.negative_control) on the run's staged shards and seed
-    neg = json.loads(row["controls_json"])["negative"]
-    it = job["recipe"]["iterations"]
-    s = engine.Settings(inclusion_bits=it["inclusion_bits"], domain_bits=it["domain_bits"], max_rounds=1,
-                        stop=("no_new_reps",), cpus=2)
-    seed = job["seed"]
-    control_seed = seed.get("sequence") or engine.find_model([Path(p) for p in job["models"]],
-                                                             seed["value"]).consensus.upper()
-    target = engine.stream_target(job["target_kind"], [Path(p) for p in job["shards"]], int(job["target_size"]))
-    assert neg == engine.negative_control(control_seed, target, s, job["negative_seed"])
