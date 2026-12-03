@@ -174,8 +174,11 @@ def test_synthetic_parts_equal_one_process(synth, tmp_path, parts, seed, kw):
         assert got["files"] > got["buckets"] > 1
 
 
+# The peak of the process's own address space, VmHWM in /proc/self/status (kB). Not getrusage's ru_maxrss: Linux keeps
+# it across execve, so a child of this pytest process reports at least the parent's resident size at the fork (every
+# step read 841,828 KB in B-79b's first run, measured, wilkcomp02, 2026-12-03; card B-81).
 _RSS = """
-import json, resource, sys
+import json, sys
 from pathlib import Path
 from biobox.l3 import postings
 a = json.loads(sys.argv[1])
@@ -183,7 +186,7 @@ fn = getattr(postings, a.pop("fn"))
 root = Path(a.pop("root"))
 args = a.pop("args")
 fn(root, *args, **{k: (Path(v) if k in ("tmp", "out") else v) for k, v in a.items()})
-print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+print(next(int(x.split()[1]) for x in open("/proc/self/status") if x.startswith("VmHWM:")))
 """
 
 
