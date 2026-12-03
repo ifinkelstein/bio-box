@@ -780,6 +780,20 @@ into `planning/measurements/`, and copy each `$OUT/<example>/recorded_new.tsv` t
 `examples/<example>/recorded/<release>.tsv` in the same commit. A recorded value that `differs` on a new release is
 expected; on a rerun of the same release it means the code or the release changed.
 
+The examples run at once (card A-39): at most `EX_JOBS` together (default: all of them; `EX_JOBS=1` runs them one
+after another as before), and the CRISPR-Cas example runs its TniQ and Cas7f searches together, then its two
+summaries together, then its first two flanks together. `THREADS` is the threads of all of them together: each of
+`N` jobs running at once gets `THREADS / N` (integer division, at least `1`), so their CPU quotas stay within
+`THREADS` and each launch's `room` check admits them together exactly when `THREADS` fits under the cap. `MEM` is
+per unit and never divided (memory is capped per scope, AGENTS 7.2). Fewer threads do not slow a search: one is bound
+by its single shard reader, `1.61` CPUs on average at `16` threads, and one shard took `33.3 s` at `1` search thread
+against `49.1 s` at `16` (*measured*, wilkcomp02, 2026-12-03, `planning/measurements/2026-12-03_search_phase_profile.md`).
+The split is printed on stderr (and, from the release train, in `driver.log`'s `examples:` line); `summary.tsv` and
+`note.md` are the same whatever `EX_JOBS` is. Each search stages its own copy of the pack's target in `$OUT/work`
+(`46.6 GB` written on `r26.11.4`, *measured*, same note) and removes it when it ends, so three searches at once hold
+up to `~140 GB` of scratch together, against `~47 GB` one at a time (*derived*: `3 x 46.6`). A `STOP` file in the
+root stops new launches; the running examples are waited for, then the script exits `2`.
+
 ## Building a stage
 
 One driver builds every stage into the data root as a stage only (no release; card A-12):
