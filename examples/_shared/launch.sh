@@ -9,7 +9,7 @@
 # THREADS (threads of one launch), MEM (pod_run.sh --mem), SEARCH_MEM_GB (optional override for `search_mem_gb`),
 # BIND (the directory bound read-write into the image,
 # holding TREE, OUT, the pack directory and the image), UNIT (unit name prefix), CAP (optional: the account's thread
-# cap; default 40 Mon-Fri 08:00-20:00, else 80 when no other login user uses > 0.5 CPUs; AGENTS 7.2, DEC-74, C-28),
+# cap; default 40 Mon-Fri 08:00-20:00, else 56 when no other login user uses > 0.5 CPUs; AGENTS 7.2, DEC-101, C-28),
 # PFAM_DIR (optional: a directory bound read-only into `tool`, the Pfam file's) and ME (the name in messages; default
 # run.sh). Nothing here writes under ROOT.
 
@@ -29,7 +29,7 @@ others_busy() {  # 0 (true) if other login users (uid > 999, != self) use > 0.5 
   ' <<< "$ps_out"
 }
 
-cap() {  # the account's thread cap of this hour (AGENTS 7.2, DEC-74, C-28)
+cap() {  # the account's thread cap of this hour (AGENTS 7.2, DEC-101, C-28)
   if [ -n "${CAP:-}" ]; then echo "$CAP"; return; fi
   local h=${LAUNCH_HOUR:-$(date +%-H)}
   local d=${LAUNCH_DOW:-$(date +%u)}
@@ -38,7 +38,7 @@ cap() {  # the account's thread cap of this hour (AGENTS 7.2, DEC-74, C-28)
   elif others_busy; then
     echo 40
   else
-    echo 80
+    echo 56
   fi
 }
 

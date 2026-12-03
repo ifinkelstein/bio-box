@@ -284,7 +284,7 @@ def test_dry_run_cli_prints_plan_and_writes_nothing(tmp_path):
     assert "r26.11.2" in res.stdout
     assert "S0,S1" in res.stdout
     assert "S2" in res.stdout
-    assert "40" in res.stdout and "80" in res.stdout  # thread plan by the hour (DEC-74)
+    assert "40" in res.stdout and "56" in res.stdout  # thread plan by the hour (DEC-101)
     after = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*"))
     assert before == after  # dry-run writes nothing
 
@@ -593,15 +593,15 @@ def test_a25_train_explicit_overrides_take_precedence(tmp_path):
 @pytest.mark.covers("A-25", "C-28")
 @pytest.mark.parametrize("env_extra,expected_cap", [
     ({"LAUNCH_DOW": "2", "LAUNCH_HOUR": "14", "LAUNCH_UID": "1000", "LAUNCH_PS_OUT": ""}, "40"),
-    ({"LAUNCH_DOW": "2", "LAUNCH_HOUR": "22", "LAUNCH_UID": "1000", "LAUNCH_PS_OUT": ""}, "80"),
-    ({"LAUNCH_DOW": "6", "LAUNCH_HOUR": "14", "LAUNCH_UID": "1000", "LAUNCH_PS_OUT": ""}, "80"),
-    # root (>200%), own user (>3000%), and another login user at exactly 0.5 CPUs (50.0%) -> still 80
+    ({"LAUNCH_DOW": "2", "LAUNCH_HOUR": "22", "LAUNCH_UID": "1000", "LAUNCH_PS_OUT": ""}, "56"),
+    ({"LAUNCH_DOW": "6", "LAUNCH_HOUR": "14", "LAUNCH_UID": "1000", "LAUNCH_PS_OUT": ""}, "56"),
+    # root (>200%), own user (>3000%), and another login user at exactly 0.5 CPUs (50.0%) -> still 56
     (
         {
             "LAUNCH_DOW": "2", "LAUNCH_HOUR": "22", "LAUNCH_UID": "1000",
             "LAUNCH_PS_OUT": "0 200.0\n999 80.0\n1000 3000.0\n2000 50.0\n",
         },
-        "80",
+        "56",
     ),
     # another login user > 0.5 CPUs (50.1%) at night -> drops to 40 (C-28)
     (
