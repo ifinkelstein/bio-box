@@ -55,6 +55,11 @@ FINISH_LEVEL_STEPS = ("cluster.finish.nr90", "cluster.finish.nr50")  # card B-72
 # merge `postings` against those, not against the earlier release's record.
 POSTINGS_PART_PREFIX = "postings."
 POSTINGS_PLAN_DIR = ("l3", "postings_plan")
+# Card B-79b: tokens in parts, as postings: the plan and each part publish a record of `tokens_plan` holding its own CPU
+# estimate (the plan's also the merge's); `rates` judges `tokens.<part>` and the merge `tokens` against those.
+TOKENS_PART_PREFIX = "tokens."
+TOKENS_PLAN_DIR = ("l3", "tokens_plan")
+PARTED_STEPS = {"postings": (POSTINGS_PART_PREFIX, POSTINGS_PLAN_DIR), "tokens": (TOKENS_PART_PREFIX, TOKENS_PLAN_DIR)}
 
 # Card B-68: stdlib-only model for shared-index `.cut` (`mmseqs createindex`, 18 threads) fitted across the
 # 5 measured records of r26.11.1, r26.11.2, and r26.11.3 (CPU-min per 10^9 residues at 10M targets).
@@ -475,14 +480,18 @@ def before(a) -> int:
         earlier_has_level_finish = any(fs in earlier_other_steps for fs in FINISH_LEVEL_STEPS)
         # Card B-79a: postings built in parts are one step for the projection: their records (`postings.<part>`
         # and the merge `postings`) summed under `postings`; `rates` judges each part against its own record.
-        postings_parts = [o for o in calib["others"] if o["step"].startswith(POSTINGS_PART_PREFIX)]
-        if postings_parts:
-            merge = next((o for o in calib["others"] if o["step"] == "postings"), None)
-            steps["postings"] = round((sum(o["cpu_min"] for o in postings_parts)
-                                       + (merge["cpu_min"] if merge else 0.0)) * rg, 3)
+        # Card B-79b: tokens built in parts likewise, under `tokens`.
+        parted = set()
+        for umbrella, (prefix, _) in PARTED_STEPS.items():
+            got = [o for o in calib["others"] if o["step"].startswith(prefix)]
+            if got:
+                parted.add(umbrella)
+                merge = next((o for o in calib["others"] if o["step"] == umbrella), None)
+                steps[umbrella] = round((sum(o["cpu_min"] for o in got) + (merge["cpu_min"] if merge else 0.0)) * rg,
+                                        3)
         for o in calib["others"]:
             step = o["step"]
-            if step.startswith(POSTINGS_PART_PREFIX) or (step == "postings" and postings_parts):
+            if any(step.startswith(PARTED_STEPS[u][0]) for u in PARTED_STEPS) or step in parted:
                 continue
             if step.startswith("cluster"):
                 if step == "cluster":
@@ -570,11 +579,12 @@ def before(a) -> int:
     return 0
 
 
-def _postings_estimate(root: Path, release: str, step: str) -> tuple[float | None, str | None]:
-    """Card B-79a: the estimate of a step of postings in parts from its `postings_plan` record (the first tape version
-    by name that has it): `postings.plan` and the merge `postings` from the plan, a part from its own record. (None,
-    None) when the release's postings ran in one process (no plan)."""
-    base = Path(root).joinpath(*POSTINGS_PLAN_DIR, f"release={release}")
+def _parted_estimate(root: Path, release: str, step: str, umbrella: str) -> tuple[float | None, str | None]:
+    """The estimate of a step of `umbrella` (postings, card B-79a; tokens, card B-79b) built in parts from its plan
+    record (the first tape version by name that has it): `<umbrella>.plan` and the merge `<umbrella>` from the plan,
+    a part from its own record. (None, None) when the release's step ran in one process (no plan)."""
+    prefix, plan_dir = PARTED_STEPS[umbrella]
+    base = Path(root).joinpath(*plan_dir, f"release={release}")
     if not base.is_dir():
         return None, None
     for tv_dir in sorted(p for p in base.iterdir() if p.is_dir()):
@@ -582,15 +592,20 @@ def _postings_estimate(root: Path, release: str, step: str) -> tuple[float | Non
         if plan is None:
             continue
         est = plan.get("cpu_min_estimate") or {}
-        if step in ("postings", "postings.plan"):
-            key = "merge" if step == "postings" else "plan"
+        if step in (umbrella, f"{umbrella}.plan"):
+            key = "merge" if step == umbrella else "plan"
             if key in est:
-                return float(est[key]), f"postings plan estimate ({key})"
+                return float(est[key]), f"{umbrella} plan estimate ({key})"
             continue
-        rec = _load_json(tv_dir / f"{step[len(POSTINGS_PART_PREFIX):]}.json")
+        rec = _load_json(tv_dir / f"{step[len(prefix):]}.json")
         if rec is not None and "cpu_min_estimate" in rec:
-            return float(rec["cpu_min_estimate"]), "postings plan estimate (part record)"
+            return float(rec["cpu_min_estimate"]), f"{umbrella} plan estimate (part record)"
     return None, None
+
+
+def _postings_estimate(root: Path, release: str, step: str) -> tuple[float | None, str | None]:
+    """Card B-79a: the estimate of a step of postings in parts (`_parted_estimate`)."""
+    return _parted_estimate(root, release, step, "postings")
 
 
 def check_rates(root: Path, release: str, est_path: Path, *, out_path: Path | None = None) -> dict:
@@ -649,8 +664,9 @@ def check_rates(root: Path, release: str, est_path: Path, *, out_path: Path | No
                 fac = factors.get(name) or 1.0
                 e = cut["parts"][0]["cpu_min"] * fac
                 basis = f"one part: cut estimate x factor {fac}"
-        if e is None and (name == "postings" or name.startswith(POSTINGS_PART_PREFIX)):
-            e, basis = _postings_estimate(root, release, name)
+        for umbrella, (prefix, _) in PARTED_STEPS.items():
+            if e is None and (name == umbrella or name.startswith(prefix)):
+                e, basis = _parted_estimate(root, release, name, umbrella)
         if e is None:
             if legacy_unsplit_finish_est and name in FINISH_LEVEL_STEPS:
                 e, basis = 0.5 * steps["cluster"], "unsplit earlier cluster x 0.5"
