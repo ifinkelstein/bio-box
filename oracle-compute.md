@@ -35,6 +35,8 @@ End-to-end operational runbook and measured account record for bursting `bio-box
      - **Request OCID:** `ocid1.limitsincreaserequest.oc1.iad.amaaaaaax6leg7ya7dseqig5glm2yxv2wc2q4sbtpmq6dy74olfx74lxrdnq`
      - **Requested Items (`Compute`, `us-ashburn-1`):** `optimized3-core-count = 72` and `optimized3-memory-count = 1024` in both `AOAR:US-ASHBURN-AD-1` and `AOAR:US-ASHBURN-AD-2`.
      - **Status Check URL:** `https://cloud.oracle.com/support/limit-increases/ocid1.limitsincreaserequest.oc1.iad.amaaaaaax6leg7ya7dseqig5glm2yxv2wc2q4sbtpmq6dy74olfx74lxrdnq?region=us-ashburn-1`
+     - **Oracle replies:** boilerplate "being reviewed" acknowledgements on `2026-12-03 08:47 UTC` and `2026-12-04 08:06 UTC`; status still `In Progress` (*measured*, OCI console, `2026-12-04`).
+     - **Customer comment added `2026-12-04 17:36:43 UTC` (PI-approved text):** narrows the ask to one instance (`optimized3-core-count = 36`, `optimized3-memory-count = 512` in either `AD-1` or `AD-2`); purpose stated as university research computing on public data sets; a pilot of about a week, with a later scale-up filed as a new request; SSH only, no public services, no mining, terminate when done; pilot spend under `$1,000` (*estimate*, PI). Note the pilot ceiling exceeds the `$250` `free-trial-guard` budget of §1.1, which must be raised before the burst.
 
 ---
 
