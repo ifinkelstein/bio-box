@@ -1179,11 +1179,16 @@ def test_a36_build_figure_plots_by_release_and_respects_since_earlier():
     try:
         ax_a, ax_b, ax_c, ax_d = fig.axes[:4]
 
-        r2, r3 = hist["releases"][0], hist["releases"][1]
+        # Migrated at r26.11.4's closeout (PI, 2026-12-05, "do a"): the committed history grows by one release per
+        # closeout, so the counts follow the history's releases; r26.11.2 and r26.11.3 stay pinned as its first two.
+        rels = hist["releases"]
+        n = len(rels)
+        assert n >= 2
+        r2, r3 = rels[0], rels[1]
         assert r2["release"] == "r26.11.2" and r3["release"] == "r26.11.3"
-        x_exp = [float(r2["totals"]["stored_gbp"]["value"]), float(r3["totals"]["stored_gbp"]["value"])]
+        x_exp = [float(r["totals"]["stored_gbp"]["value"]) for r in rels]
 
-        # Panel a: 1 origin (0, 0) + 2 release points = 3 vertices per collector curve; no stage clutter
+        # Panel a: 1 origin (0, 0) + one point per release per collector curve; no stage clutter
         title_a = ax_a.get_title(loc="left") or ax_a.get_title()
         assert "across releases" in title_a
         assert "stages" not in title_a.lower()
@@ -1197,21 +1202,17 @@ def test_a36_build_figure_plots_by_release_and_respects_since_earlier():
             assert key_lbl in lines_a, list(lines_a)
             xd = list(lines_a[key_lbl].get_xdata())
             yd = list(lines_a[key_lbl].get_ydata())
-            assert len(xd) == 3
+            assert len(xd) == n + 1
             assert xd == pytest.approx([0.0, *x_exp], rel=1e-9)
-            y_exp = [
-                0.0,
-                float(r2["totals"][sec][metric]["value"]) / 1e6,
-                float(r3["totals"][sec][metric]["value"]) / 1e6,
-            ]
+            y_exp = [0.0, *(float(r["totals"][sec][metric]["value"]) / 1e6 for r in rels)]
             assert yd == pytest.approx(y_exp, rel=1e-9)
 
         a_texts = "\n".join(t.get_text() for t in ax_a.texts)
-        assert "r26.11.3" in a_texts and "Chao1" in a_texts
+        assert rels[-1]["release"] in a_texts and "Chao1" in a_texts
         for st_name in ("SPX1", "PL1", "P4"):
             assert st_name not in a_texts
 
-        # Panel b: Good-Turing C_hat across releases (2 points per series) + top secondary release ticks
+        # Panel b: Good-Turing C_hat across releases (one point per release per series) + top secondary release ticks
         title_b = ax_b.get_title(loc="left") or ax_b.get_title()
         assert "across releases" in title_b
         assert "stage" not in title_b.lower()
@@ -1224,17 +1225,14 @@ def test_a36_build_figure_plots_by_release_and_respects_since_earlier():
             assert key_lbl in lines_b, list(lines_b)
             xd = list(lines_b[key_lbl].get_xdata())
             yd = list(lines_b[key_lbl].get_ydata())
-            assert len(xd) == 2
+            assert len(xd) == n
             assert xd == pytest.approx(x_exp, rel=1e-9)
-            assert yd == pytest.approx(
-                [100.0 * float(r2["totals"][sec][metric]["value"]), 100.0 * float(r3["totals"][sec][metric]["value"])],
-                rel=1e-9,
-            )
+            assert yd == pytest.approx([100.0 * float(r["totals"][sec][metric]["value"]) for r in rels], rel=1e-9)
 
         assert ax_b.child_axes, "expected top secondary release axis on panel b"
         sec_b = ax_b.child_axes[0]
         top_ticks_b = [t.get_text() for t in sec_b.get_xticklabels()]
-        assert top_ticks_b == ["r26.11.2", "r26.11.3"]
+        assert top_ticks_b == [r["release"] for r in rels]
         b_all_text = "\n".join([*(t.get_text() for t in ax_b.texts), *top_ticks_b])
         for st_name in ("S1", "P2", "SPX1"):
             assert st_name not in b_all_text
@@ -1245,29 +1243,21 @@ def test_a36_build_figure_plots_by_release_and_respects_since_earlier():
         assert "by stage" not in title_c.lower()
         assert len(ax_c.containers) == 2
         bn_bars_c, pr_bars_c = ax_c.containers[0], ax_c.containers[1]
-        assert len(bn_bars_c) == 2 and len(pr_bars_c) == 2
+        assert len(bn_bars_c) == n and len(pr_bars_c) == n
         yt_c = [t.get_text() for t in ax_c.get_yticklabels()]
-        assert len(yt_c) == 2
+        assert len(yt_c) == n
         assert "r26.11.2" in yt_c[0] and "+14.3 Gbp" in yt_c[0]
         assert "r26.11.3" in yt_c[1] and "+45.7 Gbp" in yt_c[1]
+        assert all(r["release"] in lbl for r, lbl in zip(rels, yt_c))
         for st_name in ("S1", "P1", "SPX1"):
             assert all(st_name not in lbl for lbl in yt_c)
 
-        d2 = float(r2["since_earlier"]["new_stored_gbp"]["value"])
-        d3 = float(r3["since_earlier"]["new_stored_gbp"]["value"])
+        d = [float(r["since_earlier"]["new_stored_gbp"]["value"]) for r in rels]
         assert [p.get_width() for p in bn_bars_c] == pytest.approx(
-            [
-                float(r2["since_earlier"]["brand_new_ge3"]["value"]) / d2 / 1e3,
-                float(r3["since_earlier"]["brand_new_ge3"]["value"]) / d3 / 1e3,
-            ],
-            rel=1e-9,
+            [float(r["since_earlier"]["brand_new_ge3"]["value"]) / di / 1e3 for r, di in zip(rels, d)], rel=1e-9
         )
         assert [p.get_width() for p in pr_bars_c] == pytest.approx(
-            [
-                float(r2["since_earlier"]["promoted_to_ge3"]["value"]) / d2 / 1e3,
-                float(r3["since_earlier"]["promoted_to_ge3"]["value"]) / d3 / 1e3,
-            ],
-            rel=1e-9,
+            [float(r["since_earlier"]["promoted_to_ge3"]["value"]) / di / 1e3 for r, di in zip(rels, d)], rel=1e-9
         )
         assert [p.get_x() for p in pr_bars_c] == pytest.approx([p.get_width() for p in bn_bars_c], rel=1e-9)
 
@@ -1277,23 +1267,16 @@ def test_a36_build_figure_plots_by_release_and_respects_since_earlier():
         assert "by stage" not in title_d.lower()
         assert len(ax_d.containers) == 2
         bn_bars_d, pr_bars_d = ax_d.containers[0], ax_d.containers[1]
-        assert len(bn_bars_d) == 2 and len(pr_bars_d) == 2
+        assert len(bn_bars_d) == n and len(pr_bars_d) == n
         yt_d = [t.get_text() for t in ax_d.get_yticklabels()]
-        assert len(yt_d) == 2
+        assert len(yt_d) == n
         assert "r26.11.2" in yt_d[0] and "r26.11.3" in yt_d[1]
+        assert all(r["release"] in lbl for r, lbl in zip(rels, yt_d))
         assert [p.get_width() for p in bn_bars_d] == pytest.approx(
-            [
-                float(r2["since_earlier"]["brand_new_pairs_ge3"]["value"]) / d2 / 1e3,
-                float(r3["since_earlier"]["brand_new_pairs_ge3"]["value"]) / d3 / 1e3,
-            ],
-            rel=1e-9,
+            [float(r["since_earlier"]["brand_new_pairs_ge3"]["value"]) / di / 1e3 for r, di in zip(rels, d)], rel=1e-9
         )
         assert [p.get_width() for p in pr_bars_d] == pytest.approx(
-            [
-                float(r2["since_earlier"]["promoted_to_pairs_ge3"]["value"]) / d2 / 1e3,
-                float(r3["since_earlier"]["promoted_to_pairs_ge3"]["value"]) / d3 / 1e3,
-            ],
-            rel=1e-9,
+            [float(r["since_earlier"]["promoted_to_pairs_ge3"]["value"]) / di / 1e3 for r, di in zip(rels, d)], rel=1e-9
         )
     finally:
         plt.close(fig)
