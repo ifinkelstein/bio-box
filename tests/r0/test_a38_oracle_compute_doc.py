@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import importlib.util
 import re
 import shutil
 import subprocess
@@ -11,7 +12,11 @@ from pathlib import Path
 import pytest
 
 from biobox import profile as host_profile
-from tests.r0 import test_runbook
+
+# test_runbook's helpers, loaded by path: `tests` is not a package on `uv run pytest`'s path (Actions).
+_spec = importlib.util.spec_from_file_location("runbook_for_a38", Path(__file__).with_name("test_runbook.py"))
+test_runbook = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(test_runbook)
 
 pytestmark = [pytest.mark.r0, pytest.mark.covers("C-01", "C-06", "C-07")]
 

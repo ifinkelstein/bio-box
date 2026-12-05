@@ -14,6 +14,7 @@ file stands for the scratch present); an explicit value wins.
 from __future__ import annotations
 
 import dataclasses
+import importlib.util
 import re
 import shutil
 import subprocess
@@ -26,7 +27,12 @@ import pytest
 from biobox import profile
 from biobox import stage as bs
 from biobox.l2 import cluster
-from tests.r1.test_c46_release_train import _a25_make_train_world
+
+# card A-25's world, loaded by path: `tests` is not a package on `uv run pytest`'s path (Actions).
+_spec = importlib.util.spec_from_file_location("c46_train_for_a42", Path(__file__).with_name("test_c46_release_train.py"))
+_c46 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_c46)
+_a25_make_train_world = _c46._a25_make_train_world
 
 pytestmark = pytest.mark.covers("A-42", "C-46", "C-28", "A-25", "C-12")  # ring R1 by its directory
 
