@@ -1481,7 +1481,7 @@
   "stage_novelty": [
     {
       "stage": "H1",
-      "figure_label": "H1, huge phages\n(r26.11.1)",
+      "figure_label": "H1, huge phages (r26.11.1)",
       "per_gbp": {
         "value": 489360,
         "label": "derived",
@@ -1509,7 +1509,7 @@
     },
     {
       "stage": "SPX1",
-      "figure_label": "SPX1, SPIRE contigs\nof 5 kb+ (r26.11.3)",
+      "figure_label": "SPX1, SPIRE (r26.11.3)",
       "per_gbp": {
         "value": 267394,
         "label": "derived",
@@ -1537,7 +1537,7 @@
     },
     {
       "stage": "G1",
-      "figure_label": "G1, GlobDB archaea\n(r26.11.3)",
+      "figure_label": "G1, archaea (r26.11.3)",
       "per_gbp": {
         "value": 266041,
         "label": "derived",
@@ -1565,7 +1565,7 @@
     },
     {
       "stage": "V1",
-      "figure_label": "V1, UHGV gut phages\n(r26.11.2)",
+      "figure_label": "V1, gut phages (r26.11.2)",
       "per_gbp": {
         "value": 135037,
         "label": "derived",
@@ -1593,7 +1593,7 @@
     },
     {
       "stage": "PL1",
-      "figure_label": "PL1, PLSDB plasmids\n(r26.11.1)",
+      "figure_label": "PL1, PLSDB (r26.11.1)",
       "per_gbp": {
         "value": 33876,
         "label": "derived",
@@ -1621,7 +1621,7 @@
     },
     {
       "stage": "C5",
-      "figure_label": "C5, GTDB strains\n(r26.11.2)",
+      "figure_label": "C5, isolates (r26.11.2)",
       "per_gbp": {
         "value": 10463,
         "label": "derived",
@@ -1649,7 +1649,7 @@
     },
     {
       "stage": "V2",
-      "figure_label": "V2, IMG/VR viruses\n(r26.11.4)",
+      "figure_label": "V2, IMG/VR (r26.11.4)",
       "per_gbp": {
         "value": 471678,
         "label": "derived",
@@ -1677,7 +1677,7 @@
     },
     {
       "stage": "PL2",
-      "figure_label": "PL2, gut and public\nplasmids (r26.11.4)",
+      "figure_label": "PL2, Yu 2024 (r26.11.4)",
       "per_gbp": {
         "value": 60036,
         "label": "derived",
@@ -1705,7 +1705,7 @@
     },
     {
       "stage": "PL3",
-      "figure_label": "PL3, IMG/PR and mMGE\nplasmids (r26.11.4)",
+      "figure_label": "PL3, IMG/PR (r26.11.4)",
       "per_gbp": {
         "value": 64221,
         "label": "derived",
@@ -1733,7 +1733,7 @@
     },
     {
       "stage": "CG1",
-      "figure_label": "CG1, Chinese gut\nviruses (r26.11.4)",
+      "figure_label": "CG1, CGVR (r26.11.4)",
       "per_gbp": {
         "value": 52008,
         "label": "derived",
@@ -1761,7 +1761,7 @@
     },
     {
       "stage": "MGE1",
-      "figure_label": "MGE1, curated MGEs\n(r26.11.4)",
+      "figure_label": "MGE1, MGEs (r26.11.4)",
       "per_gbp": {
         "value": 38428,
         "label": "derived",
@@ -1789,7 +1789,7 @@
     },
     {
       "stage": "SAT1",
-      "figure_label": "SAT1, satellites and\nsmall viruses (r26.11.4)",
+      "figure_label": "SAT1, satellites (r26.11.4)",
       "per_gbp": {
         "value": 102349,
         "label": "derived",
@@ -1817,7 +1817,7 @@
     },
     {
       "stage": "ECE1",
-      "figure_label": "ECE1, Borgs and\nmegaplasmids (r26.11.4)",
+      "figure_label": "ECE1, Borgs (r26.11.4)",
       "per_gbp": {
         "value": 94347,
         "label": "derived",
@@ -1845,7 +1845,7 @@
     },
     {
       "stage": "O1",
-      "figure_label": "O1, plastids and\nmitochondria (r26.11.4)",
+      "figure_label": "O1, plastids (r26.11.4)",
       "per_gbp": {
         "value": 17443,
         "label": "derived",
@@ -1873,7 +1873,7 @@
     },
     {
       "stage": "O2",
-      "figure_label": "O2, organelles of\nother codes (r26.11.4)",
+      "figure_label": "O2, organelles (r26.11.4)",
       "per_gbp": {
         "value": 252893,
         "label": "derived",
@@ -1901,7 +1901,7 @@
     },
     {
       "stage": "LPL1",
-      "figure_label": "LPL1, eukaryotic\nlinear plasmids (r26.11.4)",
+      "figure_label": "LPL1, linear (r26.11.4)",
       "per_gbp": {
         "value": 363899,
         "label": "derived",
@@ -1929,7 +1929,7 @@
     },
     {
       "stage": "SYM1",
-      "figure_label": "SYM1, reduced\nendosymbionts (r26.11.4)",
+      "figure_label": "SYM1, symbionts (r26.11.4)",
       "per_gbp": {
         "value": 151629,
         "label": "derived",
@@ -1957,7 +1957,7 @@
     },
     {
       "stage": "LRV1",
-      "figure_label": "LRV1, long-read\nviromes (r26.11.4)",
+      "figure_label": "LRV1, viromes (r26.11.4)",
       "per_gbp": {
         "value": 316352,
         "label": "derived",
@@ -1985,7 +1985,7 @@
     },
     {
       "stage": "LGRT1",
-      "figure_label": "LGRT1, Logan contigs\nbaited for rare RTs (r26.11.4)",
+      "figure_label": "LGRT1, Logan (r26.11.4)",
       "per_gbp": {
         "value": 211500,
         "label": "derived",
@@ -2013,7 +2013,7 @@
     },
     {
       "stage": "MGE2",
-      "figure_label": "MGE2, GEMs\nprophages (r26.11.4)",
+      "figure_label": "MGE2, prophages (r26.11.4)",
       "per_gbp": {
         "value": 162159,
         "label": "derived",
@@ -2041,7 +2041,7 @@
     },
     {
       "stage": "MV1",
-      "figure_label": "MV1, MetaVR viruses\n(r26.11.4)",
+      "figure_label": "MV1, MetaVR (r26.11.4)",
       "per_gbp": {
         "value": 394853,
         "label": "derived",
@@ -2069,7 +2069,7 @@
     },
     {
       "stage": "V3",
-      "figure_label": "V3, EMBL VIRE\nDNA viruses (r26.11.4)",
+      "figure_label": "V3, EMBL VIRE (r26.11.4)",
       "per_gbp": {
         "value": 295377,
         "label": "derived",
@@ -2097,7 +2097,7 @@
     },
     {
       "stage": "LR1",
-      "figure_label": "LR1, long-read contigs\nof 5 kb+ (r26.11.4)",
+      "figure_label": "LR1, long reads (r26.11.4)",
       "per_gbp": {
         "value": 336816,
         "label": "derived",
@@ -2125,7 +2125,7 @@
     },
     {
       "stage": "GART1",
-      "figure_label": "GART1, GlobDB\nproto-ART bacteria (r26.11.4)",
+      "figure_label": "GART1, GlobDB (r26.11.4)",
       "per_gbp": {
         "value": 215101,
         "label": "derived",
@@ -2153,7 +2153,7 @@
     },
     {
       "stage": "GART2",
-      "figure_label": "GART2, GlobDB\nPatescibacteriota (r26.11.4)",
+      "figure_label": "GART2, CPR (r26.11.4)",
       "per_gbp": {
         "value": 264227,
         "label": "derived",

@@ -2312,8 +2312,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_119">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(601.787375 502.529267)">H1, huge phages</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 511.791767)">(r26.11.1)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="507.160517" transform="rotate(-0 668.18 507.160517)">H1, huge phages (r26.11.1)</text>
      </g>
     </g>
     <g id="ytick_21">
@@ -2323,8 +2322,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_120">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(594.127531 511.910066)">V2, IMG/VR viruses</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 520.814863)">(r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="516.329863" transform="rotate(-0 668.18 516.329863)">V2, IMG/VR (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_22">
@@ -2334,8 +2332,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_121">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(585.732781 520.933162)">MV1, MetaVR viruses</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 529.837958)">(r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="525.352958" transform="rotate(-0 668.18 525.352958)">MV1, MetaVR (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_23">
@@ -2345,8 +2342,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_122">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(603.851938 529.744804)">LPL1, eukaryotic</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(567.352813 538.714804)">linear plasmids (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="534.378187" transform="rotate(-0 668.18 534.378187)">LPL1, linear (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_24">
@@ -2356,8 +2352,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_123">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(580.555531 538.619517)">LR1, long-read contigs</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(593.19275 547.886282)">of 5 kb+ (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="543.2529" transform="rotate(-0 668.18 543.2529)">LR1, long reads (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_25">
@@ -2367,8 +2362,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_124">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(606.369875 547.642612)">LRV1, long-read</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(595.585156 556.909378)">viromes (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="552.424378" transform="rotate(-0 668.18 552.424378)">LRV1, viromes (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_26">
@@ -2378,8 +2372,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_125">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(611.1035 556.954552)">V3, EMBL VIRE</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(579.121063 565.932474)">DNA viruses (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="561.445341" transform="rotate(-0 668.18 561.445341)">V3, EMBL VIRE (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_27">
@@ -2389,8 +2382,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_126">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(590.233625 565.688804)">SPX1, SPIRE contigs</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(593.19275 574.955569)">of 5 kb+ (r26.11.3)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="570.468436" transform="rotate(-0 668.18 570.468436)">SPX1, SPIRE (r26.11.3)</text>
      </g>
     </g>
     <g id="ytick_28">
@@ -2400,8 +2392,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_127">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(589.038031 575.071735)">G1, GlobDB archaea</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 583.976532)">(r26.11.3)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="579.493665" transform="rotate(-0 668.18 579.493665)">G1, archaea (r26.11.3)</text>
      </g>
     </g>
     <g id="ytick_29">
@@ -2411,8 +2402,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_128">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(607.971313 584.092698)">GART2, GlobDB</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(559.265188 593.00176)">Patescibacteriota (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="588.514628" transform="rotate(-0 668.18 588.514628)">GART2, CPR (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_30">
@@ -2422,8 +2412,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_129">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(601.608219 592.75809)">O2, organelles of</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(580.501906 602.024856)">other codes (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="597.391473" transform="rotate(-0 668.18 597.391473)">O2, organelles (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_31">
@@ -2433,8 +2422,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_130">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(607.971313 602.287272)">GART1, GlobDB</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(553.797875 610.899569)">proto-ART bacteria (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="606.562952" transform="rotate(-0 668.18 606.562952)">GART1, GlobDB (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_32">
@@ -2444,8 +2432,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_131">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(583.872969 610.804282)">LGRT1, Logan contigs</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(555.55775 620.071047)">baited for rare RTs (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="615.435532" transform="rotate(-0 668.18 615.435532)">LGRT1, Logan (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_33">
@@ -2455,8 +2442,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_132">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(618.791375 620.264604)">MGE2, GEMs</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(585.387875 628.94576)">prophages (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="624.46076" transform="rotate(-0 668.18 624.46076)">MGE2, prophages (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_34">
@@ -2466,8 +2452,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_133">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(610.044406 629.356559)">SYM1, reduced</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(566.936 637.968856)">endosymbionts (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="633.483856" transform="rotate(-0 668.18 633.483856)">SYM1, symbionts (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_35">
@@ -2477,8 +2462,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_134">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(583.5695 637.875701)">V1, UHGV gut phages</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 647.138201)">(r26.11.2)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="642.506951" transform="rotate(-0 668.18 642.506951)">V1, gut phages (r26.11.2)</text>
      </g>
     </g>
     <g id="ytick_36">
@@ -2488,8 +2472,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_135">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(591.392656 647.254367)">SAT1, satellites and</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(575.523313 656.16343)">small viruses (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="651.67843" transform="rotate(-0 668.18 651.67843)">SAT1, satellites (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_37">
@@ -2499,8 +2482,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_136">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(603.592344 656.068143)">ECE1, Borgs and</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(569.765938 665.038143)">megaplasmids (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="660.55101" transform="rotate(-0 668.18 660.55101)">ECE1, Borgs (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_38">
@@ -2510,8 +2492,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_137">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(576.452 665.448941)">PL3, IMG/PR and mMGE</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(591.894781 674.061238)">plasmids (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="669.722488" transform="rotate(-0 668.18 669.722488)">PL3, IMG/PR (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_39">
@@ -2521,8 +2502,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_138">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(593.154969 674.114334)">PL2, gut and public</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(591.894781 683.084334)">plasmids (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="678.745584" transform="rotate(-0 668.18 678.745584)">PL2, Yu 2024 (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_40">
@@ -2532,8 +2512,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_139">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(600.174969 682.989047)">CG1, Chinese gut</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(598.777063 692.255812)">viruses (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="687.768679" transform="rotate(-0 668.18 687.768679)">CG1, CGVR (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_41">
@@ -2543,8 +2522,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_140">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(586.284875 692.371978)">MGE1, curated MGEs</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 701.276775)">(r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="696.791775" transform="rotate(-0 668.18 696.791775)">MGE1, MGEs (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_42">
@@ -2554,8 +2532,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_141">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(586.631 701.037371)">PL1, PLSDB plasmids</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 710.299871)">(r26.11.1)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="705.814871" transform="rotate(-0 668.18 705.814871)">PL1, PLSDB (r26.11.1)</text>
      </g>
     </g>
     <g id="ytick_43">
@@ -2565,8 +2542,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_142">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(604.763563 710.058333)">O1, plastids and</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(574.988281 719.325099)">mitochondria (r26.11.4)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="714.691716" transform="rotate(-0 668.18 714.691716)">O1, plastids (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_44">
@@ -2576,8 +2552,7 @@ L 1102.585038 489.838017
       </g>
      </g>
      <g id="text_143">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(602.165188 719.441265)">C5, GTDB strains</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 728.346062)">(r26.11.2)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: end" x="668.18" y="723.863195" transform="rotate(-0 668.18 723.863195)">C5, isolates (r26.11.2)</text>
      </g>
     </g>
    </g>
