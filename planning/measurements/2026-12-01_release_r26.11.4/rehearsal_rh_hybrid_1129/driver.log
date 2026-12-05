@@ -1,0 +1,13 @@
+inputs written under /tmp/if2453/c46/rh_hybrid_1129/rh/inputs
+pod_run: started c46-rh-s0 (MemoryMax=8G, MemorySwapMax=0, CPUQuota=400%, nice 19)
+pod_run: image /stor/home/if2453/bio-box/images/bio-box_faec1f4.sif sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
+pod_run: log /tmp/if2453/c46/rh_hybrid_1129/rh/logs/c46-rh-s0.log; watch: systemctl --user status c46-rh-s0
+pod_run: started c46-rh-r1 (MemoryMax=8G, MemorySwapMax=0, CPUQuota=400%, nice 19)
+pod_run: image /stor/home/if2453/bio-box/images/bio-box_faec1f4.sif sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
+pod_run: log /tmp/if2453/c46/rh_hybrid_1129/rh/logs/c46-rh-r1.log; watch: systemctl --user status c46-rh-r1
+pod_run: started c46-rh-s2 (MemoryMax=8G, MemorySwapMax=0, CPUQuota=400%, nice 19)
+pod_run: image /stor/home/if2453/bio-box/images/bio-box_faec1f4.sif sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
+pod_run: log /tmp/if2453/c46/rh_hybrid_1129/rh/logs/c46-rh-s2.log; watch: systemctl --user status c46-rh-s2
+pod_run: started c46-rh-s3 (MemoryMax=8G, MemorySwapMax=0, CPUQuota=400%, nice 19)
+pod_run: image /stor/home/if2453/bio-box/images/bio-box_faec1f4.sif sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
+pod_run: log /tmp/if2453/c46/rh_hybrid_1129/rh/logs/c46-rh-s3.log; watch: systemctl --user status c46-rh-s3

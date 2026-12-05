@@ -1,0 +1,4 @@
+1. listing: 282 files before, 444 after; 162 new, 0 gone, 0 changed in size or mtime; 0 new files not naming r26.11.2
+2. root_added.tsv: 162 files, 1,534,044 bytes
+3. manifest: stages ['S0', 'S1', 'S2'], 56 table files, 10 artifacts
+checks: all pass

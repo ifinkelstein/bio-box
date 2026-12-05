@@ -1,0 +1,93 @@
+example	check	kind	expected	observed	verdict
+crispr_cas_neighbourhoods	tniq_control_bits	invariant	>= 27	-	missing
+crispr_cas_neighbourhoods	cas7f_control_bits	invariant	>= 25	-	missing
+crispr_cas_neighbourhoods	tniq_control_order	invariant	== IMPDH tnsA+tnsB tniB . . . . . . . ^ cas5f cas7f cas6f . . . . . . .	-	missing
+crispr_cas_neighbourhoods	pdam_complete_if_window_has_cas1_and_cas3	invariant	== true	-	missing
+crispr_cas_neighbourhoods	icp1_cas7f_window_has_cas1_and_cas3	invariant	== true	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_loci_with_cas1_cas2_cas3	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	cas7f_tniq_loci_with_cas1_cas2_cas3	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	bp_tniq_cas7f_loci_with_cas1_cas2_cas3	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	bp_cas7f_tniq_loci_with_cas1_cas2_cas3	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_share_cas5f_at_plus1	invariant	>= 0.5	-	missing
+crispr_cas_neighbourhoods	tniq_pfam_proteins_not_hit	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	cas7f_pfam_proteins_not_hit	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	max_bits_diff_search_vs_pfam	invariant	<= 0.1	-	missing
+crispr_cas_neighbourhoods	oracle_tniq_only_search	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	oracle_tniq_only_hmmsearch	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	oracle_tniq_max_bits_diff	invariant	<= 0.1	-	missing
+crispr_cas_neighbourhoods	oracle_cas7f_only_search	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	oracle_cas7f_only_hmmsearch	invariant	== 0	-	missing
+crispr_cas_neighbourhoods	oracle_cas7f_max_bits_diff	invariant	<= 0.1	-	missing
+crispr_cas_neighbourhoods	tniq_hit_proteins	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	cas7f_hit_proteins	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_hits_not_in_pfam	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	cas7f_hits_not_in_pfam	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_loci_virus	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_loci_not_virus	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	cas7f_loci_virus	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	cas7f_loci_not_virus	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_loci	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_loci_virus	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_contigs	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_genomes	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_loci_with_tnsA_tnsB_tnsC	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_loci_with_cas8f_csy1	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_minimal_non_if_loci	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_minimal_ib_loci	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_minimal_ic_loci	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_other_cas_loci	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	cas7f_not_virus_loci_without_cas1_cas3	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	cas7f_not_virus_loci_without_cas1_cas3_with_tniq	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	cas7f_virus_loci_with_cas1_and_cas3	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_loci_near_IMPDH	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_loci_near_4HBT	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_loci_near_SIS	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	tniq_cas7f_loci_near_Mg_chelatase	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	bp_tniq_loci	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	bp_cas7f_loci	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	bp_tniq_cas7f_loci	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	bp_cas7f_tniq_loci	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	bp_tniq_cas7f_loci_with_tnsA_tnsB_tnsC	recorded	recorded	-	missing
+crispr_cas_neighbourhoods	bp_tniq_cas7f_loci_with_tnsB	recorded	recorded	-	missing
+rnap	t7_control_bits	invariant	>= 30	-	missing
+rnap	t7_control_architecture	invariant	== RPOL_N+RNA_pol	-	missing
+rnap	t7_control_order	invariant	== ocr Phage_T7_GP04 Gp0_5 Phage_T7_0_6 Phage_T7_kinase ^ Phage_T7_1_1 T7-like_gp12 DNA_ligase_A_M+DNA_ligase_C DUF5464 BC10	-	missing
+rnap	t7_window_is_the_contig_order	invariant	== true	-	missing
+rnap	t7_positive_recovered	invariant	== true	-	missing
+rnap	coord_t7_kinase_offset	invariant	== -1	-	missing
+rnap	coord_t7_ligase_offset	invariant	== 3	-	missing
+rnap	rnap_negative_control_hits	invariant	== 0	-	missing
+rnap	rnap_loci_virus	invariant	>= 1	-	missing
+rnap	rnap_loci_not_virus	invariant	>= 1	-	missing
+rnap	rnap_loci_missing_windows	invariant	== 0	-	missing
+rnap	rnap_hits_below_cutoff	invariant	== 0	-	missing
+rnap	rnap_pfam_proteins_at_cutoff_not_hit	invariant	== 0	-	missing
+rnap	max_bits_diff_search_vs_pfam	invariant	<= 0.1	-	missing
+rnap	oracle_rnap_only_search	invariant	== 0	-	missing
+rnap	oracle_rnap_only_hmmsearch	invariant	== 0	-	missing
+rnap	oracle_rnap_max_bits_diff	invariant	<= 0.1	-	missing
+rnap	rnap_flank_loci_missing	invariant	== 0	-	missing
+rnap	rnap_hmm_sha256	recorded	recorded	-	missing
+rnap	rnap_hit_proteins	recorded	recorded	-	missing
+rnap	rnap_hit_genes	recorded	recorded	-	missing
+rnap	rnap_hit_contigs	recorded	recorded	-	missing
+rnap	rnap_hit_genomes	recorded	recorded	-	missing
+rnap	rnap_proteins_virus	recorded	recorded	-	missing
+rnap	rnap_proteins_not_virus	recorded	recorded	-	missing
+rnap	rnap_genes_with_architecture	recorded	recorded	-	missing
+rnap	rnap_hits_not_in_pfam	recorded	recorded	-	missing
+rnap	rnap_pfam_proteins	recorded	recorded	-	missing
+rnap	rnap_pfam_proteins_below_cutoff	recorded	recorded	-	missing
+rnap	rnap_summary_loci	recorded	recorded	-	missing
+rnap	rnap_summary_contigs	recorded	recorded	-	missing
+rnap	rnap_summary_censored_loci	recorded	recorded	-	missing
+rnap	rnap_summary_neighbours	recorded	recorded	-	missing
+rnap	rnap_top_pfam_neighbour	recorded	recorded	-	missing
+rnap	rnap_top_pfam_neighbour_loci	recorded	recorded	-	missing
+rnap	rnap_flank_groups	recorded	recorded	-	missing
+rnap	rnap_flank_leaves	recorded	recorded	-	missing
+rnap	rnap_flank_context_types	recorded	recorded	-	missing
+rnap	rnap_flank_types_mixed_kind	recorded	recorded	-	missing
+rnap	t7_flank_group_loci	recorded	recorded	-	missing
+rnap	t7_flank_group_types	recorded	recorded	-	missing
+rnap	t7_flank_type_kinds	recorded	recorded	-	missing

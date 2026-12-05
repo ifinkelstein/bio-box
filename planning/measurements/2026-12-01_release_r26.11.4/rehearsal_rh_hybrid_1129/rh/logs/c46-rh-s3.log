@@ -1,0 +1,11 @@
+2026-11-29T20:08:15-06:00 build-stage: stage S3 (depth stored): allowance 56 threads: cap 56 (Sun 20:08, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.19 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 18.17 (not used)
+2026-11-29T20:08:26-06:00 run-step: S3.inputs: allowance 2 threads of 2 asked: cap 56 (Sun 20:08, night or weekend) less 0 for ours elsewhere; over 5.1 s, other users 0.04 CPUs (compute above 0.5), system accounts 0.36 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.99 (not used)
+{"result": {"contigs": 1, "genomes": 1}, "stage": "S3", "step": "inputs"}
+2026-11-29T20:08:28-06:00 run-step: S3.inputs published 1 files
+2026-11-29T20:08:29-06:00 build-stage: S3.ingest: 49,254 bytes of FASTA, 48,502 bases of them in contigs another stage holds, 49,254 of them out of .gz objects, are estimated at 0.1 CPU-minutes in one process (4.11 CPU-min per 1,000,000,000 bytes of FASTA stored (not held by another stage), plus 0.07 CPU-min to start; fitted on the ingest records of nine stages, wilkcomp02, 2026-11-16, card B-52; 0.14 per 1,000,000,000 bytes in records under the least contig length and 0.26 more per 1,000,000,000 bytes out of .gz objects, card B-61), within 80% of the profile's cpu_min_per_process of 300
+2026-11-29T20:08:39-06:00 run-step: S3.ingest: allowance 2 threads of 2 asked: cap 56 (Sun 20:08, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.92 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 18.14 (not used)
+{"result": {"index_rows": 0, "new_sequences": 0, "objects": 1, "records": 1, "shards": 0}, "stage": "S3", "step": "ingest"}
+2026-11-29T20:08:41-06:00 run-step: S3.ingest published 4 files
+2026-11-29T20:08:41-06:00 build-stage: stage S3 (depth stored): all 2 steps done
+pod_run: c46-rh-s3 usage MemoryPeak=623878144 CPUUsageNSec=10875431000
+pod_run: c46-rh-s3 exited 0

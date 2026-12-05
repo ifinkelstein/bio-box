@@ -1,0 +1,9 @@
+Next release: r26.11.2 (date 2026-11-19)
+Latest defined release: r26.11.1
+Stages (3): S0,S1,S2
+New stages (1): S2
+Action: cut
+Excluded stages (1; left out, never waited for):
+  - S3 (stored): stored only (depth=stored; DEC-54 requires depth >= called)
+Clustering: 0.02 CPU-min one-process (*estimate*) from 854 protein_seq rows; mode=in parts; cut={"one_process_cpu_min_max": 20000.0, "parts": 2}
+Thread plan by the hour: day (08:00-20:00 weekdays) <= 40; night/weekend (20:00-08:00 weekdays & weekends (when other users < 0.5 cores)) <= 56; mem_scope=16G, cpu_min_per_process=300

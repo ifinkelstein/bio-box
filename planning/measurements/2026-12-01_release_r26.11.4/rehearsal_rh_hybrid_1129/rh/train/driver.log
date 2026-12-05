@@ -1,0 +1,18 @@
+2026-11-29 20:08:51 CST release_train run: root=/tmp/if2453/c46/rh_hybrid_1129/rh/root work=/tmp/if2453/c46/rh_hybrid_1129/rh/train profile=/tmp/if2453/c46/rh_hybrid_1129/rh/profile.yaml
+2026-11-29 20:09:04 CST verify r26.11.1 (/tmp/if2453/c46/rh_hybrid_1129/rh/root): exit 0: release r26.11.1: verified (stages S0,S1, 41 files, 7 artifacts, manifest hash 6c0bbca245202dd0d53aac40cddc8bb8)
+2026-11-29 20:09:04 CST before: 282 files in /tmp/if2453/c46/rh_hybrid_1129/rh/root
+2026-11-29 20:09:08 CST launch c46-rh-rel-1: build-stage --profile /tmp/if2453/c46/rh_hybrid_1129/rh/train/profile.yaml --root /tmp/if2453/c46/rh_hybrid_1129/rh/root --stage S2 --release r26.11.2 --stages S0,S1,S2 --depth called --genomes /tmp/if2453/c46/rh_hybrid_1129/rh/inputs/genomes-S2.json --objects /tmp/if2453/c46/rh_hybrid_1129/rh/inputs/objects-S2.json --threads 2 --scan-jobs 1 --scan-cpus 2 --cluster-parts 2 --cluster-method hybrid-b1
+pod_run: started c46-rh-rel-1 (MemoryMax=8G, MemorySwapMax=0, CPUQuota=400%, nice 19)
+pod_run: image /stor/home/if2453/bio-box/images/bio-box_faec1f4.sif sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
+pod_run: log /tmp/if2453/c46/rh_hybrid_1129/rh/train/logs/c46-rh-rel-1.log; watch: systemctl --user status c46-rh-rel-1
+2026-11-29 20:27:54 CST rates at end of c46-rh-rel-1 (exit 0): {"accepted_over_20pct": [], "cpu_min": 3.72, "estimate_of_recorded": 3.29, "judged": 0, "largest": {"basis": "cut createindex (-s 2, 831 targets)", "cpu_min": 0.145, "estimate": 0.0, "judged": false, "peak_rss_gb": 0.94, "ratio": 4565.153, "step": "cluster.nr50.15.prefilter.cut", "wall_s": 6.593}, "no_estimate": ["cluster.nr50.18.mergeclusters"], "no_estimate_n": 1, "outside_20pct": [], "over_20pct": [], "recorded_over_20pct": [], "records": 78, "release": "r26.11.2", "under_20pct": [], "worst_over": null}
+2026-11-29 20:27:58 CST verify r26.11.2 (/tmp/if2453/c46/rh_hybrid_1129/rh/root): exit 0: release r26.11.2: verified (stages S0,S1,S2, 56 files, 10 artifacts, manifest hash fbece9465449b90c1b552d20e798d296)
+2026-11-29 20:28:02 CST verify r26.11.1 (/tmp/if2453/c46/rh_hybrid_1129/rh/root): exit 0: release r26.11.1: verified (stages S0,S1, 41 files, 7 artifacts, manifest hash 6c0bbca245202dd0d53aac40cddc8bb8)
+2026-11-29 20:28:06 CST pack: parts=2 jobs=2 mem=8G
+pod_run: started c46-rh-pack (MemoryMax=8G, MemorySwapMax=0, CPUQuota=200%, nice 19)
+pod_run: image /stor/home/if2453/bio-box/images/bio-box_faec1f4.sif sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
+pod_run: log /tmp/if2453/c46/rh_hybrid_1129/rh/train/logs/c46-rh-pack.log; watch: systemctl --user status c46-rh-pack
+2026-11-29 20:33:17 CST examples: threads=2 mem=16G
+2026-11-29 20:35:00 CST examples: release_examples.sh r26.11.2 exit 1: release_examples.sh: r26.11.2: 2 examples, 37 invariant(s) failed or missing (crispr_cas_neighbourhoods: 19, rnap: 18); summary /tmp/if2453/c46/rh_hybrid_1129/rh/train/examples/summary.tsv
+2026-11-29 20:35:00 CST saturation: release=r26.11.2 earlier=r26.11.1 threads=2
+2026-11-29 20:35:02 CST release_train run complete: r26.11.2 (manifest fbece9465449b90c1b552d20e798d296, pack 96fd14a3daaae665b8713449e35ac439)

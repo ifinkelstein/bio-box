@@ -1,0 +1,58 @@
+{
+ "argv": [
+  "nice",
+  "-n",
+  "19",
+  "/opt/bio-box/.venv/bin/python",
+  "-m",
+  "biobox.cli",
+  "release",
+  "cluster",
+  "plan",
+  "--root",
+  "/tmp/if2453/c46/rh_hybrid_1129/rh/root",
+  "--gene-call-version",
+  "pyrodigal-3.7.1-gv-0.3.2-p2",
+  "--release",
+  "r26.11.2",
+  "--stages",
+  "S0,S1,S2",
+  "--parts",
+  "2",
+  "--one-process-cpu-min-max",
+  "20000.0",
+  "--cluster-method",
+  "hybrid-b1",
+  "--tmp",
+  "/tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch"
+ ],
+ "code_commit": null,
+ "code_id": "544f15bc3001b21346e00a147b4b5ee20a42af07b41b04c36478ebcd4645faa4",
+ "code_version": "0.0.1",
+ "cpu_min": 0.043966,
+ "exit_code": 0,
+ "host": "wilkcomp02.ccbb.utexas.edu",
+ "image_digest": "sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a",
+ "mem_cap": {
+  "cgroup": "/user.slice/user-601287.slice/user@601287.service/app.slice/c46-rh-rel-1.service",
+  "how": "inherited",
+  "limited_at": "/user.slice/user-601287.slice/user@601287.service/app.slice/c46-rh-rel-1.service",
+  "memory_max_bytes": 8589934592
+ },
+ "nice": 19,
+ "outputs": [
+  {
+   "bytes": 1048,
+   "path": "l2/cluster_plan/release=r26.11.2/cluster.plan.json",
+   "sha256": "0e1181eb27912cb48bf3233ddbca0e12626a13448fc2eabb427c444e3ef48a6d"
+  }
+ ],
+ "over_cpu_budget": false,
+ "peak_rss_bytes": 341123072,
+ "peak_rss_source": "child_maxrss",
+ "stage": "r26.11.2",
+ "started_at": "2026-11-30T02:09:32+00:00",
+ "step": "cluster.plan",
+ "threads": 2,
+ "wall_s": 2.504
+}

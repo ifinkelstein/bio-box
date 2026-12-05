@@ -133,10 +133,18 @@ def test_the_planned_releases_hold_their_members_and_states():
     r4 = by_rel["r26.11.4"]
     assert [s["stage"] for s in r4] == _a26_chain()
     assert len(r4) == 19
-    built_r4 = [s["stage"] for s in r4 if s["state"] == "built"]
-    assert {"V2", "PL2", "PL3", "CG1", "MGE1"} <= set(built_r4)
-    assert [s["stage"] for s in r4[:len(built_r4)]] == built_r4  # wave-6 builds in strict chain prefix order
-    assert all(s["state"] == "staged" for s in r4[len(built_r4):])
+    # Migrated at r26.11.4's closeout (PI, 2026-12-05, "do a"): once r26.11.4 is released, every one of its stages is
+    # "released" with measured bases (their values against the audit are checked by the test above); before that, the
+    # original build-order assertions hold.
+    status_r4 = {r["id"]: r for r in data["releases"]}["r26.11.4"]["status"]
+    if status_r4 == "released":
+        assert all(s["state"] == "released" for s in r4)
+        assert all(s["bases"]["label"] == "measured" for s in r4)
+    else:
+        built_r4 = [s["stage"] for s in r4 if s["state"] == "built"]
+        assert {"V2", "PL2", "PL3", "CG1", "MGE1"} <= set(built_r4)
+        assert [s["stage"] for s in r4[:len(built_r4)]] == built_r4  # wave-6 builds in strict chain prefix order
+        assert all(s["state"] == "staged" for s in r4[len(built_r4):])
     r5 = by_rel["r26.12.1"]
     assert [s["stage"] for s in r5] == _dec85_members()
     assert len(r5) == 24
