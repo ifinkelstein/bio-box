@@ -457,7 +457,7 @@ runs as one command and checks its answer; both are rerun on every milestone rel
 
 - The active data root lives on the pod's local disk (`/tmp/if2453/r10/root`), with verified `.tar` backups of the
   stages and releases through `r26.11.3` on durable storage (`/stor/work/Wilke/if2453/all-the-data/root_backups/`,
-  mirrored to `tower`, `STATUS.md` handoff; `r26.11.4`'s release tar: BACKUP: pending (added_r26_11_4.tar)). Your own
+  mirrored to `tower`, `STATUS.md` handoff; `r26.11.4`'s release tar: `added_r26_11_4.tar` on `/stor/work` and `tower`, `104,552,407,040` B, sha256 `1f44b1a9…f3fc` read back on both (*measured*, 2026-12-04)). Your own
   search results can be kept (section 5, *Keeping your results*) under the pod's bulk area.
 - `r26.11.4` (`--release latest`) and `r26.11.3` have verified search packs in the profile's pack directory
   (`/tmp/if2453/bio-box/packs`, card W-22), found with `--profile` alone; `r26.11.2` (retired on 2026-11-29),

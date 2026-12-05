@@ -85,7 +85,7 @@ are counts, not significance: no enrichment statistic exists yet, and identical 
 The data are not in this repository. Built stages and releases live in one data root on the local disk of a shared
 university server (the pod, `wilkcomp02` in [`AGENTS.md`](AGENTS.md) §7), with verified `.tar` backups of the stages
 and releases through `r26.11.3` on the server's durable storage (`/stor/work/Wilke/if2453/all-the-data/root_backups/`;
-`r26.11.4`'s release files: BACKUP: pending (added_r26_11_4.tar)), mirrored to the PI's NAS `tower`, STATUS handoff). Fetched inputs are archived on the server's network storage, each file with a sha256 in
+`r26.11.4`'s release files: `added_r26_11_4.tar` on `/stor/work` and `tower`, `104,552,407,040` B, sha256 `1f44b1a9…f3fc` read back on both (*measured*, 2026-12-04)), mirrored to the PI's NAS `tower`, STATUS handoff). Fetched inputs are archived on the server's network storage, each file with a sha256 in
 [`sources.yaml`](sources.yaml); reference libraries are pinned in [`refdb.yaml`](refdb.yaml). The repository holds
 code, plans, decisions, measurement records and tests.
 
@@ -223,7 +223,7 @@ The specification and plan behind these are [`00-spec.md`](docs/archive/00-spec.
   6,719,966 genomes, 14,472,187 contigs, 245,081,508 distinct proteins, 172,244,440 NR90 and 60,321,927 NR50 clusters,
   verified search pack `070749574f91514300d859e886a6f41a` (228.21 GB). Both worked examples hold, all 39 invariants:
   16,408 RNA polymerase hit proteins across 20,272 genes; 223 TniQ+Cas7f loci, 140 of them with a CRISPR array
-  (*measured*). It stays live and idle for the PI's search (STATUS A2 step 2); its durable backup tar: BACKUP: pending (added_r26_11_4.tar).
+  (*measured*). It stays live and idle for the PI's search (STATUS A2 step 2); its durable backup tar: `added_r26_11_4.tar` on `/stor/work` and `tower`, `104,552,407,040` B, sha256 `1f44b1a9…f3fc` read back on both (*measured*, 2026-12-04).
 - `r26.11.3`, the 119.90 Gbp (*derived*) thirteen-stage rolling release (`S1`, `P1` to `P6`, `H1`, `PL1`, `C5`, `V1`,
   `G1`, and `SPX1`), was the release to use from 2026-11-25 to 2026-12-04 and is still in place. It holds 3,121,518
   genomes, 4,338,167 contigs (21,710 shared across genomes), 102,337,875 distinct proteins (44,557,699 not in
