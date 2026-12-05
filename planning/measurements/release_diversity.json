@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
-  "as_of": "2026-11-27",
+  "as_of": "2026-12-04",
   "description": "Data of the release-diversity figure (scripts/plot_release_diversity.py; card A-31). Every number is a record with its value, its label (measured, derived or estimate; AGENTS section 6) and its source; a quote is a string found in the file at `path`, and a derived number carries its formula. A stage's `bases` are the bases it adds to the catalog (default-variant contigs no earlier stage holds). Run `plot_release_diversity.py check` after any change; `fill` recomputes every formula.",
-  "figure_title": "bio-box catalog diversity by release: measured to r26.11.3, then built, staged and planned (as of 2026-11-27)",
+  "figure_title": "bio-box catalog diversity by release: measured to r26.11.4, then staged and planned (as of 2026-12-04)",
   "classes": [
     {
       "id": "isolate",
@@ -253,9 +253,47 @@
     },
     {
       "id": "r26.11.4",
-      "status": "building",
-      "date_label": "building",
-      "proteins_projection": {
+      "status": "released",
+      "date_label": "Dec 1",
+      "date": {
+        "value": 20261201,
+        "label": "measured",
+        "host": "wilkcomp02",
+        "source": "mtime of manifests/release=r26.11.4.json (2026-12-01 15:25 CST)"
+      },
+      "stored_bases": {
+        "value": 287033555596,
+        "label": "measured",
+        "host": "wilkcomp02",
+        "source": "sum of its stages' contig_index default variants (audit, 2026-12-04)",
+        "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+        "quote": "`287,033,555,596` bp"
+      },
+      "proteins": {
+        "value": 245081508,
+        "label": "measured",
+        "host": "wilkcomp02",
+        "source": "cluster_member, rows per level (audit, 2026-12-04)",
+        "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+        "quote": "`245,081,508` members"
+      },
+      "nr50": {
+        "value": 60321927,
+        "label": "measured",
+        "host": "wilkcomp02",
+        "source": "cluster_member, level nr50, representatives (audit, 2026-12-04); equals the r26.11.4.cluster step's count",
+        "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+        "quote": "`60,321,927` NR50"
+      },
+      "nr90": {
+        "value": 172244440,
+        "label": "measured",
+        "host": "wilkcomp02",
+        "source": "as nr50, level nr90",
+        "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+        "quote": "`172,244,440` NR90"
+      },
+      "proteins_projection_before_build": {
         "value": 265129911,
         "low": 252761727,
         "high": 286189250,
@@ -518,13 +556,13 @@
       "stage": "V2",
       "class": "virus",
       "release": "r26.11.4",
-      "state": "built",
+      "state": "released",
       "what": "IMG/VR v4.1 vOTU representatives and Inovirus",
       "bases": {
         "value": 8199089073,
         "label": "measured",
         "host": "wilkcomp02",
-        "source": "contig_index default variants of the built stage (audit; partition listed); equals card A-26's new bases",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
         "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "8,199,089,073"
       }
@@ -533,13 +571,13 @@
       "stage": "PL2",
       "class": "plasmid",
       "release": "r26.11.4",
-      "state": "built",
+      "state": "released",
       "what": "Yu 2024 gut and PlasmidScope public plasmids",
       "bases": {
         "value": 1974983002,
         "label": "measured",
         "host": "wilkcomp02",
-        "source": "contig_index default variants of the built stage (audit; partition listed); equals card A-26's new bases",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
         "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "1,974,983,002"
       }
@@ -548,13 +586,13 @@
       "stage": "PL3",
       "class": "plasmid",
       "release": "r26.11.4",
-      "state": "built",
+      "state": "released",
       "what": "PlasmidScope IMG-PR and mMGE plasmids",
       "bases": {
         "value": 16282680966,
         "label": "measured",
         "host": "wilkcomp02",
-        "source": "contig_index default variants of the built stage (audit, unit a32-root); equals card A-26's new bases",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
         "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "16,282,680,966"
       }
@@ -563,13 +601,13 @@
       "stage": "CG1",
       "class": "virus",
       "release": "r26.11.4",
-      "state": "built",
+      "state": "released",
       "what": "Chinese Gut Viral Reference",
       "bases": {
         "value": 10727099394,
         "label": "measured",
         "host": "wilkcomp02",
-        "source": "contig_index default variants of the built stage (audit, unit a32-root); equals card A-26's new bases",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
         "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "10,727,099,394"
       }
@@ -578,13 +616,13 @@
       "stage": "MGE1",
       "class": "plasmid",
       "release": "r26.11.4",
-      "state": "built",
+      "state": "released",
       "what": "curated integrative MGEs, transposons, IS elements, integrons",
       "bases": {
         "value": 148953649,
         "label": "measured",
         "host": "wilkcomp02",
-        "source": "contig_index default variants of the built stage (audit, unit a32-root); equals card A-26's new bases",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
         "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "148,953,649"
       }
@@ -593,13 +631,14 @@
       "stage": "SAT1",
       "class": "virus",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "INPHARED delta, phage satellites, small DNA and archaeal viruses",
       "bases": {
         "value": 572385232,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "572,385,232"
       }
     },
@@ -607,13 +646,14 @@
       "stage": "ECE1",
       "class": "plasmid",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "Borgs, linear megaplasmids, phage-plasmids",
       "bases": {
         "value": 82800651,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "82,800,651"
       }
     },
@@ -621,13 +661,14 @@
       "stage": "O1",
       "class": "organelle",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "RefSeq 238 plastids and code-11 mitochondria",
       "bases": {
         "value": 2314604556,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "2,314,604,556"
       }
     },
@@ -635,13 +676,14 @@
       "stage": "O2",
       "class": "organelle",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "RefSeq 238 organelles of other codes",
       "bases": {
         "value": 337965568,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "337,965,568"
       }
     },
@@ -649,13 +691,14 @@
       "stage": "LPL1",
       "class": "plasmid",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "eukaryotic linear plasmids",
       "bases": {
         "value": 2967857,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "2,967,857"
       }
     },
@@ -663,13 +706,14 @@
       "stage": "SYM1",
       "class": "uncultured",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "genome-reduced endosymbionts",
       "bases": {
         "value": 228637055,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "228,637,055"
       }
     },
@@ -677,13 +721,14 @@
       "stage": "LRV1",
       "class": "virus",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "long-read complete viromes",
       "bases": {
         "value": 104491079,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "104,491,079"
       }
     },
@@ -691,13 +736,14 @@
       "stage": "LGRT1",
       "class": "metagenome",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "Logan contigs baited for rare RTs",
       "bases": {
         "value": 3026010,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "3,026,010"
       }
     },
@@ -705,13 +751,14 @@
       "stage": "MGE2",
       "class": "virus",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "GEMs VirSorter prophages",
       "bases": {
         "value": 631141175,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "631,141,175"
       }
     },
@@ -719,13 +766,14 @@
       "stage": "MV1",
       "class": "virus",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "MetaVR vOTU representatives",
       "bases": {
         "value": 28356875142,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "28,356,875,142"
       }
     },
@@ -733,13 +781,14 @@
       "stage": "V3",
       "class": "virus",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "EMBL VIRE DNA vOTU representatives",
       "bases": {
         "value": 25946952616,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "25,946,952,616"
       }
     },
@@ -747,13 +796,14 @@
       "stage": "LR1",
       "class": "metagenome",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "long-read metagenome contigs of 5 kb and more",
       "bases": {
         "value": 20603253925,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "20,603,253,925"
       }
     },
@@ -761,13 +811,14 @@
       "stage": "GART1",
       "class": "uncultured",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "GlobDB r226 proto-ART bacterial phyla",
       "bases": {
         "value": 38957616428,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "38,957,616,428"
       }
     },
@@ -775,13 +826,14 @@
       "stage": "GART2",
       "class": "uncultured",
       "release": "r26.11.4",
-      "state": "staged",
+      "state": "released",
       "what": "GlobDB r226 Patescibacteriota",
       "bases": {
         "value": 11662090161,
         "label": "measured",
-        "source": "card A-26",
-        "path": "planning/measurements/2026-11-24_a26_r26_11_4_confs.md",
+        "host": "wilkcomp02",
+        "source": "contig_index default variants (audit of r26.11.4's manifest, 2026-12-04); equals card A-26's new bases",
+        "path": "planning/measurements/2026-11-27_release_diversity.md",
         "quote": "11,662,090,161"
       }
     },
@@ -1396,33 +1448,33 @@
     }
   },
   "callout": {
-    "release_id": "r26.11.3",
+    "release_id": "r26.11.4",
     "growth": {
-      "value": 120,
+      "value": 172,
       "label": "derived",
       "round": 0,
-      "source": "r26.11.3's NR50 families over r26.11.2's, less one, in percent",
+      "source": "r26.11.4's NR50 families over r26.11.3's, less one, in percent",
       "formula": "(a / b - 1) * 100",
       "inputs": {
         "a": {
+          "value": 60321927,
+          "label": "measured",
+          "host": "wilkcomp02",
+          "source": "r26.11.4 NR50 (audit)",
+          "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+          "quote": "`60,321,927` NR50"
+        },
+        "b": {
           "value": 22155373,
           "label": "measured",
           "host": "wilkcomp02",
           "source": "r26.11.3 NR50 (audit)",
           "path": "planning/measurements/2026-11-24_release_r26.11.3.md",
           "quote": "`22,155,373` NR50"
-        },
-        "b": {
-          "value": 10091519,
-          "label": "measured",
-          "host": "wilkcomp02",
-          "source": "r26.11.2 NR50 (audit)",
-          "path": "planning/measurements/2026-11-21_release_r26.11.2/summary.json",
-          "quote": "\"clusters\": 10091519"
         }
       }
     },
-    "figure_text": "r26.11.3: NR50 families +{growth}%\nwith G1 and SPX1"
+    "figure_text": "r26.11.4: NR50 families +{growth}%\nwith 19 new stages"
   },
   "novelty_baseline_stage": "C5",
   "novelty_caption": "Each stage against the release before it: H1, PL1 against rM.2;\nC5, V1 against r26.11.1; G1, SPX1 against r26.11.2. Compare loosely.",
@@ -1596,7 +1648,7 @@
       }
     }
   ],
-  "footnote": "Measured: stored bases of every built stage (contig_index default variants, read-only on wilkcomp02, 2026-11-27); proteins and NR50 families of the released releases (cluster tables, c35_check.py).\nStaged: new bases from each stage's staging note, r26.11.4's from card A-26's exact ownership; {bound}.\nPlanned: estimates from the cards and the catalog plan, drawn at the middle of their range, with the range as a whisker.\nProtein projection of r26.11.4: r26.11.3's proteins plus 0.90 to 1.10 M new proteins per new Gbp (the hybrid clustering design); no NR50 family projection is drawn.\nUniRef50 and UniRef100 verified from UniProt 2026_04 release notes (DEC-87); OpenGenome 1 and ClusteredNR are the values their sources state, not re-verified. D = exp(H) of the class shares of stored Gbp. Release dates: the day each release's manifest was written.",
+  "footnote": "Measured: stored bases of every released stage (contig_index default variants, read-only on wilkcomp02; r26.11.4's stages 2026-12-04); proteins and NR50 families of the released releases (cluster tables).\nStaged: new bases from each stage's staging note; {bound}.\nPlanned: estimates from the cards and the catalog plan, drawn at the middle of their range, with the range as a whisker.\nr26.11.4 holds 245.1 M distinct proteins; the hybrid clustering design had projected 252.8 to 286.2 M. No NR50 family projection is drawn. Panel d has no r26.11.4 stage yet (its c35_check.py run is pending).\nUniRef50 and UniRef100 verified from UniProt 2026_04 release notes (DEC-87); OpenGenome 1 and ClusteredNR are the values their sources state, not re-verified. D = exp(H) of the class shares of stored Gbp. Release dates: the day each release's manifest was written.",
   "audit": {
     "host": "wilkcomp02",
     "date": "2026-11-27",
@@ -1694,6 +1746,48 @@
         "proteins": 102337875,
         "nr50": 22155373,
         "nr90": 71208987
+      },
+      "r26.11.4": {
+        "stages": [
+          "S1",
+          "P1",
+          "P2",
+          "P3",
+          "P4",
+          "P5",
+          "P6",
+          "H1",
+          "PL1",
+          "C5",
+          "V1",
+          "G1",
+          "SPX1",
+          "V2",
+          "PL2",
+          "PL3",
+          "CG1",
+          "MGE1",
+          "SAT1",
+          "ECE1",
+          "O1",
+          "O2",
+          "LPL1",
+          "SYM1",
+          "LRV1",
+          "LGRT1",
+          "MGE2",
+          "MV1",
+          "V3",
+          "LR1",
+          "GART1",
+          "GART2"
+        ],
+        "stored_bases": 287033555596,
+        "default_contigs": 14472187,
+        "cluster_member_rows": 490163016,
+        "proteins": 245081508,
+        "nr50": 60321927,
+        "nr90": 172244440
       }
     },
     "stages": {
@@ -1786,7 +1880,78 @@
         "default_bases": 148953649,
         "default_contigs": 13847,
         "rows": 13994
+      },
+      "SAT1": {
+        "default_bases": 572385232,
+        "default_contigs": 37660,
+        "rows": 37660
+      },
+      "ECE1": {
+        "default_bases": 82800651,
+        "default_contigs": 2739,
+        "rows": 2739
+      },
+      "O1": {
+        "default_bases": 2314604556,
+        "default_contigs": 15149,
+        "rows": 15149
+      },
+      "O2": {
+        "default_bases": 337965568,
+        "default_contigs": 2411,
+        "rows": 2411
+      },
+      "LPL1": {
+        "default_bases": 2967857,
+        "default_contigs": 408,
+        "rows": 408
+      },
+      "SYM1": {
+        "default_bases": 228637055,
+        "default_contigs": 2710,
+        "rows": 2710
+      },
+      "LRV1": {
+        "default_bases": 104491079,
+        "default_contigs": 2535,
+        "rows": 2535
+      },
+      "LGRT1": {
+        "default_bases": 3026010,
+        "default_contigs": 378,
+        "rows": 378
+      },
+      "MGE2": {
+        "default_bases": 631141175,
+        "default_contigs": 22347,
+        "rows": 22347
+      },
+      "MV1": {
+        "default_bases": 28356875142,
+        "default_contigs": 871018,
+        "rows": 903503
+      },
+      "V3": {
+        "default_bases": 25946952616,
+        "default_contigs": 686211,
+        "rows": 686211
+      },
+      "LR1": {
+        "default_bases": 20603253925,
+        "default_contigs": 856624,
+        "rows": 856624
+      },
+      "GART1": {
+        "default_bases": 38957616428,
+        "default_contigs": 5194697,
+        "rows": 5194725
+      },
+      "GART2": {
+        "default_bases": 11662090161,
+        "default_contigs": 1202957,
+        "rows": 1202958
       }
-    }
+    },
+    "update_2026_12_04": "r26.11.4 and its 14 stages not audited before: plot_release_diversity.py root --root /tmp/if2453/r10/root --releases r26.11.4 --threads 2 --memory 4GB (unit r26114-div-root, runtime image bio-box_faec1f4.sif, root bound read-only; cluster read 25.9 s); every earlier stage it re-read equals the values above"
   }
 }
