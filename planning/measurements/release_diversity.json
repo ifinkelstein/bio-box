@@ -1477,7 +1477,7 @@
     "figure_text": "r26.11.4: NR50 families +{growth}%\nwith 19 new stages"
   },
   "novelty_baseline_stage": "C5",
-  "novelty_caption": "Each stage against the release before it: H1, PL1 against rM.2;\nC5, V1 against r26.11.1; G1, SPX1 against r26.11.2. Compare loosely.",
+  "novelty_caption": "Each stage against the release before it: H1, PL1 against rM.2;\nC5, V1 against r26.11.1; G1, SPX1 against r26.11.2;\nthe 19 stages of r26.11.4 against r26.11.3. Compare loosely.",
   "stage_novelty": [
     {
       "stage": "H1",
@@ -1646,9 +1646,541 @@
           }
         }
       }
+    },
+    {
+      "stage": "V2",
+      "figure_label": "V2, IMG/VR viruses\n(r26.11.4)",
+      "per_gbp": {
+        "value": 471678,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 3867334,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`3,867,334`"
+          },
+          "b": {
+            "value": 8199089073,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "8,199,089,073"
+          }
+        }
+      }
+    },
+    {
+      "stage": "PL2",
+      "figure_label": "PL2, gut and public\nplasmids (r26.11.4)",
+      "per_gbp": {
+        "value": 60036,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 118570,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`118,570`"
+          },
+          "b": {
+            "value": 1974983002,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "1,974,983,002"
+          }
+        }
+      }
+    },
+    {
+      "stage": "PL3",
+      "figure_label": "PL3, IMG/PR and mMGE\nplasmids (r26.11.4)",
+      "per_gbp": {
+        "value": 64221,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 1045683,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`1,045,683`"
+          },
+          "b": {
+            "value": 16282680966,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "16,282,680,966"
+          }
+        }
+      }
+    },
+    {
+      "stage": "CG1",
+      "figure_label": "CG1, Chinese gut\nviruses (r26.11.4)",
+      "per_gbp": {
+        "value": 52008,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 557898,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`557,898`"
+          },
+          "b": {
+            "value": 10727099394,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "10,727,099,394"
+          }
+        }
+      }
+    },
+    {
+      "stage": "MGE1",
+      "figure_label": "MGE1, curated MGEs\n(r26.11.4)",
+      "per_gbp": {
+        "value": 38428,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 5724,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`5,724`"
+          },
+          "b": {
+            "value": 148953649,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "148,953,649"
+          }
+        }
+      }
+    },
+    {
+      "stage": "SAT1",
+      "figure_label": "SAT1, satellites and\nsmall viruses (r26.11.4)",
+      "per_gbp": {
+        "value": 102349,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 58583,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`58,583`"
+          },
+          "b": {
+            "value": 572385232,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "572,385,232"
+          }
+        }
+      }
+    },
+    {
+      "stage": "ECE1",
+      "figure_label": "ECE1, Borgs and\nmegaplasmids (r26.11.4)",
+      "per_gbp": {
+        "value": 94347,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 7812,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`7,812`"
+          },
+          "b": {
+            "value": 82800651,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "82,800,651"
+          }
+        }
+      }
+    },
+    {
+      "stage": "O1",
+      "figure_label": "O1, plastids and\nmitochondria (r26.11.4)",
+      "per_gbp": {
+        "value": 17443,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 40373,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`40,373`"
+          },
+          "b": {
+            "value": 2314604556,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "2,314,604,556"
+          }
+        }
+      }
+    },
+    {
+      "stage": "O2",
+      "figure_label": "O2, organelles of\nother codes (r26.11.4)",
+      "per_gbp": {
+        "value": 252893,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 85469,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`85,469`"
+          },
+          "b": {
+            "value": 337965568,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "337,965,568"
+          }
+        }
+      }
+    },
+    {
+      "stage": "LPL1",
+      "figure_label": "LPL1, eukaryotic\nlinear plasmids (r26.11.4)",
+      "per_gbp": {
+        "value": 363899,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 1080,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`1,080`"
+          },
+          "b": {
+            "value": 2967857,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "2,967,857"
+          }
+        }
+      }
+    },
+    {
+      "stage": "SYM1",
+      "figure_label": "SYM1, reduced\nendosymbionts (r26.11.4)",
+      "per_gbp": {
+        "value": 151629,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 34668,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`34,668`"
+          },
+          "b": {
+            "value": 228637055,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "228,637,055"
+          }
+        }
+      }
+    },
+    {
+      "stage": "LRV1",
+      "figure_label": "LRV1, long-read\nviromes (r26.11.4)",
+      "per_gbp": {
+        "value": 316352,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 33056,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`33,056`"
+          },
+          "b": {
+            "value": 104491079,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "104,491,079"
+          }
+        }
+      }
+    },
+    {
+      "stage": "LGRT1",
+      "figure_label": "LGRT1, Logan contigs\nbaited for rare RTs (r26.11.4)",
+      "per_gbp": {
+        "value": 211500,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 640,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`640`"
+          },
+          "b": {
+            "value": 3026010,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "3,026,010"
+          }
+        }
+      }
+    },
+    {
+      "stage": "MGE2",
+      "figure_label": "MGE2, GEMs\nprophages (r26.11.4)",
+      "per_gbp": {
+        "value": 162159,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 102345,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`102,345`"
+          },
+          "b": {
+            "value": 631141175,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "631,141,175"
+          }
+        }
+      }
+    },
+    {
+      "stage": "MV1",
+      "figure_label": "MV1, MetaVR viruses\n(r26.11.4)",
+      "per_gbp": {
+        "value": 394853,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 11196807,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`11,196,807`"
+          },
+          "b": {
+            "value": 28356875142,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "28,356,875,142"
+          }
+        }
+      }
+    },
+    {
+      "stage": "V3",
+      "figure_label": "V3, EMBL VIRE\nDNA viruses (r26.11.4)",
+      "per_gbp": {
+        "value": 295377,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 7664123,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`7,664,123`"
+          },
+          "b": {
+            "value": 25946952616,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "25,946,952,616"
+          }
+        }
+      }
+    },
+    {
+      "stage": "LR1",
+      "figure_label": "LR1, long-read contigs\nof 5 kb+ (r26.11.4)",
+      "per_gbp": {
+        "value": 336816,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 6939509,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`6,939,509`"
+          },
+          "b": {
+            "value": 20603253925,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "20,603,253,925"
+          }
+        }
+      }
+    },
+    {
+      "stage": "GART1",
+      "figure_label": "GART1, GlobDB\nproto-ART bacteria (r26.11.4)",
+      "per_gbp": {
+        "value": 215101,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 8379807,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`8,379,807`"
+          },
+          "b": {
+            "value": 38957616428,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "38,957,616,428"
+          }
+        }
+      }
+    },
+    {
+      "stage": "GART2",
+      "figure_label": "GART2, GlobDB\nPatescibacteriota (r26.11.4)",
+      "per_gbp": {
+        "value": 264227,
+        "label": "derived",
+        "round": 0,
+        "source": "as H1",
+        "formula": "n / (b / 1e9)",
+        "inputs": {
+          "n": {
+            "value": 3081438,
+            "label": "measured",
+            "source": "c35_check.py on r26.11.4",
+            "path": "planning/measurements/2026-12-01_release_r26.11.4.md",
+            "quote": "`3,081,438`"
+          },
+          "b": {
+            "value": 11662090161,
+            "label": "measured",
+            "host": "wilkcomp02",
+            "source": "audit",
+            "path": "planning/measurements/2026-11-27_release_diversity.md",
+            "quote": "11,662,090,161"
+          }
+        }
+      }
     }
   ],
-  "footnote": "Measured: stored bases of every released stage (contig_index default variants, read-only on wilkcomp02; r26.11.4's stages 2026-12-04); proteins and NR50 families of the released releases (cluster tables).\nStaged: new bases from each stage's staging note; {bound}.\nPlanned: estimates from the cards and the catalog plan, drawn at the middle of their range, with the range as a whisker.\nr26.11.4 holds 245.1 M distinct proteins; the hybrid clustering design had projected 252.8 to 286.2 M. No NR50 family projection is drawn. Panel d has no r26.11.4 stage yet (its c35_check.py run is pending).\nUniRef50 and UniRef100 verified from UniProt 2026_04 release notes (DEC-87); OpenGenome 1 and ClusteredNR are the values their sources state, not re-verified. D = exp(H) of the class shares of stored Gbp. Release dates: the day each release's manifest was written.",
+  "footnote": "Measured: stored bases of every released stage (contig_index default variants, read-only on wilkcomp02; r26.11.4's stages 2026-12-04); proteins and NR50 families of the released releases (cluster tables).\nStaged: new bases from each stage's staging note; {bound}.\nPlanned: estimates from the cards and the catalog plan, drawn at the middle of their range, with the range as a whisker.\nr26.11.4 holds 245.1 M distinct proteins; the hybrid clustering design had projected 252.8 to 286.2 M. No NR50 family projection is drawn.\nUniRef50 and UniRef100 verified from UniProt 2026_04 release notes (DEC-87); OpenGenome 1 and ClusteredNR are the values their sources state, not re-verified. D = exp(H) of the class shares of stored Gbp. Release dates: the day each release's manifest was written.",
   "audit": {
     "host": "wilkcomp02",
     "date": "2026-11-27",
