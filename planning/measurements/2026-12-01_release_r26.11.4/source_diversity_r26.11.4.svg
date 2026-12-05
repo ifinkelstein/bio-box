@@ -2308,169 +2308,588 @@ L 1102.585038 489.838017
     <g id="ytick_20">
      <g id="line2d_93">
       <g>
-       <use xlink:href="#mb8cd120067" x="675.18" y="513.568886" style="stroke: #000000; stroke-width: 0.8"/>
+       <use xlink:href="#mb8cd120067" x="675.18" y="503.841861" style="stroke: #000000; stroke-width: 0.8"/>
       </g>
      </g>
      <g id="text_119">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(601.787375 512.256292)">H1, huge phages</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 521.518792)">(r26.11.1)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(601.787375 502.529267)">H1, huge phages</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 511.791767)">(r26.11.1)</text>
      </g>
     </g>
     <g id="ytick_21">
      <g id="line2d_94">
       <g>
-       <use xlink:href="#mb8cd120067" x="675.18" y="552.988935" style="stroke: #000000; stroke-width: 0.8"/>
+       <use xlink:href="#mb8cd120067" x="675.18" y="512.864957" style="stroke: #000000; stroke-width: 0.8"/>
       </g>
      </g>
      <g id="text_120">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(590.233625 551.674208)">SPX1, SPIRE contigs</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(593.19275 560.940974)">of 5 kb+ (r26.11.3)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(594.127531 511.910066)">V2, IMG/VR viruses</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 520.814863)">(r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_22">
      <g id="line2d_95">
       <g>
-       <use xlink:href="#mb8cd120067" x="675.18" y="592.408984" style="stroke: #000000; stroke-width: 0.8"/>
+       <use xlink:href="#mb8cd120067" x="675.18" y="521.888052" style="stroke: #000000; stroke-width: 0.8"/>
       </g>
      </g>
      <g id="text_121">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(589.038031 591.454093)">G1, GlobDB archaea</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 600.35889)">(r26.11.3)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(585.732781 520.933162)">MV1, MetaVR viruses</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 529.837958)">(r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_23">
      <g id="line2d_96">
       <g>
-       <use xlink:href="#mb8cd120067" x="675.18" y="631.829033" style="stroke: #000000; stroke-width: 0.8"/>
+       <use xlink:href="#mb8cd120067" x="675.18" y="530.911148" style="stroke: #000000; stroke-width: 0.8"/>
       </g>
      </g>
      <g id="text_122">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(583.5695 630.516439)">V1, UHGV gut phages</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 639.778939)">(r26.11.2)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(603.851938 529.744804)">LPL1, eukaryotic</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(567.352813 538.714804)">linear plasmids (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_24">
      <g id="line2d_97">
       <g>
-       <use xlink:href="#mb8cd120067" x="675.18" y="671.249082" style="stroke: #000000; stroke-width: 0.8"/>
+       <use xlink:href="#mb8cd120067" x="675.18" y="539.934243" style="stroke: #000000; stroke-width: 0.8"/>
       </g>
      </g>
      <g id="text_123">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(586.631 669.936488)">PL1, PLSDB plasmids</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 679.198988)">(r26.11.1)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(580.555531 538.619517)">LR1, long-read contigs</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(593.19275 547.886282)">of 5 kb+ (r26.11.4)</text>
      </g>
     </g>
     <g id="ytick_25">
      <g id="line2d_98">
       <g>
-       <use xlink:href="#mb8cd120067" x="675.18" y="710.669131" style="stroke: #000000; stroke-width: 0.8"/>
+       <use xlink:href="#mb8cd120067" x="675.18" y="548.957339" style="stroke: #000000; stroke-width: 0.8"/>
       </g>
      </g>
      <g id="text_124">
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(602.165188 709.71424)">C5, GTDB strains</text>
-      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 718.619037)">(r26.11.2)</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(606.369875 547.642612)">LRV1, long-read</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(595.585156 556.909378)">viromes (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_26">
+     <g id="line2d_99">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="557.980435" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_125">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(611.1035 556.954552)">V3, EMBL VIRE</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(579.121063 565.932474)">DNA viruses (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_27">
+     <g id="line2d_100">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="567.00353" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_126">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(590.233625 565.688804)">SPX1, SPIRE contigs</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(593.19275 574.955569)">of 5 kb+ (r26.11.3)</text>
+     </g>
+    </g>
+    <g id="ytick_28">
+     <g id="line2d_101">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="576.026626" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_127">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(589.038031 575.071735)">G1, GlobDB archaea</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 583.976532)">(r26.11.3)</text>
+     </g>
+    </g>
+    <g id="ytick_29">
+     <g id="line2d_102">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="585.049721" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_128">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(607.971313 584.092698)">GART2, GlobDB</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(559.265188 593.00176)">Patescibacteriota (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_30">
+     <g id="line2d_103">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="594.072817" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_129">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(601.608219 592.75809)">O2, organelles of</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(580.501906 602.024856)">other codes (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_31">
+     <g id="line2d_104">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="603.095913" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_130">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(607.971313 602.287272)">GART1, GlobDB</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(553.797875 610.899569)">proto-ART bacteria (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_32">
+     <g id="line2d_105">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="612.119008" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_131">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(583.872969 610.804282)">LGRT1, Logan contigs</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(555.55775 620.071047)">baited for rare RTs (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_33">
+     <g id="line2d_106">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="621.142104" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_132">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(618.791375 620.264604)">MGE2, GEMs</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(585.387875 628.94576)">prophages (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_34">
+     <g id="line2d_107">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="630.165199" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_133">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(610.044406 629.356559)">SYM1, reduced</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(566.936 637.968856)">endosymbionts (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_35">
+     <g id="line2d_108">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="639.188295" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_134">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(583.5695 637.875701)">V1, UHGV gut phages</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 647.138201)">(r26.11.2)</text>
+     </g>
+    </g>
+    <g id="ytick_36">
+     <g id="line2d_109">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="648.211391" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_135">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(591.392656 647.254367)">SAT1, satellites and</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(575.523313 656.16343)">small viruses (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_37">
+     <g id="line2d_110">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="657.234486" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_136">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(603.592344 656.068143)">ECE1, Borgs and</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(569.765938 665.038143)">megaplasmids (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_38">
+     <g id="line2d_111">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="666.257582" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_137">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(576.452 665.448941)">PL3, IMG/PR and mMGE</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(591.894781 674.061238)">plasmids (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_39">
+     <g id="line2d_112">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="675.280678" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_138">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(593.154969 674.114334)">PL2, gut and public</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(591.894781 683.084334)">plasmids (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_40">
+     <g id="line2d_113">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="684.303773" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_139">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(600.174969 682.989047)">CG1, Chinese gut</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(598.777063 692.255812)">viruses (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_41">
+     <g id="line2d_114">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="693.326869" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_140">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(586.284875 692.371978)">MGE1, curated MGEs</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 701.276775)">(r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_42">
+     <g id="line2d_115">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="702.349964" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_141">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(586.631 701.037371)">PL1, PLSDB plasmids</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 710.299871)">(r26.11.1)</text>
+     </g>
+    </g>
+    <g id="ytick_43">
+     <g id="line2d_116">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="711.37306" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_142">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(604.763563 710.058333)">O1, plastids and</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(574.988281 719.325099)">mitochondria (r26.11.4)</text>
+     </g>
+    </g>
+    <g id="ytick_44">
+     <g id="line2d_117">
+      <g>
+       <use xlink:href="#mb8cd120067" x="675.18" y="720.396156" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_143">
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(602.165188 719.441265)">C5, GTDB strains</text>
+      <text style="font-size: 7.8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif" transform="translate(629.115406 728.346062)">(r26.11.2)</text>
      </g>
     </g>
    </g>
    <g id="patch_136">
-    <path d="M 675.18 526.183302 
-L 1023.771549 526.183302 
+    <path d="M 675.18 506.729252 
+L 1023.771549 506.729252 
 L 1023.771549 500.95447 
 L 675.18 500.95447 
 z
 " clip-path="url(#p7936a5715e)" style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_137">
-    <path d="M 675.18 565.603351 
-L 865.655905 565.603351 
-L 865.655905 540.374519 
-L 675.18 540.374519 
-z
-" clip-path="url(#p7936a5715e)" style="fill: #cc79a7; stroke: #ffffff; stroke-linejoin: miter"/>
-   </g>
-   <g id="patch_138">
-    <path d="M 675.18 605.023399 
-L 864.692106 605.023399 
-L 864.692106 579.794568 
-L 675.18 579.794568 
-z
-" clip-path="url(#p7936a5715e)" style="fill: #0072b2; stroke: #ffffff; stroke-linejoin: miter"/>
-   </g>
-   <g id="patch_139">
-    <path d="M 675.18 644.443448 
-L 771.37249 644.443448 
-L 771.37249 619.214617 
-L 675.18 619.214617 
+    <path d="M 675.18 515.752347 
+L 1011.175923 515.752347 
+L 1011.175923 509.977566 
+L 675.18 509.977566 
 z
 " clip-path="url(#p7936a5715e)" style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="patch_140">
-    <path d="M 675.18 683.863497 
-L 699.311288 683.863497 
-L 699.311288 658.634666 
-L 675.18 658.634666 
+   <g id="patch_138">
+    <path d="M 675.18 524.775443 
+L 956.450269 524.775443 
+L 956.450269 519.000662 
+L 675.18 519.000662 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_139">
+    <path d="M 675.18 533.798538 
+L 934.400443 533.798538 
+L 934.400443 528.023757 
+L 675.18 528.023757 
 z
 " clip-path="url(#p7936a5715e)" style="fill: #009e73; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
+   <g id="patch_140">
+    <path d="M 675.18 542.821634 
+L 915.108092 542.821634 
+L 915.108092 537.046853 
+L 675.18 537.046853 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #cc79a7; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
    <g id="patch_141">
+    <path d="M 675.18 551.84473 
+L 900.530731 551.84473 
+L 900.530731 546.069948 
+L 675.18 546.069948 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_142">
+    <path d="M 675.18 560.867825 
+L 885.589363 560.867825 
+L 885.589363 555.093044 
+L 675.18 555.093044 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_143">
+    <path d="M 675.18 569.890921 
+L 865.655905 569.890921 
+L 865.655905 564.11614 
+L 675.18 564.11614 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #cc79a7; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_144">
+    <path d="M 675.18 578.914016 
+L 864.692106 578.914016 
+L 864.692106 573.139235 
+L 675.18 573.139235 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #0072b2; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_145">
+    <path d="M 675.18 587.937112 
+L 863.399918 587.937112 
+L 863.399918 582.162331 
+L 675.18 582.162331 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #0072b2; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_146">
+    <path d="M 675.18 596.960208 
+L 855.326237 596.960208 
+L 855.326237 591.185426 
+L 675.18 591.185426 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #f0e442; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_147">
+    <path d="M 675.18 605.983303 
+L 828.405419 605.983303 
+L 828.405419 600.208522 
+L 675.18 600.208522 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #0072b2; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_148">
+    <path d="M 675.18 615.006399 
+L 825.840276 615.006399 
+L 825.840276 609.231618 
+L 675.18 609.231618 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #cc79a7; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_149">
+    <path d="M 675.18 624.029494 
+L 790.692623 624.029494 
+L 790.692623 618.254713 
+L 675.18 618.254713 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_150">
+    <path d="M 675.18 633.05259 
+L 783.191664 633.05259 
+L 783.191664 627.277809 
+L 675.18 627.277809 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #0072b2; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_151">
+    <path d="M 675.18 642.075686 
+L 771.37249 642.075686 
+L 771.37249 636.300905 
+L 675.18 636.300905 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_152">
+    <path d="M 675.18 651.098781 
+L 748.087464 651.098781 
+L 748.087464 645.324 
+L 675.18 645.324 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_153">
+    <path d="M 675.18 660.121877 
+L 742.387305 660.121877 
+L 742.387305 654.347096 
+L 675.18 654.347096 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #009e73; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_154">
+    <path d="M 675.18 669.144973 
+L 720.927298 669.144973 
+L 720.927298 663.370191 
+L 675.18 663.370191 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #009e73; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_155">
+    <path d="M 675.18 678.168068 
+L 717.946148 678.168068 
+L 717.946148 672.393287 
+L 675.18 672.393287 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #009e73; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_156">
+    <path d="M 675.18 687.191164 
+L 712.227469 687.191164 
+L 712.227469 681.416383 
+L 675.18 681.416383 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_157">
+    <path d="M 675.18 696.214259 
+L 702.553868 696.214259 
+L 702.553868 690.439478 
+L 675.18 690.439478 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #009e73; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_158">
+    <path d="M 675.18 705.237355 
+L 699.311288 705.237355 
+L 699.311288 699.462574 
+L 675.18 699.462574 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #009e73; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_159">
+    <path d="M 675.18 714.260451 
+L 687.605377 714.260451 
+L 687.605377 708.485669 
+L 675.18 708.485669 
+z
+" clip-path="url(#p7936a5715e)" style="fill: #f0e442; stroke: #ffffff; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_160">
     <path d="M 675.18 723.283546 
 L 682.633232 723.283546 
-L 682.633232 698.054715 
-L 675.18 698.054715 
+L 682.633232 717.508765 
+L 675.18 717.508765 
 z
 " clip-path="url(#p7936a5715e)" style="fill: #8c96a0; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="patch_142">
+   <g id="patch_161">
     <path d="M 675.18 734.4 
 L 675.18 489.838017 
 " style="fill: none; stroke: #333333; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
-   <g id="patch_143">
+   <g id="patch_162">
     <path d="M 675.18 734.4 
 L 1170.18 734.4 
 " style="fill: none; stroke: #333333; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
-   <g id="text_125">
-    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="1030.74338" y="515.647323" transform="rotate(-0 1030.74338 515.647323)">489.4k  (47x C5)</text>
+   <g id="text_144">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="1030.74338" y="505.920298" transform="rotate(-0 1030.74338 505.920298)">489.4k  (47x C5)</text>
    </g>
-   <g id="text_126">
-    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="872.627736" y="555.067372" transform="rotate(-0 872.627736 555.067372)">267.4k  (26x C5)</text>
+   <g id="text_145">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="1018.147754" y="514.943394" transform="rotate(-0 1018.147754 514.943394)">471.7k  (45x C5)</text>
    </g>
-   <g id="text_127">
-    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="871.663937" y="594.487421" transform="rotate(-0 871.663937 594.487421)">266.0k  (25x C5)</text>
+   <g id="text_146">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="963.4221" y="523.96649" transform="rotate(-0 963.4221 523.96649)">394.9k  (38x C5)</text>
    </g>
-   <g id="text_128">
-    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="778.344321" y="633.90747" transform="rotate(-0 778.344321 633.90747)">135.0k  (13x C5)</text>
+   <g id="text_147">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="941.372274" y="532.989585" transform="rotate(-0 941.372274 532.989585)">363.9k  (35x C5)</text>
    </g>
-   <g id="text_129">
-    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="706.283119" y="673.327519" transform="rotate(-0 706.283119 673.327519)">33.9k  (3x C5)</text>
+   <g id="text_148">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="922.079923" y="542.012681" transform="rotate(-0 922.079923 542.012681)">336.8k  (32x C5)</text>
    </g>
-   <g id="text_130">
-    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="689.605063" y="712.747568" transform="rotate(-0 689.605063 712.747568)">10.5k</text>
+   <g id="text_149">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="907.502562" y="551.035776" transform="rotate(-0 907.502562 551.035776)">316.4k  (30x C5)</text>
    </g>
-   <g id="text_131">
-    <text style="font-style: italic; font-size: 6.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(948.731719 718.878583)">Each stage against the release before it: H1, PL1 against rM.2;</text>
-    <text style="font-style: italic; font-size: 6.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(924.36825 727.160469)">C5, V1 against r26.11.1; G1, SPX1 against r26.11.2. Compare loosely.</text>
+   <g id="text_150">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="892.561194" y="560.058872" transform="rotate(-0 892.561194 560.058872)">295.4k  (28x C5)</text>
    </g>
-   <g id="text_132">
+   <g id="text_151">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="872.627736" y="569.081968" transform="rotate(-0 872.627736 569.081968)">267.4k  (26x C5)</text>
+   </g>
+   <g id="text_152">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="871.663937" y="578.105063" transform="rotate(-0 871.663937 578.105063)">266.0k  (25x C5)</text>
+   </g>
+   <g id="text_153">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="870.371749" y="587.128159" transform="rotate(-0 870.371749 587.128159)">264.2k  (25x C5)</text>
+   </g>
+   <g id="text_154">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="862.298068" y="596.151255" transform="rotate(-0 862.298068 596.151255)">252.9k  (24x C5)</text>
+   </g>
+   <g id="text_155">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="835.37725" y="605.17435" transform="rotate(-0 835.37725 605.17435)">215.1k  (21x C5)</text>
+   </g>
+   <g id="text_156">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="832.812107" y="614.197446" transform="rotate(-0 832.812107 614.197446)">211.5k  (20x C5)</text>
+   </g>
+   <g id="text_157">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="797.664454" y="623.220541" transform="rotate(-0 797.664454 623.220541)">162.2k  (15x C5)</text>
+   </g>
+   <g id="text_158">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="790.163495" y="632.243637" transform="rotate(-0 790.163495 632.243637)">151.6k  (14x C5)</text>
+   </g>
+   <g id="text_159">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="778.344321" y="641.266733" transform="rotate(-0 778.344321 641.266733)">135.0k  (13x C5)</text>
+   </g>
+   <g id="text_160">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="755.059295" y="650.289828" transform="rotate(-0 755.059295 650.289828)">102.3k  (10x C5)</text>
+   </g>
+   <g id="text_161">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="749.359136" y="659.312924" transform="rotate(-0 749.359136 659.312924)">94.3k  (9x C5)</text>
+   </g>
+   <g id="text_162">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="727.899129" y="668.336019" transform="rotate(-0 727.899129 668.336019)">64.2k  (6x C5)</text>
+   </g>
+   <g id="text_163">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="724.917979" y="677.359115" transform="rotate(-0 724.917979 677.359115)">60.0k  (6x C5)</text>
+   </g>
+   <g id="text_164">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="719.1993" y="686.382211" transform="rotate(-0 719.1993 686.382211)">52.0k  (5x C5)</text>
+   </g>
+   <g id="text_165">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="709.525699" y="695.405306" transform="rotate(-0 709.525699 695.405306)">38.4k  (4x C5)</text>
+   </g>
+   <g id="text_166">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="706.283119" y="704.428402" transform="rotate(-0 706.283119 704.428402)">33.9k  (3x C5)</text>
+   </g>
+   <g id="text_167">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="694.577208" y="713.451497" transform="rotate(-0 694.577208 713.451497)">17.4k  (2x C5)</text>
+   </g>
+   <g id="text_168">
+    <text style="font-size: 8px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #222222" x="689.605063" y="722.474593" transform="rotate(-0 689.605063 722.474593)">10.5k</text>
+   </g>
+   <g id="text_169">
+    <text style="font-style: italic; font-size: 6.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(948.731719 710.596696)">Each stage against the release before it: H1, PL1 against rM.2;</text>
+    <text style="font-style: italic; font-size: 6.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(985.9335 718.878583)">C5, V1 against r26.11.1; G1, SPX1 against r26.11.2;</text>
+    <text style="font-style: italic; font-size: 6.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(954.907219 727.160469)">the 19 stages of r26.11.4 against r26.11.3. Compare loosely.</text>
+   </g>
+   <g id="text_170">
     <text style="font-weight: 700; font-size: 10px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="675.18" y="479.838017" transform="rotate(-0 675.18 479.838017)">d   New NR50 families per stored Gbp, by stage (c35_check.py)</text>
    </g>
   </g>
-  <g id="text_133">
+  <g id="text_171">
    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start; fill: #111111" x="65.34" y="22.458047" transform="rotate(-0 65.34 22.458047)">bio-box catalog diversity by release: measured to r26.11.4, then staged and planned (as of 2026-12-04)</text>
   </g>
-  <g id="text_134">
+  <g id="text_172">
    <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 814.516219)">Measured: stored bases of every released stage (contig_index default variants, read-only on wilkcomp02; r26.11.4's stages 2026-12-04); proteins and NR50 families of the released releases (cluster tables).</text>
    <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 823.713562)">Staged: new bases from each stage's staging note; r26.12.1's new bases are card A-29's exact ownership over its chain.</text>
    <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 832.813562)">Planned: estimates from the cards and the catalog plan, drawn at the middle of their range, with the range as a whisker.</text>
-   <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 841.816219)">r26.11.4 holds 245.1 M distinct proteins; the hybrid clustering design had projected 252.8 to 286.2 M. No NR50 family projection is drawn. Panel d has no r26.11.4 stage yet (its c35_check.py run is pending).</text>
+   <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 841.913563)">r26.11.4 holds 245.1 M distinct proteins; the hybrid clustering design had projected 252.8 to 286.2 M. No NR50 family projection is drawn.</text>
    <text style="font-size: 7px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; fill: #555555" transform="translate(65.34 850.916219)">UniRef50 and UniRef100 verified from UniProt 2026_04 release notes (DEC-87); OpenGenome 1 and ClusteredNR are the values their sources state, not re-verified. D = exp(H) of the class shares of stored Gbp. Release dates: the day each release's manifest was written.</text>
   </g>
   <g id="legend_1">
-   <g id="text_135">
+   <g id="text_173">
     <text style="font-size: 8.2px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="72.45" y="56.540719" transform="rotate(-0 72.45 56.540719)">Source class (colour)</text>
    </g>
-   <g id="patch_144">
+   <g id="patch_163">
     <path d="M 72.45 68.463406 
 L 82.72 68.463406 
 L 82.72 62.933406 
@@ -2478,10 +2897,10 @@ L 72.45 62.933406
 z
 " style="fill: #8c96a0; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_136">
+   <g id="text_174">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="89.04" y="68.463406" transform="rotate(-0 89.04 68.463406)">Isolate genomes (complete prokaryotes)</text>
    </g>
-   <g id="patch_145">
+   <g id="patch_164">
     <path d="M 72.45 80.314023 
 L 82.72 80.314023 
 L 82.72 74.784023 
@@ -2489,10 +2908,10 @@ L 72.45 74.784023
 z
 " style="fill: #0072b2; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_137">
+   <g id="text_175">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="89.04" y="80.314023" transform="rotate(-0 89.04 80.314023)">Uncultured prokaryotes (MAGs, single cells, symbionts)</text>
    </g>
-   <g id="patch_146">
+   <g id="patch_165">
     <path d="M 317.632672 68.463406 
 L 327.902672 68.463406 
 L 327.902672 62.933406 
@@ -2500,10 +2919,10 @@ L 317.632672 62.933406
 z
 " style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_138">
+   <g id="text_176">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="334.222672" y="68.463406" transform="rotate(-0 334.222672 68.463406)">Viruses (phages, giant viruses, mirusviruses)</text>
    </g>
-   <g id="patch_147">
+   <g id="patch_166">
     <path d="M 317.632672 80.314023 
 L 327.902672 80.314023 
 L 327.902672 74.784023 
@@ -2511,10 +2930,10 @@ L 317.632672 74.784023
 z
 " style="fill: #009e73; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_139">
+   <g id="text_177">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="334.222672" y="80.314023" transform="rotate(-0 334.222672 80.314023)">Plasmids and mobile elements</text>
    </g>
-   <g id="patch_148">
+   <g id="patch_167">
     <path d="M 522.194531 68.463406 
 L 532.464531 68.463406 
 L 532.464531 62.933406 
@@ -2522,10 +2941,10 @@ L 522.194531 62.933406
 z
 " style="fill: #cc79a7; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_140">
+   <g id="text_178">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="538.784531" y="68.463406" transform="rotate(-0 538.784531 68.463406)">Unbinned metagenome contigs</text>
    </g>
-   <g id="patch_149">
+   <g id="patch_168">
     <path d="M 522.194531 80.314023 
 L 532.464531 80.314023 
 L 532.464531 74.784023 
@@ -2533,15 +2952,15 @@ L 522.194531 74.784023
 z
 " style="fill: #f0e442; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_141">
+   <g id="text_179">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="538.784531" y="80.314023" transform="rotate(-0 538.784531 80.314023)">Organelles</text>
    </g>
   </g>
   <g id="legend_2">
-   <g id="text_142">
+   <g id="text_180">
     <text style="font-size: 8.2px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="72.45" y="56.540719" transform="rotate(-0 72.45 56.540719)">Source class (colour)</text>
    </g>
-   <g id="patch_150">
+   <g id="patch_169">
     <path d="M 72.45 68.463406 
 L 82.72 68.463406 
 L 82.72 62.933406 
@@ -2549,10 +2968,10 @@ L 72.45 62.933406
 z
 " style="fill: #8c96a0; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_143">
+   <g id="text_181">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="89.04" y="68.463406" transform="rotate(-0 89.04 68.463406)">Isolate genomes (complete prokaryotes)</text>
    </g>
-   <g id="patch_151">
+   <g id="patch_170">
     <path d="M 72.45 80.314023 
 L 82.72 80.314023 
 L 82.72 74.784023 
@@ -2560,10 +2979,10 @@ L 72.45 74.784023
 z
 " style="fill: #0072b2; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_144">
+   <g id="text_182">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="89.04" y="80.314023" transform="rotate(-0 89.04 80.314023)">Uncultured prokaryotes (MAGs, single cells, symbionts)</text>
    </g>
-   <g id="patch_152">
+   <g id="patch_171">
     <path d="M 317.632672 68.463406 
 L 327.902672 68.463406 
 L 327.902672 62.933406 
@@ -2571,10 +2990,10 @@ L 317.632672 62.933406
 z
 " style="fill: #e69f00; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_145">
+   <g id="text_183">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="334.222672" y="68.463406" transform="rotate(-0 334.222672 68.463406)">Viruses (phages, giant viruses, mirusviruses)</text>
    </g>
-   <g id="patch_153">
+   <g id="patch_172">
     <path d="M 317.632672 80.314023 
 L 327.902672 80.314023 
 L 327.902672 74.784023 
@@ -2582,10 +3001,10 @@ L 317.632672 74.784023
 z
 " style="fill: #009e73; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_146">
+   <g id="text_184">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="334.222672" y="80.314023" transform="rotate(-0 334.222672 80.314023)">Plasmids and mobile elements</text>
    </g>
-   <g id="patch_154">
+   <g id="patch_173">
     <path d="M 522.194531 68.463406 
 L 532.464531 68.463406 
 L 532.464531 62.933406 
@@ -2593,10 +3012,10 @@ L 522.194531 62.933406
 z
 " style="fill: #cc79a7; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_147">
+   <g id="text_185">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="538.784531" y="68.463406" transform="rotate(-0 538.784531 68.463406)">Unbinned metagenome contigs</text>
    </g>
-   <g id="patch_155">
+   <g id="patch_174">
     <path d="M 522.194531 80.314023 
 L 532.464531 80.314023 
 L 532.464531 74.784023 
@@ -2604,15 +3023,15 @@ L 522.194531 74.784023
 z
 " style="fill: #f0e442; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
-   <g id="text_148">
+   <g id="text_186">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="538.784531" y="80.314023" transform="rotate(-0 538.784531 80.314023)">Organelles</text>
    </g>
   </g>
   <g id="legend_3">
-   <g id="text_149">
+   <g id="text_187">
     <text style="font-size: 8.2px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="767.43" y="56.540719" transform="rotate(-0 767.43 56.540719)">State (fill or outline)</text>
    </g>
-   <g id="patch_156">
+   <g id="patch_175">
     <path d="M 767.43 68.463406 
 L 780.07 68.463406 
 L 780.07 62.933406 
@@ -2620,10 +3039,10 @@ L 767.43 62.933406
 z
 " style="fill: #7a7a7a; stroke: #ffffff; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
-   <g id="text_150">
+   <g id="text_188">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="786.39" y="68.463406" transform="rotate(-0 786.39 68.463406)">In a release (measured)</text>
    </g>
-   <g id="patch_157">
+   <g id="patch_176">
     <path d="M 767.43 80.314023 
 L 780.07 80.314023 
 L 780.07 74.784023 
@@ -2631,10 +3050,10 @@ L 767.43 74.784023
 z
 " style="fill: url(#hbb3ea838e8); opacity: 0.95; stroke: #ffffff; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
-   <g id="text_151">
+   <g id="text_189">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="786.39" y="80.314023" transform="rotate(-0 786.39 80.314023)">Built, not yet in a release (measured)</text>
    </g>
-   <g id="patch_158">
+   <g id="patch_177">
     <path d="M 949.733609 68.463406 
 L 962.373609 68.463406 
 L 962.373609 62.933406 
@@ -2642,10 +3061,10 @@ L 949.733609 62.933406
 z
 " style="fill: url(#h9898284f90); opacity: 0.55; stroke: #ffffff; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
-   <g id="text_152">
+   <g id="text_190">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="968.693609" y="68.463406" transform="rotate(-0 968.693609 68.463406)">Staged, not built (measured bases)</text>
    </g>
-   <g id="patch_159">
+   <g id="patch_178">
     <path d="M 949.733609 80.314023 
 L 962.373609 80.314023 
 L 962.373609 74.784023 
@@ -2653,7 +3072,7 @@ L 949.733609 74.784023
 z
 " style="fill: #ffffff; stroke-dasharray: 2.2,1.65; stroke-dashoffset: 0; stroke: #7a7a7a; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
-   <g id="text_153">
+   <g id="text_191">
     <text style="font-size: 7.9px; font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', 'Arial', sans-serif; text-anchor: start" x="968.693609" y="80.314023" transform="rotate(-0 968.693609 80.314023)">Planned (estimate)</text>
    </g>
   </g>
