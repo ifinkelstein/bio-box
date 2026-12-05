@@ -1,0 +1,3 @@
+release	manifest	stages	depths	genomes	contigs	proteins	libraries	ncrna	member_cluster	contig_label	domain_family_tokens	pack	latest
+r26.11.1	yes	S0,S1	S0,S1 called	2	2	589	-	-	yes	yes	yes	-	-
+r26.11.2	yes	S0,S1,S2	S0,S1,S2 called	3	3	854	-	-	yes	yes	yes	-	read

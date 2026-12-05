@@ -1,0 +1,14 @@
+max_threads_day: 40
+max_threads_night: 56
+mem_scope: 16G
+tmp: /tmp/if2453/c46/rh_hybrid_1129/rh/tmp
+durable: /tmp/if2453/c46/rh_hybrid_1129/rh/durable
+bulk: /tmp/if2453/c46/rh_hybrid_1129/rh/bulk
+nice_monolithic: 19
+nice_fanout: 15
+day_start_hour: 8
+day_end_hour: 20
+cpu_min_per_process: 300
+cluster_cpu_min_max: 20000
+small_file_floor_bytes: 1000
+require_mem_cap: true

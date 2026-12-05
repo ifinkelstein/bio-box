@@ -1,0 +1,43 @@
+{
+ "cut": {
+  "one_process_cpu_min_max": 20000.0,
+  "parts": 2
+ },
+ "files": [
+  [
+   {
+    "bytes": 12071,
+    "path": "l0seq/protein_seq/gene_call_version=pyrodigal-3.7.1-gv-0.3.2-p2/stage=S0/protein_prefix=all/part-0.parquet"
+   }
+  ],
+  [
+   {
+    "bytes": 129976,
+    "path": "l0seq/protein_seq/gene_call_version=pyrodigal-3.7.1-gv-0.3.2-p2/stage=S1/protein_prefix=all/part-0.parquet"
+   }
+  ],
+  [
+   {
+    "bytes": 44856,
+    "path": "l0seq/protein_seq/gene_call_version=pyrodigal-3.7.1-gv-0.3.2-p2/stage=S2/protein_prefix=all/part-0.parquet"
+   }
+  ]
+ ],
+ "format": 2,
+ "gene_call_version": "pyrodigal-3.7.1-gv-0.3.2-p2",
+ "method": "hybrid-b1",
+ "mmseqs2": "18.8cc5c",
+ "outputs": {
+  "db": "a4c0c325fa358ea8b85fbcfc5a05a72e9d428aa1dffabce0b1cbdf24e22cea20",
+  "db_h": "f0d0d60f8d273e621024e1bae78f3781b08d2a91027690721983a504194434c4",
+  "prot.parquet": "da4f91df8725e426eff2e339db654056ad9b066aead6dc6116f7ca78bcaaef95"
+ },
+ "proteins": 854,
+ "release": "r26.11.2",
+ "release_cpu_min": 0.017637,
+ "stages": [
+  "S0",
+  "S1",
+  "S2"
+ ]
+}

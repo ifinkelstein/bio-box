@@ -1,0 +1,5 @@
+release_examples.sh: 2026-11-29 20:33:17 crispr_cas_neighbourhoods: starting (OUT=/tmp/if2453/c46/rh_hybrid_1129/rh/train/examples/crispr_cas_neighbourhoods)
+release_examples.sh: 2026-11-29 20:34:13 crispr_cas_neighbourhoods: run.sh exited 2
+release_examples.sh: 2026-11-29 20:34:13 rnap: starting (OUT=/tmp/if2453/c46/rh_hybrid_1129/rh/train/examples/rnap)
+release_examples.sh: 2026-11-29 20:34:59 rnap: run.sh exited 2
+release_examples.sh: r26.11.2: 2 examples, 37 invariant(s) failed or missing (crispr_cas_neighbourhoods: 19, rnap: 18); summary /tmp/if2453/c46/rh_hybrid_1129/rh/train/examples/summary.tsv
