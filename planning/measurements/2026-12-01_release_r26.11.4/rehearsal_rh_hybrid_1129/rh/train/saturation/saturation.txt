@@ -1,0 +1,13 @@
+Release saturation summary: r26.11.2 (earlier: r26.11.1)
+Stages (3): S0,S1,S2
+Stored sequence: 797,481 bp (0.001 Gbp) across 3 contigs (3 contig_dim genomes)
+ORF occurrences: 854 total, 853 complete, 1 linear-edge-truncated
+NR50 all ORFs:      S_obs=831  f1=830  f2=1  k>=3=0  k>=5=0  C_hat=0.002404  Chao1=172,848.5
+NR50 complete ORFs: S_obs=830  f1=829  f2=1  k>=3=0  k>=5=0  C_hat=0.002407  Chao1=172,433.0
+Syntenic NR50 pairs: S_obs=844  f1=844  f2=0  k>=3=0  k>=5=0  C_hat=0.000000  Chao1=356,590.0
+Since r26.11.1 (new stages S2, +0.000 Gbp): +0 k>=3 complete-ORF NR50 (0.0/Gbp: 0 brand-new + 0 promoted); +0 k>=3 syntenic pairs (0.0/Gbp)
+
+stage	stored_gbp	cum_gbp	all_nr50	comp_nr50	comp_ge3	comp_ge5	c_hat_comp	net_ge3_per_gbp	brand_new_ge3	promoted_ge3	pairs_ge3	c_hat_pairs	net_pairs_ge3_per_gbp
+S0	0.000	0.000	62	62	0	0	0.000000	0.0	0	0	0	0.000000	0.0
+S1	0.001	0.001	569	569	0	0	0.000000	0.0	0	0	0	0.000000	0.0
+S2	0.000	0.001	831	830	0	0	0.002407	0.0	0	0	0	0.000000	0.0

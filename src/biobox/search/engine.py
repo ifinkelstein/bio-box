@@ -10,6 +10,11 @@ The target is never held whole (card W-19): a search reads it from the pack's sh
 one is read by a thread of its own (card W-21: two blocks in memory, never more), and keeps only the hits (and, for a round that builds a next profile, its hits' sequences). At the fixed Z a
 target's scores and E-values do not depend on what it is searched with, so this is one search of the target.
 
+The negative control (MR-09: a composition-preserving shuffle of the seed, `control_profile`) is built from the seed
+alone, so round 1 searches it beside its own profile in the same pass (card W-53: `search_together`, one
+`pyhmmer.hmmsearch([hmm, control], block)` per block): each profile's hits are those of a search of its own, and the
+target is read once for both, where a pass of its own for the control doubled the reading (card W-52).
+
 Per round k:
 
   1. Keep targets whose sequence bitscore is >= `inclusion_bits`; for each, every domain
@@ -62,17 +67,19 @@ class Target:
     """What a search reads: `size` sequences, given as blocks of digitized sequences, read afresh by each call of
     `blocks()` (one pass over the target); `seqs` holds the text of the sequences a search kept
     (`search(keep_sequences=True)`: the hits of a round that builds the next profile), or all of them for a target
-    loaded whole (`load_target`). `blocks_read` counts the blocks of the last pass."""
+    loaded whole (`load_target`). `blocks_read` counts the blocks of the last pass, `passes` the passes begun."""
     kind: str  # protein | dark_orf
     size: int
     _blocks: Callable[[], Iterator[pyhmmer.easel.DigitalSequenceBlock]]
     seqs: dict[bytes, str] = field(default_factory=dict)
     blocks_read: int = 0
+    passes: int = 0
 
     def blocks(self) -> Iterator[pyhmmer.easel.DigitalSequenceBlock]:
         """One pass over the target. The next block is read in a background thread while the caller searches the
         current one (`prefetch`, card W-21). A caller must drop each block before it asks for the next (it is not
         held here either), so at most two blocks are alive at once; close the generator to stop the reader."""
+        self.passes += 1
         self.blocks_read = 0
         it = prefetch(self._blocks)
         try:
@@ -326,28 +333,45 @@ def search(hmm, target: Target, inclusion_bits: float, domain_bits: float, threa
     """Included targets -> {seq_bitscore, seq_evalue_zref, domains: [...]} for one profile, one block of the
     target at a time (`Target.blocks`). With `keep_sequences`, the text of each included target's sequence is kept
     in `target.seqs` (for the next round's alignment), read from the block it was found in."""
-    out = {}
+    return search_together([hmm], target, inclusion_bits, domain_bits, threads, keep_sequences=keep_sequences)[0]
+
+
+def search_together(hmms: list, target: Target, inclusion_bits: float, domain_bits: float, threads: int, *,
+                    keep_sequences: bool = False) -> list[dict[bytes, dict]]:
+    """`search` of several profiles in one pass over the target (card W-53): each block is searched with all of them
+    in one `pyhmmer.hmmsearch` call, and the i-th dict holds the hits of `hmms[i]`, as `search(hmms[i], ...)` gives
+    them (at the fixed Z a sequence's scores do not depend on what else is searched; each profile runs in a pipeline
+    of its own, cleared between queries, and is split over the threads alike). `keep_sequences` keeps the sequences
+    of the first profile's hits only."""
+    outs: list[dict[bytes, dict]] = [{} for _ in hmms]
     with contextlib.closing(target.blocks()) as blocks:  # closing it stops the reader of a failed search
         for block in blocks:
-            _search_block(hmm, block, target, out, inclusion_bits, domain_bits, threads, keep_sequences)
+            _search_block(hmms, block, target, outs, inclusion_bits, domain_bits, threads, keep_sequences)
             del block  # not held while the next one is asked for: two blocks at most (`Target.blocks`)
-    return out
+    return outs
 
 
-def _search_block(hmm, block, target: Target, out: dict, inclusion_bits: float, domain_bits: float, threads: int,
-                  keep_sequences: bool) -> None:
-    """One block against the profile; its hits into `out`. A function of its own so that nothing here (the hits
-    of pyhmmer refer to the block) outlives the block."""
-    found = []
-    for hits in pyhmmer.hmmsearch([hmm], block, cpus=threads, Z=Z_PROT, domZ=DOM_Z,
-                                  T=inclusion_bits, incT=inclusion_bits):
+def _search_block(hmms: list, block, target: Target, outs: list[dict], inclusion_bits: float, domain_bits: float,
+                  threads: int, keep_sequences: bool) -> None:
+    """One block against the profiles; the hits of `hmms[i]` into `outs[i]`. A function of its own so that nothing
+    here (the hits of pyhmmer refer to the block) outlives the block.
+
+    `parallel="targets"`: every profile is searched across the threads on the same slices of the block, one profile
+    after the other, which is how pyhmmer searches a single profile on more than one thread anyway; without it two
+    profiles on two threads would be searched one per thread instead. pyhmmer yields one TopHits per profile, in the
+    order given."""
+    found = []  # the first profile's hits in this block
+    for q, hits in enumerate(pyhmmer.hmmsearch(list(hmms), block, cpus=threads, Z=Z_PROT, domZ=DOM_Z,
+                                               T=inclusion_bits, incT=inclusion_bits, parallel="targets")):
+        out = outs[q]
         for hit in hits:
             if hit.score < inclusion_bits:
                 continue
             doms = sorted(hit.domains, key=lambda d: -d.score)
             keep = [d for i, d in enumerate(doms) if i == 0 or d.score >= domain_bits]
             uid = bytes.fromhex(text(hit.name))
-            found.append(uid)
+            if q == 0:
+                found.append(uid)
             out[uid] = {
                 "seq_bitscore": hit.score, "seq_evalue_zref": hit.evalue,
                 "domains": sorted(({"bitscore": d.score, "evalue_zref": d.i_evalue, "env_start": d.env_from - 1,
@@ -401,6 +425,7 @@ class Round:
     labels: dict[bytes, tuple[str, str | None]]
     new: list[bytes]
     checks: dict = field(default_factory=dict)
+    control_hits: dict[bytes, dict] | None = None  # round 1 with a control: the control profile's hits (card W-53)
 
 
 def _label(uid: bytes, hit: dict, model_len: int, s: Settings, partial: set[bytes]) -> tuple[str, str | None]:
@@ -416,19 +441,27 @@ def _label(uid: bytes, hit: dict, model_len: int, s: Settings, partial: set[byte
 def iterate(seed_hmm, seed_msa_text: bytes | None, seed_seq: str | None, target: Target, s: Settings,
             seed_families: set[str], families: Callable[[list[bytes]], dict[bytes, set[str]]] | None,
             context: Callable[[list[bytes]], dict[bytes, set[str]]] | None,
-            partial: set[bytes], name: str) -> Iterator[Round]:
-    """Yield each round; the caller reads `.checks` on the last one for the stop reason."""
+            partial: set[bytes], name: str, *, control=None) -> Iterator[Round]:
+    """Yield each round; the caller reads `.checks` on the last one for the stop reason. A `control` profile (the
+    negative control's, `control_profile`) is searched beside round 1's profile in round 1's pass over the target,
+    and its hits are round 1's `control_hits` (card W-53); nothing of the rounds depends on it."""
     hmm, msa_text = seed_hmm, seed_msa_text
     seen: set[bytes] = set()
     round1_context: set[str] | None = None
     for k in range(1, s.max_rounds + 1):
         # a round that may build a next profile keeps its hits' sequences: the alignment reads them
-        hits = search(hmm, target, s.inclusion_bits, s.domain_bits, threads=s.cpus, keep_sequences=k < s.max_rounds)
+        ctl_hits = None
+        if k == 1 and control is not None:
+            hits, ctl_hits = search_together([hmm, control], target, s.inclusion_bits, s.domain_bits, threads=s.cpus,
+                                             keep_sequences=k < s.max_rounds)
+        else:
+            hits = search(hmm, target, s.inclusion_bits, s.domain_bits, threads=s.cpus,
+                          keep_sequences=k < s.max_rounds)
         labels = {u: _label(u, h, hmm.M, s, partial) for u, h in hits.items()}
         kept = sorted(u for u, (lab, _) in labels.items() if lab == "keep")
         new = [u for u in kept if u not in seen]
         rnd = Round(k, _hmm_text(hmm), msa_text, int(hmm.nseq or 1), float(hmm.nseq_effective or 1.0),
-                    hits, labels, new)
+                    hits, labels, new, control_hits=ctl_hits)
         checks = rnd.checks
         if k == 1 and context is not None and "context_lost" in s.stop:
             round1_context = set().union(*context(kept).values()) if kept else set()
@@ -490,10 +523,23 @@ def shuffled(seq: str, seed: int) -> str:
     return "".join(aa)
 
 
+def control_profile(seed_seq: str, seed: int):
+    """MR-09: the negative control's profile, from a composition-preserving shuffle of the seed (`seed` from
+    `runner.negative_seed`, card W-54). It depends on the seed only, so round 1 can search it (`iterate(control=)`)."""
+    return build_from_sequence("shuffled_seed", shuffled(seed_seq, seed))
+
+
+def control_result(hmm, n_hits: int, s: Settings, size: int) -> dict:
+    """The negative control's verdict: `n_hits` targets of `size` included by the control profile `hmm`, against
+    the number expected by chance at the inclusion threshold (`tail_expectation`), rounded up."""
+    exp = tail_expectation(hmm, s.inclusion_bits, size)
+    return {"kind": "shuffled_seed", "n_hits": n_hits, "expectation": exp, "allowed": math.ceil(exp),
+            "pass": n_hits <= math.ceil(exp)}
+
+
 def negative_control(seed_seq: str, target: Target, s: Settings, seed: int) -> dict:
-    """MR-09: a composition-preserving shuffle of the seed, searched as round 1."""
-    hmm = build_from_sequence("shuffled_seed", shuffled(seed_seq, seed))
-    n = len(search(hmm, target, s.inclusion_bits, s.domain_bits, threads=s.cpus))
-    exp = tail_expectation(hmm, s.inclusion_bits, target.size)
-    return {"kind": "shuffled_seed", "n_hits": n, "expectation": exp, "allowed": math.ceil(exp),
-            "pass": n <= math.ceil(exp)}
+    """MR-09: a composition-preserving shuffle of the seed, searched as round 1, in a pass of its own (a run searches
+    it in round 1's pass instead: `iterate(control=)`, card W-53)."""
+    hmm = control_profile(seed_seq, seed)
+    return control_result(hmm, len(search(hmm, target, s.inclusion_bits, s.domain_bits, threads=s.cpus)), s,
+                          target.size)

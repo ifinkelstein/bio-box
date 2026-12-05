@@ -49,8 +49,8 @@ done
 for k in $(seq 0 $((N - 1))); do
   # shellcheck disable=SC2046
   systemd-run --user --unit="ci-$NAME-$k" --collect --quiet -p MemoryMax=32G -p MemorySwapMax=0 \
-    -p StandardOutput="file:$OUT/log.$k" -p StandardError="file:$OUT/log.$k" \
-    nice -n 19 singularity exec --cleanenv "${ENVS[@]}" \
+    -p IOSchedulingClass=idle -p StandardOutput="file:$OUT/log.$k" -p StandardError="file:$OUT/log.$k" \
+    ionice -c 3 nice -n 19 singularity exec --cleanenv "${ENVS[@]}" \
     --bind /tmp/if2453 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro --pwd "$DST" "$IMAGE" \
     python -m pytest -q -p no:cacheprovider -rs "--junitxml=$OUT/junit.$k.xml" "--basetemp=/tmp/if2453/ci-tmp/$NAME-$k" "$@" \
     $(cat "$OUT/files.$k")

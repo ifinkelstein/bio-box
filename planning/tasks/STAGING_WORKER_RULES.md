@@ -40,7 +40,7 @@ with their scripts under `scripts/stress/build_stage_pod/`.
   `scripts/orchestrator/relay_to_tower.sh` comes last. Write nothing else on the NAS; never delete or overwrite there.
 
 ## The pod (`if2453@wilkcomp02.ccbb.utexas.edu`)
-- It is shared, and a wave of 18 stage builds of ours runs on it (40 threads by day, up to 80 at night for some
+- It is shared, and a wave of 18 stage builds of ours runs on it (40 threads by day, up to 56 at night (DEC-101) for some
   steps, under a guard that stops the build if a process passes 280 CPU-minutes). Units named `r26-11-4-wave-*`,
   `<stage>-<n>`, `<stage>-rh-*` and `<stage>-queue` are the build.
 - Before each pod step look: `ssh if2453@wilkcomp02.ccbb.utexas.edu "systemctl --user list-units --type=service

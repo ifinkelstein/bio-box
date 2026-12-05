@@ -1,15 +1,16 @@
 # Measurement and Build Records (`planning/measurements/`)
 
-Topical index of empirical measurement notes, stage build reports, staging audits, and release records in `planning/measurements/` (updated 2026-11-29). Supporting TSV/JSON/SVG artifacts sit in matching date-prefixed subdirectories alongside their `.md` note.
+Topical index of empirical measurement notes, stage build reports, staging audits, and release records in `planning/measurements/` (updated 2026-12-04). Supporting TSV/JSON/SVG artifacts sit in matching date-prefixed subdirectories alongside their `.md` note.
 
 See [`../../DOCS.md`](../../DOCS.md) for the repository-wide documentation map and [`../DECISIONS.md`](../DECISIONS.md) for standing decisions.
 
-## Releases & Worked-Example Release Gates (13)
+## Releases & Worked-Example Release Gates (14)
 
-End-to-end builds, verifications, search packs, worked-example invariant checks, per-release source-diversity figures ([`release_diversity.json`](release_diversity.json), every number labelled and sourced, checked and rendered on the pod by `scripts/plot_release_diversity.py`), saturation curves, and durable backups of published releases.
+End-to-end builds, verifications, search packs, worked-example invariant checks, per-release source-diversity figures ([`release_diversity.json`](release_diversity.json), every number labelled and sourced, checked and rendered on the pod by `scripts/plot_release_diversity.py`), saturation curves ([`release_saturation_history.json`](release_saturation_history.json), plotted by release, `DEC-100`), and durable backups of published releases.
 
 | Date / File | Summary Heading |
 |---|---|
+| [`2026-12-01_release_r26.11.4.md`](2026-12-01_release_r26.11.4.md) | Release `r26.11.4` over the thirty-two stages (wilkcomp02, 2026-11-29 to 2026-12-04), with the `hybrid-b1` rehearsal kept per `DEC-82 (4)` + [`release_saturation_r26.11.4.png`](2026-12-01_release_r26.11.4/release_saturation_r26.11.4.png), [`source_diversity_r26.11.4.png`](2026-12-01_release_r26.11.4/source_diversity_r26.11.4.png) |
 | [`2026-11-27_release_saturation.md`](2026-11-27_release_saturation.md) | Release-level protein-family and syntenic-pair saturation tracker (card A-33, `DEC-86 (1)`) |
 | [`2026-11-27_release_diversity.md`](2026-11-27_release_diversity.md) | The release-diversity figure audited and brought to the planned releases `r26.11.4` to `r26.12.2` (cards A-31, A-32, R-27) + [`release_diversity.png`](2026-11-27_release_diversity/release_diversity.png) |
 | [`2026-11-26_dec77_review.md`](2026-11-26_dec77_review.md) | Review of hybrid clustering before the release train of `r26.11.4` (`DEC-77 (5)`, `DEC-81 (1)`, `DEC-82`) |

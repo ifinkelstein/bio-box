@@ -22,7 +22,7 @@ Rules of `AGENTS.md` that bind you (read the sections named):
 - No compute on the laptop. Everything runs on the pod `wilkcomp02` (reach it with `ssh -o BatchMode=yes` and
   the host in `scripts/pod_pytest.sh`); `bio-box` and the tools run inside the image, in a memory-capped scope
   at nice 19. Read AGENTS §7 whole: it all applies.
-- Threads (AGENTS §7.2): 40 by day (08:00 to 20:00 Mon to Fri), 80 at night and weekends only when nothing
+- Threads (AGENTS §7.2): 40 by day (08:00 to 20:00 Mon to Fri), 56 at night and weekends (DEC-101) only when nothing
   else computes. **The cap is a total over every process of this account**: builds, tests, other agents, you.
   Before a launch, count what runs (§3 step 0); yours plus theirs must stay under the cap of the hour.
 - Memory: every command in a scope with `MemoryMax` (750G at most) and `MemorySwapMax=0`; one process under
@@ -45,7 +45,8 @@ wilkcomp02 (local disk: gone after a reboot) holds
 | `rN.2` | the same with Pfam 38.2 | tree `740d049` | archived (`DEC-66`) |
 | `rN.3` | the same stages, release steps rebuilt with current code (card C-17) | current | archived (`DEC-66`) |
 | `r26.11.2` | 74.16 Gbp, 11 stages (`S1..V1`, all `annotated` Pfam 38.2), 285,014 genomes, 57,780,176 proteins (*measured*, `2026-11-21_release_r26.11.2.md`) | `release_train.sh` | archived on `/stor/work` + `tower` (`DEC-83`, 2026-11-29) |
-| `r26.11.3` | 119.90 Gbp, 13 stages (`S1..V1, G1` `annotated` Pfam 38.2; `SPX1` `called`), 3,121,518 genomes, 4,338,167 contigs, 102,337,875 proteins, 71,208,987 NR90 / 22,155,373 NR50 clusters (*measured*, `2026-11-24_release_r26.11.3.md`); **`--release latest`** | `release_train.sh` | `/tmp/if2453/bio-box/packs/release=r26.11.3` (`2c94c11d…`, 89.01 GB) |
+| `r26.11.3` | 119.90 Gbp, 13 stages (`S1..V1, G1` `annotated` Pfam 38.2; `SPX1` `called`), 3,121,518 genomes, 4,338,167 contigs, 102,337,875 proteins, 71,208,987 NR90 / 22,155,373 NR50 clusters (*measured*, `2026-11-24_release_r26.11.3.md`); `--release latest` until 2026-12-04 | `release_train.sh` | `/tmp/if2453/bio-box/packs/release=r26.11.3` (`2c94c11d…`, 89.01 GB) |
+| `r26.11.4` | 287.03 Gbp, 32 stages (24 `annotated` Pfam 38.2; `SPX1, CG1, LGRT1, MV1, V3, LR1, GART1, GART2` `called`), 6,719,966 genomes, 14,472,187 contigs, 245,081,508 proteins, 172,244,440 NR90 / 60,321,927 NR50 clusters (`hybrid-b1`), both worked examples hold (*measured*, `2026-12-01_release_r26.11.4.md`); **`--release latest`** since 2026-12-04 | `release_train.sh` | `/tmp/if2453/bio-box/packs/release=r26.11.4` (`07074957…`, 228.21 GB) |
 
 Find the current state; do not trust the table above. `releases` (card W-23; `src/biobox/cli.py`,
 `release_summary`) prints one line per release of the root, with a manifest or only a `release_def`: stages,
@@ -113,7 +114,7 @@ Once, write `$SCR/img.sh` (runs one short command in the image, capped; the bind
 #!/bin/bash
 IMAGE=/path/to/the.sif                      # $IMAGE
 TREE=/tmp/if2453/ci/<task>                  # $TREE; the image runs this source
-exec systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p CPUQuota=400% nice -n 19 \
+exec systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p CPUQuota=400% ionice -c 3 nice -n 19 \
   singularity exec --cleanenv --env PYTHONPATH="$TREE/src" --env OMP_NUM_THREADS=2 \
   --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro \
   --bind /stor/scratch/Wilke/if2453/all-the-data/l0/refdb:/refdb:ro --bind /sys/fs/cgroup:/sys/fs/cgroup:ro \
@@ -174,6 +175,20 @@ For multi-HMM panels (`--hmm`, `--library`, `--decoy-hmm`, `--decoy-library`, `-
 
 ```bash
 bash "$TREE/scripts/pod_run.sh" --profile "$TREE/profiles/wilkcomp02.yaml" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$TREE/src" --log "$SCR/logs/panel-1.log" panel-1 search panel --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --hmm "$SCR/anchors.hmm" --cutoff gathering --positive NZ_AP026781.1:426340-427525 --min-models 2 --max-gap-genes 10 --out "$SCR/out/panel" --cpus 4
+```
+
+For candidate-stage 3D structural homology follow-up on folded candidate `protein_uid`s or `NR50`/`NR90` representatives against external Reseek v3 `.bcb` databases (`--structures`, `--db`, `--mode`, `--standard`, `--expand-cluster`, `--carry-from`), use `search reseek` (card W-47), and mount saved outputs in SQL with `bio-box sql --reseek NAME=DIR` (`<NAME>_queries`, `<NAME>_databases`, `<NAME>_struct_hits`, `<NAME>_protein_hits`, `<NAME>_orf_hits`):
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$TREE/profiles/wilkcomp02.yaml" --image "$IMAGE" --digest "$DIGEST" --mem 16G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$TREE/src" --log "$SCR/logs/reseek-1.log" reseek-1 search reseek --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --structures "$SCR/folded_reps" --panel "$SCR/out/panel" --db afdb50="$SCR/dbs/afdb50.bcb" --standard family,superfamily,fold --expand-cluster nr50 --out "$SCR/out/reseek" --cpus 4
+bash "$SCR/img.sh" python -m biobox.cli sql --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --reseek st="$SCR/out/reseek" -e "SELECT contig_accession, model_standard, target_id, pvalue, lddt, dali_score FROM st_orf_hits ORDER BY pvalue LIMIT 20"
+```
+
+To expand a singleton or truncated contig-edge hit across `Logan` SRA assemblies (`s3://logan-pub/`, card W-48), run `search logan` (`--mode kmer` via scrubbed `ACGTN`-only Pebblescout query or offline `--runs-tsv`, or `--mode hmm` over resumable HTTP `Range:` slices of `logan50` + seekable `cluster-to-protein.tsv.zst` frames; `<= 4` HTTP connections, `DEC-65` DTR trim, `O(1)` `contig_uid` dedup against `--release`, optional `--export-stage DIR`) and mount its outputs with `bio-box sql --logan NAME=DIR` (`<NAME>_runs`, `<NAME>_contigs`, `<NAME>_protein_hits`, `<NAME>_orf_hits`, `<NAME>_loci`):
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$TREE/profiles/wilkcomp02.yaml" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$TREE/src" --log "$SCR/logs/logan-1.log" logan-1 search logan --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --mode kmer --contig NZ_AP026781.1:426340-427525 --hmm "$SCR/anchors.hmm" --cutoff gathering --max-runs 100 --min-models 2 --out "$SCR/out/logan" --cpus 4
+bash "$SCR/img.sh" python -m biobox.cli sql --root /tmp/if2453/r10/root --release latest --profile "$TREE/profiles/wilkcomp02.yaml" --logan lg="$SCR/out/logan" -e "SELECT count(*) FROM lg_loci"
 ```
 
 **5. Watch.** The log names the run id (`search run: <id> running; ...`) within about 10 s (measured, [T3]).

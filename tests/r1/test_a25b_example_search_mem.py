@@ -161,8 +161,10 @@ def test_example_run_passes_derived_mem_gb_to_search_hmm(tmp_path, example, mem,
     subprocess.run(["bash", str(run_sh)], env=env, capture_output=True, text=True, timeout=60)
     search_lines = [ln for ln in capture.read_text().splitlines() if "cmd=search hmm " in ln]
     assert search_lines, f"no `search hmm` invocation captured for {example}: {capture.read_text()!r}"
+    # card A-39: the CRISPR example's two searches run at once on THREADS/2 each; MEM and --mem-gb stay per unit
+    threads = "12" if example == "crispr_cas_neighbourhoods" else "24"
     for line in search_lines:
-        assert f"mem={mem} threads=24 " in line, line
+        assert f"mem={mem} threads={threads} " in line, line
         assert f"--mem-gb {expected_mem_gb} " in line, line
 
 

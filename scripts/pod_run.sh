@@ -7,8 +7,8 @@
 #
 # It starts, detached,
 #   systemd-run --user --unit=<unit> --collect -p MemoryMax=<mem> -p MemorySwapMax=0
-#     -p CPUQuota=<threads*100>% -p OOMPolicy=continue
-#     nice -n <nice> singularity exec --cleanenv --env PYTHONUNBUFFERED=1 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro ...
+#     -p CPUQuota=<threads*100>% -p OOMPolicy=continue -p IOSchedulingClass=idle
+#     ionice -c 3 nice -n <nice> singularity exec --cleanenv --env PYTHONUNBUFFERED=1 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro ...
 #     <sif> python -m biobox.cli <bio-box args...>
 # and returns at once. MemorySwapMax=0: the pod has swap, and a cap that can spill into swap is
 # not a cap. OOMPolicy=continue: when the kernel kills the step command or a search worker at the
@@ -90,6 +90,15 @@ fi
 
 SING=$(command -v singularity) || die "singularity not found on this host"
 NICE_BIN=$(command -v nice) || die "nice not found on this host"
+IO_CLASS=${BIOBOX_IO_CLASS:-idle}
+case "$IO_CLASS" in
+  idle) IO_ARGS=(-c 3) ;;
+  best-effort) IO_ARGS=(-c 2 -n 0) ;;
+  *) die "bad BIOBOX_IO_CLASS '$IO_CLASS' (want idle or best-effort)" ;;
+esac
+IONICE_BIN=$(command -v ionice || true)
+IONICE_CMD=()
+[ -z "$IONICE_BIN" ] || IONICE_CMD=("$IONICE_BIN" "${IO_ARGS[@]}")
 command -v systemd-run > /dev/null || die "systemd-run not found: run pod_run.sh on the host, not in the image"
 mkdir -p "$(dirname "$LOG")"
 
@@ -115,11 +124,11 @@ mkdir -p "$(dirname "$LOG")"
 # refuses to run without --wait here.
 systemd-run --user --unit="$UNIT" --collect --quiet --same-dir \
   -p MemoryMax="$MEM" -p MemorySwapMax=0 -p CPUQuota="$((THREADS * 100))%" -p OOMPolicy=continue \
-  -p StandardOutput="append:$LOG" -p StandardError="append:$LOG" \
+  -p IOSchedulingClass="$IO_CLASS" -p StandardOutput="append:$LOG" -p StandardError="append:$LOG" \
   /bin/sh -c 'unit=$1; shift; sig=""; trap "sig=TERM" TERM; trap "sig=INT" INT; trap "sig=HUP" HUP; "$@"; rc=$?; [ -z "$sig" ] || echo "pod_run: $unit received SIG$sig"; use=$(systemctl --user show "$unit" -p CPUUsageNSec -p MemoryPeak 2>/dev/null | paste -sd" " -); case "$use" in *=[0-9]*) echo "pod_run: $unit usage $use";; esac; echo "pod_run: $unit exited $rc"; exit $rc' sh "$UNIT" \
-  "$NICE_BIN" -n "$NICE" "$SING" exec --cleanenv --env PYTHONUNBUFFERED=1 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "${BINDS[@]}" \
+  "${IONICE_CMD[@]}" "$NICE_BIN" -n "$NICE" "$SING" exec --cleanenv --env PYTHONUNBUFFERED=1 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "${BINDS[@]}" \
   --env "BIOBOX_IMAGE_DIGEST=$SUM" "${ENVS[@]}" --env "BIOBOX_POD_UNIT=$UNIT" "$IMAGE" python -m biobox.cli "$@"
 
-echo "pod_run: started $UNIT (MemoryMax=$MEM, MemorySwapMax=0, CPUQuota=$((THREADS * 100))%, nice $NICE)"
+echo "pod_run: started $UNIT (MemoryMax=$MEM, MemorySwapMax=0, CPUQuota=$((THREADS * 100))%, IOSchedulingClass=$IO_CLASS, nice $NICE)"
 echo "pod_run: image $IMAGE $SUM"
 echo "pod_run: log $LOG; watch: systemctl --user status $UNIT"

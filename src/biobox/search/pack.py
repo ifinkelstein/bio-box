@@ -66,7 +66,9 @@ so the bytes are the same). The sort is stable, so rows with equal keys keep the
 and duplicates resolve as before. Regions are made one contig at a time. A contig's genes come from
 `protein_occurrence` (sorted by protein) regrouped by contig through the same sort; its tape (length,
 topology, feature strands), its IGRs and its genetic code are read from files that are each sorted by
-`contig_uid`, merged on it a batch per file at a time (`_merged`).
+`contig_uid`, merged on it a batch per file at a time (`_merged`); its nucleotide sequence is resolved in one
+streaming merge over `contig_index` and `seq_locator` and read from the BGZF shards in bounded `(shard, raw_digest)`
+batches (`_ContigSeqStream`, card W-49).
 
 So what is held at a time is: one sorter's buffer (`RUN_ROWS` rows: about 550 bytes per region with its
 sequence, about 400 per protein plus its length, so tens of MB), `FAN_IN` runs' read batches, the meta
@@ -96,7 +98,9 @@ The build in parts (`build_in_parts`, `bio-box pack build --parts N --jobs J`). 
 its own process (`python -m biobox.search.pack part`), then one last process (`... assemble`):
 
 - The driver checks the genetic codes, hashes the inputs (the manifest's `sources`, and so the fingerprint a
-  pack is matched by, as `build` does), is a no-op when a pack of the same fingerprint is there and verifies, cuts
+  pack is matched by, as `build` does; card W-51: both in a pool of at most `PREAMBLE_MAX_THREADS` of the build's own
+  threads, `--jobs`, with the same verdicts and sources as one after another: `_check_codes`, `_head_and_sources`),
+  is a no-op when a pack of the same fingerprint is there and verifies, cuts
   the release (below) and writes the plan, `<work>/plan-of-<N>.json`. It launches the parts that have no output yet,
   at most J at once, one thread each, within the allowance of the hour (`stage._launch`, as `build-stage` launches
   scan shards), each under the memory cap it inherits (or a `MemoryMax` scope: `runstep.memory_cap`) at the
@@ -159,13 +163,15 @@ import sys
 import tempfile
 import threading
 import time
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from operator import itemgetter
 from pathlib import Path
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
@@ -173,6 +179,7 @@ from blake3 import blake3
 
 from biobox import ids, io, layout, provenance, runstep
 from biobox.catalog import ReleaseFiles
+from biobox.l0seq.bgzf import BgzfFasta
 from biobox.l0seq.store import SeqStore
 from biobox.l1 import domains
 from biobox.l1.genecall import GENE_CALL_VERSION
@@ -210,6 +217,23 @@ _REGION = table("search_region").schema
 _REGION_SORT = pa.schema([_REGION.field("region_uid"), pa.field("seq", pa.string()), *list(_REGION)[1:]])
 _PROTEIN_SORT = pa.schema([pa.field("protein_uid", UID), pa.field("seq", pa.string())])
 _GENE_SORT = pa.schema([table("protein_occurrence").schema.field(c) for c in ("contig_uid", "start", "end", "strand")])
+_SEQ_BUCKET = pa.schema([pa.field("name", pa.string()), pa.field("seq", pa.string())])
+MAX_WRITE_SHARDS = 8  # card W-46: at most 8 shards written per `write-<target>-<g>-of-<G>` process
+# card W-49: single-pass `contig_index` -> `seq_locator` resolution and shard-ordered BGZF batch sequence reads
+_LOC_WANT = pa.schema([pa.field("raw_digest", pa.binary(32)), pa.field("contig_uid", UID)])
+_LOC_CU = pa.schema([
+    pa.field("contig_uid", UID),
+    pa.field("shard", pa.string()),
+    pa.field("raw_digest", pa.binary(32)),
+    pa.field("contig_len", pa.int64()),
+])
+SEQ_BATCH_CONTIGS = 4_096
+SEQ_BATCH_BASES = 32 * 2**20
+MAX_OPEN_SHARDS = 8
+SHARD_CACHE_BLOCKS = 8
+# card W-51: the preamble (the genetic-code check and the hashes of the input files) runs in a pool of at most this
+# many threads (and no more than the build's own threads)
+PREAMBLE_MAX_THREADS = 8
 
 
 class NoPack(FileNotFoundError):
@@ -279,10 +303,42 @@ def _rel(root: Path, p: Path) -> str:
     return p.relative_to(root).as_posix()
 
 
-def _source_hash(root: Path, paths: list[Path]) -> dict:
+def _preamble_threads(jobs: int | None = None) -> int:
+    """The threads of the preamble's pool (card W-51): the build's own (`jobs` of a build in parts, else the
+    `BIOBOX_THREADS` that run-step gives a step), at least 1 and at most `PREAMBLE_MAX_THREADS`."""
+    if jobs is None:
+        try:
+            jobs = int(os.environ.get("BIOBOX_THREADS", "1"))
+        except ValueError:
+            jobs = 1
+    return max(1, min(PREAMBLE_MAX_THREADS, jobs))
+
+
+def _pooled(fn: Callable, items: list, threads: int) -> list:
+    """`[fn(x) for x in items]`, in that order, by a pool of at most `threads` threads (card W-51); the work must
+    release the GIL to gain from it (file reads, hashlib, Arrow)."""
+    if threads <= 1 or len(items) <= 1:
+        return [fn(x) for x in items]
+    with ThreadPoolExecutor(max_workers=min(threads, len(items)), thread_name_prefix="pack-preamble") as ex:
+        return list(ex.map(fn, items))
+
+
+def _sha256_hex(path: Path) -> str:
+    return ids.sha256_file(path).hex()
+
+
+def _digests(paths: Iterable[Path], threads: int = 1) -> dict[Path, str]:
+    """The sha256 (hex) of each distinct file of `paths`, hashed in a pool of `threads` (card W-51)."""
+    uniq = sorted(set(paths))
+    return dict(zip(uniq, _pooled(_sha256_hex, uniq, threads)))
+
+
+def _source_hash(root: Path, paths: list[Path], digests: dict[Path, str] | None = None) -> dict:
+    """The files and the BLAKE3 of `<path>:<sha256>` lines over `paths` in path order; the sha256s from `digests`
+    when given (card W-51: hashed beforehand in a pool), the bytes the same either way."""
     h = blake3()
     for p in sorted(paths):
-        h.update(f"{_rel(root, p)}:{ids.sha256_file(p).hex()}\n".encode())
+        h.update(f"{_rel(root, p)}:{digests[p] if digests is not None else _sha256_hex(p)}\n".encode())
     return {"files": len(paths), "blake3": h.hexdigest()}
 
 
@@ -456,8 +512,53 @@ def _contig_codes(files: list[Path], rng: _Range | None = None) -> Iterator[tupl
         yield cu, Counter(r[1] for r in rows).most_common(1)[0][0]
 
 
-def _check_codes(rf: ReleaseFiles, gcv: str) -> None:
-    """Fail fast, before anything is written, on a genetic code the dark-ORF stage cannot translate."""
+def _file_codes(path: Path) -> tuple[set, bool]:
+    """(the distinct genetic codes of one `feature_protein` file, whether its rows are in `contig_uid` order), read a
+    row group of two columns at a time with Arrow (card W-51; no Python object per row)."""
+    codes: set = set()
+    prev: bytes | None = None
+    pf = pq.ParquetFile(path)
+    for i in range(pf.metadata.num_row_groups):
+        t = pf.read_row_group(i, columns=["contig_uid", "genetic_code"], use_threads=False)
+        if t.num_rows == 0:
+            continue
+        codes.update(pc.unique(t.column("genetic_code")).to_pylist())
+        cu = t.column("contig_uid").combine_chunks()
+        if cu.null_count or cu.type.byte_width != 16:
+            return codes, False
+        raw = np.frombuffer(cu.buffers()[1], dtype=np.uint8)[cu.offset * 16:(cu.offset + len(cu)) * 16]
+        k = raw.reshape(-1, 16).copy().view(">u8")  # (rows, 2): the uid as two big-endian halves, compared in order
+        hi, lo = k[:, 0], k[:, 1]
+        if bool(np.any((hi[1:] < hi[:-1]) | ((hi[1:] == hi[:-1]) & (lo[1:] < lo[:-1])))):
+            return codes, False
+        first, last = raw[:16].tobytes(), raw[-16:].tobytes()
+        if prev is not None and first < prev:
+            return codes, False
+        prev = last
+    return codes, True
+
+
+def _check_codes(rf: ReleaseFiles, gcv: str, threads: int = 1) -> None:
+    """Fail fast, before anything is written, on a genetic code the dark-ORF stage cannot translate.
+
+    Card W-51: the files are scanned in a pool of `threads` for their distinct codes and their order. When every file
+    is in `contig_uid` order and every code met is one the dark-ORF stage translates, no contig's commonest code can
+    fail, so the check passes, as the contig-by-contig check below would. Otherwise that check runs as it did (the same
+    verdict and message: the first contig in uid order whose commonest code fails, or the file out of order)."""
+    files = rf.table("feature_protein", gene_call_version=gcv)
+    scans = _pooled(_file_codes, files, threads)
+    if all(ordered for _, ordered in scans):
+        try:
+            for code in {c for codes, _ in scans for c in codes}:
+                orfs.check_code(code)
+            return
+        except (ValueError, TypeError):
+            pass
+    _check_codes_by_contig(rf, gcv)
+
+
+def _check_codes_by_contig(rf: ReleaseFiles, gcv: str) -> None:
+    """The check contig by contig (before card W-51, the only one): each contig's commonest code (`_contig_codes`)."""
     ok: set[int] = set()
     for cu, code in _contig_codes(rf.table("feature_protein", gene_call_version=gcv)):
         if code in ok:
@@ -570,6 +671,297 @@ class _Sorter:
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
+class _ArrayKeys:
+    """Read-only sequence view of an Arrow binary array so `bisect` probes O(log n) entries without `.to_pylist()`."""
+
+    __slots__ = ("_a",)
+
+    def __init__(self, a: pa.Array):
+        self._a = a
+
+    def __len__(self) -> int:
+        return len(self._a)
+
+    def __getitem__(self, i: int):
+        return self._a[i].as_py()
+
+
+class _LocatorCursor:
+    """Monotonic forward cursor over one sorted `seq_locator` Parquet file (card W-49).
+
+    Skips row groups whose footer `max < target_rd` without decoding them, defers decoding when `min > target_rd`,
+    and decodes each touched row group at most once across an ascending stream of `raw_digest` lookups.
+    """
+
+    def __init__(self, path: Path):
+        self._path = Path(path)
+        self._pf: pq.ParquetFile | None = pq.ParquetFile(self._path)
+        md = self._pf.metadata
+        self._rgs: list[tuple[int, tuple[bytes, bytes] | None]] = []
+        prev_max: bytes | None = None
+        for g in range(md.num_row_groups):
+            if md.row_group(g).num_rows == 0:
+                continue
+            bounds = _group_bounds(md, g, "raw_digest")
+            if bounds is not None:
+                lo, hi = bounds
+                if lo > hi or (prev_max is not None and lo < prev_max):
+                    raise ValueError(f"{self._path}: row group {g} is not sorted by raw_digest (LY-02)")
+                prev_max = hi
+            self._rgs.append((g, bounds))
+        self._rg_pos = 0
+        self._table: pa.Table | None = None
+        self._keys: _ArrayKeys | None = None
+        self._cur_max: bytes | None = None
+        self._row_pos = 0
+
+    def find(self, target_rd: bytes) -> tuple[str, int] | None:
+        if self._table is not None and self._cur_max is not None and self._cur_max < target_rd:
+            self._table = self._keys = self._cur_max = None
+            self._row_pos = 0
+        while self._table is None:
+            if self._rg_pos >= len(self._rgs):
+                return None
+            g, bounds = self._rgs[self._rg_pos]
+            if bounds is not None:
+                if bounds[1] < target_rd:
+                    self._rg_pos += 1
+                    continue
+                if bounds[0] > target_rd:
+                    return None
+            self._rg_pos += 1
+            assert self._pf is not None
+            t = self._pf.read_row_group(g, columns=["raw_digest", "shard", "contig_len"], use_threads=False)
+            if t.num_rows == 0:
+                continue
+            keys = _ArrayKeys(t.column("raw_digest").combine_chunks())
+            cur_max = keys[len(keys) - 1]
+            if cur_max < target_rd:
+                continue
+            self._table = t
+            self._keys = keys
+            self._cur_max = cur_max
+            self._row_pos = 0
+        assert self._keys is not None and self._table is not None
+        pos = bisect.bisect_left(self._keys, target_rd, lo=self._row_pos)
+        self._row_pos = pos
+        if pos < len(self._keys) and self._keys[pos] == target_rd:
+            return (
+                self._table.column("shard")[pos].as_py(),
+                self._table.column("contig_len")[pos].as_py(),
+            )
+        return None
+
+    def close(self) -> None:
+        self._table = self._keys = self._cur_max = self._pf = None
+
+
+def _index_file_defaults(fi: int, path: Path, rng: _Range | None) -> Iterator[tuple[bytes, int, bytes]]:
+    """First `(contig_uid, fi, raw_digest)` with `is_default_variant == True` per `contig_uid` in `path` (within `rng`),
+    streamed one row group / batch at a time (card W-49)."""
+    prev_all: bytes | None = None
+    emitted_cu: bytes | None = None
+    for b in _batches(path, ["contig_uid", "raw_digest", "is_default_variant"], BATCH_ROWS, rng):
+        if b.num_rows == 0:
+            continue
+        cu_col = b.column("contig_uid")
+        first_cu = cu_col[0].as_py()
+        last_cu = cu_col[len(cu_col) - 1].as_py()
+        if prev_all is not None and first_cu < prev_all:
+            raise ValueError(f"{path}: rows are not sorted by contig_uid")
+        prev_all = last_cu
+        fb = b.filter(b.column("is_default_variant"))
+        del b, cu_col
+        if fb.num_rows == 0:
+            continue
+        cuids = fb.column("contig_uid").to_pylist()
+        rds = fb.column("raw_digest").to_pylist()
+        del fb
+        if any(a > c for a, c in zip(cuids, cuids[1:])):
+            raise ValueError(f"{path}: rows are not sorted by contig_uid")
+        if rng is not None:
+            a, z = rng.cut(cuids)
+            if a >= z:
+                continue
+            if (a, z) != (0, len(cuids)):
+                cuids = cuids[a:z]
+                rds = rds[a:z]
+        for cu, rd in zip(cuids, rds):
+            if cu != emitted_cu:
+                emitted_cu = cu
+                yield cu, fi, rd
+
+
+class _ContigSeqStream:
+    """Stream full forward contig sequences in ascending `contig_uid` order (card W-49).
+
+    Resolves `(contig_uid -> shard, raw_digest, contig_len)` for `rng` in one streaming pass over `contig_index` and
+    `seq_locator` (decoding each `seq_locator` row group at most once, keeping earliest-stage precedence to match
+    `SeqStore`), then reads BGZF sequences in bounded batches (`<= SEQ_BATCH_CONTIGS`, `<= SEQ_BATCH_BASES`) sorted
+    internally by `(shard, raw_digest)` (exact BGZF file-offset order) with at most `MAX_OPEN_SHARDS` open
+    `BgzfFasta` handles.
+    """
+
+    def __init__(self, root: Path, rf: ReleaseFiles, scratch: Path, rng: _Range | None = None):
+        self._root = Path(root)
+        self._rf = rf
+        self._scratch = Path(scratch)
+        self._rng = rng
+        self._loc_files = rf.table("seq_locator")
+        self._prepared = False
+        self._loc_cu: _Sorter | None = None
+        self._loc_keyed: _Keyed | None = None
+        self._last_cu: bytes | None = None
+        self._last_loc: tuple | None = None
+        self._shards: OrderedDict[str, BgzfFasta] = OrderedDict()
+
+    def _prepare(self) -> None:
+        if self._prepared:
+            return
+        if not self._loc_files:
+            raise FileNotFoundError(f"{self._root / 'l0seq/seq_locator'}: no seq_locator files in stages {self._rf.stages}")
+        idx_files = self._rf.table("contig_index")
+        loc_want = _Sorter(self._scratch / "loc_want", _LOC_WANT, itemgetter(0), None)
+        loc_cu = _Sorter(self._scratch / "loc_cu", _LOC_CU, itemgetter(0), None)
+        try:
+            try:
+                merged_idx = heapq.merge(
+                    *(_index_file_defaults(fi, f, self._rng) for fi, f in enumerate(idx_files)),
+                    key=itemgetter(0, 1),
+                )
+                last_cu: bytes | None = None
+                for cu, _, rd in merged_idx:
+                    if cu != last_cu:
+                        last_cu = cu
+                        loc_want.add((rd, cu))
+                if loc_want.n > 0:
+                    cursors = [_LocatorCursor(f) for f in self._loc_files]
+                    try:
+                        for rd, grp in _grouped(loc_want.rows()):
+                            hit: tuple[str, int] | None = None
+                            for cur in cursors:
+                                hit = cur.find(rd)
+                                if hit is not None:
+                                    break
+                            shard, clen = hit if hit is not None else (None, 0)
+                            for _, cu in grp:
+                                loc_cu.add((cu, shard, rd, clen))
+                    finally:
+                        for cur in cursors:
+                            cur.close()
+                        cursors.clear()
+            finally:
+                loc_want.close()
+            self._loc_cu = loc_cu
+            self._loc_keyed = _Keyed(((r[0], r[1:]) for r in loc_cu.rows()), None)
+            self._prepared = True
+        except BaseException:
+            loc_cu.close()
+            raise
+
+    def _take_loc(self, cu: bytes) -> tuple[str, bytes, int]:
+        assert self._loc_keyed is not None
+        if self._last_cu is not None:
+            if cu < self._last_cu:
+                raise ValueError("stream_contigs requires items in non-decreasing contig_uid order")
+            if cu == self._last_cu:
+                loc = self._last_loc
+            else:
+                loc = self._loc_keyed.take(cu)
+                self._last_cu, self._last_loc = cu, loc
+        else:
+            loc = self._loc_keyed.take(cu)
+            self._last_cu, self._last_loc = cu, loc
+        if loc is None:
+            raise KeyError(f"contig_uid {cu.hex()} is in none of the stages {self._rf.stages} this store reads")
+        shard, rd, clen = loc
+        if shard is None:
+            raise KeyError(f"raw_digest {rd.hex()} is in none of the stages {self._rf.stages} this store reads")
+        return shard, rd, clen
+
+    def _get_shard(self, shard: str) -> BgzfFasta:
+        bf = self._shards.pop(shard, None)
+        if bf is not None:
+            self._shards[shard] = bf
+            return bf
+        while len(self._shards) >= MAX_OPEN_SHARDS:
+            _, old = self._shards.popitem(last=False)
+            old.close()
+        bf = BgzfFasta(self._root / shard, cache_blocks=SHARD_CACHE_BLOCKS)
+        self._shards[shard] = bf
+        return bf
+
+    def stream_contigs(self, items: Iterable[tuple[bytes, object]]) -> Iterator[tuple[bytes, bytes, object]]:
+        it = iter(items)
+        first = next(it, None)
+        if first is None:
+            return
+        self._prepare()
+        shard0, rd0, clen0 = self._take_loc(first[0])
+        pending: tuple[bytes, object, str, bytes, int] | None = (first[0], first[1], shard0, rd0, clen0)
+        while pending is not None:
+            batch = [pending]
+            batch_bases = pending[4]
+            pending = None
+            for cu, payload in it:
+                shard, rd, clen = self._take_loc(cu)
+                if len(batch) >= SEQ_BATCH_CONTIGS or batch_bases + clen > SEQ_BATCH_BASES:
+                    pending = (cu, payload, shard, rd, clen)
+                    break
+                batch.append((cu, payload, shard, rd, clen))
+                batch_bases += clen
+            m = len(batch)
+            by_shard: dict[str, list[tuple[bytes, int, int]]] = defaultdict(list)
+            for idx, (_, _, shard, rd, clen) in enumerate(batch):
+                by_shard[shard].append((rd, clen, idx))
+            seqs: list[bytes] = [b""] * m
+            shard_order = [s for s in self._shards if s in by_shard] + sorted(
+                s for s in by_shard if s not in self._shards
+            )
+            for shard in shard_order:
+                reqs = by_shard[shard]
+                reqs.sort(key=itemgetter(0))
+                bf = self._get_shard(shard)
+                for rd, clen, idx in reqs:
+                    seqs[idx] = bf.fetch(rd.hex(), 0, clen)
+            del by_shard
+            for idx in range(m):
+                cu, payload, _, _, _ = batch[idx]
+                seq = seqs[idx]
+                seqs[idx] = b""
+                yield cu, seq, payload
+            del batch, seqs
+
+    def close(self) -> None:
+        while self._shards:
+            _, bf = self._shards.popitem(last=False)
+            bf.close()
+        self._loc_keyed = None
+        if self._loc_cu is not None:
+            self._loc_cu.close()
+            self._loc_cu = None
+        shutil.rmtree(self._scratch, ignore_errors=True)
+
+    def __enter__(self) -> "_ContigSeqStream":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
+
+def _iter_contig_seqs(
+    store: _ContigSeqStream | SeqStore | None, items: Iterable[tuple[bytes, object]]
+) -> Iterator[tuple[bytes, bytes, object]]:
+    if isinstance(store, _ContigSeqStream):
+        yield from store.stream_contigs(items)
+    elif store is None:
+        for cu, _ in items:
+            raise KeyError(f"contig_uid {cu.hex()}: release has no seq_locator files")
+    else:
+        for cu, payload in items:
+            yield cu, store.get(cu), payload
+
+
 def _gc(seq: bytes) -> float:
     s = seq.upper()
     acgt = sum(s.count(b) for b in (b"A", b"C", b"G", b"T"))
@@ -592,8 +984,8 @@ def _region(kind: str, cu: bytes, start: int, end: int, strand: int, n_residues:
 class _Shards(fastz.ShardWriter):
     """`fastz.ShardWriter` that logs each shard as it is closed."""
 
-    def __init__(self, directory: Path, suffix: str, shard_text_bytes: int, target: str):
-        super().__init__(directory, suffix, shard_text_bytes)
+    def __init__(self, directory: Path, suffix: str, shard_text_bytes: int, target: str, start_shard: int = 0):
+        super().__init__(directory, suffix, shard_text_bytes, start_shard=start_shard)
         self.target = target
 
     def _closed(self) -> None:
@@ -699,12 +1091,20 @@ def _build_unique(rf: ReleaseFiles, out: Path, gcv: str, scratch: Path, shard_by
         proteins.close()
 
 
-def _unique_rows(rf: ReleaseFiles, gcv: str, proteins: _Sorter) -> None:
-    """Every `protein_seq` row of the release into the sorter, in file order, then row order."""
+def _unique_rows(rf: ReleaseFiles, gcv: str, proteins: _Sorter, rng: _Range | None = None) -> None:
+    """Every `protein_seq` row of the release (in `rng`, card W-46) into the sorter, in file order, then row order."""
+    if rng is not None and rng.empty:
+        return
     for f in _protein_files(rf, gcv):
-        for b in _batches(f, ["protein_uid", "seq"], BATCH_ROWS):
-            for row in zip(b.column("protein_uid").to_pylist(), b.column("seq").to_pylist()):
-                proteins.add(row)
+        for b in _batches(f, ["protein_uid", "seq"], BATCH_ROWS, rng):
+            uids, seqs = b.column("protein_uid").to_pylist(), b.column("seq").to_pylist()
+            if rng is None:
+                for row in zip(uids, seqs):
+                    proteins.add(row)
+            else:
+                for u, s in zip(uids, seqs):
+                    if rng.has(u):
+                        proteins.add((u, s))
 
 
 def _write_unique(rows: Iterator[tuple], out: Path, shard_bytes: int) -> list[dict]:
@@ -752,7 +1152,7 @@ class _Progress:
             _log(f"{self.what}: {self.done:,} of {self.total:,} contigs, {self.sorter.n:,} regions so far")
 
 
-def _build_igr(rf: ReleaseFiles, out: Path, iv: str, tv: str, store: SeqStore | None, scratch: Path,
+def _build_igr(rf: ReleaseFiles, out: Path, iv: str, tv: str, store: _ContigSeqStream | SeqStore | None, scratch: Path,
                shard_bytes: int) -> list[dict]:
     files = _igr_files(rf, iv)
     tape_files = _tape_files(rf, tv) if store is not None else []
@@ -767,7 +1167,7 @@ def _build_igr(rf: ReleaseFiles, out: Path, iv: str, tv: str, store: SeqStore | 
     return shards
 
 
-def _igr_regions(rf: ReleaseFiles, iv: str, tv: str, store: SeqStore | None, regions: _Sorter,
+def _igr_regions(rf: ReleaseFiles, iv: str, tv: str, store: _ContigSeqStream | SeqStore | None, regions: _Sorter,
                  rng: _Range | None = None) -> None:
     """The IGRs of at least `IGR_MIN_NT` of the release (of the contigs in `rng`, card W-35) into the sorter, contig by
     contig in contig_uid order."""
@@ -775,15 +1175,18 @@ def _igr_regions(rf: ReleaseFiles, iv: str, tv: str, store: SeqStore | None, reg
     tape_files = _tape_files(rf, tv) if store is not None else []
     tapes = _Keyed(_contig_tapes(tape_files, True, rng))
     cols = ["contig_uid", "start", "end", "left_feature_uid", "right_feature_uid"]
-    for cu, rows in _grouped(_merged(files, cols, rng=rng)):
-        rows = [r for r in rows if r[2] - r[1] >= IGR_MIN_NT]
-        if not rows:
-            continue
-        tape = tapes.take(cu)
-        if tape is None:
-            raise ValueError(f"IGR on contig {cu.hex()}, which has no tape of tape version {tv} in the release")
-        L, circ, strands = tape
-        contig = store.get(cu)  # the whole contig once; each IGR is a slice of it
+
+    def wanted():
+        for cu, rows in _grouped(_merged(files, cols, rng=rng)):
+            rows = [r for r in rows if r[2] - r[1] >= IGR_MIN_NT]
+            if not rows:
+                continue
+            tape = tapes.take(cu)
+            if tape is None:
+                raise ValueError(f"IGR on contig {cu.hex()}, which has no tape of tape version {tv} in the release")
+            yield cu, (rows, tape)
+
+    for cu, contig, (rows, (L, circ, strands)) in _iter_contig_seqs(store, wanted()):
         for _, s, e, lf, rt in rows:
             seq = _slice(contig, s, e, circ)
             # flanks of an IGR never nest, so only their strands matter
@@ -812,8 +1215,8 @@ def _contig_genes(occ: list[Path], scratch: Path, rng: _Range | None = None) -> 
     return genes
 
 
-def _build_dark_orf(rf: ReleaseFiles, out: Path, gcv: str, tv: str, store: SeqStore | None, scratch: Path,
-                    shard_bytes: int) -> list[dict]:
+def _build_dark_orf(rf: ReleaseFiles, out: Path, gcv: str, tv: str, store: _ContigSeqStream | SeqStore | None,
+                    scratch: Path, shard_bytes: int) -> list[dict]:
     tape_files = _tape_files(rf, tv) if store is not None else []
     occ = _occurrence_files(rf, gcv)
     n_contigs = _n_rows(tape_files)
@@ -828,8 +1231,8 @@ def _build_dark_orf(rf: ReleaseFiles, out: Path, gcv: str, tv: str, store: SeqSt
     return shards
 
 
-def _dark_orf_regions(rf: ReleaseFiles, gcv: str, tv: str, store: SeqStore | None, scratch: Path, regions: _Sorter,
-                      n_contigs: int, rng: _Range | None = None) -> None:
+def _dark_orf_regions(rf: ReleaseFiles, gcv: str, tv: str, store: _ContigSeqStream | SeqStore | None, scratch: Path,
+                      regions: _Sorter, n_contigs: int, rng: _Range | None = None) -> None:
     """The dark ORFs of the release's contigs (those in `rng`, card W-35) into the sorter, contig by contig in
     contig_uid order; the genes are sorted by contig under `scratch` first."""
     tape_files = _tape_files(rf, tv) if store is not None else []
@@ -841,9 +1244,10 @@ def _dark_orf_regions(rf: ReleaseFiles, gcv: str, tv: str, store: SeqStore | Non
         genes = _Keyed(((cu, [r[1:] for r in rows]) for cu, rows in _grouped(gene_rows.rows())), [])
         codes = _Keyed(_contig_codes(rf.table("feature_protein", gene_call_version=gcv), rng), 11)
         progress = _Progress("dark_orf", n_contigs, regions)
-        for cu, (_, circ, _) in _contig_tapes(tape_files, False, rng):
+        tapes_it = ((cu, circ) for cu, (_, circ, _) in _contig_tapes(tape_files, False, rng))
+        for cu, contig, circ in _iter_contig_seqs(store, tapes_it):
             code = codes.take(cu)
-            for o, frac, at_end in orfs.dark_orfs(store.get(cu), circ, genes.take(cu), code):
+            for o, frac, at_end in orfs.dark_orfs(contig, circ, genes.take(cu), code):
                 row = _region("dark_orf", cu, o.start, o.end, o.strand, len(o.aa), partial=o.partial,
                               at_contig_end=at_end, gene_overlap_frac=frac, genetic_code=code)
                 regions.add(_region_row(row, o.aa))
@@ -928,11 +1332,12 @@ def _build(root: Path, release: str, gcv: str, models: dict[str, Path] | None, s
            producers: list[str] | None, release_manifest: dict | None, packs: Path, verify_scratch: Path | None
            ) -> dict:
     rf = ReleaseFiles.of(root, release, release_manifest)
+    threads = _preamble_threads()
     _log(f"release {release}: checking genetic codes")
-    _check_codes(rf, gcv)
+    _check_codes(rf, gcv, threads)
     producers = sorted(producers) if producers is not None else [gcv]
     tv, iv = tape_version(producers), igr_version(producers)
-    head, sources = _head_and_sources(root, rf, release, gcv, iv, tv, models, shard_text_bytes)
+    head, sources = _head_and_sources(root, rf, release, gcv, iv, tv, models, shard_text_bytes, threads)
     want = _fingerprint({**head, "targets": {t: {"sources": s} for t, s in sources.items()}})
     have = _existing(root, release, packs, want, release_manifest, verify_scratch)
     if have is not None:
@@ -965,19 +1370,23 @@ def _build(root: Path, release: str, gcv: str, models: dict[str, Path] | None, s
 
 
 def _head_and_sources(root: Path, rf: ReleaseFiles, release: str, gcv: str, iv: str, tv: str,
-                      models: dict[str, Path] | None, shard_text_bytes: int) -> tuple[dict, dict]:
+                      models: dict[str, Path] | None, shard_text_bytes: int, threads: int = 1) -> tuple[dict, dict]:
     """The manifest's head (rules, versions, tools) and each target's `sources` (every input file by path and
-    sha256, the libraries by sha256): what the pack is built from (`_fingerprint`)."""
-    seq_files = rf.artifact("seq_shards")
-    _log(f"release {release}: hashing the input files")
-    seq_hash = _source_hash(root, seq_files)
+    sha256, the libraries by sha256): what the pack is built from (`_fingerprint`). Card W-51: every file is hashed
+    once, in a pool of `threads`; the sources are the same bytes as hashed one after another."""
+    groups = {"seq_shards": rf.artifact("seq_shards"), "protein_seq": _protein_files(rf, gcv),
+              "igr": _igr_files(rf, iv), "protein_occurrence": _occurrence_files(rf, gcv),
+              "contig_tapes": _tape_files(rf, tv)}
+    libs = sorted((models or {}).items())
+    _log(f"release {release}: hashing the input files ({threads} threads)")
+    dg = _digests([p for ps in groups.values() for p in ps] + [Path(p) for _, p in libs], threads)
+    src = {k: _source_hash(root, ps, dg) for k, ps in groups.items()}
     sources = {
-        "unique": {"protein_seq": _source_hash(root, _protein_files(rf, gcv))},
-        "igr": {"igr": _source_hash(root, _igr_files(rf, iv)), "seq_shards": seq_hash},
-        "dark_orf": {"protein_occurrence": _source_hash(root, _occurrence_files(rf, gcv)),
-                     "contig_tapes": _source_hash(root, _tape_files(rf, tv)),
-                     "seq_shards": seq_hash},
-        "models": {lib: {"files": 1, "sha256": ids.sha256_file(p).hex()} for lib, p in sorted((models or {}).items())},
+        "unique": {"protein_seq": src["protein_seq"]},
+        "igr": {"igr": src["igr"], "seq_shards": src["seq_shards"]},
+        "dark_orf": {"protein_occurrence": src["protein_occurrence"], "contig_tapes": src["contig_tapes"],
+                     "seq_shards": src["seq_shards"]},
+        "models": {lib: {"files": 1, "sha256": dg[Path(p)]} for lib, p in libs},
     }
     head = {
         "pack_format": PACK_FORMAT,
@@ -1042,17 +1451,18 @@ def _build_into(out: Path, root: Path, rf: ReleaseFiles, head: dict, sources: di
     """Write the pack's files and its manifest into the empty directory `out`, with scratch files in the empty
     directory `scratch`; (manifest, manifest bytes)."""
     # a protein-only root (a synthetic world) has no sequence store: its nucleotide targets are empty
-    store = SeqStore(root, rf) if rf.table("seq_locator") else None
-    try:
-        built = {
-            "unique": _build_unique(rf, out, gcv, scratch, shard_text_bytes),
-            "igr": _build_igr(rf, out, iv, tv, store, scratch, shard_text_bytes),
-            "dark_orf": _build_dark_orf(rf, out, gcv, tv, store, scratch, shard_text_bytes),
-            "models": _build_models(out, models),
-        }
-    finally:
-        if store is not None:
-            store.close()
+    has_seqs = bool(rf.table("seq_locator"))
+    unique_shards = _build_unique(rf, out, gcv, scratch, shard_text_bytes)
+    with (_ContigSeqStream(root, rf, scratch / "igr_seq") if has_seqs else contextlib.nullcontext(None)) as igr_seqs:
+        igr_shards = _build_igr(rf, out, iv, tv, igr_seqs, scratch, shard_text_bytes)
+    with (_ContigSeqStream(root, rf, scratch / "dark_orf_seq") if has_seqs else contextlib.nullcontext(None)) as orf_seqs:
+        orf_shards = _build_dark_orf(rf, out, gcv, tv, orf_seqs, scratch, shard_text_bytes)
+    built = {
+        "unique": unique_shards,
+        "igr": igr_shards,
+        "dark_orf": orf_shards,
+        "models": _build_models(out, models),
+    }
     return _write_manifest(out, head, sources, built)
 
 
@@ -1177,22 +1587,113 @@ def _count_records(path: Path) -> int:
     return n
 
 
+class _Unsorted(Exception):
+    """Raised when a `protein_seq` file is not sorted by `protein_uid`, triggering `_Sorter` fallback."""
+
+
+def _file_uid_chunks(path: Path) -> Iterator[np.ndarray]:
+    """Strictly increasing `(M, 2)` native `uint64` chunks of big-endian 16-byte `protein_uid`s from one Parquet file
+    (card W-46); raises `_Unsorted` if any row is out of order or malformed."""
+    pf = pq.ParquetFile(path)
+    chunk_rows = max(BATCH_ROWS, 16_384)
+    prev: tuple[int, int] | None = None
+    for i in range(pf.metadata.num_row_groups):
+        for batch in pf.read_row_group(i, columns=["protein_uid"], use_threads=False).to_batches(
+            max_chunksize=chunk_rows
+        ):
+            col = batch.column(0)
+            n = len(col)
+            if n == 0:
+                continue
+            if col.null_count != 0:
+                raise _Unsorted()
+            if col.type == UID:
+                mv = memoryview(col.buffers()[1])[16 * col.offset : 16 * (col.offset + n)]
+                arr = np.frombuffer(mv, dtype=">u8").reshape(n, 2)
+            else:
+                vals = col.to_pylist()
+                if any(not isinstance(v, bytes) or len(v) != 16 for v in vals):
+                    raise _Unsorted()
+                arr = np.frombuffer(b"".join(vals), dtype=">u8").reshape(n, 2)
+            first_hi, first_lo = int(arr[0, 0]), int(arr[0, 1])
+            if prev is not None and (first_hi < prev[0] or (first_hi == prev[0] and first_lo < prev[1])):
+                raise _Unsorted()
+            if n > 1:
+                bad = (arr[1:, 0] < arr[:-1, 0]) | ((arr[1:, 0] == arr[:-1, 0]) & (arr[1:, 1] < arr[:-1, 1]))
+                if bool(np.any(bad)):
+                    raise _Unsorted()
+            keep = np.empty(n, dtype=bool)
+            keep[0] = prev is None or first_hi != prev[0] or first_lo != prev[1]
+            if n > 1:
+                keep[1:] = (arr[1:, 0] != arr[:-1, 0]) | (arr[1:, 1] != arr[:-1, 1])
+            prev = (int(arr[-1, 0]), int(arr[-1, 1]))
+            uniq = np.ascontiguousarray(arr[keep], dtype=np.uint64)
+            del batch, col, arr
+            if len(uniq):
+                yield uniq
+
+
+def _count_unique_sorted(files: list[Path]) -> int:
+    """Count distinct 16-byte `protein_uid`s across sorted `protein_seq` files in bounded memory and zero scratch
+    (card W-46); raises `_Unsorted` if any file is not non-decreasing."""
+    streams: list[list] = []
+    for f in files:
+        it = _file_uid_chunks(f)
+        first = next(it, None)
+        if first is not None:
+            streams.append([first, it])
+    total = 0
+    while len(streams) > 1:
+        h_hi, h_lo = min((int(s[0][-1, 0]), int(s[0][-1, 1])) for s in streams)
+        parts: list[np.ndarray] = []
+        next_streams: list[list] = []
+        u_hi, u_lo = np.uint64(h_hi), np.uint64(h_lo)
+        for buf, it in streams:
+            lo_i = int(np.searchsorted(buf[:, 0], u_hi, side="left"))
+            hi_i = int(np.searchsorted(buf[:, 0], u_hi, side="right"))
+            cut = lo_i + int(np.searchsorted(buf[lo_i:hi_i, 1], u_lo, side="right"))
+            if cut > 0:
+                parts.append(buf[:cut])
+            if cut < len(buf):
+                next_streams.append([buf[cut:], it])
+            else:
+                nxt = next(it, None)
+                if nxt is not None:
+                    next_streams.append([nxt, it])
+        streams = next_streams
+        if len(parts) == 1:
+            total += len(parts[0])
+        elif parts:
+            comb = np.concatenate(parts, axis=0)
+            s_arr = comb[np.lexsort((comb[:, 1], comb[:, 0]))]
+            total += 1 + int(np.count_nonzero((s_arr[1:, 0] != s_arr[:-1, 0]) | (s_arr[1:, 1] != s_arr[:-1, 1])))
+    if len(streams) == 1:
+        buf, it = streams[0]
+        total += len(buf)
+        for chunk in it:
+            total += len(chunk)
+    return total
+
+
 def _count_source(rf: ReleaseFiles, manifest: dict, target: str, out: Path, scratch: Path | None = None) -> int | None:
     gcv = manifest["gene_call_version"]
     if target == "unique":
-        # distinct protein uids through a sorter, in a scratch directory under `scratch` (a search's: its work
-        # directory, card W-19; `pack verify`'s: the profile's work directory, card W-22), else under the system
-        # temporary directory; never beside the pack, so nothing but a build writes into the pack directory (card
-        # W-22); removed after
+        # card W-46: stream sorted 16-byte `protein_uid`s in bounded memory with zero scratch writes; instantiate the
+        # fallback `_Sorter` under `scratch` (never beside the pack, card W-22) and spill to it only if an input file
+        # is unsorted
         base = Path(scratch) if scratch is not None else Path(tempfile.gettempdir())
         uids = _Sorter(base / f".verify-{os.getpid()}-{os.urandom(4).hex()}",
                        pa.schema([pa.field("protein_uid", UID)]), None, None)
+        files = _protein_files(rf, gcv)
         try:
-            for f in _protein_files(rf, gcv):
-                for b in _batches(f, ["protein_uid"], BATCH_ROWS):
-                    for u in b.column("protein_uid").to_pylist():
-                        uids.add((u,))
-            return sum(1 for _ in itertools.groupby(uids.rows()))
+            try:
+                return _count_unique_sorted(files)
+            except _Unsorted:
+                for f in files:
+                    for b in _batches(f, ["protein_uid"], BATCH_ROWS):
+                        for u in b.column("protein_uid").to_pylist():
+                            uids.add((u,))
+                return sum(1 for _ in itertools.groupby(uids.rows()))
         finally:
             uids.close()
     if target == "igr":
@@ -1437,18 +1938,25 @@ def one_process_refusal(c: Counts, budget: int) -> str | None:
             "(bio-box pack build --help)")
 
 
-def parts_refusal(parts: list[dict], budget: int, n: int) -> str | None:
-    """Why the build in `n` parts may not run, or None: a process estimated over `SHARD_MARGIN` of `budget`. A region
-    part over it needs more parts (or holds one contig too large for any); `unique` and the last process cannot be cut."""
+def parts_refusal(parts: list[dict], budget: int | float, n: int) -> str | None:
+    """Why the build in `n` parts may not run, or None: a planned process estimated over `SHARD_MARGIN` of `budget`.
+    Card W-46 splits over-budget `unique` and `assemble` into bounded-CPU sub-processes, so only an under-partitioned
+    or single-contig region part (or a budget too small for any minimal process) can exceed `lim`."""
     lim = _margin() * budget
     over = [p for p in parts if p["estimate_cpu_min"] > lim]
     if not over:
         return None
     say = ", ".join(f"{p['name']} {p['estimate_cpu_min']:,.1f} CPU-minutes ({p['contigs']:,} contigs, {p['bases']:,} "
-                    f"bases, {p.get('rows', 0):,} rows)" for p in over)
+                    f"bases, {p.get('rows', 0):,} rows)" for p in over[:8])
+    if len(over) > 8:
+        say += f", ... ({len(over)} processes)"
     cut = [p for p in over if p["target"] in ("igr", "dark_orf")]
-    if len(cut) < len(over):
-        fix = "unique and the last process are not cut into parts: split the release"
+    if lim <= PART_START_CPU_MIN:
+        fix = (f"cpu_min_per_process {budget} leaves {lim:g} CPU-minutes, not above the {PART_START_CPU_MIN:g} "
+               "CPU-minute start of a process")
+    elif len(cut) < len(over):
+        need = max(p["estimate_cpu_min"] for p in over if p not in cut) / _margin()
+        fix = f"raise cpu_min_per_process to at least {math.ceil(need)}"
     elif all(p["contigs"] == 1 for p in cut):
         fix = "each holds one contig, which no number of parts cuts"
     else:
@@ -1458,12 +1966,14 @@ def parts_refusal(parts: list[dict], budget: int, n: int) -> str | None:
             f"{say}; {fix}")
 
 
-# --- the build in parts (card W-35; module docstring) ----------------------------------------------------------------
+# --- the build in parts (cards W-35, W-46; module docstring) ---------------------------------------------------------
 
-_MODULE = "biobox.search.pack"  # what `python -m` runs for a part and for the last process
+_MODULE = "biobox.search.pack"  # what `python -m` runs for parts and assembly sub-processes
 PARTS_WORK = "scratch/pack"  # the default work base, under the profile's tmp
 RUN, DONE, ASSEMBLED = "run.parquet", "done.json", "assembled.json"
 REGION_TARGETS = ("igr", "dark_orf")
+ALL_SEQ_TARGETS = ("unique", "igr", "dark_orf")
+TARGET_SUFFIX = {"unique": ".faa.zst", "igr": ".fna.zst", "dark_orf": ".faa.zst"}
 
 
 def _cut(rf: ReleaseFiles, tv: str, n: int) -> list[dict]:
@@ -1487,18 +1997,534 @@ def _cut(rf: ReleaseFiles, tv: str, n: int) -> list[dict]:
     return parts
 
 
-def _done(wdir: Path, part: dict) -> dict | None:
+def _assemble_target_work(c: Counts) -> dict[str, float]:
+    """Variable CPU-minute work of `assemble` per sequence target under W-35's rates."""
+    w_u = ASSEMBLE_CPU_MIN_PER_M_ROWS * (c.proteins / 1e6)
+    w_reg = ASSEMBLE_CPU_MIN_PER_GBP * (c.bases / 1e9)
+    f_igr = IGR_CPU_MIN_PER_GBP / (IGR_CPU_MIN_PER_GBP + DARK_ORF_CPU_MIN_PER_GBP)
+    return {"unique": w_u, "igr": w_reg * f_igr, "dark_orf": w_reg * (1.0 - f_igr)}
+
+
+def _plan_layout(c: Counts, cut: list[dict], budget: int | float, n: int) -> dict:
+    """Plan Wave-1 parts and assembly sub-processes (card W-46): keeps the exact W-35 plan (`unique` as 1 part and
+    single `assemble`) when both fit `SHARD_MARGIN * budget`, and splits over-budget `unique` and/or `assemble` into
+    bounded-CPU sub-processes otherwise."""
+    lim = _margin() * budget
+    room = lim - PART_START_CPU_MIN
+
+    u_est = part_cpu_min("unique", rows=c.proteins)
+    if u_est <= lim:
+        u_cnt = 1
+    elif room > 0 and c.proteins > 0:
+        u_cnt = max(2, math.ceil((UNIQUE_CPU_MIN_PER_M_ROWS * (c.proteins / 1e6)) / room))
+        while u_cnt < c.proteins and part_cpu_min("unique", rows=math.ceil(c.proteins / u_cnt)) > lim:
+            u_cnt += 1
+    else:
+        u_cnt = 2 if c.proteins >= 2 else 1
+
+    if u_cnt == 1:
+        unique_parts = [{"name": "unique", "target": "unique", "lo": None, "hi": None, "empty": False,
+                         "contigs": c.contigs, "bases": c.bases, "rows": c.proteins, "estimate_cpu_min": u_est}]
+    else:
+        rows_u = math.ceil(c.proteins / u_cnt)
+        est_u = part_cpu_min("unique", rows=rows_u)
+        unique_parts = [
+            {"name": f"unique-{u}-of-{u_cnt}", "target": "unique",
+             "lo": None if u == 0 else ((u << 128) // u_cnt).to_bytes(16, "big").hex(),
+             "hi": None if u + 1 == u_cnt else (((u + 1) << 128) // u_cnt).to_bytes(16, "big").hex(),
+             "empty": c.proteins == 0, "contigs": c.contigs, "bases": c.bases, "rows": rows_u,
+             "estimate_cpu_min": est_u}
+            for u in range(u_cnt)
+        ]
+
+    region_parts = [
+        {**p, "name": f"{t}-{k}-of-{n}", "target": t, "rows": 0,
+         "estimate_cpu_min": part_cpu_min(t, bases=p["bases"])}
+        for t in REGION_TARGETS for k, p in enumerate(cut)
+    ]
+    plan_parts = unique_parts + region_parts
+
+    assemble_est = part_cpu_min("assemble", rows=c.proteins, bases=c.bases, libraries=c.libraries)
+    if assemble_est <= lim:
+        last = {"name": "assemble", "target": "assemble", "contigs": c.contigs, "bases": c.bases, "rows": c.proteins,
+                "estimate_cpu_min": assemble_est}
+        return {"parts": plan_parts, "buckets": 0, "assemble": last, "post": [last]}
+
+    w_t = _assemble_target_work(c)
+    if room > 0 and lim > 0:
+        b_card = math.ceil(assemble_est / (0.25 * lim))
+        b_fit = math.ceil(max(0.60 * w for w in w_t.values()) / room)
+        buckets = max(2, n, b_card, b_fit)
+    else:
+        buckets = max(2, n)
+
+    merge_steps = []
+    for t in ALL_SEQ_TARGETS:
+        m_est = PART_START_CPU_MIN + (0.60 * w_t[t]) / buckets
+        rows_b = math.ceil(c.proteins / buckets) if t == "unique" else 0
+        bases_b = 0 if t == "unique" else math.ceil(c.bases / buckets)
+        contigs_b = math.ceil(c.contigs / buckets)
+        for b in range(buckets):
+            merge_steps.append({
+                "name": _merge_dir_name(t, b, buckets), "target": f"merge-{t}", "source_target": t, "bucket": b,
+                "contigs": contigs_b, "bases": bases_b, "rows": rows_b, "estimate_cpu_min": m_est,
+            })
+
+    meta_steps = [
+        {"name": f"meta-{t}", "target": f"meta-{t}", "source_target": t, "contigs": c.contigs, "bases": c.bases,
+         "rows": 0, "estimate_cpu_min": PART_START_CPU_MIN + 0.02 * w_t[t]}
+        for t in REGION_TARGETS
+    ]
+
+    write_work = {t: (0.39 if t == "unique" else 0.37) * w_t[t] for t in ALL_SEQ_TARGETS}
+    write_est_steps = []
+    for t in ALL_SEQ_TARGETS:
+        g_est = max(1, math.ceil(write_work[t] / room)) if room > 0 and write_work[t] > 0 else 1
+        for g in range(g_est):
+            write_est_steps.append({
+                "name": f"write-{t}-{g}-of-{g_est}", "target": f"write-{t}", "source_target": t,
+                "contigs": math.ceil(c.contigs / g_est),
+                "bases": 0 if t == "unique" else math.ceil(c.bases / g_est),
+                "rows": math.ceil(c.proteins / g_est) if t == "unique" else 0,
+                "estimate_cpu_min": PART_START_CPU_MIN + write_work[t] / g_est,
+            })
+
+    m_all_est = PART_START_CPU_MIN + MODELS_CPU_MIN_PER_LIBRARY * c.libraries
+    if c.libraries <= 1 or m_all_est <= lim:
+        model_steps = [{"name": "models", "target": "models", "index": None, "contigs": 0, "bases": 0, "rows": 0,
+                        "libraries": c.libraries, "estimate_cpu_min": m_all_est}]
+    else:
+        model_steps = [{"name": f"models-{i}-of-{c.libraries}", "target": "models", "index": i, "contigs": 0,
+                        "bases": 0, "rows": 0, "libraries": 1,
+                        "estimate_cpu_min": PART_START_CPU_MIN + MODELS_CPU_MIN_PER_LIBRARY}
+                       for i in range(c.libraries)]
+
+    finalize_step = {"name": "finalize", "target": "finalize", "contigs": c.contigs, "bases": c.bases,
+                     "rows": c.proteins, "estimate_cpu_min": PART_START_CPU_MIN + 0.01 * sum(w_t.values())}
+    return {
+        "parts": plan_parts,
+        "buckets": buckets,
+        "assemble": None,
+        "merge_steps": merge_steps,
+        "meta_steps": meta_steps,
+        "write_work": write_work,
+        "model_steps": model_steps,
+        "finalize_step": finalize_step,
+        "post": [*merge_steps, *meta_steps, *write_est_steps, *model_steps, finalize_step],
+    }
+
+
+def _planned_processes(c: Counts, cut: list[dict], budget: int | float, n: int) -> list[dict]:
+    """Every planned process dict (Wave-1 parts plus single `assemble` or sharded Waves 2–4) for `parts_refusal`."""
+    lay = _plan_layout(c, cut, budget, n)
+    return [*lay["parts"], *lay["post"]]
+
+
+def _bucket_file(b: int) -> str:
+    return f"bucket-{b:03d}.parquet"
+
+
+def _merge_dir_name(target: str, b: int, buckets: int) -> str:
+    return f"merge-{target}-{b}-of-{buckets}"
+
+
+def _staged_done(wdir: Path, target: str) -> dict | None:
+    d = wdir / "staged" / target
+    try:
+        rec = json.loads((d / DONE).read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    if rec.get("target") != target:
+        return None
+    for s in rec.get("shards", ()):
+        fp = d / s["file"]
+        if not fp.is_file() or fp.stat().st_size != s["bytes"]:
+            return None
+    if target in REGION_TARGETS:
+        m = rec.get("meta")
+        if not m or not (d / m["file"]).is_file() or (d / m["file"]).stat().st_size != m["bytes"]:
+            return None
+    return rec
+
+
+def _models_staged_done(wdir: Path, models: dict[str, str]) -> dict | None:
+    d = wdir / "staged" / "models"
+    try:
+        rec = json.loads((d / DONE).read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    if rec.get("libraries") != sorted(models):
+        return None
+    for s in rec.get("shards", ()):
+        fp = d / s["file"]
+        if not fp.is_file() or fp.stat().st_size != s["bytes"]:
+            return None
+    return rec
+
+
+def _meta_done(wdir: Path, target: str) -> dict | None:
+    d = wdir / f"meta-{target}"
+    try:
+        rec = json.loads((d / DONE).read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    if rec.get("target") != target:
+        return None
+    mp = d / f"{target}_meta.parquet"
+    if not mp.is_file() or mp.stat().st_size != rec.get("bytes"):
+        return None
+    return rec
+
+
+def _merge_done(wdir: Path, target: str, b: int, buckets: int) -> dict | None:
+    d = wdir / _merge_dir_name(target, b, buckets)
+    try:
+        rec = json.loads((d / DONE).read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    if rec.get("target") != target or rec.get("bucket") != b or rec.get("buckets") != buckets:
+        return None
+    rows = rec.get("rows")
+    if not isinstance(rows, int) or rows < 0:
+        return None
+    lp = d / "lengths.bin"
+    if not lp.is_file() or lp.stat().st_size != 4 * rows or lp.stat().st_size != rec.get("lengths_bytes"):
+        return None
+    if rows > 0:
+        sp = d / "seq.parquet"
+        if not sp.is_file() or sp.stat().st_size != rec.get("seq_bytes"):
+            return None
+        if target in REGION_TARGETS and _meta_done(wdir, target) is None:
+            mp = d / "meta.parquet"
+            if not mp.is_file() or mp.stat().st_size != rec.get("meta_bytes"):
+                return None
+    return rec
+
+
+def _write_done(wdir: Path, group: dict) -> dict | None:
+    d = wdir / group["name"]
+    try:
+        rec = json.loads((d / DONE).read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    if rec.get("name") != group["name"] or rec.get("expected_shards") != group["shards"]:
+        return None
+    shards = rec.get("shards", ())
+    if len(shards) != len(group["shards"]):
+        return None
+    for s in shards:
+        fp = d / s["file"]
+        if not fp.is_file() or fp.stat().st_size != s["bytes"]:
+            return None
+    return rec
+
+
+def _model_step_done(wdir: Path, step: dict, libs: list[str]) -> dict | None:
+    d = wdir / step["name"]
+    try:
+        rec = json.loads((d / DONE).read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    if rec.get("name") != step["name"] or rec.get("libraries") != sorted(libs):
+        return None
+    for s in rec.get("shards", ()):
+        fp = d / s["file"]
+        if not fp.is_file() or fp.stat().st_size != s["bytes"]:
+            return None
+    return rec
+
+
+def _done(wdir: Path, part: dict, buckets: int = 0) -> dict | None:
     """The record of a part whose output is in the work directory `wdir` and is of its range (its `done.json` and its
-    run, of the size the record gives), else None."""
+    run or non-consumed bucket files, of the size the record gives), else None."""
     try:
         rec = json.loads((wdir / part["name"] / DONE).read_text())
     except (FileNotFoundError, ValueError):
         return None
-    run = wdir / part["name"] / RUN
-    if any(rec.get(k) != part[k] for k in ("lo", "hi", "empty", "target")) or not run.is_file() \
-            or run.stat().st_size != rec.get("run_bytes"):
+    if any(rec.get(k) != part[k] for k in ("lo", "hi", "empty", "target")):
         return None
+    if not buckets:
+        run = wdir / part["name"] / RUN
+        if not run.is_file() or run.stat().st_size != rec.get("run_bytes"):
+            return None
+        return rec
+    if rec.get("buckets") != buckets:
+        return None
+    b_rows, b_bytes = rec.get("bucket_rows"), rec.get("bucket_bytes")
+    if not isinstance(b_rows, list) or not isinstance(b_bytes, list) or len(b_rows) != buckets or len(b_bytes) != buckets:
+        return None
+    if _staged_done(wdir, part["target"]) is not None:
+        return rec
+    for b in range(buckets):
+        if b_rows[b] == 0:
+            if b_bytes[b] != 0:
+                return None
+            continue
+        if _merge_done(wdir, part["target"], b, buckets) is not None:
+            continue
+        bp = wdir / part["name"] / _bucket_file(b)
+        if not bp.is_file() or bp.stat().st_size != b_bytes[b]:
+            return None
     return rec
+
+
+def _write_buckets(tmp: Path, schema: pa.Schema, rows: Iterator[tuple], buckets: int) -> tuple[int, list[int], list[int]]:
+    """Stream sorted `rows` (`row[0]` is 16-byte uid) into up to `buckets` sequential Parquet files in `tmp`, holding
+    at most one open writer and `MERGE_BATCH` rows in memory."""
+    cuts = [(((b + 1) << 128) // buckets).to_bytes(16, "big") for b in range(buckets - 1)]
+    b_rows = [0] * buckets
+    b_bytes = [0] * buckets
+    b = 0
+    buf: list[tuple] = []
+    writer: pq.ParquetWriter | None = None
+    bpath: Path | None = None
+
+    def flush() -> None:
+        nonlocal writer, bpath
+        if not buf:
+            return
+        if writer is None:
+            bpath = tmp / _bucket_file(b)
+            writer = pq.ParquetWriter(bpath, schema, compression="zstd", compression_level=1, write_statistics=False)
+        writer.write_table(_table(buf, schema), row_group_size=MERGE_BATCH)
+        b_rows[b] += len(buf)
+        buf.clear()
+
+    def close_cur() -> None:
+        nonlocal writer, bpath
+        flush()
+        if writer is not None and bpath is not None:
+            writer.close()
+            b_bytes[b] = bpath.stat().st_size
+            writer = None
+            bpath = None
+
+    try:
+        for row in rows:
+            uid = row[0]
+            while b < buckets - 1 and uid >= cuts[b]:
+                close_cur()
+                b += 1
+            buf.append(row)
+            if len(buf) >= MERGE_BATCH:
+                flush()
+        close_cur()
+    finally:
+        if writer is not None:
+            writer.close()
+    return sum(b_rows), b_rows, b_bytes
+
+
+def _unlink_wave1_bucket(wdir: Path, plan: dict, target: str, b: int) -> None:
+    for p in plan["parts"]:
+        if p["target"] == target:
+            (wdir / p["name"] / _bucket_file(b)).unlink(missing_ok=True)
+
+
+def _unlink_merged_meta(wdir: Path, target: str, buckets: int) -> None:
+    for b in range(buckets):
+        (wdir / _merge_dir_name(target, b, buckets) / "meta.parquet").unlink(missing_ok=True)
+
+
+def _cuts_from_lengths(paths: list[Path], shard_bytes: int, *, chunk_elems: int = 1 << 20
+                       ) -> list[tuple[int, int, int]]:
+    """Exact `(shard_idx, row_lo, row_hi)` cuts from `<u4` `lengths.bin` files matching `fastz.ShardWriter.write`."""
+    cuts: list[tuple[int, int, int]] = []
+    shard_idx = 0
+    shard_lo = 0
+    held = 0
+    global_off = 0
+    opened = False
+    read_bytes = max(4, 4 * int(chunk_elems))
+    for path in paths:
+        with open(path, "rb") as fh:
+            while raw := fh.read(read_bytes):
+                arr = np.frombuffer(raw, dtype="<u4")
+                n_arr = len(arr)
+                if n_arr == 0:
+                    continue
+                if not opened:
+                    opened = True
+                    shard_lo = 0
+                    held = 0
+                elif held >= shard_bytes:
+                    cuts.append((shard_idx, shard_lo, global_off))
+                    shard_idx += 1
+                    shard_lo = global_off
+                    held = 0
+                cs = np.cumsum(arr, dtype=np.int64)
+                pos = 0
+                while pos < n_arr:
+                    base = 0 if pos == 0 else int(cs[pos - 1])
+                    target_cs = base + shard_bytes - held
+                    j = int(np.searchsorted(cs, target_cs, side="left"))
+                    if j == n_arr:
+                        held += int(cs[-1]) - base
+                        break
+                    if j + 1 < n_arr:
+                        cuts.append((shard_idx, shard_lo, global_off + j + 1))
+                        shard_idx += 1
+                        shard_lo = global_off + j + 1
+                        held = 0
+                        pos = j + 1
+                    else:
+                        held += int(cs[-1]) - base
+                        break
+                global_off += n_arr
+    if not opened:
+        return [(0, 0, 0)]
+    cuts.append((shard_idx, shard_lo, global_off))
+    return cuts
+
+
+def _plan_write_groups(wdir: Path, target: str, buckets: int, shard_bytes: int, w_write: float,
+                       lim: float) -> dict:
+    """Plan `write-<target>-<g>-of-<G>` groups (`<= MAX_WRITE_SHARDS` shards each and `<= lim` CPU-minutes) from
+    merged buckets' `lengths.bin`."""
+    b_rows: list[int] = []
+    lpaths: list[Path] = []
+    for b in range(buckets):
+        mrec = _merge_done(wdir, target, b, buckets)
+        if mrec is None:
+            raise ValueError(f"missing merged bucket {b} for {target} in {wdir}")
+        b_rows.append(mrec["rows"])
+        if mrec["rows"] > 0:
+            lpaths.append(wdir / _merge_dir_name(target, b, buckets) / "lengths.bin")
+    total_rows = sum(b_rows)
+    cuts = _cuts_from_lengths(lpaths, shard_bytes) if lpaths else [(0, 0, 0)]
+    n_shards = len(cuts)
+    room = lim - PART_START_CPU_MIN
+    min_groups = min(n_shards, max(1, math.ceil(w_write / room))) if room > 0 and w_write > 0 else 1
+    per_group = max(1, min(MAX_WRITE_SHARDS, math.ceil(n_shards / min_groups)))
+    raw_groups = [[list(s) for s in cuts[i : i + per_group]] for i in range(0, n_shards, per_group)]
+    g_total = len(raw_groups)
+    groups = []
+    for g, sh in enumerate(raw_groups):
+        g_rows = sh[-1][2] - sh[0][1]
+        frac = (g_rows / total_rows) if total_rows > 0 else (1.0 / g_total)
+        est = min(lim, PART_START_CPU_MIN + w_write * frac) if room > 0 else PART_START_CPU_MIN + w_write * frac
+        groups.append({
+            "name": f"write-{target}-{g}-of-{g_total}",
+            "index": g,
+            "shards": sh,
+            "estimate_cpu_min": est,
+        })
+    return {
+        "target": target,
+        "suffix": TARGET_SUFFIX[target],
+        "shard_text_bytes": shard_bytes,
+        "total_rows": total_rows,
+        "bucket_rows": b_rows,
+        "groups": groups,
+    }
+
+
+def _seek_merged_seqs(wdir: Path, target: str, buckets: int, bucket_rows: list[int], row_lo: int, row_hi: int
+                      ) -> Iterator[tuple[str, str]]:
+    """Stream `(name, seq)` for global output rows `[row_lo, row_hi)` across `merge-<target>-*/seq.parquet`, opening
+    only overlapping buckets and reading only overlapping row groups."""
+    cur = 0
+    for b, n_b in enumerate(bucket_rows):
+        b_lo, b_hi = cur, cur + n_b
+        cur = b_hi
+        if n_b == 0 or b_hi <= row_lo:
+            continue
+        if b_lo >= row_hi:
+            break
+        loc_lo = max(0, row_lo - b_lo)
+        loc_hi = min(n_b, row_hi - b_lo)
+        pf = pq.ParquetFile(wdir / _merge_dir_name(target, b, buckets) / "seq.parquet")
+        rg_cur = 0
+        for i in range(pf.metadata.num_row_groups):
+            rg_n = pf.metadata.row_group(i).num_rows
+            rg_lo, rg_hi = rg_cur, rg_cur + rg_n
+            rg_cur = rg_hi
+            if rg_hi <= loc_lo:
+                continue
+            if rg_lo >= loc_hi:
+                break
+            tbl = pf.read_row_group(i, columns=["name", "seq"], use_threads=False)
+            s_lo = max(0, loc_lo - rg_lo)
+            s_hi = min(rg_n, loc_hi - rg_lo)
+            if (s_lo, s_hi) != (0, rg_n):
+                tbl = tbl.slice(s_lo, s_hi - s_lo)
+            for batch in tbl.to_batches(max_chunksize=BATCH_ROWS):
+                yield from zip(batch.column("name").to_pylist(), batch.column("seq").to_pylist())
+
+
+def _commit_staged_target(wdir: Path, target: str, buckets: int, wplan: dict) -> None:
+    """Hardlink verified shards (and meta for region targets) into `wdir/staged/<target>`, atomically rename into
+    place, and then remove `write-<target>-*`, `meta-<target>`, `write-plan-<target>.json`, and `merge-<target>-*`."""
+    if _staged_done(wdir, target) is not None:
+        return
+    g_recs = [_write_done(wdir, g) for g in wplan["groups"]]
+    if any(r is None for r in g_recs):
+        return
+    m_rec = None
+    if target in REGION_TARGETS:
+        m_rec = _meta_done(wdir, target)
+        if m_rec is None:
+            return
+    (wdir / "staged").mkdir(parents=True, exist_ok=True)
+    tmp = wdir / f".staged-{target}.tmp-{os.getpid()}-{os.urandom(4).hex()}"
+    tmp.mkdir()
+    try:
+        all_shards: list[dict] = []
+        for g, r in zip(wplan["groups"], g_recs):
+            for s in r["shards"]:
+                os.link(wdir / g["name"] / s["file"], tmp / s["file"])
+                all_shards.append(s)
+        meta_entry = None
+        if m_rec is not None:
+            os.link(wdir / f"meta-{target}" / m_rec["file"], tmp / m_rec["file"])
+            meta_entry = {k: m_rec[k] for k in ("target", "file", "path", "sha256", "bytes", "rows")}
+        srec = {"target": target, "shards": all_shards, "meta": meta_entry}
+        (tmp / DONE).write_text(json.dumps(srec, sort_keys=True, indent=1))
+        dst = wdir / "staged" / target
+        shutil.rmtree(dst, ignore_errors=True)
+        os.rename(tmp, dst)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    for g in wplan["groups"]:
+        shutil.rmtree(wdir / g["name"], ignore_errors=True)
+    if target in REGION_TARGETS:
+        shutil.rmtree(wdir / f"meta-{target}", ignore_errors=True)
+    (wdir / f"write-plan-{target}.json").unlink(missing_ok=True)
+    for b in range(buckets):
+        shutil.rmtree(wdir / _merge_dir_name(target, b, buckets), ignore_errors=True)
+
+
+def _commit_staged_models(wdir: Path, model_steps: list[dict], models: dict[str, str]) -> None:
+    if _models_staged_done(wdir, models) is not None:
+        return
+    sorted_libs = sorted(models)
+    step_recs = []
+    for s in model_steps:
+        libs = sorted_libs if s.get("index") is None else [sorted_libs[s["index"]]]
+        r = _model_step_done(wdir, s, libs)
+        if r is None:
+            return
+        step_recs.append((s, r))
+    (wdir / "staged").mkdir(parents=True, exist_ok=True)
+    tmp = wdir / f".staged-models.tmp-{os.getpid()}-{os.urandom(4).hex()}"
+    tmp.mkdir()
+    try:
+        all_shards: list[dict] = []
+        for s, r in step_recs:
+            for sh in r["shards"]:
+                os.link(wdir / s["name"] / sh["file"], tmp / sh["file"])
+                all_shards.append(sh)
+        srec = {"libraries": sorted_libs, "shards": all_shards}
+        (tmp / DONE).write_text(json.dumps(srec, sort_keys=True, indent=1))
+        dst = wdir / "staged" / "models"
+        shutil.rmtree(dst, ignore_errors=True)
+        os.rename(tmp, dst)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    for s, _ in step_recs:
+        shutil.rmtree(wdir / s["name"], ignore_errors=True)
 
 
 def _usage(t0: float) -> dict:
@@ -1549,18 +2575,9 @@ def build_in_parts(root: Path, release: str, gene_call_version: str = GENE_CALL_
                    parts: int, jobs: int | None = None, work: Path | None = None, scratch: Path | None = None,
                    run: Callable[..., int] | None = None,
                    allow: Callable[[int], int] | None = None) -> tuple[int, dict | None]:
-    """Build the release's pack in parts (card W-35, module docstring), each its own process: `unique`, `parts`
-    ranges of contigs for each of `igr` and `dark_orf`, then the last process; (0, the manifest with `pack_id`), or
-    (the exit code of a part that failed or was stopped, or 75 for `STOP`, None). The pack is that of `build` with the
-    same arguments, byte for byte.
-
-    `prof` is the host profile: its `cpu_min_per_process` and `SHARD_MARGIN` bound every process's estimate
-    (ValueError before any work otherwise: `parts_refusal`), its memory cap and nice are each part's, its tmp holds the
-    work base (`<tmp>/scratch/pack`, or `work`). At most `jobs` parts run at once (default: the allowance at the start),
-    one thread each, within `allow` (default: `runstep.allowance` read before each launch). `run` (tests) stands in for
-    the runner of a part, with `stage._launch`'s signature. `scratch` is where the full verify of a pack already there
-    sorts (as for `build`). ValueError, before any part, for a work directory under the root or on another file system
-    than the pack directory, or one another driver holds."""
+    """Build the release's pack in parts (cards W-35, W-46), each its own bounded-CPU process: (0, the manifest with
+    `pack_id`), or (the exit code of a sub-process that failed or was stopped, or 75 for `STOP`, None). The pack is
+    that of `build` with the same arguments, byte for byte."""
     root = Path(root).resolve()
     packs = outside_root(root, packs, "the pack directory")
     if isinstance(parts, bool) or not isinstance(parts, int) or parts < 1:
@@ -1574,6 +2591,12 @@ def build_in_parts(root: Path, release: str, gene_call_version: str = GENE_CALL_
                                packs, prof, parts, jobs, base_work, scratch, run, allow)
 
 
+def _atomic_json(path: Path, payload: dict) -> None:
+    tmp = path.parent / f".{path.name}.tmp-{os.getpid()}-{os.urandom(4).hex()}"
+    tmp.write_text(json.dumps(payload, sort_keys=True, indent=1))
+    os.replace(tmp, path)
+
+
 def _build_in_parts(root: Path, release: str, gcv: str, models: dict[str, Path] | None, shard_text_bytes: int,
                     producers: list[str] | None, release_manifest: dict | None, packs: Path, prof, n: int,
                     jobs: int | None, base_work: Path, verify_scratch: Path | None, run, allow
@@ -1584,24 +2607,25 @@ def _build_in_parts(root: Path, release: str, gcv: str, models: dict[str, Path] 
     producers = sorted(producers) if producers is not None else [gcv]
     tv, iv = tape_version(producers), igr_version(producers)
     models = {lib: Path(p).resolve() for lib, p in sorted((models or {}).items())}
-    # the estimate of every process, before any work (card W-35)
     cut = _cut(rf, tv, n)
     c = Counts(_n_rows(_protein_files(rf, gcv)), sum(p["bases"] for p in cut), sum(p["contigs"] for p in cut),
                len(models))
-    plan_parts = [{"name": "unique", "target": "unique", "lo": None, "hi": None, "empty": False, "contigs": c.contigs,
-                   "bases": c.bases, "rows": c.proteins}]
-    for t in REGION_TARGETS:
-        plan_parts += [{**p, "name": f"{t}-{k}-of-{n}", "target": t, "rows": 0} for k, p in enumerate(cut)]
-    for p in plan_parts:
-        p["estimate_cpu_min"] = part_cpu_min(p["target"], rows=p["rows"], bases=0 if p["target"] == "unique" else
-                                             p["bases"])
-    last = {"name": "assemble", "target": "assemble", "contigs": c.contigs, "bases": c.bases, "rows": c.proteins,
-            "estimate_cpu_min": part_cpu_min("assemble", rows=c.proteins, bases=c.bases, libraries=c.libraries)}
     budget = prof.cpu_min_per_process
-    _log(f"release {release}: in {n} parts: " + "; ".join(
-        f"{p['name']} {p['estimate_cpu_min']:,.2f} CPU-minutes ({p['contigs']:,} contigs, {p['bases']:,} bases)"
-        for p in [*plan_parts, last]) + f"; budget {_margin() * budget:g} CPU-minutes per process")
-    why = parts_refusal([*plan_parts, last], budget, n)
+    lim = _margin() * budget
+    lay = _plan_layout(c, cut, budget, n)
+    plan_parts = lay["parts"]
+    buckets = lay["buckets"]
+    all_planned = [*plan_parts, *lay["post"]]
+    if not buckets:
+        last = lay["assemble"]
+        _log(f"release {release}: in {n} parts: " + "; ".join(
+            f"{p['name']} {p['estimate_cpu_min']:,.2f} CPU-minutes ({p['contigs']:,} contigs, {p['bases']:,} bases)"
+            for p in all_planned) + f"; budget {lim:g} CPU-minutes per process")
+    else:
+        worst_est = max(p["estimate_cpu_min"] for p in all_planned)
+        _log(f"release {release}: in {n} parts (sharded assemble, {buckets} buckets, {len(all_planned)} planned "
+             f"processes, max {worst_est:,.2f} CPU-minutes; budget {lim:g} CPU-minutes per process)")
+    why = parts_refusal(all_planned, budget, n)
     if why is not None:
         raise ValueError(why)
     cap = None
@@ -1611,9 +2635,12 @@ def _build_in_parts(root: Path, release: str, gcv: str, models: dict[str, Path] 
         except runstep.NoCap as e:
             raise ValueError(f"no part can start: {e}") from None
         run = _part_runner(cap)
+    allow = allow if allow is not None else _allowance(prof)
+    jobs = jobs if jobs is not None else max(1, allow(1))
+    threads = _preamble_threads(jobs)  # card W-51: the preamble in a pool of the build's own threads
     _log(f"release {release}: checking genetic codes")
-    _check_codes(rf, gcv)
-    head, sources = _head_and_sources(root, rf, release, gcv, iv, tv, models, shard_text_bytes)
+    _check_codes(rf, gcv, threads)
+    head, sources = _head_and_sources(root, rf, release, gcv, iv, tv, models, shard_text_bytes, threads)
     want = _fingerprint({**head, "targets": {t: {"sources": s} for t, s in sources.items()}})
     wdir = base_work / f"release={release}" / blake3(json.dumps(want, sort_keys=True).encode()).hexdigest()[:32]
     have = _existing(root, release, packs, want, release_manifest, verify_scratch)
@@ -1632,46 +2659,174 @@ def _build_in_parts(root: Path, release: str, gcv: str, models: dict[str, Path] 
         except BlockingIOError:
             raise ValueError(f"another pack build of release {release} in parts holds {wdir / '.lock'}") from None
         for p in sorted(wdir.iterdir()):
-            if p.name.startswith(".") and p.is_dir():  # a killed part's or last process's (SIGKILL): never taken
-                shutil.rmtree(p)
+            if p.name.startswith(".") and p.name != ".lock":
+                if p.is_dir():
+                    shutil.rmtree(p)
+                else:
+                    p.unlink(missing_ok=True)
                 _log(f"release {release}: removed {p}, left by a process that was killed")
-        plan = {"card": "W-35", "root": str(root), "release": release, "release_manifest": release_manifest,
-                "gene_call_version": gcv, "igr_version": iv, "tape_version": tv, "packs": str(Path(packs).resolve()),
-                "models": {lib: str(p) for lib, p in models.items()}, "head": head, "sources": sources,
-                "parts": plan_parts, "assemble": last}
+        models_str = {lib: str(p) for lib, p in models.items()}
+        plan: dict = {
+            "card": "W-46" if buckets else "W-35",
+            "root": str(root),
+            "release": release,
+            "release_manifest": release_manifest,
+            "gene_call_version": gcv,
+            "igr_version": iv,
+            "tape_version": tv,
+            "packs": str(Path(packs).resolve()),
+            "models": models_str,
+            "head": head,
+            "sources": sources,
+            "parts": plan_parts,
+            "buckets": buckets,
+            "assemble": lay["assemble"],
+        }
+        if buckets:
+            plan["merge_steps"] = lay["merge_steps"]
+            plan["meta_steps"] = lay["meta_steps"]
+            plan["write_work"] = lay["write_work"]
+            plan["model_steps"] = lay["model_steps"]
+            plan["finalize_step"] = lay["finalize_step"]
         plan_path = wdir / f"plan-of-{n}.json"
-        tmp = wdir / f".{plan_path.name}.tmp-{os.getpid()}"
-        tmp.write_text(json.dumps(plan, sort_keys=True, indent=1))
-        os.replace(tmp, plan_path)
-        todo = [p for p in plan_parts if _done(wdir, p) is None]
+        _atomic_json(plan_path, plan)
+
+        # --- Wave 1: unique / igr / dark_orf parts ---
+        todo = [p for p in plan_parts if _done(wdir, p, buckets) is None]
         for p in plan_parts:
             if p not in todo:
                 _log(f"part {p['name']}: its output is there from an earlier call; not run again")
-        allow = allow if allow is not None else _allowance(prof)
-        jobs = jobs if jobs is not None else max(1, allow(1))
         _log(f"release {release}: {len(todo)} of {len(plan_parts)} parts to run, at most {jobs} at once, one thread "
              f"each; work directory {wdir}")
         steps = [stage.Step(release, p["name"], ("part", "--plan", str(plan_path), "--name", p["name"]), module=_MODULE)
                  for p in todo]
         code = stage._launch(prof, root, steps, jobs, 1, run, None, allow) if steps else None
         for p in plan_parts:
-            rec = _done(wdir, p)
+            rec = _done(wdir, p, buckets)
             if rec is not None:
                 _log(f"part {p['name']} done: {rec['rows']:,} rows, {_usage_line(rec, p['estimate_cpu_min'])}"
                      + ("" if p in todo else " (an earlier call's)"))
         if code is not None:
-            _log(f"release {release}: stopped before the last process (exit {code}); the parts with output stay in "
+            _log(f"release {release}: stopped before assembly (exit {code}); the parts with output stay in "
                  f"{wdir}, and the next call runs only the others")
             return code, None
-        code = stage._launch(prof, root, [stage.Step(release, "assemble", ("assemble", "--plan", str(plan_path)),
-                                                     module=_MODULE)], 1, 1, run, None, allow)
+
+        if not buckets:
+            last = lay["assemble"]
+            code = stage._launch(prof, root, [stage.Step(release, "assemble", ("assemble", "--plan", str(plan_path)),
+                                                         module=_MODULE)], 1, 1, run, None, allow)
+            if code is not None:
+                _log(f"release {release}: the last process did not finish (exit {code}); the parts stay in {wdir}")
+                return code, None
+            rec = json.loads((wdir / ASSEMBLED).read_text())
+            _log(f"part assemble done: pack {rec['pack_id']}, {_usage_line(rec, last['estimate_cpu_min'])}")
+            man, pid = read_manifest(pack_dir(packs, release, rec["pack_id"]))
+            shutil.rmtree(wdir)
+            _log(f"release {release}: pack {pid.hex()} built in {n} parts; work directory {wdir} removed")
+            return 0, {**man, "pack_id": pid.hex()}
+
+        # --- Wave 2: bucket merges (`merge-<target>-<b>-of-<B>`) ---
+        todo_w2: list[dict] = []
+        for ms in lay["merge_steps"]:
+            t, b = ms["source_target"], ms["bucket"]
+            if _staged_done(wdir, t) is not None:
+                _unlink_wave1_bucket(wdir, plan, t, b)
+                continue
+            if _merge_done(wdir, t, b, buckets) is not None:
+                _unlink_wave1_bucket(wdir, plan, t, b)
+                _log(f"part {ms['name']}: its output is there from an earlier call; not run again")
+                continue
+            todo_w2.append(ms)
+        if todo_w2:
+            _log(f"release {release}: Wave 2: {len(todo_w2)} bucket merges to run, at most {jobs} at once")
+            steps_w2 = [
+                stage.Step(release, ms["name"],
+                           ("merge", "--plan", str(plan_path), "--target", ms["source_target"], "--bucket",
+                            str(ms["bucket"])),
+                           module=_MODULE)
+                for ms in todo_w2
+            ]
+            code = stage._launch(prof, root, steps_w2, jobs, 1, run, None, allow)
+            for ms in todo_w2:
+                rec = _merge_done(wdir, ms["source_target"], ms["bucket"], buckets)
+                if rec is not None:
+                    _log(f"part {ms['name']} done: {rec['rows']:,} rows, {_usage_line(rec, ms['estimate_cpu_min'])}")
+            if code is not None:
+                _log(f"release {release}: stopped during Wave 2 merge (exit {code}); merged buckets stay in {wdir}")
+                return code, None
+
+        # --- Wave 3: `meta-*`, exact shard-cut `write-*-of-<G>`, and `models` ---
+        wplans: dict[str, dict] = {}
+        todo_w3: list[tuple[str, tuple[str, ...], float]] = []
+        for t in ALL_SEQ_TARGETS:
+            if _staged_done(wdir, t) is not None:
+                _log(f"target {t}: already staged from an earlier call; not run again")
+                continue
+            wp = _plan_write_groups(wdir, t, buckets, shard_text_bytes, lay["write_work"][t], lim)
+            wplans[t] = wp
+            _atomic_json(wdir / f"write-plan-{t}.json", wp)
+            if t in REGION_TARGETS:
+                meta_info = next(x for x in lay["meta_steps"] if x["source_target"] == t)
+                if _meta_done(wdir, t) is None:
+                    todo_w3.append((meta_info["name"], ("meta", "--plan", str(plan_path), "--target", t),
+                                    meta_info["estimate_cpu_min"]))
+                else:
+                    _unlink_merged_meta(wdir, t, buckets)
+                    _log(f"part {meta_info['name']}: its output is there from an earlier call; not run again")
+            for grp in wp["groups"]:
+                if _write_done(wdir, grp) is None:
+                    todo_w3.append((grp["name"],
+                                    ("write", "--plan", str(plan_path), "--target", t, "--group", str(grp["index"])),
+                                    grp["estimate_cpu_min"]))
+                else:
+                    _log(f"part {grp['name']}: its output is there from an earlier call; not run again")
+
+        sorted_libs = sorted(models_str)
+        if _models_staged_done(wdir, models_str) is None:
+            for ms in lay["model_steps"]:
+                libs = sorted_libs if ms["index"] is None else [sorted_libs[ms["index"]]]
+                if _model_step_done(wdir, ms, libs) is None:
+                    argv_m = ("models", "--plan", str(plan_path), "--name", ms["name"]) + (
+                        ("--index", str(ms["index"])) if ms["index"] is not None else ()
+                    )
+                    todo_w3.append((ms["name"], argv_m, ms["estimate_cpu_min"]))
+                else:
+                    _log(f"part {ms['name']}: its output is there from an earlier call; not run again")
+        else:
+            _log("models: already staged from an earlier call; not run again")
+
+        if todo_w3:
+            _log(f"release {release}: Wave 3: {len(todo_w3)} shard/meta/model steps to run, at most {jobs} at once")
+            steps_w3 = [stage.Step(release, sname, sargv, module=_MODULE) for sname, sargv, _ in todo_w3]
+            code = stage._launch(prof, root, steps_w3, jobs, 1, run, None, allow)
+            for sname, _, sest in todo_w3:
+                d_json = wdir / sname / DONE
+                if d_json.is_file():
+                    rec = json.loads(d_json.read_text())
+                    _log(f"part {sname} done: {_usage_line(rec, sest)}")
+        else:
+            code = None
+
+        # Commit any target (or models) whose Wave-3 steps are complete, reclaiming merged scratch immediately
+        for t, wp in wplans.items():
+            _commit_staged_target(wdir, t, buckets, wp)
+        _commit_staged_models(wdir, lay["model_steps"], models_str)
         if code is not None:
-            _log(f"release {release}: the last process did not finish (exit {code}); the parts stay in {wdir}")
+            _log(f"release {release}: stopped during Wave 3 (exit {code}); staged outputs stay in {wdir}")
+            return code, None
+
+        # --- Wave 4: `finalize` ---
+        fin = lay["finalize_step"]
+        code = stage._launch(prof, root,
+                             [stage.Step(release, "finalize", ("finalize", "--plan", str(plan_path)), module=_MODULE)],
+                             1, 1, run, None, allow)
+        if code is not None:
+            _log(f"release {release}: finalize did not finish (exit {code}); staged targets stay in {wdir}")
             return code, None
         rec = json.loads((wdir / ASSEMBLED).read_text())
-        _log(f"part assemble done: pack {rec['pack_id']}, {_usage_line(rec, last['estimate_cpu_min'])}")
+        _log(f"part finalize done: pack {rec['pack_id']}, {_usage_line(rec, fin['estimate_cpu_min'])}")
         man, pid = read_manifest(pack_dir(packs, release, rec["pack_id"]))
-        shutil.rmtree(wdir)  # the parts' runs, the plan and the lock: scratch, once the pack is in place
+        shutil.rmtree(wdir)
     finally:
         lock.close()
     _log(f"release {release}: pack {pid.hex()} built in {n} parts; work directory {wdir} removed")
@@ -1679,13 +2834,14 @@ def _build_in_parts(root: Path, release: str, gcv: str, models: dict[str, Path] 
 
 
 def _run_part(plan: dict, wdir: Path, name: str) -> None:
-    """One part (module docstring): its target's rows over its range, sorted into one run, written with its record into
-    a temporary directory renamed to `<wdir>/<name>` at the end."""
+    """One Wave-1 part: its target's rows over its range, sorted into one run (W-35) or `B` output-UID buckets (W-46),
+    written with its record into a temporary directory renamed to `<wdir>/<name>` at the end."""
     t0 = time.monotonic()
     part = next((p for p in plan["parts"] if p["name"] == name), None)
     if part is None:
         raise ValueError(f"no part {name} in the plan")
-    if _done(wdir, part) is not None:
+    buckets = plan.get("buckets", 0)
+    if _done(wdir, part, buckets) is not None:
         _log("its output is there already; nothing to do")
         return
     tmp = wdir / f".{name}.tmp-{os.getpid()}-{os.urandom(4).hex()}"
@@ -1699,28 +2855,35 @@ def _run_part(plan: dict, wdir: Path, name: str) -> None:
         if target == "unique":
             schema = _PROTEIN_SORT
             sorter = _Sorter(tmp / "sort", schema, itemgetter(0), "unique")
-            _unique_rows(rf, gcv, sorter)
+            u_rng = None if part["lo"] is None and part["hi"] is None and not part["empty"] else rng
+            _unique_rows(rf, gcv, sorter, u_rng)
         else:
             schema = _REGION_SORT
             sorter = _Sorter(tmp / "sort", schema, itemgetter(0, 1), target)
-            store = SeqStore(root, rf) if rf.table("seq_locator") else None
-            try:
+            has_seqs = bool(rf.table("seq_locator"))
+            with (_ContigSeqStream(root, rf, tmp / f"{target}_seq", rng) if has_seqs
+                  else contextlib.nullcontext(None)) as seqs:
                 if target == "igr":
-                    _igr_regions(rf, plan["igr_version"], plan["tape_version"], store, sorter, rng)
+                    _igr_regions(rf, plan["igr_version"], plan["tape_version"], seqs, sorter, rng)
                 else:
-                    _dark_orf_regions(rf, gcv, plan["tape_version"], store, tmp, sorter, part["contigs"], rng)
-            finally:
-                if store is not None:
-                    store.close()
+                    _dark_orf_regions(rf, gcv, plan["tape_version"], seqs, tmp, sorter, part["contigs"], rng)
         try:
-            _log(f"{target}: sorting {sorter.n:,} rows into one run")
-            rows = _write_run(tmp / RUN, schema, sorter.rows())
+            if not buckets:
+                _log(f"{target}: sorting {sorter.n:,} rows into one run")
+                rows = _write_run(tmp / RUN, schema, sorter.rows())
+                extra = {"run_bytes": (tmp / RUN).stat().st_size}
+            else:
+                _log(f"{target}: sorting {sorter.n:,} rows into {buckets} buckets")
+                rows, b_rows, b_bytes = _write_buckets(tmp, schema, sorter.rows(), buckets)
+                extra = {"buckets": buckets, "bucket_rows": b_rows, "bucket_bytes": b_bytes}
         finally:
             sorter.close()
         rec = {**{k: part[k] for k in ("name", "target", "lo", "hi", "empty", "contigs", "bases")}, "rows": rows,
-               "run_bytes": (tmp / RUN).stat().st_size, "estimate_cpu_min": part["estimate_cpu_min"], **_usage(t0)}
+               **extra, "estimate_cpu_min": part["estimate_cpu_min"], **_usage(t0)}
         (tmp / DONE).write_text(json.dumps(rec, sort_keys=True, indent=1))
-        os.rename(tmp, wdir / name)
+        dst = wdir / name
+        shutil.rmtree(dst, ignore_errors=True)
+        os.rename(tmp, dst)
     except BaseException as e:
         shutil.rmtree(tmp, ignore_errors=True)
         if isinstance(e, (Stopped, KeyboardInterrupt)):
@@ -1730,9 +2893,414 @@ def _run_part(plan: dict, wdir: Path, name: str) -> None:
     _log(f"done: {rows:,} rows, {_usage_line(rec, part['estimate_cpu_min'])}")
 
 
+def _dedup_unique(rows: Iterator[tuple]) -> Iterator[tuple[str, str]]:
+    """Deduplicate sorted `(protein_uid, seq)` rows keeping the last row per uid and stripping `'*'`, matching
+    `_write_unique`."""
+    last = None
+    for row in rows:
+        if last is not None and row[0] != last[0]:
+            yield last[0].hex(), last[1].replace("*", "")
+        last = row
+    if last is not None:
+        yield last[0].hex(), last[1].replace("*", "")
+
+
+def _run_merge(plan: dict, wdir: Path, target: str, b: int) -> None:
+    """Wave 2 (card W-46): merge bucket `b` across Wave-1 parts of `target` in part order, writing `seq.parquet`,
+    `<u4` `lengths.bin`, and `_REGION` `meta.parquet` (for region targets), then unlinking consumed Wave-1 bucket
+    files after atomic rename."""
+    t0 = time.monotonic()
+    buckets = plan["buckets"]
+    step_name = _merge_dir_name(target, b, buckets)
+    if _merge_done(wdir, target, b, buckets) is not None:
+        _unlink_wave1_bucket(wdir, plan, target, b)
+        _log("its output is there already; nothing to do")
+        return
+    est = next((s["estimate_cpu_min"] for s in plan.get("merge_steps", ()) if s["name"] == step_name),
+               PART_START_CPU_MIN)
+    ps = [p for p in plan["parts"] if p["target"] == target]
+    p_recs = []
+    for p in ps:
+        r = _done(wdir, p, buckets)
+        if r is None:
+            raise ValueError(f"Wave-1 part {p['name']} missing output for {step_name}")
+        p_recs.append(r)
+    active = [wdir / p["name"] / _bucket_file(b) for p, r in zip(ps, p_recs) if r["bucket_rows"][b] > 0]
+    in_rows = sum(r["bucket_rows"][b] for r in p_recs)
+    tmp = wdir / f".{step_name}.tmp-{os.getpid()}-{os.urandom(4).hex()}"
+    tmp.mkdir()
+    seq_w: pq.ParquetWriter | None = None
+    meta_w: pq.ParquetWriter | None = None
+    try:
+        _log(f"{target}: merging bucket {b} of {buckets} ({len(active)} non-empty part buckets, {in_rows:,} rows) in "
+             f"{tmp}")
+        out_rows = 0
+        with open(tmp / "lengths.bin", "wb") as lfh:
+            if target == "unique":
+                merged = heapq.merge(*(_read_run(p, _PROTEIN_SORT) for p in active), key=itemgetter(0)) if active \
+                    else iter(())
+                for chunk in _chunks(_dedup_unique(merged), BATCH_ROWS):
+                    if seq_w is None:
+                        seq_w = pq.ParquetWriter(tmp / "seq.parquet", _SEQ_BUCKET, compression="zstd",
+                                                 compression_level=1, write_statistics=False)
+                    seq_w.write_table(_table(chunk, _SEQ_BUCKET), row_group_size=BATCH_ROWS)
+                    lfh.write(np.asarray([len(n) + len(s) + 3 for n, s in chunk], dtype="<u4").tobytes())
+                    out_rows += len(chunk)
+            else:
+                merged = heapq.merge(*(_read_run(p, _REGION_SORT) for p in active), key=itemgetter(0, 1)) if active \
+                    else iter(())
+                for chunk in _chunks(merged, BATCH_ROWS):
+                    if seq_w is None:
+                        seq_w = pq.ParquetWriter(tmp / "seq.parquet", _SEQ_BUCKET, compression="zstd",
+                                                 compression_level=1, write_statistics=False)
+                        meta_w = pq.ParquetWriter(tmp / "meta.parquet", _REGION, compression="zstd",
+                                                  compression_level=1, write_statistics=False)
+                    seq_chunk = [(r[0].hex(), r[1]) for r in chunk]
+                    seq_w.write_table(_table(seq_chunk, _SEQ_BUCKET), row_group_size=BATCH_ROWS)
+                    meta_w.write_table(_table([(r[0], *r[2:]) for r in chunk], _REGION), row_group_size=BATCH_ROWS)
+                    lfh.write(np.asarray([len(n) + len(s) + 3 for n, s in seq_chunk], dtype="<u4").tobytes())
+                    out_rows += len(chunk)
+        if seq_w is not None:
+            seq_w.close()
+            seq_w = None
+        if meta_w is not None:
+            meta_w.close()
+            meta_w = None
+        rec = {
+            "name": step_name,
+            "target": target,
+            "bucket": b,
+            "buckets": buckets,
+            "rows": out_rows,
+            "lengths_bytes": (tmp / "lengths.bin").stat().st_size,
+            "seq_bytes": (tmp / "seq.parquet").stat().st_size if out_rows > 0 else 0,
+            "meta_bytes": (tmp / "meta.parquet").stat().st_size if out_rows > 0 and target in REGION_TARGETS else 0,
+            "estimate_cpu_min": est,
+            **_usage(t0),
+        }
+        (tmp / DONE).write_text(json.dumps(rec, sort_keys=True, indent=1))
+        dst = wdir / step_name
+        shutil.rmtree(dst, ignore_errors=True)
+        os.rename(tmp, dst)
+    except BaseException as e:
+        if seq_w is not None:
+            seq_w.close()
+        if meta_w is not None:
+            meta_w.close()
+        shutil.rmtree(tmp, ignore_errors=True)
+        if isinstance(e, (Stopped, KeyboardInterrupt)):
+            why = "SIGINT" if isinstance(e, KeyboardInterrupt) else f"a signal (exit {e.code})"
+            _log(f"stopped by {why}; removed {tmp}")
+        raise
+    _unlink_wave1_bucket(wdir, plan, target, b)
+    _log(f"done: {out_rows:,} rows, {_usage_line(rec, est)}")
+
+
+def _run_meta(plan: dict, wdir: Path, target: str) -> None:
+    """Wave 3 (card W-46): stream Arrow `RecordBatch`es from `merge-<target>-*/meta.parquet` directly into `_Meta`
+    with zero Python tuple conversion, hash `<target>_meta.parquet`, and unlink merged `meta.parquet` files."""
+    t0 = time.monotonic()
+    buckets = plan["buckets"]
+    step_name = f"meta-{target}"
+    if _meta_done(wdir, target) is not None:
+        _unlink_merged_meta(wdir, target, buckets)
+        _log("its output is there already; nothing to do")
+        return
+    est = next((s["estimate_cpu_min"] for s in plan.get("meta_steps", ()) if s["name"] == step_name),
+               PART_START_CPU_MIN)
+    tmp = wdir / f".{step_name}.tmp-{os.getpid()}-{os.urandom(4).hex()}"
+    tmp.mkdir()
+    try:
+        _log(f"{target}: writing {target}_meta.parquet from {buckets} buckets in {tmp}")
+        meta = _Meta(tmp / f"{target}_meta.parquet")
+        try:
+            for b in range(buckets):
+                mrec = _merge_done(wdir, target, b, buckets)
+                if mrec is None:
+                    raise ValueError(f"missing merged bucket {b} for {step_name}")
+                if mrec["rows"] == 0:
+                    continue
+                pf = pq.ParquetFile(wdir / _merge_dir_name(target, b, buckets) / "meta.parquet")
+                for i in range(pf.metadata.num_row_groups):
+                    for batch in pf.read_row_group(i, use_threads=False).to_batches(max_chunksize=BATCH_ROWS):
+                        meta.add(batch)
+        finally:
+            meta.close()
+        if pq.read_metadata(meta.path).num_rows != meta.rows:
+            raise ValueError(f"{meta.path}: metadata num_rows differs from {meta.rows}")
+        rec = {
+            "name": step_name,
+            "target": target,
+            "file": meta.path.name,
+            "path": f"{target}/{meta.path.name}",
+            "sha256": ids.sha256_file(meta.path).hex(),
+            "bytes": meta.path.stat().st_size,
+            "rows": meta.rows,
+            "groups": meta.groups,
+            "estimate_cpu_min": est,
+            **_usage(t0),
+        }
+        (tmp / DONE).write_text(json.dumps(rec, sort_keys=True, indent=1))
+        dst = wdir / step_name
+        shutil.rmtree(dst, ignore_errors=True)
+        os.rename(tmp, dst)
+    except BaseException as e:
+        shutil.rmtree(tmp, ignore_errors=True)
+        if isinstance(e, (Stopped, KeyboardInterrupt)):
+            why = "SIGINT" if isinstance(e, KeyboardInterrupt) else f"a signal (exit {e.code})"
+            _log(f"stopped by {why}; removed {tmp}")
+        raise
+    _unlink_merged_meta(wdir, target, buckets)
+    _log(f"done: {rec['rows']:,} rows in {rec['groups']} row groups, {_usage_line(rec, est)}")
+
+
+def _run_write(plan: dict, wdir: Path, target: str, g: int) -> None:
+    """Wave 3 (card W-46): write one group of `<= 8` FASTA zstd shards (`part-<s_lo>..`) by seeking across
+    `merge-<target>-*/seq.parquet`, computing `sha256` and verifying `_count_records` per shard."""
+    t0 = time.monotonic()
+    wplan = json.loads((wdir / f"write-plan-{target}.json").read_text())
+    group = wplan["groups"][g]
+    step_name = group["name"]
+    if _write_done(wdir, group) is not None:
+        _log("its output is there already; nothing to do")
+        return
+    buckets = plan["buckets"]
+    s_lo = group["shards"][0][0]
+    s_hi = group["shards"][-1][0] + 1
+    row_lo = group["shards"][0][1]
+    row_hi = group["shards"][-1][2]
+    est = group["estimate_cpu_min"]
+    tmp = wdir / f".{step_name}.tmp-{os.getpid()}-{os.urandom(4).hex()}"
+    tmp.mkdir()
+    try:
+        _log(f"{target}: writing shards {s_lo}..{s_hi - 1} ({row_hi - row_lo:,} sequences) in {tmp}")
+        w = _Shards(tmp, wplan["suffix"], wplan["shard_text_bytes"], target, start_shard=s_lo)
+        if wplan["total_rows"] == 0:
+            shards = w.done()
+        else:
+            for name, seq in _seek_merged_seqs(wdir, target, buckets, wplan["bucket_rows"], row_lo, row_hi):
+                w.write(name, seq)
+            shards = w.close()
+        got_counts = [[s_lo + i, sh["n_seq"]] for i, sh in enumerate(shards)]
+        want_counts = [[idx, hi - lo] for idx, lo, hi in group["shards"]]
+        if got_counts != want_counts:
+            raise ValueError(f"{step_name}: shard counts {got_counts} differ from planned {want_counts}")
+        entries = []
+        for sh in shards:
+            p = sh["path"]
+            cnt = _count_records(p)
+            if cnt != sh["n_seq"]:
+                raise ValueError(f"{p}: counted {cnt} records, expected {sh['n_seq']}")
+            entries.append({
+                "file": p.name,
+                "path": f"{target}/{p.name}",
+                "target": target,
+                "sha256": ids.sha256_file(p).hex(),
+                "bytes": p.stat().st_size,
+                "n_seq": sh["n_seq"],
+                "n_residues": sh["n_residues"],
+            })
+        rec = {
+            "name": step_name,
+            "target": target,
+            "group": g,
+            "expected_shards": group["shards"],
+            "shards": entries,
+            "rows": sum(e["n_seq"] for e in entries),
+            "estimate_cpu_min": est,
+            **_usage(t0),
+        }
+        (tmp / DONE).write_text(json.dumps(rec, sort_keys=True, indent=1))
+        dst = wdir / step_name
+        shutil.rmtree(dst, ignore_errors=True)
+        os.rename(tmp, dst)
+    except BaseException as e:
+        shutil.rmtree(tmp, ignore_errors=True)
+        if isinstance(e, (Stopped, KeyboardInterrupt)):
+            why = "SIGINT" if isinstance(e, KeyboardInterrupt) else f"a signal (exit {e.code})"
+            _log(f"stopped by {why}; removed {tmp}")
+        raise
+    _log(f"done: {len(entries)} shards ({rec['rows']:,} sequences), {_usage_line(rec, est)}")
+
+
+def _run_models(plan: dict, wdir: Path, step_name: str, index: int | None) -> None:
+    """Wave 3 (card W-46): write and verify HMM library files."""
+    t0 = time.monotonic()
+    sorted_libs = sorted(plan["models"])
+    libs = sorted_libs if index is None else [sorted_libs[index]]
+    step_info = next((s for s in plan.get("model_steps", ()) if s["name"] == step_name),
+                     {"name": step_name, "estimate_cpu_min": PART_START_CPU_MIN})
+    if _model_step_done(wdir, step_info, libs) is not None:
+        _log("its output is there already; nothing to do")
+        return
+    est = step_info["estimate_cpu_min"]
+    tmp = wdir / f".{step_name}.tmp-{os.getpid()}-{os.urandom(4).hex()}"
+    tmp.mkdir()
+    try:
+        raw_shards = _build_models(tmp, {lib: Path(plan["models"][lib]) for lib in libs})
+        entries = []
+        for sh in raw_shards:
+            src_p = sh["path"]
+            if sum(1 for _ in domains.iter_hmms(src_p)) != sh["n_seq"]:
+                raise ValueError(f"{src_p}: model count differs from {sh['n_seq']}")
+            dst_p = tmp / src_p.name
+            os.rename(src_p, dst_p)
+            entries.append({
+                "file": dst_p.name,
+                "path": f"models/{dst_p.name}",
+                "target": "models",
+                "sha256": ids.sha256_file(dst_p).hex(),
+                "bytes": dst_p.stat().st_size,
+                "n_seq": sh["n_seq"],
+                "n_residues": sh["n_residues"],
+            })
+        shutil.rmtree(tmp / "models", ignore_errors=True)
+        rec = {"name": step_name, "libraries": libs, "shards": entries, "estimate_cpu_min": est, **_usage(t0)}
+        (tmp / DONE).write_text(json.dumps(rec, sort_keys=True, indent=1))
+        dst = wdir / step_name
+        shutil.rmtree(dst, ignore_errors=True)
+        os.rename(tmp, dst)
+    except BaseException as e:
+        shutil.rmtree(tmp, ignore_errors=True)
+        if isinstance(e, (Stopped, KeyboardInterrupt)):
+            why = "SIGINT" if isinstance(e, KeyboardInterrupt) else f"a signal (exit {e.code})"
+            _log(f"stopped by {why}; removed {tmp}")
+        raise
+    _log(f"done: {len(entries)} libraries, {_usage_line(rec, est)}")
+
+
+def _finalize_problems(rf: ReleaseFiles, release: str, out: Path, manifest: dict, scratch: Path) -> list[str]:
+    """Verify structural integrity and `_count_source` on `out` during Wave-4 `finalize` (shard/meta/model sha256 and
+    record counts were already verified when staged in Wave 3; sizes and completeness are re-checked here)."""
+    problems = []
+    if manifest.get("release_id") != release:
+        problems.append(f"{out}: a pack of release {manifest.get('release_id')}, not {release}")
+    listed = {MANIFEST, VERIFIED}
+    by_target: dict[str, list[dict]] = defaultdict(list)
+    for entry in manifest["shards"] + manifest["meta"]:
+        listed.add(entry["path"])
+        p = out / entry["path"]
+        if not p.exists():
+            problems.append(f"{entry['path']}: listed but missing")
+            continue
+        if p.stat().st_size != entry["bytes"]:
+            problems.append(f"{entry['path']}: {p.stat().st_size} bytes, manifest says {entry['bytes']}")
+    for entry in manifest["shards"]:
+        by_target[entry["target"]].append(entry)
+    for p in sorted(x for x in out.rglob("*") if x.is_file()):
+        if _rel(out, p) not in listed:
+            problems.append(f"{_rel(out, p)}: on disk but not in the manifest")
+    for target, shards in sorted(by_target.items()):
+        info = manifest["targets"][target]
+        if sum(s["n_seq"] for s in shards) != info["n_seq"]:
+            problems.append(f"{target}: shard counts do not sum to the target's n_seq")
+        if target == "models":
+            continue
+        expect = _count_source(rf, manifest, target, out, scratch)
+        if expect is not None and expect != info["n_seq"]:
+            problems.append(f"{target}: {info['n_seq']} sequences, its source has {expect}")
+    return problems
+
+
+def _run_finalize(plan: dict, wdir: Path) -> None:
+    """Wave 4 (card W-46): hardlink staged targets into `.building-<tag>`, write `pack_manifest.json`, verify target
+    counts via `_count_source`, write `pack_verified.json`, and atomically place `<packs>/release=<R>/<pack_id>`."""
+    t0 = time.monotonic()
+    root, release, packs = Path(plan["root"]), plan["release"], Path(plan["packs"])
+    rf = ReleaseFiles.of(root, release, plan["release_manifest"])
+    staged = {t: _staged_done(wdir, t) for t in ALL_SEQ_TARGETS}
+    missing = [t for t, r in staged.items() if r is None]
+    staged_models = _models_staged_done(wdir, plan["models"])
+    if staged_models is None:
+        missing.append("models")
+    if missing:
+        raise ValueError(f"staged targets missing in {wdir}: {', '.join(missing)}")
+    est = plan.get("finalize_step", {}).get("estimate_cpu_min", PART_START_CPU_MIN)
+    tag = f"{os.getpid()}-{os.urandom(4).hex()}"
+    out, scratch = wdir / f".building-{tag}", wdir / f".scratch-{tag}"
+    out.mkdir()
+    try:
+        scratch.mkdir()
+        for t in ALL_SEQ_TARGETS:
+            (out / t).mkdir(parents=True, exist_ok=True)
+            for s in staged[t]["shards"]:
+                os.link(wdir / "staged" / t / s["file"], out / s["path"])
+            if t in REGION_TARGETS:
+                m = staged[t]["meta"]
+                os.link(wdir / "staged" / t / m["file"], out / m["path"])
+        (out / "models").mkdir(parents=True, exist_ok=True)
+        for s in staged_models["shards"]:
+            os.link(wdir / "staged" / "models" / s["file"], out / s["path"])
+
+        by_t = {
+            "unique": staged["unique"]["shards"],
+            "igr": staged["igr"]["shards"],
+            "dark_orf": staged["dark_orf"]["shards"],
+            "models": staged_models["shards"],
+        }
+        manifest = {
+            **plan["head"],
+            "targets": {
+                t: {
+                    "kind": TARGET_KIND.get(t, t),
+                    "n_seq": sum(s["n_seq"] for s in sh),
+                    "n_residues": sum(s["n_residues"] for s in sh),
+                    "sources": plan["sources"][t],
+                }
+                for t, sh in by_t.items()
+            },
+            "shards": [
+                {k: s[k] for k in ("target", "path", "sha256", "bytes", "n_seq", "n_residues")}
+                for t in ("unique", "igr", "dark_orf", "models")
+                for s in by_t[t]
+            ],
+            "meta": [
+                {k: staged[t]["meta"][k] for k in ("target", "path", "sha256", "bytes")}
+                for t in ("igr", "dark_orf")
+            ],
+        }
+        data = json.dumps(manifest, sort_keys=True, indent=1).encode()
+        (out / MANIFEST).write_bytes(data)
+        pid = pack_id_of(data)
+        _log(f"release {release}: verifying the pack (C-12)")
+        problems = _finalize_problems(rf, release, out, manifest, scratch)
+        if problems:
+            raise ValueError(f"the pack built in {out} does not verify (C-12): {problems[:3]}")
+        _write_record(out, pid, release, data)
+        _log(f"release {release}: the pack verifies; record {VERIFIED} written")
+        final = pack_dir(packs, release, pid)
+        if final.exists():
+            if not verify_dir(root, release, final, release_manifest=plan["release_manifest"], scratch=wdir):
+                shutil.rmtree(out)
+                _log(f"release {release}: pack {final.name} is there already and verifies; this build removed")
+                _add_record(final, release)
+                placed = False
+            else:
+                raise FileExistsError(f"{final}: a pack with this pack_id exists and does not verify; a pack is never "
+                                      "overwritten: remove it, then build again")
+        else:
+            os.rename(out, final)
+            placed = True
+        rec = {"pack_id": final.name, "placed": placed, **_usage(t0)}
+        _atomic_json(wdir / ASSEMBLED, rec)
+    except BaseException as e:
+        shutil.rmtree(out, ignore_errors=True)
+        shutil.rmtree(scratch, ignore_errors=True)
+        if isinstance(e, (Stopped, KeyboardInterrupt)):
+            why = "SIGINT" if isinstance(e, KeyboardInterrupt) else f"a signal (exit {e.code})"
+            _log(f"stopped by {why}; removed {out} and {scratch}; staged targets stay, and the next call runs finalize "
+                 "again")
+        raise
+    shutil.rmtree(scratch, ignore_errors=True)
+    if placed:
+        _log(f"release {release}: pack {final.name} written: {len(manifest['shards']) + len(manifest['meta']) + 2} "
+             f"files, {sum(s['bytes'] for s in manifest['shards'] + manifest['meta']):,} bytes in shards and meta")
+    _log(f"done: {_usage_line(rec, est)}")
+
+
 def _assemble(plan: dict, wdir: Path) -> None:
-    """The last process (module docstring): every target's runs merged in part order into the shards and meta files,
-    the models, the manifest; the pack verified, recorded and renamed into the pack directory."""
+    """The last process when within budget (card W-35): every target's runs merged in part order into the shards and
+    meta files, the models, the manifest; the pack verified, recorded and renamed into the pack directory."""
     t0 = time.monotonic()
     root, release, packs = Path(plan["root"]), plan["release"], Path(plan["packs"])
     rf = ReleaseFiles.of(root, release, plan["release_manifest"])
@@ -1765,9 +3333,7 @@ def _assemble(plan: dict, wdir: Path) -> None:
         manifest, data = _write_manifest(out, plan["head"], plan["sources"], built)
         final, placed = _place(root, rf, release, out, manifest, data, scratch, packs, plan["release_manifest"], wdir)
         rec = {"pack_id": final.name, "placed": placed, **_usage(t0)}
-        tmp = wdir / f".{ASSEMBLED}.tmp-{os.getpid()}"
-        tmp.write_text(json.dumps(rec, sort_keys=True, indent=1))
-        os.replace(tmp, wdir / ASSEMBLED)
+        _atomic_json(wdir / ASSEMBLED, rec)
     except BaseException as e:
         shutil.rmtree(out, ignore_errors=True)
         shutil.rmtree(scratch, ignore_errors=True)
@@ -1783,26 +3349,60 @@ def _assemble(plan: dict, wdir: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`python -m biobox.search.pack part --plan P --name N` (one part) or `... assemble --plan P` (the last process):
-    the processes `bio-box pack build --parts` launches (card W-35). 0, or 128 + the signal that stopped it."""
+    """`python -m biobox.search.pack <action> --plan P ...`: the sub-processes `bio-box pack build --parts` launches
+    (cards W-35, W-46). 0, or 128 + the signal that stopped it."""
     ap = argparse.ArgumentParser(prog="python -m biobox.search.pack",
-                                 description="one process of `bio-box pack build --parts` (card W-35)")
-    ap.add_argument("action", choices=["part", "assemble"])
+                                 description="one process of `bio-box pack build --parts` (cards W-35, W-46)")
+    ap.add_argument("action", choices=["part", "assemble", "merge", "meta", "write", "models", "finalize"])
     ap.add_argument("--plan", required=True, help="the plan the driver wrote, <work>/plan-of-<N>.json")
-    ap.add_argument("--name", help="part: its name in the plan")
+    ap.add_argument("--name", help="part / models: its name in the plan")
+    ap.add_argument("--target", help="merge / meta / write: sequence target")
+    ap.add_argument("--bucket", type=int, help="merge: bucket index 0..B-1")
+    ap.add_argument("--group", type=int, help="write: shard group index 0..G-1")
+    ap.add_argument("--index", type=int, help="models: library index when split")
     a = ap.parse_args(argv)
     if a.action == "part" and not a.name:
         ap.error("part needs --name")
+    if a.action in ("merge", "meta", "write") and not a.target:
+        ap.error(f"{a.action} needs --target")
+    if a.action == "merge" and a.bucket is None:
+        ap.error("merge needs --bucket")
+    if a.action == "write" and a.group is None:
+        ap.error("write needs --group")
     plan_path = Path(a.plan)
+    wdir = plan_path.parent
     plan = json.loads(plan_path.read_text())
+    if a.action == "part":
+        who = a.name
+    elif a.action == "merge":
+        who = _merge_dir_name(a.target, a.bucket, plan["buckets"])
+    elif a.action == "meta":
+        who = f"meta-{a.target}"
+    elif a.action == "write":
+        wp = json.loads((wdir / f"write-plan-{a.target}.json").read_text())
+        who = wp["groups"][a.group]["name"]
+    elif a.action == "models":
+        who = a.name or "models"
+    else:
+        who = a.action
     before = getattr(_WHO, "name", None)
-    _WHO.name = f"pack part {a.name if a.action == 'part' else 'assemble'}"
+    _WHO.name = f"pack part {who}"
     try:
         with _stop_on_signals():
             if a.action == "part":
-                _run_part(plan, plan_path.parent, a.name)
+                _run_part(plan, wdir, a.name)
+            elif a.action == "assemble":
+                _assemble(plan, wdir)
+            elif a.action == "merge":
+                _run_merge(plan, wdir, a.target, a.bucket)
+            elif a.action == "meta":
+                _run_meta(plan, wdir, a.target)
+            elif a.action == "write":
+                _run_write(plan, wdir, a.target, a.group)
+            elif a.action == "models":
+                _run_models(plan, wdir, who, a.index)
             else:
-                _assemble(plan, plan_path.parent)
+                _run_finalize(plan, wdir)
     except Stopped as e:
         return e.code
     except KeyboardInterrupt:

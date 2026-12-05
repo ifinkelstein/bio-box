@@ -4,12 +4,15 @@
 #
 #   . "$TREE/examples/_shared/launch.sh"
 #
-# Defines die, note, cap, room, search_mem_gb, bb and tool. They read, when called: ROOT (the data root, bound read-only), OUT
+# Defines die, note, cap, room, search_mem_gb, split_threads, wait_jobs, bb and tool. Jobs that run at once (card
+# A-39) are `bb` calls sent to the background with THREADS=$(split_threads N) each, then `wait_jobs`: their threads
+# together stay within THREADS, so `room` admits them together exactly when THREADS fits; MEM is per unit, never
+# divided. They read, when called: ROOT (the data root, bound read-only), OUT
 # (the caller's scratch directory; `bb` writes OUT/logs/NAME.log and NAME.launch), TREE, PROFILE, IMAGE, DIGEST,
 # THREADS (threads of one launch), MEM (pod_run.sh --mem), SEARCH_MEM_GB (optional override for `search_mem_gb`),
 # BIND (the directory bound read-write into the image,
 # holding TREE, OUT, the pack directory and the image), UNIT (unit name prefix), CAP (optional: the account's thread
-# cap; default 40 Mon-Fri 08:00-20:00, else 80 when no other login user uses > 0.5 CPUs; AGENTS 7.2, DEC-74, C-28),
+# cap; default 40 Mon-Fri 08:00-20:00, else 56 when no other login user uses > 0.5 CPUs; AGENTS 7.2, DEC-101, C-28),
 # PFAM_DIR (optional: a directory bound read-only into `tool`, the Pfam file's) and ME (the name in messages; default
 # run.sh). Nothing here writes under ROOT.
 
@@ -29,7 +32,7 @@ others_busy() {  # 0 (true) if other login users (uid > 999, != self) use > 0.5 
   ' <<< "$ps_out"
 }
 
-cap() {  # the account's thread cap of this hour (AGENTS 7.2, DEC-74, C-28)
+cap() {  # the account's thread cap of this hour (AGENTS 7.2, DEC-101, C-28)
   if [ -n "${CAP:-}" ]; then echo "$CAP"; return; fi
   local h=${LAUNCH_HOUR:-$(date +%-H)}
   local d=${LAUNCH_DOW:-$(date +%u)}
@@ -38,7 +41,7 @@ cap() {  # the account's thread cap of this hour (AGENTS 7.2, DEC-74, C-28)
   elif others_busy; then
     echo 40
   else
-    echo 80
+    echo 56
   fi
 }
 
@@ -81,6 +84,28 @@ search_mem_gb() {  # derive `search hmm --mem-gb` from MEM (2G headroom, min 1);
   fi
 }
 
+split_threads() {  # split_threads N: THREADS shared between N jobs at once, at least 1 each (A-39; MEM is never split)
+  local n=$1 t
+  [[ "$n" =~ ^[1-9][0-9]*$ ]] || die "split_threads: '$n' is not a positive integer"
+  t=$((THREADS / n))
+  [ "$t" -ge 1 ] || t=1
+  echo "$t"
+}
+
+wait_jobs() {  # wait_jobs NAME PID [NAME PID ...]: wait for each background job; die naming every one that failed (A-39)
+  local name pid rc failed=""
+  while [ $# -ge 2 ]; do
+    name=$1 pid=$2
+    shift 2
+    rc=0
+    wait "$pid" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      failed="$failed${failed:+, }$name (exit $rc)"
+    fi
+  done
+  [ -z "$failed" ] || die "failed: $failed"
+}
+
 bb() {  # bb NAME ARGS...: one bio-box command in its own unit through the runbook's launcher; waits for it
   local name=$1
   shift
@@ -98,10 +123,17 @@ bb() {  # bb NAME ARGS...: one bio-box command in its own unit through the runbo
 }
 
 tool() {  # tool LOG ARGS...: one non-bio-box command of the image (HMMER, python) in a capped scope
-  local log=$1
+  local log=$1 io=()
   shift
+  if command -v ionice > /dev/null 2>&1; then
+    if [ "${BIOBOX_IO_CLASS:-idle}" = "best-effort" ]; then
+      io=(ionice -c 2 -n 0)
+    else
+      io=(ionice -c 3)
+    fi
+  fi
   room
   systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p CPUQuota=$((THREADS * 100))% \
-    nice -n 19 /usr/bin/time -v -a -o "$log" singularity exec --cleanenv --bind "$BIND" --bind "$ROOT:$ROOT:ro" \
+    "${io[@]}" nice -n 19 /usr/bin/time -v -a -o "$log" singularity exec --cleanenv --bind "$BIND" --bind "$ROOT:$ROOT:ro" \
     ${PFAM_DIR:+--bind "$PFAM_DIR:$PFAM_DIR:ro"} "$IMAGE" "$@"
 }

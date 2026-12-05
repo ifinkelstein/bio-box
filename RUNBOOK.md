@@ -34,13 +34,13 @@ export WORK=/tmp/if2453/c06                          # your scratch directory fo
 export BBTMP=/tmp/if2453/c06/tmp                     # the profile's tmp (real: /tmp/if2453/bio-box)
 export ROOT=/tmp/if2453/c06/root                     # the data root you build into
 export DURABLE=/tmp/if2453/w28/one/bulk              # the profile's bulk (real: /stor/scratch/Wilke/if2453/all-the-data; card W-33)
-SCOPE=(systemd-run --user --scope --quiet -p MemoryMax="$MEM" -p MemorySwapMax=0 nice -n 19)
+SCOPE=(systemd-run --user --scope --quiet -p MemoryMax="$MEM" -p MemorySwapMax=0 ionice -c 3 nice -n 19)
 SING=(singularity exec --cleanenv --env PYTHONPATH="$PYTHONPATH_POD" --env OMP_NUM_THREADS=2 --bind /tmp/if2453 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro)
 bio-box() { "${SCOPE[@]}" "${SING[@]}" "$IMAGE" python -m biobox.cli "$@"; }
 biopy() { "${SCOPE[@]}" "${SING[@]}" "$IMAGE" python "$@"; }
 ```
 
-`bio-box` and `biopy` run a short command in its own capped scope at nice 19 (AGENTS 7.2). Do not
+`bio-box` and `biopy` run a short command in its own capped scope at idle I/O priority (`ionice -c 3`) and nice 19 (AGENTS 7.2). Do not
 use them for a long job: use `scripts/pod_run.sh` (sections 2 and 7).
 
 The image (card C-32). `bio-box_faec1f4.sif` is the runtime image built from `main` at `faec1f4`,
@@ -209,7 +209,7 @@ shards run at once, each its own `run-step`:
 - `--scan-cpus C`: threads per shard. Default 4.
 - `--scan-jobs J`: shards at once. Default: the allowance when `build-stage` starts, divided by C,
   rounded down.
-- The cap is the thread count `run-step` allows one process: 40 by day; 80 at night and at weekends,
+- The cap is the thread count `run-step` allows one process: 40 by day; 56 at night and at weekends (DEC-101),
   only while no other user computes (card C-28: other users' processes, not root's or a system
   account's, use more than half a core together over a 5 s window; a reading that fails gives 40).
 - J × C above the cap when `build-stage` starts is refused before any step (exit 2). The
@@ -232,7 +232,7 @@ shards run at once, each its own `run-step`:
 - The output is the same, byte for byte, for any J and C, and whenever the allowance changes.
 
 The unit's CPU quota is `pod_run.sh --threads`, which defaults to the profile's night cap
-(`max_threads_night`, 80), the most any hour allows. It is only a ceiling, fixed at launch:
+(`max_threads_night`, 56), the most any hour allows. It is only a ceiling, fixed at launch:
 `build-stage` holds the limit of the hour itself, before each step and before each shard launch.
 This fixture launch runs two shards of one thread at once; the scratch profile allows 2 threads:
 
@@ -240,8 +240,8 @@ This fixture launch runs two shards of one thread at once; the scratch profile a
 bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" --threads 2 c11-build build-stage --profile "$PROFILE" --root "$ROOT" --stage S0 --release rC6.1 --stages S0 --genomes "$WORK/inputs/genomes-S0.json" --objects "$WORK/inputs/objects-S0.json" --library test 1 "$WORK/inputs/lib.hmm" gathering --scan-jobs 2 --scan-cpus 1
 ```
 
-For a real Pfam scan, with the real profile, do not take the whole cap. The cap (40 threads by day, 80 at
-night and at weekends, section 10) is a total over everything of ours on the pod: your build, other
+For a real Pfam scan, with the real profile, do not take the whole cap. The cap (40 threads by day, 56 at
+night and at weekends, DEC-101, section 10) is a total over everything of ours on the pod: your build, other
 agents' builds and tests, searches, and the PI's work, all together (AGENTS 7.2). Since card C-28
 `build-stage` subtracts what ours elsewhere use at each launch, but it cannot see what will start
 after its shards are launched, and a shard runs about an hour (3,291 to 3,727 s at 4 threads,
@@ -767,7 +767,7 @@ the wait *derived* from the `waiting for room` lines; `planning/measurements/202
 ```bash
 export OUT="$WORK/examples-rN.3"
 bash "$TREE/scripts/release_examples.sh" --dry-run rN.3
-systemd-run --user --unit ex-rN3 --collect --quiet -p MemoryMax=2G -p MemorySwapMax=0 -p StandardOutput=append:"$WORK/examples-rN3.log" -p StandardError=append:"$WORK/examples-rN3.log" --setenv=TREE="$TREE" --setenv=PROFILE="$PROFILE" --setenv=IMAGE="$IMAGE" --setenv=DIGEST="$DIGEST" --setenv=ROOT="$ROOT" --setenv=OUT="$OUT" --setenv=UNIT=ex-rN3 --setenv=USER="$USER" /usr/bin/nice -n 19 bash "$TREE/scripts/release_examples.sh" rN.3
+systemd-run --user --unit ex-rN3 --collect --quiet -p MemoryMax=2G -p MemorySwapMax=0 -p IOSchedulingClass=idle -p StandardOutput=append:"$WORK/examples-rN3.log" -p StandardError=append:"$WORK/examples-rN3.log" --setenv=TREE="$TREE" --setenv=PROFILE="$PROFILE" --setenv=IMAGE="$IMAGE" --setenv=DIGEST="$DIGEST" --setenv=ROOT="$ROOT" --setenv=OUT="$OUT" --setenv=UNIT=ex-rN3 --setenv=USER="$USER" ionice -c 3 /usr/bin/nice -n 19 bash "$TREE/scripts/release_examples.sh" rN.3
 tail -n 1 "$WORK/examples-rN3.log"
 ```
 
@@ -779,6 +779,20 @@ measurement-note skeleton: the run's facts, per-example counts and CPU, every ch
 into `planning/measurements/`, and copy each `$OUT/<example>/recorded_new.tsv` to
 `examples/<example>/recorded/<release>.tsv` in the same commit. A recorded value that `differs` on a new release is
 expected; on a rerun of the same release it means the code or the release changed.
+
+The examples run at once (card A-39): at most `EX_JOBS` together (default: all of them; `EX_JOBS=1` runs them one
+after another as before), and the CRISPR-Cas example runs its TniQ and Cas7f searches together, then its two
+summaries together, then its first two flanks together. `THREADS` is the threads of all of them together: each of
+`N` jobs running at once gets `THREADS / N` (integer division, at least `1`), so their CPU quotas stay within
+`THREADS` and each launch's `room` check admits them together exactly when `THREADS` fits under the cap. `MEM` is
+per unit and never divided (memory is capped per scope, AGENTS 7.2). Fewer threads do not slow a search: one is bound
+by its single shard reader, `1.61` CPUs on average at `16` threads, and one shard took `33.3 s` at `1` search thread
+against `49.1 s` at `16` (*measured*, wilkcomp02, 2026-12-03, `planning/measurements/2026-12-03_search_phase_profile.md`).
+The split is printed on stderr (and, from the release train, in `driver.log`'s `examples:` line); `summary.tsv` and
+`note.md` are the same whatever `EX_JOBS` is. Each search stages its own copy of the pack's target in `$OUT/work`
+(`46.6 GB` written on `r26.11.4`, *measured*, same note) and removes it when it ends, so three searches at once hold
+up to `~140 GB` of scratch together, against `~47 GB` one at a time (*derived*: `3 x 46.6`). A `STOP` file in the
+root stops new launches; the running examples are waited for, then the script exits `2`.
 
 ## Building a stage
 
@@ -870,11 +884,11 @@ modes and stops at the first that fails or leaves no marker). Its log is `queue.
 
 ```bash
 mkdir -p /tmp/if2453/stages/v2
-systemd-run --user --unit=v2-drv-estimate --collect -p MemoryMax=4G -p MemorySwapMax=0 \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_driver.sh" V2 estimate
-systemd-run --user --unit=v2-queue --collect -p MemoryMax=4G -p MemorySwapMax=0 -p TimeoutStopSec=300 \
+systemd-run --user --unit=v2-drv-estimate --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle \
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_driver.sh" V2 estimate
+systemd-run --user --unit=v2-queue --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle -p TimeoutStopSec=300 \
   -p StandardOutput=append:/tmp/if2453/stages/v2/queue.out -p StandardError=append:/tmp/if2453/stages/v2/queue.out \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_queue.sh" V2
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_queue.sh" V2
 ```
 
 `TimeoutStopSec=300`: a stop of the queue (or of a driver's own unit) sends TERM, and the driver's trap then stops its
@@ -914,9 +928,9 @@ Launch it in one unit of its own at `nice 19`, the log beside the stages' (the u
 names after the log are the whole plan, so put them in a file of the tree or in the note that orders the wave):
 
 ```bash
-systemd-run --user --unit=r26-11-4-wave-3 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p TimeoutStopSec=300 \
+systemd-run --user --unit=r26-11-4-wave-3 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle -p TimeoutStopSec=300 \
   -p StandardOutput=append:/tmp/if2453/stages/r26-11-4-wave-3.out -p StandardError=append:/tmp/if2453/stages/r26-11-4-wave-3.out \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" /tmp/if2453/stages/r26-11-4-wave-3.log PL2 PL3 CG1
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" /tmp/if2453/stages/r26-11-4-wave-3.log PL2 PL3 CG1
 ```
 
 When it stops, read in this order: the last line of the wave's log (stage, mode, status; `systemctl --user status
@@ -932,9 +946,9 @@ mode and each mode after it, needing each mode's `DONE` before the next, and the
 the queue. For `V2` stopped after `estimate`, `rehearse` and `before`, with `PL2` and `PL3` still to build:
 
 ```bash
-systemd-run --user --unit=r26-11-4-wave-4 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p TimeoutStopSec=300 \
+systemd-run --user --unit=r26-11-4-wave-4 --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle -p TimeoutStopSec=300 \
   -p StandardOutput=append:/tmp/if2453/stages/r26-11-4-wave-4.out -p StandardError=append:/tmp/if2453/stages/r26-11-4-wave-4.out \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" --resume-at V2 --from-mode run /tmp/if2453/stages/r26-11-4-wave-4.log V2 PL2 PL3
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/stage_wave.sh" --resume-at V2 --from-mode run /tmp/if2453/stages/r26-11-4-wave-4.log V2 PL2 PL3
 ```
 
 A mode run this way still refuses without the markers before it and with a marker made for another conf; the wave does
@@ -1100,7 +1114,11 @@ is refused. `r26.11.3` was launched without it, and so is every launch below.
 6. Only then launch.
 
 To cut the release on the pod, launch `release_train.sh run` in a small host-side driver unit. It
-checks `$ROOT/STOP`, active build units, and `/tmp` free space; verifies every earlier release and
+checks `$ROOT/STOP`, active build units, and `/tmp` free space; checks the search pack's part plan at
+`PACK_PARTS` (default `48`) with the estimator that `pack build --parts` refuses with, over the plan's stages or, once
+it is published, the release's manifest (card A-41: a planned process over 80% of the profile's
+`cpu_min_per_process` stops the launch in its first minute, before any verify, with the refusal `pack build` would
+give, which names the `--parts` that fits; relaunch with `PACK_PARTS` set to it); verifies every earlier release and
 snapshots the root listing; estimates the release; runs the release steps through `build-stage` and
 `run-step` inside the pinned runtime image by digest with the 280 CPU-minute process guard, free-space
 and scratch guards, and the DEC-43 / DEC-53 / DEC-64 rate guard (steps estimated at 24 CPU-minutes or
@@ -1108,7 +1126,9 @@ more: over 1.50 of the estimate stops the unit at once; over 1.20 and at or unde
 `recorded_over_20pct` without stopping, as more than 20% under is; the ratio compared with 1.50 is the reported
 three-decimal one); runs
 `release verify` on the new release and every earlier release (checking unchanged manifest hashes);
-builds and verifies the search pack in parts (card W-35); runs `scripts/release_examples.sh`; runs `scripts/stress/build_stage_pod/release_saturation.py measure`
+builds the search pack in parts (card W-35), whose last process verifies it and writes `pack_verified.json`
+(card W-19), and runs `pack verify` again only when that record does not name the pack id the build printed (card
+A-41; the same holds for the copy published into the host profile's pack directory); runs `scripts/release_examples.sh`; runs `scripts/stress/build_stage_pod/release_saturation.py measure`
 (card A-33, DEC-86 (1): complete-ORF NR50 family and strand-canonical syntenic adjacent NR50 pair
 saturation curves, Good–Turing coverage `C_hat`, Chao1 richness, and `k >= 3` / `k >= 5` marginal yields
 at up to 4 threads in a 16 GB read-only scope, writing `$WORK/saturation.json` and
@@ -1116,6 +1136,12 @@ at up to 4 threads in a 16 GB read-only scope, writing `$WORK/saturation.json` a
 added to the root, for the `/stor/work` durable tar backup) and `$WORK/announcement.md` (including the
 concise saturation summary line via `train_check.py --saturation-summary`). It never deletes or moves
 anything of an earlier release.
+
+The release verifies, before and after the build, run at once (card A-41): at most `VERIFY_JOBS`, by default the live
+thread allowance (`biobox.runstep`; without `--no-live-cpu`), else the profile's cap for the hour, divided by 2 (each
+verify runs in a 200% scope), at least 1 and at most the number of releases. `$WORK/driver.log` gets one
+`verify <release> (<root>): exit <n>: ...` line per release in the order of the releases once all have ended, and any
+failure stops the launch as a serial verify did.
 
 **The clustering method (DEC-77; cards B-71, B-72, A-27).** `release_train.sh` clusters with
 `CLUSTER_METHOD` (or `--cluster-method`), whose default in the train is `hybrid-b1`: for NR90 the linclust step
@@ -1128,17 +1154,25 @@ method. `--dry-run` does not print the method (card R-16, above); it is in `$WOR
 once `run` has started. With a hybrid method the finish is two steps
 (`cluster.finish.nr90`, `cluster.finish.nr50`), and intermediates of MMseqs2 that no later step reads are
 removed from the scratch as soon as the step after them is recorded (`clean_consumed`; the removals are
-listed in `<work dir>/.pruned.json`). The train's guards default to `TMP_MIN_GB=100`, `SCRATCH_MAX_GB=350`
-and `START_MIN_GB=250`. A `cluster_uid` is made from a cluster's members and the level's parameters and does
+listed in `<work dir>/.pruned.json`). The train's guards default to `TMP_MIN_GB=100` and `START_MIN_GB=250`;
+since card A-42 (DEC-103, amending DEC-77 (4)) an unset `SCRATCH_MAX_GB` is set when the build unit is launched to the
+free space of `/tmp` plus the scratch already there (a resume's), less `TMP_MIN_GB`, and `driver.log` says it in a
+`scratch guard:` line; an explicit value wins. A `cluster_uid` is made from a cluster's members and the level's parameters and does
 not contain the method: a cluster whose members are the same keeps its `cluster_uid` across methods, and the
 share of clusters whose members change with the method is measured in
 `planning/measurements/2026-11-24_c38c_linclust_vs_cascade.md`. The first release train with a hybrid method
 (`r26.11.4`) was held for the PI's review of the three cards (DEC-77 (5)); he signed it on 2026-11-26 (DEC-82), on the
 conditions that the rehearsal has passed, the dry run shows what is listed above and `df` shows the space.
 
-Launch, once the steps above are done. No `--parts`; the thread defaults of DEC-82 (5) are `T=18 J=2 CPUS=18 Q=40`
-(`release_train.sh` lines 50 to 53) and are not set here: do not pass 80 threads for clustering (the parts then pass
-280 CPU-minutes, STATUS W1, W3). With them the clustering is planned at about 15 to 19 h (*derived*, DEC-82 (5)). The
+Launch, once the steps above are done. No `--parts`, and no thread settings: since card A-42 (DEC-103) the train takes
+them from the host profile. `T` and `CPUS` (build-stage's `--threads` and `--scan-cpus`) default to `min(18, the
+profile's smaller cap)`, 18 on `wilkcomp02` and on OCI, from the profile only, so a resume at another hour launches
+the same command; do not pass 80 threads a part for clustering (the parts then pass 280 CPU-minutes, STATUS W1, W3).
+`J` (`--scan-jobs`) is passed only when set: without it build-stage runs cluster parts as many at once as the
+allowance admits at each launch (2 x 18 by day and 3 x 18 at night on `wilkcomp02`, less ours elsewhere; 4 x 18 on
+OCI, *derived*: the cap // 18). `Q`, the build unit's CPU quota, defaults to the profile's larger cap (56; 72 on OCI),
+and the pack's jobs and the examples' threads to the live allowance, else the hour's cap (DEC-103, amending DEC-75
+(1)'s 16 by day and 24 at night). `r26.11.4` ran with the earlier defaults `T=18 J=2 CPUS=18 Q=40` (DEC-82 (5)). The
 `WORK` is the one the dry run used; the log directory is made first because `systemd-run` does not make it:
 
 ```bash
@@ -1146,10 +1180,10 @@ mkdir -p /tmp/if2453/c46/train_next
 ```
 
 ```bash
-systemd-run --user --unit=c46-driver-run --collect -p MemoryMax=4G -p MemorySwapMax=0 \
+systemd-run --user --unit=c46-driver-run --collect -p MemoryMax=4G -p MemorySwapMax=0 -p IOSchedulingClass=idle \
   -p StandardOutput=append:/tmp/if2453/c46/train_next/driver.out \
   -p StandardError=append:/tmp/if2453/c46/train_next/driver.out \
-  nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/release_train.sh" run \
+  ionice -c 3 nice -n 19 bash "$TREE/scripts/stress/build_stage_pod/release_train.sh" run \
   --root /tmp/if2453/r10/root --work /tmp/if2453/c46/train_next
 ```
 
@@ -1180,8 +1214,9 @@ entry; `tests/r1/test_a13_train_accepted.py` checks that every entry's row exist
 `train_est.py rates` by hand, read-only, as `release_train.sh` runs it, to see that the stopped release now exits 0,
 then resume with the same `release_train.sh run` from a tree that carries the commit: the published steps are skipped.
 
-Resuming (cards A-15, A-20). Rerun `release_train.sh run` with the same `WORK`, `ROOT`, profile and options (`--parts`, `T`,
-`J`, `CPUS`) as the first launch, after `--dry-run` with the same ones says
+Resuming (cards A-15, A-20). Rerun `release_train.sh run` with the same `WORK`, `ROOT`, profile and options (`--parts`, and
+`T`, `J`, `CPUS` if the first launch set them; unset ones are taken from the first launch's `launch` line in
+`driver.log`, card A-42) as the first launch, after `--dry-run` with the same ones says
 `Action: resume <release> (<k> run records published; unit <n>)` and "the same as the first launch's". The train
 treats a run as a resume when `$WORK/plan.json` names a release that (1) has run records (or a run-step intent) under
 `runs/stage=<release>/` and no manifest, and the plan names it again with the same stages and earlier releases (or,
@@ -1192,7 +1227,9 @@ post-build failure in `pack`, `release_examples.sh` or `train_check.py`) and no 
 launch's `before/listing.tsv`, `before/verify-*.log` and `estimate/before.json` (they
 were taken before anything of the release was written: `root_added.tsv` is computed from that listing, and the rate
 guard judges against that estimate), verifies every earlier release again into `$WORK/resume-<n>/` and fails unless
-each manifest hash equals the first launch's, and launches the first launch's `build-stage` command, checked against
+each manifest hash equals the first launch's (card A-41: not when the release's manifest is already published; the
+verify after the build, into `$WORK/after/`, then checks every earlier release once against the first launch's hashes),
+and launches the first launch's `build-stage` command, checked against
 its `launch` line in `$WORK/driver.log`, with the same profile copy. On a resume, if a verified search pack
 (`pack_verified.json`) already exists on disk for the release and `pack verify` passes, `pack build` is skipped. When
 cutting into the real root (`ROOT == REAL_ROOT`), once the pack verifies under `$WORK/tmp/packs`, the train publishes
@@ -1508,6 +1545,42 @@ bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "
 bio-box sql --root "$ROOT" --release latest --profile "$PROFILE" --panel p="$WORK/panel" -e "SELECT count(*) FROM p_loci"
 ```
 
+**Candidate-stage 3D structural follow-up** (card W-47). `search reseek` runs Reseek v3 (invoked strictly as an
+isolated child process via `--reseek-bin`, `$BIOBOX_RESEEK_BIN`, or `PATH`, never downloaded at runtime) over
+folded 3D query structures (`<protein_uid_hex>.{pdb,cif,mmcif,cal,bca}` or a manifest TSV, sequence-verified
+against the release's `protein_seq` by default) and external `.bcb` target databases outside mutable `--root`,
+splitting `(query_shard, db_key, model_standard)` tasks to at most `200` CPU-minutes each (calibrated to `3.90`
+CPU-minutes/query in `fast` mode and `15.36` CPU-minutes/query in `sensitive` mode per `54,000,000` targets,
+*derived* from Edgar 2026 Table 1: `61 * 64 / 1000` and `240 * 64 / 1000`), converting 1-based inclusive
+coordinates to 0-based half-open `[qstart, qend)` / `[tstart, tend)`, projecting folded representative hits
+across `NR50`/`NR90` cluster members and ORFs, and writing `queries.parquet`, `databases.parquet`,
+`struct_hits.parquet`, `protein_hits.parquet`, `orf_hits.parquet`, `coverage.json`, and `RUN` (with
+crash/STOP shard resume and `--carry-from`). Saved directories mount read-only into `bio-box sql` via
+repeatable `--reseek NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" w47-reseek search reseek --root "$ROOT" --release latest --profile "$PROFILE" --structures "$WORK/folded_reps" --db afdb50="$WORK/dbs/afdb50.bcb" --mode sensitive --standard family,superfamily,fold --expand-cluster nr50 --out "$WORK/reseek" --cpus 4
+bio-box sql --root "$ROOT" --release latest --profile "$PROFILE" --reseek st="$WORK/reseek" -e "SELECT count(*) FROM st_orf_hits"
+```
+
+**Post-hit Logan SRA contig expansion** (card W-48). `search logan` expands rare or truncated loci across
+`Logan` SRA assemblies (`s3://logan-pub/`) in two modes: `--mode kmer` (queries pre-registered NCBI
+Pebblescout `ncbi_pebblescout_api` with scrubbed `ACGTN`-only bytes, or reads `--runs-tsv` offline) and
+`--mode hmm` (streams resumable `--start-byte` / `--max-compressed-bytes` HTTP `Range:` slices of
+`logan50` + seekable zstd frames of `cluster-to-protein.tsv.zst`, `0` archive bytes persisted to `/tmp`).
+It enforces `<= 4` concurrent HTTP requests, `User-Agent: curl/8.5.0`, and a 5-consecutive-refusal
+(`403`/`429`/`503`) circuit breaker, applies `DEC-65` exact `20..1,000` bp DTR trimming, deduplicates
+`contig_uid` against `--release`'s `contig_index` (`KeyLookup`), calls genes locally (`--genecall-mode
+gv-meta|default`), writes `logan_runs.parquet`, `logan_contigs.parquet`, `contigs.fna.gz`,
+`protein_hits.parquet`, `orf_hits.parquet`, `loci_summary.parquet`, `loci/*.tsv`, `coverage.json`, and
+`RUN` (plus optional `--export-stage DIR` for `s2_check_inputs.py`), and mounts read-only views in
+`bio-box sql` via repeatable `--logan NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --bind /tmp/if2453 --env PYTHONPATH="$PYTHONPATH_POD" w48-logan search logan --root "$ROOT" --release latest --profile "$PROFILE" --mode hmm --hmm "$WORK/anchors.hmm" --cutoff gathering --start-byte 0 --max-compressed-bytes 536870912 --max-runs 100 --min-models 2 --out "$WORK/logan" --cpus 4
+bio-box sql --root "$ROOT" --release latest --profile "$PROFILE" --logan lg="$WORK/logan" -e "SELECT count(*) FROM lg_contigs"
+```
+
 **Keep the results** (card W-28, DEC-33). The runs directory and every `--out` are on `/tmp`, which
 a reboot may clear. `results` keeps a closed run under the profile's `bulk` area (DEC-42, card W-33),
 in the results area `$DURABLE/results` (`$DURABLE` here is the profile's `bulk`; real:
@@ -1755,7 +1828,7 @@ a profile value is missing from this table.
 | Limit | Value | Source |
 |---|---|---|
 | Threads by day | 40 | profile `max_threads_day`; AGENTS 7.2 |
-| Threads at night and weekends | 80, only when no other compute runs | profile `max_threads_night`; DEC-74; AGENTS 7.2 |
+| Threads at night and weekends | 56, only when no other compute runs | profile `max_threads_night`; DEC-101; AGENTS 7.2 |
 | Day window | 08:00 to 20:00, Monday to Friday | profile `day_start_hour` 8, `day_end_hour` 20. An estimate until the PI confirms it with the pod owner (AGENTS 7.2) |
 | "Other compute" | other users' processes (uid above 999 and not ours; root's and system accounts' are daemons, never counted) above 0.5 of a core together, over a 5 s window (two reads of every `/proc/<pid>/stat`); a failed reading counts as busy. Estimates: other login users together used 0.01 cores and root's daemons about 0.3 (ps, wilkcomp02, 2026-11-13, measured); one single-threaded job uses 1. The load average is reported, not used: our own scan holds it near 42 | `OTHERS_BUSY_CPUS`, `CPU_WINDOW_S`, `SYSTEM_UID_MAX`, `measure_cpu` in `src/biobox/runstep.py`; card C-28 |
 | Allowance of a launch | the cap (above) less ours elsewhere: this account's processes outside the build's unit (its cgroup) and process tree, to the nearest CPU, at least 0. At night a launch of T threads counts against the day cap when 300 / T minutes from now reach the day window | `allowance`, `launch_cap` in `src/biobox/runstep.py`; card C-28 |
@@ -1770,8 +1843,8 @@ a profile value is missing from this table.
 | CRISPR step of two-repeat arrays beside Cas genes | one process, as the CRISPR step, plus one DuckDB connection of one thread capped at `DUCK_MEMORY_LIMIT` for the filter; its estimate is the scanned-base term times 1.15 plus the same 0.50 CPU-seconds per 1,000 stored contigs (per-contig sequence/FASTA I/O is identical in both producers), refused above 80% of `cpu_min_per_process` (300): 74.5 Gbp scanned at 0 contigs (derived: `0.8 × 300 × 60 / (168.1 × 1.15)`). The factor: least-squares relative-error fit over the nine built stages' filtered CRISPR run records at 168.1 CPU-s per Gbp scanned (stage filtered-to-default ratios 1.08 to 1.20, measured, wilkcomp02, 2026-11-15 to 16, `planning/measurements/2026-11-17_crispr_genecall_estimates.md`); peak RSS of one process 1.02 GB on P2 (measured, 2026-11-14) | `CRISPR_NEAR_CAS_COST`, `CRISPR_CPU_S_PER_K_CONTIGS`, `crispr_refusal` in `src/biobox/stage.py`; `run_near_cas` in `src/biobox/l1/crispr.py`; cards E-15, B-53, B-66 |
 | Gene-call step | one process when its estimate is at most 80% of `cpu_min_per_process` (300), else batches of whole genomes in `genome_uid` order, each estimated at most 240 CPU-minutes, its own run-step `genecall.batch-<j>` (card B-50; after the run-step `genecall.plan`) with `--scan-cpus` workers, at most `--scan-jobs` at once within the allowance, then the merge as the run-step `genecall`; each piece has its run record, and the step's cost is their sum; the rows stay in scratch, the root gains per batch one record in `l1/genecall_plan/` and one run record (370 to 393 bytes and 1,401 bytes on the fixture, measured, wilkcomp02, 2026-11-15, `ls -l` of a test root, card B-50); refused when one genome alone or the merge is over 240. Rates, CPU-seconds per Mbp read by the caller (a circular contig with its wrap flanks), the calls alone, one thread: single 0.7941 (stage P6), gv-meta 4.2019 linear (S1) and 4.3762 circular (778 circular virus genomes of stage V1, 34.56 Mbp contig, 88.40 Mbp read, 386.87 CPU-s, measured, wilkcomp02, 2026-11-16, card C-39; card B-53), meta 2.9450 linear and 4.4205 circular (PLSDB records of stage PL1); each measured on every 30th genome or contig (measured, wilkcomp02, 2026-11-15 to 16, cards B-48, C-26, C-39, B-53); circular single 1.5011 times linear (derived from meta mode's ratio; an estimate). The step is the calls times 1.23, the largest record-to-calls ratio of the eight built stages (derived from their run records), plus 15 s a process (estimate); the merge 15 s plus 5.5 µs a gene (derived from stage S1's merge, 0.432 CPU-minutes for 2,398,087 genes). Every built stage's record is within 0 to 16% under its estimate (S1 143.6 against 142.8, H1 169.2 against 146.1, P1 to P6 3% to 9%); S1 in 4 batches: 30.70 to 31.87 CPU-minutes a batch against 36.09 (measured, wilkcomp02, 2026-11-15). Stage PL1: 872.6 CPU-minutes in one process, 4 batches of 218.3 and a merge of 0.8 (derived, `b48_pl1_plan.py`) | `CALL_S_PER_MBP`, `STEP_OVERHEAD`, `PROCESS_S`, `PUBLISH_S_PER_GENE`, `cut_plan` in `src/biobox/l1/genecall.py`; `_genecall`, `genecall_refusal`, `_genecall_in_batches`, `_redo_lost_batches` in `src/biobox/stage.py`; `genecall_plan` in `src/biobox/registry/schemas.py`; cards B-48, B-50, B-53 |
 | Scan shard size | 30,150,753 residues: 80% of `cpu_min_per_process` (300) at 7.96 CPU-minutes per million residues (derived: 300 × 0.8 / 7.96 × 10^6; the rate of the Pfam scan of stage P1 in card C-10, measured on wilkcomp02, 2026-11-10: 2,343.74 CPU-minutes for 294.5 M residues). The 80% leaves room for a scan 25% slower per residue (derived: 1 / 0.8) | `SHARD_MARGIN` and `SCAN_CPU_MIN_PER_M` in `src/biobox/stage.py`; cards C-11, C-13 |
-| Scan shards at once | `--scan-jobs` J × `--scan-cpus` C at most the cap `run-step` allows when `build-stage` starts (40 by day, 80 at night when no other user computes); defaults C = 4, J = cap // C (10 by day, 20 at night). The cap is a total over everything of ours on the pod: `build-stage` subtracts what ours elsewhere use at each launch, not what starts later, so choose J = floor((cap - other threads) / C) (section 2). The allowance is read again before each step and before each shard launch; a launch that would pass it waits | `scan_slots` and `_launch` in `src/biobox/stage.py`; cards C-11, C-12, C-28 |
-| Unit CPU quota | the night cap, 80: a ceiling fixed at launch; `build-stage` holds the limit of the hour | `scripts/pod_run.sh --threads`, profile `max_threads_night`; DEC-74; card C-12 |
+| Scan shards at once | `--scan-jobs` J × `--scan-cpus` C at most the cap `run-step` allows when `build-stage` starts (40 by day, 56 at night when no other user computes); defaults C = 4, J = cap // C (10 by day, 14 at night, derived: 56 // 4). The cap is a total over everything of ours on the pod: `build-stage` subtracts what ours elsewhere use at each launch, not what starts later, so choose J = floor((cap - other threads) / C) (section 2). The allowance is read again before each step and before each shard launch; a launch that would pass it waits | `scan_slots` and `_launch` in `src/biobox/stage.py`; cards C-11, C-12, C-28 |
+| Unit CPU quota | the night cap, 56: a ceiling fixed at launch; `build-stage` holds the limit of the hour | `scripts/pod_run.sh --threads`, profile `max_threads_night`; DEC-101; card C-12 |
 | Smallest data file | 64 MiB (67108864 bytes), except tables the registry marks `small_ok` | profile `small_file_floor_bytes`; AGENTS 7.3 says 64 MB |
 | Work directory | `/tmp/if2453/bio-box` | profile `tmp`; AGENTS 7.3 |
 | Search pack build | one process when its estimate is at most 80% of `cpu_min_per_process` (300), else refused (exit 2) unless `--parts N`: then `unique`, N ranges of contigs for each of `igr` and `dark_orf` and a last process, each estimated and refused above the same 240 before any work, at most `--jobs` at once (one thread each) within the allowance of the hour. Rates (CPU-minutes): 0.25 per million `protein_seq` rows (unique), 0.70 and 5.45 per Gbp (igr, dark_orf), the last process 0.25 per million rows + 0.70 per Gbp + 2.6 per library, fitted to the parts of `rN.3` (measured, wilkcomp02, 2026-11-14, `planning/measurements/2026-11-14_pack_build_in_parts.md`) | `one_process_refusal`, `parts_refusal`, `build_in_parts` in `src/biobox/search/pack.py`; `SHARD_MARGIN` in `src/biobox/stage.py`; card W-35 |

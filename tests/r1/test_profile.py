@@ -26,7 +26,7 @@ def _write(tmp_path: Path, data: dict) -> Path:
 def test_shipped_profile_loads():
     p = profile.load(SHIPPED)
     assert p.max_threads_day == 40
-    assert p.max_threads_night == 80
+    assert p.max_threads_night == 56
     assert p.mem_scope == "750G"
     assert p.tmp == "/tmp/if2453/bio-box"
     assert p.nice_monolithic == 19
@@ -85,12 +85,12 @@ def test_require_mem_cap_must_be_a_bool(tmp_path, value):
 
 
 @pytest.mark.covers("C-01", "A-23")
-@pytest.mark.parametrize("hour,expected", [(7, 80), (8, 40), (19, 40), (20, 80)])
+@pytest.mark.parametrize("hour,expected", [(7, 56), (8, 40), (19, 40), (20, 56)])
 def test_threads_at(hour, expected):
     assert profile.load(SHIPPED).threads_at(hour) == expected
 
 
 @pytest.mark.covers("C-01", "A-23")
-@pytest.mark.parametrize("weekday,expected", [(4, 40), (5, 80), (6, 80)])
+@pytest.mark.parametrize("weekday,expected", [(4, 40), (5, 56), (6, 56)])
 def test_weekend_uses_the_night_cap_at_noon(weekday, expected):
     assert profile.load(SHIPPED).threads_at(12, weekday) == expected

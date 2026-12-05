@@ -1510,6 +1510,8 @@ def measure_release(
             "brand_new_pairs_ge3": ep_b3,
             "promoted_to_pairs_ge3": ep_p3,
             "net_new_pairs_ge3_per_gbp": _rate(ep_net3, new_bases),
+            "brand_new_pairs_ge3_per_gbp": _rate(ep_b3, new_bases),
+            "promoted_to_pairs_ge3_per_gbp": _rate(ep_p3, new_bases),
             "net_new_pairs_ge5": ep_net5,
             "brand_new_pairs_ge5": ep_b5,
             "promoted_to_pairs_ge5": ep_p5,
@@ -1657,7 +1659,7 @@ def add_to_history(
                 "Release-level protein-family and syntenic-pair saturation history (card A-33, DEC-86 (1)). "
                 "Every numeric entry carries value, label (measured, derived, or estimate; AGENTS.md section 6), and source."
             ),
-            "figure_title": "bio-box NR50 family and syntenic-pair saturation across stages and releases",
+            "figure_title": "bio-box NR50 family and syntenic-pair saturation across releases",
             "footnote": (
                 "Complete ORFs exclude linear-contig edge fragments (dist_to_contig_end_bp == 0) and retain all circular-contig "
                 "CDS; incidences count distinct contig_dim.genome_uid per NR50 cluster or strand-canonical adjacent NR50 pair."
@@ -1733,6 +1735,20 @@ def add_to_history(
             "promoted_to_ge3": _meas(se["promoted_to_ge3"], host, date_str, command, f"{se_src}: complete-ORF NR50 promoted 1..2 -> >=3 genomes"),
             "net_new_ge3": _deriv(se["net_new_ge3"], "brand_new_ge3 + promoted_to_ge3", f"{se_src}: net new k>=3 complete-ORF NR50"),
             "net_new_ge3_per_gbp": _deriv(se["net_new_ge3_per_gbp"], "net_new_ge3 / (new_stored_bases / 1e9)", f"{se_src}: net new k>=3 NR50 per Gbp"),
+            "brand_new_ge3_per_gbp": _deriv(
+                se.get("brand_new_ge3_per_gbp")
+                if "brand_new_ge3_per_gbp" in se
+                else (None if se["new_stored_bases"] == 0 else se["brand_new_ge3"] / (se["new_stored_bases"] / 1e9)),
+                "brand_new_ge3 / (new_stored_bases / 1e9)",
+                f"{se_src}: brand-new k>=3 NR50 per Gbp",
+            ),
+            "promoted_to_ge3_per_gbp": _deriv(
+                se.get("promoted_to_ge3_per_gbp")
+                if "promoted_to_ge3_per_gbp" in se
+                else (None if se["new_stored_bases"] == 0 else se["promoted_to_ge3"] / (se["new_stored_bases"] / 1e9)),
+                "promoted_to_ge3 / (new_stored_bases / 1e9)",
+                f"{se_src}: promoted k>=3 NR50 per Gbp",
+            ),
             "brand_new_ge5": _meas(se["brand_new_ge5"], host, date_str, command, f"{se_src}: complete-ORF NR50 jumping 0 -> >=5 genomes"),
             "promoted_to_ge5": _meas(se["promoted_to_ge5"], host, date_str, command, f"{se_src}: complete-ORF NR50 promoted 1..4 -> >=5 genomes"),
             "net_new_ge5": _deriv(se["net_new_ge5"], "brand_new_ge5 + promoted_to_ge5", f"{se_src}: net new k>=5 complete-ORF NR50"),
@@ -1741,6 +1757,20 @@ def add_to_history(
             "promoted_to_pairs_ge3": _meas(se["promoted_to_pairs_ge3"], host, date_str, command, f"{se_src}: canonical pairs promoted 1..2 -> >=3 genomes"),
             "net_new_pairs_ge3": _deriv(se["net_new_pairs_ge3"], "brand_new_pairs_ge3 + promoted_to_pairs_ge3", f"{se_src}: net new k>=3 canonical pairs"),
             "net_new_pairs_ge3_per_gbp": _deriv(se["net_new_pairs_ge3_per_gbp"], "net_new_pairs_ge3 / (new_stored_bases / 1e9)", f"{se_src}: net new k>=3 canonical pairs per Gbp"),
+            "brand_new_pairs_ge3_per_gbp": _deriv(
+                se.get("brand_new_pairs_ge3_per_gbp")
+                if "brand_new_pairs_ge3_per_gbp" in se
+                else (None if se["new_stored_bases"] == 0 else se["brand_new_pairs_ge3"] / (se["new_stored_bases"] / 1e9)),
+                "brand_new_pairs_ge3 / (new_stored_bases / 1e9)",
+                f"{se_src}: brand-new k>=3 canonical pairs per Gbp",
+            ),
+            "promoted_to_pairs_ge3_per_gbp": _deriv(
+                se.get("promoted_to_pairs_ge3_per_gbp")
+                if "promoted_to_pairs_ge3_per_gbp" in se
+                else (None if se["new_stored_bases"] == 0 else se["promoted_to_pairs_ge3"] / (se["new_stored_bases"] / 1e9)),
+                "promoted_to_pairs_ge3 / (new_stored_bases / 1e9)",
+                f"{se_src}: promoted k>=3 canonical pairs per Gbp",
+            ),
         }
 
     run_stats_wrapped = None
@@ -1896,68 +1926,198 @@ def check_history(hist: dict) -> list[str]:
 
 
 def _style() -> None:
+    import matplotlib.font_manager as fm
     import matplotlib.pyplot as plt
+
+    preferred = ["Source Sans 3", "Source Sans Pro", "Helvetica Neue", "Arial", "DejaVu Sans"]
+    installed = {f.name for f in fm.fontManager.ttflist}
+    sans = [f for f in preferred if f in installed] or preferred
 
     plt.rcParams.update({
         "font.family": "sans-serif",
-        "font.sans-serif": ["Source Sans 3", "Source Sans Pro", "DejaVu Sans", "Arial"],
+        "font.sans-serif": sans,
+        "text.color": "#111111",
+        "axes.labelcolor": "#111111",
+        "axes.titlecolor": "#111111",
+        "xtick.color": "#222222",
+        "ytick.color": "#222222",
         "axes.spines.top": False,
         "axes.spines.right": False,
+        "axes.titlelocation": "left",
         "axes.edgecolor": "#333333",
         "axes.linewidth": 0.8,
         "axes.facecolor": "white",
         "figure.facecolor": "white",
+        "xtick.direction": "out",
+        "ytick.direction": "out",
+        "xtick.major.size": 3.5,
+        "ytick.major.size": 3.5,
         "svg.fonttype": "none",
-        "svg.hashsalt": "bio-box-a33",
+        "pdf.fonttype": 42,
+        "svg.hashsalt": "bio-box-a36",
         "savefig.dpi": 300,
     })
 
 
-def _smart_stage_ticks(ax, x_gbp: np.ndarray, stages: list[str], ymax: float) -> None:
-    last_x = -1e9
-    span = max(float(x_gbp[-1]), 1e-6)
-    min_dx = 0.065 * span
-    for i, (xv, st) in enumerate(zip(x_gbp, stages)):
-        is_end = i in (0, len(stages) - 1)
-        if is_end or (xv - last_x >= min_dx and (x_gbp[-1] - xv >= min_dx * 0.7)):
-            ax.axvline(xv, color="#EAEAEA", lw=0.6, zorder=1)
-            ax.text(xv, ymax * 0.985, st, ha="center", va="top", fontsize=7.1, color="#555555")
-            last_x = xv
+def _ordered_releases(hist: dict) -> list[dict]:
+    raw = list(hist.get("releases", []))
+    if not raw:
+        raise ValueError("history JSON contains zero releases")
+    indexed = sorted(
+        enumerate(raw),
+        key=lambda ir: (float(ir[1]["totals"]["stored_gbp"]["value"]), len(ir[1].get("stages", [])), ir[0]),
+    )
+    return [r for _, r in indexed]
+
+
+def _fmt_gbp_span(gbp: float, *, signed: bool = False) -> str:
+    pfx = "+" if signed else ""
+    if gbp >= 0.1 or gbp == 0.0:
+        return f"{pfx}{gbp:.1f} Gbp"
+    if gbp >= 1e-4:
+        return f"{pfx}{gbp * 1e3:.1f} Mbp"
+    return f"{pfx}{gbp * 1e6:.1f} kbp"
+
+
+def _add_release_top_axis(ax, x_gbp: np.ndarray, rel_ids: list[str], xmax: float):
+    for xv in x_gbp:
+        ax.axvline(float(xv), color="#EAEAEA", lw=0.8, zorder=1)
+    sec = ax.secondary_xaxis("top")
+    sec.spines["top"].set_visible(False)
+    sec.set_xticks(x_gbp)
+    crowded = len(x_gbp) >= 6 or (
+        len(x_gbp) >= 2 and float(np.min(np.diff(x_gbp))) < 0.11 * max(xmax, 1e-9)
+    )
+    rot = 25.0 if crowded else 0.0
+    sec.set_xticklabels(
+        rel_ids,
+        fontsize=8.1,
+        color="#333333",
+        rotation=rot,
+        ha="left" if crowded else "center",
+    )
+    sec.tick_params(axis="x", direction="out", length=3.0, width=0.7, color="#888888", pad=2.0)
+    return sec
+
+
+def _release_marginal_yields(
+    rels: list[dict],
+) -> tuple[list[str], list[bool], np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    y_labels: list[str] = []
+    is_baseline: list[bool] = []
+    bn_fam = np.zeros(len(rels), dtype=float)
+    pr_fam = np.zeros(len(rels), dtype=float)
+    bn_pair = np.zeros(len(rels), dtype=float)
+    pr_pair = np.zeros(len(rels), dtype=float)
+
+    for idx, r in enumerate(rels):
+        rid = r["release"]
+        tot = r["totals"]
+        tot_gbp = float(tot["stored_gbp"]["value"])
+        se = r.get("since_earlier")
+        if se is not None and float(se["new_stored_gbp"]["value"]) > 0.0:
+            d_gbp = float(se["new_stored_gbp"]["value"])
+            bn_fam[idx] = (
+                float(se["brand_new_ge3_per_gbp"]["value"])
+                if se.get("brand_new_ge3_per_gbp") is not None
+                else float(se["brand_new_ge3"]["value"]) / d_gbp
+            )
+            pr_fam[idx] = (
+                float(se["promoted_to_ge3_per_gbp"]["value"])
+                if se.get("promoted_to_ge3_per_gbp") is not None
+                else float(se["promoted_to_ge3"]["value"]) / d_gbp
+            )
+            bn_pair[idx] = (
+                float(se["brand_new_pairs_ge3_per_gbp"]["value"])
+                if se.get("brand_new_pairs_ge3_per_gbp") is not None
+                else float(se["brand_new_pairs_ge3"]["value"]) / d_gbp
+            )
+            pr_pair[idx] = (
+                float(se["promoted_to_pairs_ge3_per_gbp"]["value"])
+                if se.get("promoted_to_pairs_ge3_per_gbp") is not None
+                else float(se["promoted_to_pairs_ge3"]["value"]) / d_gbp
+            )
+            y_labels.append(f"{rid} ({_fmt_gbp_span(d_gbp, signed=True)})")
+            is_baseline.append(False)
+        elif idx == 0:
+            if tot_gbp > 0.0:
+                bn_fam[idx] = float(tot["complete_orf"]["ge3"]["value"]) / tot_gbp
+                bn_pair[idx] = float(tot["syntenic_pairs"]["pairs_ge3"]["value"]) / tot_gbp
+            y_labels.append(f"{rid} ({_fmt_gbp_span(tot_gbp)})")
+            is_baseline.append(True)
+        else:
+            prev_tot = rels[idx - 1]["totals"]
+            d_gbp = max(0.0, tot_gbp - float(prev_tot["stored_gbp"]["value"]))
+            if d_gbp > 0.0:
+                bn_fam[idx] = max(
+                    0.0,
+                    float(tot["complete_orf"]["ge3"]["value"]) - float(prev_tot["complete_orf"]["ge3"]["value"]),
+                ) / d_gbp
+                bn_pair[idx] = max(
+                    0.0,
+                    float(tot["syntenic_pairs"]["pairs_ge3"]["value"])
+                    - float(prev_tot["syntenic_pairs"]["pairs_ge3"]["value"]),
+                ) / d_gbp
+            y_labels.append(f"{rid} ({_fmt_gbp_span(d_gbp, signed=True)})")
+            is_baseline.append(False)
+
+    return y_labels, is_baseline, bn_fam, pr_fam, bn_pair, pr_pair
 
 
 def build_figure(hist: dict):
     import matplotlib.pyplot as plt
 
-    rels = {r["release"]: r for r in hist["releases"]}
-    coll_id = hist["collector_release"]
-    coll = rels[coll_id]
-    curve = coll["stage_curve"]
-    n_st = len(curve)
+    rels = _ordered_releases(hist)
+    n_rel = len(rels)
+    rel_ids = [r["release"] for r in rels]
+    latest = rels[-1]
+    latest_id = latest["release"]
 
-    stages = [r["stage"] for r in curve]
-    cum_gbp = np.array([float(r["cum_stored_gbp"]["value"]) for r in curve])
-    scale_fam = 1e6 if float(coll["totals"]["all_orf"]["s_obs"]["value"]) >= 50_000 else 1.0
+    x_gbp = np.array([float(r["totals"]["stored_gbp"]["value"]) for r in rels], dtype=float)
+    xmax = max(float(x_gbp[-1]) * 1.08, 1e-3)
+
+    max_all_s = max(float(r["totals"]["all_orf"]["s_obs"]["value"]) for r in rels)
+    scale_fam = 1e6 if max_all_s >= 50_000 else 1.0
     unit_fam = "millions" if scale_fam == 1e6 else "count"
 
-    all_ge1 = np.array([float(r["all_orf"]["s_obs"]["value"]) / scale_fam for r in curve])
-    comp_ge1 = np.array([float(r["complete_orf"]["s_obs"]["value"]) / scale_fam for r in curve])
-    comp_ge3 = np.array([float(r["complete_orf"]["ge3"]["value"]) / scale_fam for r in curve])
-    comp_ge5 = np.array([float(r["complete_orf"]["ge5"]["value"]) / scale_fam for r in curve])
+    all_ge1 = np.array([float(r["totals"]["all_orf"]["s_obs"]["value"]) / scale_fam for r in rels])
+    comp_ge1 = np.array([float(r["totals"]["complete_orf"]["s_obs"]["value"]) / scale_fam for r in rels])
+    comp_ge3 = np.array([float(r["totals"]["complete_orf"]["ge3"]["value"]) / scale_fam for r in rels])
+    comp_ge5 = np.array([float(r["totals"]["complete_orf"]["ge5"]["value"]) / scale_fam for r in rels])
 
-    chat_comp = np.array([100.0 * float(r["complete_orf"]["c_hat"]["value"]) for r in curve])
-    chat_all = np.array([100.0 * float(r["all_orf"]["c_hat"]["value"]) for r in curve])
-    chat_pair = np.array([100.0 * float(r["syntenic_pairs"]["c_hat_pairs"]["value"]) for r in curve])
+    chat_comp = np.array([100.0 * float(r["totals"]["complete_orf"]["c_hat"]["value"]) for r in rels])
+    chat_all = np.array([100.0 * float(r["totals"]["all_orf"]["c_hat"]["value"]) for r in rels])
+    chat_pair = np.array([100.0 * float(r["totals"]["syntenic_pairs"]["c_hat_pairs"]["value"]) for r in rels])
 
-    fig = plt.figure(figsize=(16.0, 11.6))
+    crowded_top = n_rel >= 6 or (n_rel >= 2 and float(np.min(np.diff(x_gbp))) < 0.11 * xmax)
+    title_pad_top = 28 if crowded_top else 20
+
+    # Dynamic height scaling with len(releases): fixed top-panel geometry + smooth bar-panel height
+    top_in = 1.26 if crowded_top else 1.12
+    h_top = 4.25
+    gap_in = 1.18
+    h_bot = max(2.20, 1.05 + 0.54 * n_rel)
+    bot_in = 0.90
+    fig_h = top_in + h_top + gap_in + h_bot + bot_in
+
+    fig = plt.figure(figsize=(15.8, fig_h))
     gs = fig.add_gridspec(
-        2, 2, height_ratios=[1.0, 1.12], width_ratios=[1.0, 1.0],
-        hspace=0.38, wspace=0.25, left=0.085, right=0.965, top=0.895, bottom=0.095,
+        2, 2,
+        height_ratios=[h_top, h_bot],
+        width_ratios=[1.0, 1.0],
+        hspace=gap_in / (0.5 * (h_top + h_bot)),
+        wspace=0.27,
+        left=0.115,
+        right=0.970,
+        top=1.0 - (top_in / fig_h),
+        bottom=bot_in / fig_h,
     )
     ax_a = fig.add_subplot(gs[0, 0])
     ax_b = fig.add_subplot(gs[0, 1])
     ax_c = fig.add_subplot(gs[1, 0])
     ax_d = fig.add_subplot(gs[1, 1])
 
+    # Okabe-Ito colorblind-safe qualitative palette (Wilke)
     c_gray = "#7F8C8D"
     c_blue = "#0072B2"
     c_verm = "#D55E00"
@@ -1965,136 +2125,176 @@ def build_figure(hist: dict):
     c_purple = "#CC79A7"
     c_orange = "#E69F00"
 
-    # Panel a: collector curves of NR50 families across cumulative stored Gbp
-    x0 = np.r_[0.0, cum_gbp]
-    ymax_a = max(float(all_ge1.max()), 1e-6) * 1.22
-    _smart_stage_ticks(ax_a, cum_gbp, stages, ymax_a)
-    ax_a.plot(x0, np.r_[0.0, all_ge1], color=c_gray, lw=1.7, ls="--", marker="o", ms=3.8, label="All ORFs (incl. edge fragments)", zorder=3)
-    ax_a.plot(x0, np.r_[0.0, comp_ge1], color=c_blue, lw=2.2, marker="o", ms=4.5, label="Complete ORFs (k >= 1 genome)", zorder=4)
-    ax_a.plot(x0, np.r_[0.0, comp_ge3], color=c_verm, lw=2.2, marker="s", ms=4.5, label="Complete ORFs, k >= 3 genomes", zorder=5)
-    ax_a.plot(x0, np.r_[0.0, comp_ge5], color=c_green, lw=2.0, marker="^", ms=4.6, label="Complete ORFs, k >= 5 genomes", zorder=5)
+    # Panel a: collector curves of NR50 families from (0, 0) across releases
+    x0 = np.r_[0.0, x_gbp]
+    ymax_a = max(float(all_ge1.max()), 1e-6) * 1.44
+    _add_release_top_axis(ax_a, x_gbp, rel_ids, xmax)
+    ax_a.plot(
+        x0, np.r_[0.0, all_ge1],
+        color=c_gray, lw=1.8, ls="--", marker="o", ms=4.8,
+        label="All ORFs (incl. edge fragments)", zorder=3,
+    )
+    ax_a.plot(
+        x0, np.r_[0.0, comp_ge1],
+        color=c_blue, lw=2.3, marker="o", ms=5.4,
+        label="Complete ORFs (k >= 1 genome)", zorder=4,
+    )
+    ax_a.plot(
+        x0, np.r_[0.0, comp_ge3],
+        color=c_verm, lw=2.3, marker="s", ms=5.2,
+        label="Complete ORFs, k >= 3 genomes", zorder=5,
+    )
+    ax_a.plot(
+        x0, np.r_[0.0, comp_ge5],
+        color=c_green, lw=2.1, marker="^", ms=5.4,
+        label="Complete ORFs, k >= 5 genomes", zorder=5,
+    )
 
-    other_ids = sorted(k for k in rels if k != coll_id)
-    for rid in other_ids:
-        rdoc = rels[rid]
-        xg = float(rdoc["totals"]["stored_gbp"]["value"])
-        yc1 = float(rdoc["totals"]["complete_orf"]["s_obs"]["value"]) / scale_fam
-        yc3 = float(rdoc["totals"]["complete_orf"]["ge3"]["value"]) / scale_fam
-        ax_a.scatter([xg], [yc1], s=46, facecolors="white", edgecolors=c_blue, linewidths=1.6, zorder=6)
-        ax_a.scatter([xg], [yc3], s=46, facecolors="white", edgecolors=c_verm, linewidths=1.6, zorder=6,
-                     label=f"{rid} own clustering (open)" if rid == other_ids[0] else None)
-
-    chao_comp = float(coll["totals"]["complete_orf"]["chao1"]["value"]) / scale_fam
+    chao_comp = float(latest["totals"]["complete_orf"]["chao1"]["value"]) / scale_fam
     fmt_v = (lambda v: f"{v:.2f}M") if scale_fam == 1e6 else (lambda v: f"{v:.0f}")
     ax_a.text(
-        0.02, 0.56,
-        f"At {coll_id} ({cum_gbp[-1]:.1f} Gbp):\n"
+        0.52, 0.97,
+        f"Latest {latest_id} ({x_gbp[-1]:.1f} Gbp):\n"
         f"All ORFs: {fmt_v(all_ge1[-1])}\n"
         f"Complete ORFs: {fmt_v(comp_ge1[-1])} (Chao1 {fmt_v(chao_comp)})\n"
         f"k >= 3 genomes: {fmt_v(comp_ge3[-1])}\n"
         f"k >= 5 genomes: {fmt_v(comp_ge5[-1])}",
-        transform=ax_a.transAxes, ha="left", va="top", fontsize=7.4, color="#222222", linespacing=1.26,
+        transform=ax_a.transAxes, ha="left", va="top", fontsize=7.6, color="#222222", linespacing=1.25,
         bbox=dict(boxstyle="round,pad=0.30", facecolor="#F8F9FA", edgecolor="#CCCCCC", lw=0.7), zorder=7,
     )
-    ax_a.set_xlim(0, max(float(cum_gbp[-1]) * 1.06, 1e-3))
-    ax_a.set_ylim(0, ymax_a)
-    ax_a.set_xlabel("Cumulative stored sequence (Gbp)", fontsize=9.2)
-    ax_a.set_ylabel(f"Cumulative NR50 families ({unit_fam})", fontsize=9.2)
-    ax_a.set_title(f"a   NR50 family collector curves across {coll_id} stages", loc="left", fontsize=10.2, fontweight="bold", pad=10)
-    ax_a.legend(loc="upper left", bbox_to_anchor=(0.01, 0.94), frameon=True, facecolor="white", framealpha=0.90, edgecolor="none", fontsize=7.3)
+    ax_a.set_xlim(0.0, xmax)
+    ax_a.set_ylim(0.0, ymax_a)
+    ax_a.set_xlabel("Cumulative stored sequence (Gbp)", fontsize=9.4)
+    ax_a.set_ylabel(f"Cumulative NR50 families ({unit_fam})", fontsize=9.4)
+    ax_a.set_title(
+        "a   NR50 family collector curves across releases",
+        loc="left", fontsize=10.4, fontweight="bold", pad=title_pad_top,
+    )
+    ax_a.legend(
+        loc="upper left", bbox_to_anchor=(0.015, 0.98),
+        frameon=True, facecolor="white", framealpha=0.90, edgecolor="none", fontsize=7.6,
+    )
     ax_a.grid(axis="y", color="#E5E5E5", lw=0.6)
     ax_a.set_axisbelow(True)
 
-    # Panel b: Good-Turing sample coverage C_hat (%)
-    _smart_stage_ticks(ax_b, cum_gbp, stages, 108.0)
-    ax_b.plot(cum_gbp, chat_comp, color=c_blue, lw=2.3, marker="o", ms=4.8, label="Complete-ORF NR50 families", zorder=5)
-    ax_b.plot(cum_gbp, chat_all, color=c_verm, lw=1.5, ls="--", marker="s", ms=3.4, label="All-ORF NR50 families (with edge fragments)", zorder=6)
-    ax_b.plot(cum_gbp, chat_pair, color=c_purple, lw=2.2, marker="D", ms=4.4, label="Strand-canonical adjacent NR50 pairs", zorder=5)
-
-    for rid in other_ids:
-        rdoc = rels[rid]
-        xg = float(rdoc["totals"]["stored_gbp"]["value"])
-        cc = 100.0 * float(rdoc["totals"]["complete_orf"]["c_hat"]["value"])
-        cp = 100.0 * float(rdoc["totals"]["syntenic_pairs"]["c_hat_pairs"]["value"])
-        ax_b.scatter([xg], [cc], s=46, facecolors="white", edgecolors=c_blue, linewidths=1.6, zorder=6)
-        ax_b.scatter([xg], [cp], s=46, facecolors="white", edgecolors=c_purple, linewidths=1.6, zorder=6)
+    # Panel b: Good-Turing sample coverage C_hat (%) across releases
+    _add_release_top_axis(ax_b, x_gbp, rel_ids, xmax)
+    ax_b.plot(
+        x_gbp, chat_comp,
+        color=c_blue, lw=2.3, marker="o", ms=5.6,
+        label="Complete-ORF NR50 families", zorder=5,
+    )
+    ax_b.plot(
+        x_gbp, chat_all,
+        color=c_verm, lw=1.6, ls="--", marker="s", ms=4.2,
+        label="All-ORF NR50 families (with edge fragments)", zorder=6,
+    )
+    ax_b.plot(
+        x_gbp, chat_pair,
+        color=c_purple, lw=2.2, marker="D", ms=5.0,
+        label="Strand-canonical adjacent NR50 pairs", zorder=5,
+    )
 
     ax_b.text(
         0.02, 0.05,
-        f"{coll_id} Good-Turing coverage C_hat:\n"
+        f"Latest {latest_id} Good-Turing C_hat:\n"
         f"Complete-ORF NR50: {chat_comp[-1]:.1f}%\n"
         f"All-ORF NR50: {chat_all[-1]:.1f}%\n"
         f"Syntenic NR50 pairs: {chat_pair[-1]:.1f}%",
-        transform=ax_b.transAxes, ha="left", va="bottom", fontsize=7.4, color="#222222", linespacing=1.26,
+        transform=ax_b.transAxes, ha="left", va="bottom", fontsize=7.6, color="#222222", linespacing=1.25,
         bbox=dict(boxstyle="round,pad=0.30", facecolor="#F8F9FA", edgecolor="#CCCCCC", lw=0.7), zorder=7,
     )
-    ax_b.set_xlim(0, max(float(cum_gbp[-1]) * 1.06, 1e-3))
-    ax_b.set_ylim(0, 108.0)
+    ax_b.set_xlim(0.0, xmax)
+    ax_b.set_ylim(0.0, 108.0)
     ax_b.set_yticks([0, 20, 40, 60, 80, 100])
     ax_b.set_yticklabels(["0%", "20%", "40%", "60%", "80%", "100%"])
-    ax_b.set_xlabel("Cumulative stored sequence (Gbp)", fontsize=9.2)
-    ax_b.set_ylabel("Good-Turing genome-incidence coverage C_hat", fontsize=9.2)
-    ax_b.set_title("b   Sample coverage of families and syntenic gene pairs", loc="left", fontsize=10.2, fontweight="bold", pad=10)
-    ax_b.legend(loc="lower right", frameon=True, facecolor="white", framealpha=0.90, edgecolor="none", fontsize=7.3)
+    ax_b.set_xlabel("Cumulative stored sequence (Gbp)", fontsize=9.4)
+    ax_b.set_ylabel("Good-Turing genome-incidence coverage C_hat", fontsize=9.4)
+    ax_b.set_title(
+        "b   Good-Turing sample coverage across releases",
+        loc="left", fontsize=10.4, fontweight="bold", pad=title_pad_top,
+    )
+    ax_b.legend(
+        loc="lower right", bbox_to_anchor=(0.985, 0.03),
+        frameon=True, facecolor="white", framealpha=0.90, edgecolor="none", fontsize=7.6,
+    )
     ax_b.grid(axis="y", color="#E5E5E5", lw=0.6)
     ax_b.set_axisbelow(True)
 
-    # Panel c: Marginal k >= 3 complete-ORF NR50 families per stored Gbp (brand-new vs promoted)
-    yp = np.arange(n_st)[::-1]
-    raw_bn3 = np.array([float((r["marginal"]["brand_new_ge3_per_gbp"] or {"value": 0.0})["value"]) for r in curve])
-    raw_pr3 = np.array([float((r["marginal"]["promoted_to_ge3_per_gbp"] or {"value": 0.0})["value"]) for r in curve])
+    # Release-level marginal / baseline bar data for panels c and d
+    y_labels, is_base, raw_bn3, raw_pr3, raw_pbn3, raw_ppr3 = _release_marginal_yields(rels)
+    yp = np.arange(n_rel, dtype=float)[::-1]
+    bar_h = 0.50 if n_rel <= 3 else 0.62
+    top_headroom = 0.42 + 0.24 * max(n_rel, 2)
+
+    # Panel c: Marginal k >= 3 complete-ORF NR50 families per stored Gbp, by release
     rate_scale_c = 1e3 if max(float((raw_bn3 + raw_pr3).max()), 0.0) >= 1_000 else 1.0
     unit_c = "thousands / Gbp" if rate_scale_c == 1e3 else "count / Gbp"
     bn3 = raw_bn3 / rate_scale_c
     pr3 = raw_pr3 / rate_scale_c
     tot3 = bn3 + pr3
 
-    stage_labels = [f"{r['stage']} ({r['class']})" if r.get("class") and r["class"] != "other" else r["stage"] for r in curve]
-    ax_c.barh(yp, bn3, height=0.66, color=c_blue, edgecolor="white", lw=0.5, label="Brand-new (0 -> >=3 genomes)")
-    ax_c.barh(yp, pr3, left=bn3, height=0.66, color=c_orange, edgecolor="white", lw=0.5, label="Promoted (1..2 -> >=3 genomes)")
+    ax_c.barh(yp, bn3, height=bar_h, color=c_blue, edgecolor="white", lw=0.6, label="Brand-new (0 -> >=3 genomes)")
+    ax_c.barh(yp, pr3, left=bn3, height=bar_h, color=c_orange, edgecolor="white", lw=0.6, label="Promoted (1..2 -> >=3 genomes)")
     vmax_c = max(float(tot3.max()), 1.0)
-    for y, v, p_v in zip(yp, tot3, pr3):
+    for y, v, p_v, base_flag in zip(yp, tot3, pr3, is_base):
         lbl = f"{v:,.1f}k" if rate_scale_c == 1e3 else f"{v:,.0f}"
-        if v > 0 and p_v / v >= 0.15:
+        if base_flag:
+            lbl += " (baseline)"
+        elif v > 0 and p_v / v >= 0.10:
             lbl += f" ({100.0 * p_v / v:.0f}% prom.)"
-        ax_c.text(v + 0.016 * vmax_c, y, lbl, va="center", ha="left", fontsize=7.3, color="#222222")
+        ax_c.text(v + 0.018 * vmax_c, y, lbl, va="center", ha="left", fontsize=8.0, color="#222222")
     ax_c.set_yticks(yp)
-    ax_c.set_yticklabels(stage_labels, fontsize=7.6)
-    ax_c.set_xlim(0, vmax_c * 1.52)
-    ax_c.set_xlabel(f"Marginal k >= 3 complete-ORF NR50 families ({unit_c})", fontsize=9.2)
-    ax_c.set_title("c   Marginal multi-genome NR50 yield per Gbp, by stage", loc="left", fontsize=10.2, fontweight="bold", pad=10)
-    ax_c.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.92, edgecolor="none", fontsize=7.3)
+    ax_c.set_yticklabels(y_labels, fontsize=8.2)
+    ax_c.set_ylim(-0.56, max(n_rel - 1, 0) + top_headroom)
+    ax_c.set_xlim(0.0, vmax_c * 1.38)
+    ax_c.set_xlabel(f"Marginal k >= 3 complete-ORF NR50 families ({unit_c})", fontsize=9.4)
+    ax_c.set_title(
+        "c   Marginal multi-genome NR50 yield per Gbp, by release",
+        loc="left", fontsize=10.4, fontweight="bold", pad=12,
+    )
+    ax_c.legend(
+        loc="upper left", bbox_to_anchor=(0.0, 1.01), ncol=2,
+        frameon=False, fontsize=7.6, columnspacing=1.2, handlelength=1.4,
+    )
     ax_c.grid(axis="x", color="#E5E5E5", lw=0.6)
     ax_c.set_axisbelow(True)
 
-    # Panel d: Marginal k >= 3 strand-canonical syntenic NR50 pairs per stored Gbp
-    raw_pbn3 = np.array([float((r["marginal"]["brand_new_pairs_ge3_per_gbp"] or {"value": 0.0})["value"]) for r in curve])
-    raw_ppr3 = np.array([float((r["marginal"]["promoted_to_pairs_ge3_per_gbp"] or {"value": 0.0})["value"]) for r in curve])
+    # Panel d: Marginal k >= 3 strand-canonical syntenic NR50 pairs per stored Gbp, by release
     rate_scale_d = 1e3 if max(float((raw_pbn3 + raw_ppr3).max()), 0.0) >= 1_000 else 1.0
     unit_d = "thousands / Gbp" if rate_scale_d == 1e3 else "count / Gbp"
     pbn3 = raw_pbn3 / rate_scale_d
     ppr3 = raw_ppr3 / rate_scale_d
     ptot3 = pbn3 + ppr3
 
-    ax_d.barh(yp, pbn3, height=0.66, color=c_purple, edgecolor="white", lw=0.5, label="Brand-new pairs (0 -> >=3 genomes)")
-    ax_d.barh(yp, ppr3, left=pbn3, height=0.66, color=c_green, edgecolor="white", lw=0.5, label="Promoted pairs (1..2 -> >=3 genomes)")
+    ax_d.barh(yp, pbn3, height=bar_h, color=c_purple, edgecolor="white", lw=0.6, label="Brand-new pairs (0 -> >=3 genomes)")
+    ax_d.barh(yp, ppr3, left=pbn3, height=bar_h, color=c_green, edgecolor="white", lw=0.6, label="Promoted pairs (1..2 -> >=3 genomes)")
     vmax_d = max(float(ptot3.max()), 1.0)
-    for y, v, p_v in zip(yp, ptot3, ppr3):
+    for y, v, p_v, base_flag in zip(yp, ptot3, ppr3, is_base):
         lbl = f"{v:,.1f}k" if rate_scale_d == 1e3 else f"{v:,.0f}"
-        if v > 0 and p_v / v >= 0.15:
+        if base_flag:
+            lbl += " (baseline)"
+        elif v > 0 and p_v / v >= 0.10:
             lbl += f" ({100.0 * p_v / v:.0f}% prom.)"
-        ax_d.text(v + 0.016 * vmax_d, y, lbl, va="center", ha="left", fontsize=7.3, color="#222222")
+        ax_d.text(v + 0.018 * vmax_d, y, lbl, va="center", ha="left", fontsize=8.0, color="#222222")
     ax_d.set_yticks(yp)
-    ax_d.set_yticklabels([r["stage"] for r in curve], fontsize=7.6)
-    ax_d.set_xlim(0, vmax_d * 1.62)
-    ax_d.set_xlabel(f"Marginal k >= 3 syntenic NR50 pairs ({unit_d})", fontsize=9.2)
-    ax_d.set_title("d   Marginal multi-genome syntenic pair yield per Gbp, by stage", loc="left", fontsize=10.2, fontweight="bold", pad=10)
-    ax_d.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.92, edgecolor="none", fontsize=7.3)
+    ax_d.set_yticklabels(y_labels, fontsize=8.2)
+    ax_d.set_ylim(-0.56, max(n_rel - 1, 0) + top_headroom)
+    ax_d.set_xlim(0.0, vmax_d * 1.38)
+    ax_d.set_xlabel(f"Marginal k >= 3 syntenic NR50 pairs ({unit_d})", fontsize=9.4)
+    ax_d.set_title(
+        "d   Marginal multi-genome syntenic pair yield per Gbp, by release",
+        loc="left", fontsize=10.4, fontweight="bold", pad=12,
+    )
+    ax_d.legend(
+        loc="upper left", bbox_to_anchor=(0.0, 1.01), ncol=2,
+        frameon=False, fontsize=7.6, columnspacing=1.2, handlelength=1.4,
+    )
     ax_d.grid(axis="x", color="#E5E5E5", lw=0.6)
     ax_d.set_axisbelow(True)
 
-    fig.suptitle(hist["figure_title"], x=0.085, y=0.968, ha="left", fontsize=12.6, fontweight="bold", color="#111111")
-    fig.text(0.085, 0.016, hist["footnote"], fontsize=7.4, color="#555555", ha="left", va="bottom", linespacing=1.25)
+    fig.suptitle(hist["figure_title"], x=0.115, y=1.0 - (0.24 / fig_h), ha="left", fontsize=13.0, fontweight="bold", color="#111111")
+    fig.text(0.115, 0.12 / fig_h, hist["footnote"], fontsize=7.5, color="#555555", ha="left", va="bottom", linespacing=1.25)
     return fig
 
 

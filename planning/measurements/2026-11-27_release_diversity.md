@@ -272,3 +272,43 @@ check`):
 | `r26.12.1` | 119.896 | 37.333 | 281.009 | 0 | 438.238 | | 59.578 | 200.167 | 94.871 | 24.675 | 56.295 | 2.653 | 4.12 |
 | `r26.12.2` | 119.896 | 37.333 | 281.009 | 148.012 | 586.250 | 575.750 to 596.750 | 85.390 | 273.367 | 94.871 | 24.675 | 104.295 | 3.653 | 4.07 |
 
+
+## 11. 2026-12-04 update (`r26.11.4` closeout): `r26.11.4` released
+
+- **Date and host:** 2026-12-04, `wilkcomp02`. Branch `task/closeout-r26.11.4`. The release note is
+  [`2026-12-01_release_r26.11.4.md`](2026-12-01_release_r26.11.4.md); this section holds the audit's per-stage table,
+  which the data file quotes.
+- *Measured*, `wilkcomp02`, 2026-12-04 21:24 CST, unit `r26114-div-root` (`systemd-run --user --wait --collect
+  -p MemoryMax=8G -p MemorySwapMax=0 -p CPUQuota=200% -p IOSchedulingClass=idle`, `nice -n 19`, runtime image
+  `bio-box_faec1f4.sif`, root bound read-only): `plot_release_diversity.py root --root /tmp/if2453/r10/root --releases
+  r26.11.4 --threads 2 --memory 4GB` (cluster read `25.9` s, the unit's own timing). It read `r26.11.4`'s manifest:
+  `287,033,555,596` bp over `14,472,187` default-variant contigs in 32 stages, `490,163,016` `cluster_member` rows,
+  `245,081,508` members at each level, `60,321,927` NR50 and `172,244,440` NR90 clusters. The thirteen stages of
+  `r26.11.3` and `V2`, `PL2`, `PL3`, `CG1`, `MGE1` read the same as in sections 1 and 10.1. The fourteen stages read for
+  the first time:
+
+| Stage | Default-variant contigs | Rows | Default-variant bases | Against card A-26's exact ownership |
+|---|---:|---:|---:|---|
+| `SAT1` | 37,660 | 37,660 | 572,385,232 | equal |
+| `ECE1` | 2,739 | 2,739 | 82,800,651 | equal |
+| `O1` | 15,149 | 15,149 | 2,314,604,556 | equal |
+| `O2` | 2,411 | 2,411 | 337,965,568 | equal |
+| `LPL1` | 408 | 408 | 2,967,857 | equal |
+| `SYM1` | 2,710 | 2,710 | 228,637,055 | equal |
+| `LRV1` | 2,535 | 2,535 | 104,491,079 | equal |
+| `LGRT1` | 378 | 378 | 3,026,010 | equal |
+| `MGE2` | 22,347 | 22,347 | 631,141,175 | equal |
+| `MV1` | 871,018 | 903,503 | 28,356,875,142 | equal (`32,485` non-default variant rows) |
+| `V3` | 686,211 | 686,211 | 25,946,952,616 | equal |
+| `LR1` | 856,624 | 856,624 | 20,603,253,925 | equal |
+| `GART1` | 5,194,697 | 5,194,725 | 38,957,616,428 | equal (`28` non-default variant rows) |
+| `GART2` | 1,202,957 | 1,202,958 | 11,662,090,161 | equal (`1` non-default variant row) |
+
+`release_diversity.json` (as of 2026-12-04): `r26.11.4` `status: "released"` (date label `Dec 1`, the manifest's
+mtime), its 19 stages `state: "released"`, `stored_bases`, `proteins`, `nr50` and `nr90` quoted from the release note,
+the pre-build protein projection kept as `proteins_projection_before_build` (not drawn: `245.1 M` measured against
+`252.8` to `286.2 M`), the callout on `r26.11.4`'s NR50 growth (`+172%`, *derived*: `(60,321,927 / 22,155,373 - 1) x
+100`), and the audit section extended. `stage_novelty` (panel d) is unchanged: the 19 stages' new NR50 clusters against
+`r26.11.3` need `c35_check.py` on `r26.11.4`, not yet run. The column totals (*derived* by `check`) are unchanged
+(`287.034` Gbp for `r26.11.4`, `D = 4.89`); `r26.11.4`'s whole column is now released. Figure:
+[`2026-12-01_release_r26.11.4/source_diversity_r26.11.4.png`](2026-12-01_release_r26.11.4/source_diversity_r26.11.4.png).

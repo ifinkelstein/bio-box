@@ -25,17 +25,19 @@ CHUNK = 1 << 24  # bytes of decompressed text read at a time by `lookup` and `bl
 
 class ShardWriter:
     """Writes records to `<dir>/part-<k><suffix>`, starting a new shard once the current one
-    holds `shard_text_bytes` of uncompressed text. Returns per-shard (path, n_seq, n_residues)."""
+    holds `shard_text_bytes` of uncompressed text (numbering from `start_shard`). Returns per-shard
+    (path, n_seq, n_residues)."""
 
-    def __init__(self, directory: Path, suffix: str, shard_text_bytes: int):
+    def __init__(self, directory: Path, suffix: str, shard_text_bytes: int, start_shard: int = 0):
         self.dir, self.suffix, self.limit = Path(directory), suffix, shard_text_bytes
         self.dir.mkdir(parents=True, exist_ok=True)
         self.shards: list[dict] = []
+        self._start = start_shard
         self._out = None
         self._held = 0
 
     def _open(self) -> None:
-        path = self.dir / f"part-{len(self.shards)}{self.suffix}"
+        path = self.dir / f"part-{self._start + len(self.shards)}{self.suffix}"
         self._out = pa.CompressedOutputStream(str(path), "zstd")
         self.shards.append({"path": path, "n_seq": 0, "n_residues": 0})
         self._held = 0

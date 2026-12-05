@@ -1,0 +1,21 @@
+2026-11-29T19:40:34-06:00 build-stage: stage S0 (depth called): allowance 56 threads: cap 56 (Sun 19:40, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.02 CPUs (compute above 0.5), system accounts 0.80 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 18.77 (not used)
+2026-11-29T19:40:45-06:00 run-step: S0.inputs: allowance 2 threads of 2 asked: cap 56 (Sun 19:40, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.47 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 18.65 (not used)
+{"result": {"contigs": 1, "genomes": 1}, "stage": "S0", "step": "inputs"}
+2026-11-29T19:40:47-06:00 run-step: S0.inputs published 1 files
+2026-11-29T19:40:47-06:00 build-stage: S0.ingest: 49,254 bytes of FASTA, 0 bases of them in contigs another stage holds, 49,254 of them out of .gz objects, are estimated at 0.1 CPU-minutes in one process (4.11 CPU-min per 1,000,000,000 bytes of FASTA stored (not held by another stage), plus 0.07 CPU-min to start; fitted on the ingest records of nine stages, wilkcomp02, 2026-11-16, card B-52; 0.14 per 1,000,000,000 bytes in records under the least contig length and 0.26 more per 1,000,000,000 bytes out of .gz objects, card B-61), within 80% of the profile's cpu_min_per_process of 300
+2026-11-29T19:40:58-06:00 run-step: S0.ingest: allowance 2 threads of 2 asked: cap 56 (Sun 19:40, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.32 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 18.58 (not used)
+{"result": {"index_rows": 1, "new_sequences": 1, "objects": 1, "records": 1, "shards": 1}, "stage": "S0", "step": "ingest"}
+2026-11-29T19:41:01-06:00 run-step: S0.ingest published 10 files
+2026-11-29T19:41:01-06:00 build-stage: S0.genecall: 1 genomes (0 not called: every contig owned elsewhere, DEC-26, DEC-27), 48,502 of their 48,502 bases to call, estimated at 0.3 CPU-minutes in one process (rates by mode and topology measured on wilkcomp02, 2026-11-15, card B-48): within 80% of the profile's cpu_min_per_process of 300; one process
+2026-11-29T19:41:12-06:00 run-step: S0.genecall: allowance 2 threads of 2 asked: cap 56 (Sun 19:41, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.44 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 18.72 (not used)
+{"result": {"distinct_proteins": 62, "genes": 62, "modes": ["gv-meta"], "skipped_contigs": [], "wrapping_genes": 0}, "stage": "S0", "step": "genecall"}
+2026-11-29T19:41:15-06:00 run-step: S0.genecall published 5 files
+2026-11-29T19:41:26-06:00 run-step: S0.igr: allowance 2 threads of 2 asked: cap 56 (Sun 19:41, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.04 CPUs (compute above 0.5), system accounts 0.48 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 18.61 (not used)
+{"result": {"bp": 7297, "igrs": 38, "igrs_ge_30": 31}, "stage": "S0", "step": "igr"}
+2026-11-29T19:41:28-06:00 run-step: S0.igr published 2 files
+2026-11-29T19:41:39-06:00 run-step: S0.tapes: allowance 2 threads of 2 asked: cap 56 (Sun 19:41, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.72 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 18.69 (not used)
+{"result": {"contigs": 1, "files": 1, "slots": 62, "tape_version": "t-ca596dd85040"}, "stage": "S0", "step": "tapes"}
+2026-11-29T19:41:42-06:00 run-step: S0.tapes published 2 files
+2026-11-29T19:41:42-06:00 build-stage: stage S0 (depth called): all 6 steps done
+pod_run: c46-rh-s0 usage MemoryPeak=635830272 CPUUsageNSec=24050323000
+pod_run: c46-rh-s0 exited 0

@@ -1,0 +1,318 @@
+2026-11-29T19:41:55-06:00 build-stage: stage S1, release r26.11.1: allowance 56 threads: cap 56 (Sun 19:41, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.04 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 18.52 (not used)
+2026-11-29T19:42:06-06:00 run-step: S1.inputs: allowance 2 threads of 2 asked: cap 56 (Sun 19:42, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.27 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 18.26 (not used)
+{"result": {"contigs": 1, "genomes": 1}, "stage": "S1", "step": "inputs"}
+2026-11-29T19:42:09-06:00 run-step: S1.inputs published 1 files
+2026-11-29T19:42:09-06:00 build-stage: S1.ingest: 588,426 bytes of FASTA, 0 bases of them in contigs another stage holds, 588,426 of them out of .gz objects, are estimated at 0.1 CPU-minutes in one process (4.11 CPU-min per 1,000,000,000 bytes of FASTA stored (not held by another stage), plus 0.07 CPU-min to start; fitted on the ingest records of nine stages, wilkcomp02, 2026-11-16, card B-52; 0.14 per 1,000,000,000 bytes in records under the least contig length and 0.26 more per 1,000,000,000 bytes out of .gz objects, card B-61), within 80% of the profile's cpu_min_per_process of 300
+2026-11-29T19:42:20-06:00 run-step: S1.ingest: allowance 2 threads of 2 asked: cap 56 (Sun 19:42, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.17 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 18.14 (not used)
+{"result": {"index_rows": 1, "new_sequences": 1, "objects": 1, "records": 1, "shards": 1}, "stage": "S1", "step": "ingest"}
+2026-11-29T19:42:23-06:00 run-step: S1.ingest published 9 files
+2026-11-29T19:42:23-06:00 build-stage: S1.genecall: 1 genomes (0 not called: every contig owned elsewhere, DEC-26, DEC-27), 580,076 of their 580,076 bases to call, estimated at 0.3 CPU-minutes in one process (rates by mode and topology measured on wilkcomp02, 2026-11-15, card B-48): within 80% of the profile's cpu_min_per_process of 300; one process
+2026-11-29T19:42:34-06:00 run-step: S1.genecall: allowance 2 threads of 2 asked: cap 56 (Sun 19:42, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.23 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 17.95 (not used)
+{"result": {"distinct_proteins": 527, "genes": 527, "modes": ["single"], "skipped_contigs": [], "wrapping_genes": 0}, "stage": "S1", "step": "genecall"}
+2026-11-29T19:42:37-06:00 run-step: S1.genecall published 5 files
+2026-11-29T19:42:48-06:00 run-step: S1.igr: allowance 2 threads of 2 asked: cap 56 (Sun 19:42, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.20 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.81 (not used)
+{"result": {"bp": 30300, "igrs": 324, "igrs_ge_30": 158}, "stage": "S1", "step": "igr"}
+2026-11-29T19:42:50-06:00 run-step: S1.igr published 1 files
+2026-11-29T19:43:01-06:00 run-step: S1.tapes: allowance 2 threads of 2 asked: cap 56 (Sun 19:42, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.12 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.69 (not used)
+{"result": {"contigs": 1, "files": 1, "slots": 527, "tape_version": "t-ca596dd85040"}, "stage": "S1", "step": "tapes"}
+2026-11-29T19:43:04-06:00 run-step: S1.tapes published 2 files
+2026-11-29T19:43:14-06:00 run-step: r26.11.1.cluster.plan: allowance 2 threads of 2 asked: cap 56 (Sun 19:43, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.34 (not counted), ours elsewhere 0.00, ours in this unit 0.05; load average 17.67 (not used)
+{"action": "plan", "release": "r26.11.1", "result": {"cut": {"one_process_cpu_min_max": 20000.0, "parts": 2}, "method": "cascade", "one_process": {"calls": {}, "cpu_min_max": 20000.0, "why": "each part of these prefilters rebuilds the k-mer table of its whole target (MMseqs2 cannot share an index with --diag-score 0, card B-44); from `from_targets` targets that table alone fills the part budget, and the call then runs as one process (DEC-29) if its estimate (work plus table) is at most 20000 CPU-minutes"}, "proteins": 589, "release_cpu_min": 0.011109}, "stages": ["S0", "S1"], "step": "cluster"}
+2026-11-29T19:43:17-06:00 run-step: r26.11.1.cluster.plan published 1 files
+2026-11-29T19:43:28-06:00 run-step: r26.11.1.cluster.nr90.00.kmermatcher: allowance 2 threads of 2 asked: cap 56 (Sun 19:43, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.05 CPUs (compute above 0.5), system accounts 0.26 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.90 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/linclust/l/pref"], "step": "cluster.nr90.00.kmermatcher"}, "step": "cluster"}
+2026-11-29T19:43:31-06:00 run-step: r26.11.1.cluster.nr90.00.kmermatcher published 1 files
+2026-11-29T19:43:42-06:00 run-step: r26.11.1.cluster.nr90.01.rescorediagonal.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:43, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.14 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.78 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr90.01.rescorediagonal.cut"}, "step": "cluster"}
+2026-11-29T19:43:44-06:00 run-step: r26.11.1.cluster.nr90.01.rescorediagonal.cut published 1 files
+2026-11-29T19:43:57-06:00 run-step: r26.11.1.cluster.nr90.01.rescorediagonal.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:43, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.12 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.68 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.01.rescorediagonal/out-00000"], "step": "cluster.nr90.01.rescorediagonal.part-00000"}, "step": "cluster"}
+2026-11-29T19:44:00-06:00 run-step: r26.11.1.cluster.nr90.01.rescorediagonal.part-00000 published 1 files
+2026-11-29T19:44:14-06:00 run-step: r26.11.1.cluster.nr90.01.rescorediagonal.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:44, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.13 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.74 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.01.rescorediagonal/out-00001"], "step": "cluster.nr90.01.rescorediagonal.part-00001"}, "step": "cluster"}
+2026-11-29T19:44:16-06:00 run-step: r26.11.1.cluster.nr90.01.rescorediagonal.part-00001 published 1 files
+2026-11-29T19:44:27-06:00 run-step: r26.11.1.cluster.nr90.01.rescorediagonal: allowance 2 threads of 2 asked: cap 56 (Sun 19:44, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.05 CPUs (compute above 0.5), system accounts 0.15 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.73 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/linclust/l/pref_rescore1"], "step": "cluster.nr90.01.rescorediagonal"}, "step": "cluster"}
+2026-11-29T19:44:30-06:00 run-step: r26.11.1.cluster.nr90.01.rescorediagonal published 1 files
+2026-11-29T19:44:40-06:00 run-step: r26.11.1.cluster.nr90.02.clust: allowance 2 threads of 2 asked: cap 56 (Sun 19:44, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.14 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.61 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/linclust/l/order_redundancy", "tmp90/w/linclust/l/pre_clust"], "step": "cluster.nr90.02.clust"}, "step": "cluster"}
+2026-11-29T19:44:43-06:00 run-step: r26.11.1.cluster.nr90.02.clust published 1 files
+2026-11-29T19:44:54-06:00 run-step: r26.11.1.cluster.nr90.03.createsubdb: allowance 2 threads of 2 asked: cap 56 (Sun 19:44, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.10 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 17.55 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/linclust/l/input_step_redundancy", "tmp90/w/linclust/l/input_step_redundancy_h"], "step": "cluster.nr90.03.createsubdb"}, "step": "cluster"}
+2026-11-29T19:44:56-06:00 run-step: r26.11.1.cluster.nr90.03.createsubdb published 1 files
+2026-11-29T19:45:07-06:00 run-step: r26.11.1.cluster.nr90.04.createsubdb: allowance 2 threads of 2 asked: cap 56 (Sun 19:45, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.13 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.87 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/linclust/l/pref_filter1"], "step": "cluster.nr90.04.createsubdb"}, "step": "cluster"}
+2026-11-29T19:45:09-06:00 run-step: r26.11.1.cluster.nr90.04.createsubdb published 1 files
+2026-11-29T19:45:20-06:00 run-step: r26.11.1.cluster.nr90.05.filterdb: allowance 2 threads of 2 asked: cap 56 (Sun 19:45, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.18 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.73 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/linclust/l/pref_filter2"], "step": "cluster.nr90.05.filterdb"}, "step": "cluster"}
+2026-11-29T19:45:23-06:00 run-step: r26.11.1.cluster.nr90.05.filterdb published 1 files
+2026-11-29T19:45:34-06:00 run-step: r26.11.1.cluster.nr90.06.rescorediagonal.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:45, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.38 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.64 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr90.06.rescorediagonal.cut"}, "step": "cluster"}
+2026-11-29T19:45:36-06:00 run-step: r26.11.1.cluster.nr90.06.rescorediagonal.cut published 1 files
+2026-11-29T19:45:49-06:00 run-step: r26.11.1.cluster.nr90.06.rescorediagonal.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:45, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.38 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.63 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.06.rescorediagonal/out-00000"], "step": "cluster.nr90.06.rescorediagonal.part-00000"}, "step": "cluster"}
+2026-11-29T19:45:52-06:00 run-step: r26.11.1.cluster.nr90.06.rescorediagonal.part-00000 published 1 files
+2026-11-29T19:46:05-06:00 run-step: r26.11.1.cluster.nr90.06.rescorediagonal.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:45, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.47 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.63 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.06.rescorediagonal/out-00001"], "step": "cluster.nr90.06.rescorediagonal.part-00001"}, "step": "cluster"}
+2026-11-29T19:46:07-06:00 run-step: r26.11.1.cluster.nr90.06.rescorediagonal.part-00001 published 1 files
+2026-11-29T19:46:18-06:00 run-step: r26.11.1.cluster.nr90.06.rescorediagonal: allowance 2 threads of 2 asked: cap 56 (Sun 19:46, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.33 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.56 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/linclust/l/pref_rescore2"], "step": "cluster.nr90.06.rescorediagonal"}, "step": "cluster"}
+2026-11-29T19:46:20-06:00 run-step: r26.11.1.cluster.nr90.06.rescorediagonal published 1 files
+2026-11-29T19:46:30-06:00 run-step: r26.11.1.cluster.nr90.07.align.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:46, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.05 CPUs (compute above 0.5), system accounts 0.41 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.62 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr90.07.align.cut"}, "step": "cluster"}
+2026-11-29T19:46:33-06:00 run-step: r26.11.1.cluster.nr90.07.align.cut published 1 files
+2026-11-29T19:46:46-06:00 run-step: r26.11.1.cluster.nr90.07.align.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:46, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.12 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.71 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.07.align/out-00000"], "step": "cluster.nr90.07.align.part-00000"}, "step": "cluster"}
+2026-11-29T19:46:49-06:00 run-step: r26.11.1.cluster.nr90.07.align.part-00000 published 1 files
+2026-11-29T19:47:02-06:00 run-step: r26.11.1.cluster.nr90.07.align.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:46, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.09 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.63 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.07.align/out-00001"], "step": "cluster.nr90.07.align.part-00001"}, "step": "cluster"}
+2026-11-29T19:47:04-06:00 run-step: r26.11.1.cluster.nr90.07.align.part-00001 published 1 files
+2026-11-29T19:47:15-06:00 run-step: r26.11.1.cluster.nr90.07.align: allowance 2 threads of 2 asked: cap 56 (Sun 19:47, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.15 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.53 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/linclust/l/aln"], "step": "cluster.nr90.07.align"}, "step": "cluster"}
+2026-11-29T19:47:17-06:00 run-step: r26.11.1.cluster.nr90.07.align published 1 files
+2026-11-29T19:47:28-06:00 run-step: r26.11.1.cluster.nr90.08.clust: allowance 2 threads of 2 asked: cap 56 (Sun 19:47, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.05 CPUs (compute above 0.5), system accounts 0.29 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.48 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/linclust/l/clust"], "step": "cluster.nr90.08.clust"}, "step": "cluster"}
+2026-11-29T19:47:31-06:00 run-step: r26.11.1.cluster.nr90.08.clust published 1 files
+2026-11-29T19:47:41-06:00 run-step: r26.11.1.cluster.nr90.09.mergeclusters: allowance 2 threads of 2 asked: cap 56 (Sun 19:47, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.26 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.52 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/clu_redundancy"], "step": "cluster.nr90.09.mergeclusters"}, "step": "cluster"}
+2026-11-29T19:47:44-06:00 run-step: r26.11.1.cluster.nr90.09.mergeclusters published 1 files
+2026-11-29T19:47:55-06:00 run-step: r26.11.1.cluster.nr90.10.createsubdb: allowance 2 threads of 2 asked: cap 56 (Sun 19:47, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.51 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.44 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/input_step_redundancy", "tmp90/w/input_step_redundancy_h"], "step": "cluster.nr90.10.createsubdb"}, "step": "cluster"}
+2026-11-29T19:47:57-06:00 run-step: r26.11.1.cluster.nr90.10.createsubdb published 1 files
+2026-11-29T19:48:08-06:00 run-step: r26.11.1.cluster.nr90.11.prefilter.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:48, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.12 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.56 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr90.11.prefilter.cut"}, "step": "cluster"}
+2026-11-29T19:48:10-06:00 run-step: r26.11.1.cluster.nr90.11.prefilter.cut published 1 files
+2026-11-29T19:48:23-06:00 run-step: r26.11.1.cluster.nr90.11.prefilter.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:48, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.08 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.51 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.11.prefilter/out-00000"], "step": "cluster.nr90.11.prefilter.part-00000"}, "step": "cluster"}
+2026-11-29T19:48:28-06:00 run-step: r26.11.1.cluster.nr90.11.prefilter.part-00000 published 1 files
+2026-11-29T19:48:41-06:00 run-step: r26.11.1.cluster.nr90.11.prefilter.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:48, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.08 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.70 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.11.prefilter/out-00001"], "step": "cluster.nr90.11.prefilter.part-00001"}, "step": "cluster"}
+2026-11-29T19:48:47-06:00 run-step: r26.11.1.cluster.nr90.11.prefilter.part-00001 published 1 files
+2026-11-29T19:48:58-06:00 run-step: r26.11.1.cluster.nr90.11.prefilter: allowance 2 threads of 2 asked: cap 56 (Sun 19:48, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.09 (not counted), ours elsewhere 0.00, ours in this unit 0.05; load average 17.95 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/pref_step0"], "step": "cluster.nr90.11.prefilter"}, "step": "cluster"}
+2026-11-29T19:49:01-06:00 run-step: r26.11.1.cluster.nr90.11.prefilter published 1 files
+2026-11-29T19:49:11-06:00 run-step: r26.11.1.cluster.nr90.12.align.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:49, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.09 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 18.03 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr90.12.align.cut"}, "step": "cluster"}
+2026-11-29T19:49:13-06:00 run-step: r26.11.1.cluster.nr90.12.align.cut published 1 files
+2026-11-29T19:49:27-06:00 run-step: r26.11.1.cluster.nr90.12.align.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:49, night or weekend) less 0 for ours elsewhere; over 5.1 s, other users 0.05 CPUs (compute above 0.5), system accounts 0.11 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.93 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.12.align/out-00000"], "step": "cluster.nr90.12.align.part-00000"}, "step": "cluster"}
+2026-11-29T19:49:29-06:00 run-step: r26.11.1.cluster.nr90.12.align.part-00000 published 1 files
+2026-11-29T19:49:42-06:00 run-step: r26.11.1.cluster.nr90.12.align.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:49, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.08 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.80 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.12.align/out-00001"], "step": "cluster.nr90.12.align.part-00001"}, "step": "cluster"}
+2026-11-29T19:49:45-06:00 run-step: r26.11.1.cluster.nr90.12.align.part-00001 published 1 files
+2026-11-29T19:49:56-06:00 run-step: r26.11.1.cluster.nr90.12.align: allowance 2 threads of 2 asked: cap 56 (Sun 19:49, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.07 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 17.70 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/aln_step0"], "step": "cluster.nr90.12.align"}, "step": "cluster"}
+2026-11-29T19:49:59-06:00 run-step: r26.11.1.cluster.nr90.12.align published 1 files
+2026-11-29T19:50:09-06:00 run-step: r26.11.1.cluster.nr90.13.clust: allowance 2 threads of 2 asked: cap 56 (Sun 19:50, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.08 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.82 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp90/w/clu_step0"], "step": "cluster.nr90.13.clust"}, "step": "cluster"}
+2026-11-29T19:50:12-06:00 run-step: r26.11.1.cluster.nr90.13.clust published 1 files
+2026-11-29T19:50:22-06:00 run-step: r26.11.1.cluster.nr90.14.mergeclusters: allowance 2 threads of 2 asked: cap 56 (Sun 19:50, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.70 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["clu90"], "step": "cluster.nr90.14.mergeclusters"}, "step": "cluster"}
+2026-11-29T19:50:24-06:00 run-step: r26.11.1.cluster.nr90.14.mergeclusters published 1 files
+2026-11-29T19:50:35-06:00 run-step: r26.11.1.cluster.rep90: allowance 2 threads of 2 asked: cap 56 (Sun 19:50, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.18 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.59 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["rep90", "rep90_h"], "step": "cluster.rep90"}, "step": "cluster"}
+2026-11-29T19:50:38-06:00 run-step: r26.11.1.cluster.rep90 published 1 files
+2026-11-29T19:50:48-06:00 run-step: r26.11.1.cluster.nr50.00.kmermatcher: allowance 2 threads of 2 asked: cap 56 (Sun 19:50, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.05 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.53 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/linclust/l/pref"], "step": "cluster.nr50.00.kmermatcher"}, "step": "cluster"}
+2026-11-29T19:50:51-06:00 run-step: r26.11.1.cluster.nr50.00.kmermatcher published 1 files
+2026-11-29T19:51:02-06:00 run-step: r26.11.1.cluster.nr50.01.rescorediagonal.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:50, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.15 (not counted), ours elsewhere 0.00, ours in this unit 0.05; load average 17.55 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.01.rescorediagonal.cut"}, "step": "cluster"}
+2026-11-29T19:51:05-06:00 run-step: r26.11.1.cluster.nr50.01.rescorediagonal.cut published 1 files
+2026-11-29T19:51:18-06:00 run-step: r26.11.1.cluster.nr50.01.rescorediagonal.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:51, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.50 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.01.rescorediagonal/out-00000"], "step": "cluster.nr50.01.rescorediagonal.part-00000"}, "step": "cluster"}
+2026-11-29T19:51:20-06:00 run-step: r26.11.1.cluster.nr50.01.rescorediagonal.part-00000 published 1 files
+2026-11-29T19:51:34-06:00 run-step: r26.11.1.cluster.nr50.01.rescorediagonal.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:51, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.22 (not counted), ours elsewhere 0.01, ours in this unit 0.05; load average 17.46 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.01.rescorediagonal/out-00001"], "step": "cluster.nr50.01.rescorediagonal.part-00001"}, "step": "cluster"}
+2026-11-29T19:51:37-06:00 run-step: r26.11.1.cluster.nr50.01.rescorediagonal.part-00001 published 1 files
+2026-11-29T19:51:48-06:00 run-step: r26.11.1.cluster.nr50.01.rescorediagonal: allowance 2 threads of 2 asked: cap 56 (Sun 19:51, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.43 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/linclust/l/pref_rescore1"], "step": "cluster.nr50.01.rescorediagonal"}, "step": "cluster"}
+2026-11-29T19:51:50-06:00 run-step: r26.11.1.cluster.nr50.01.rescorediagonal published 1 files
+2026-11-29T19:52:01-06:00 run-step: r26.11.1.cluster.nr50.02.clust: allowance 2 threads of 2 asked: cap 56 (Sun 19:51, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.18 (not counted), ours elsewhere 0.00, ours in this unit 0.05; load average 17.57 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/linclust/l/order_redundancy", "tmp50/w/linclust/l/pre_clust"], "step": "cluster.nr50.02.clust"}, "step": "cluster"}
+2026-11-29T19:52:04-06:00 run-step: r26.11.1.cluster.nr50.02.clust published 1 files
+2026-11-29T19:52:14-06:00 run-step: r26.11.1.cluster.nr50.03.createsubdb: allowance 2 threads of 2 asked: cap 56 (Sun 19:52, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.09 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.48 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/linclust/l/input_step_redundancy", "tmp50/w/linclust/l/input_step_redundancy_h"], "step": "cluster.nr50.03.createsubdb"}, "step": "cluster"}
+2026-11-29T19:52:17-06:00 run-step: r26.11.1.cluster.nr50.03.createsubdb published 1 files
+2026-11-29T19:52:28-06:00 run-step: r26.11.1.cluster.nr50.04.createsubdb: allowance 2 threads of 2 asked: cap 56 (Sun 19:52, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.05 CPUs (compute above 0.5), system accounts 0.10 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.44 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/linclust/l/pref_filter1"], "step": "cluster.nr50.04.createsubdb"}, "step": "cluster"}
+2026-11-29T19:52:31-06:00 run-step: r26.11.1.cluster.nr50.04.createsubdb published 1 files
+2026-11-29T19:52:41-06:00 run-step: r26.11.1.cluster.nr50.05.filterdb: allowance 2 threads of 2 asked: cap 56 (Sun 19:52, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.09 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 17.43 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/linclust/l/pref_filter2"], "step": "cluster.nr50.05.filterdb"}, "step": "cluster"}
+2026-11-29T19:52:44-06:00 run-step: r26.11.1.cluster.nr50.05.filterdb published 1 files
+2026-11-29T19:52:55-06:00 run-step: r26.11.1.cluster.nr50.06.rescorediagonal.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:52, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.35 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.36 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.06.rescorediagonal.cut"}, "step": "cluster"}
+2026-11-29T19:52:57-06:00 run-step: r26.11.1.cluster.nr50.06.rescorediagonal.cut published 1 files
+2026-11-29T19:53:10-06:00 run-step: r26.11.1.cluster.nr50.06.rescorediagonal.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:53, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.08 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 17.35 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.06.rescorediagonal/out-00000"], "step": "cluster.nr50.06.rescorediagonal.part-00000"}, "step": "cluster"}
+2026-11-29T19:53:12-06:00 run-step: r26.11.1.cluster.nr50.06.rescorediagonal.part-00000 published 1 files
+2026-11-29T19:53:25-06:00 run-step: r26.11.1.cluster.nr50.06.rescorediagonal.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:53, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.17 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.42 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.06.rescorediagonal/out-00001"], "step": "cluster.nr50.06.rescorediagonal.part-00001"}, "step": "cluster"}
+2026-11-29T19:53:28-06:00 run-step: r26.11.1.cluster.nr50.06.rescorediagonal.part-00001 published 1 files
+2026-11-29T19:53:39-06:00 run-step: r26.11.1.cluster.nr50.06.rescorediagonal: allowance 2 threads of 2 asked: cap 56 (Sun 19:53, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.46 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/linclust/l/pref_rescore2"], "step": "cluster.nr50.06.rescorediagonal"}, "step": "cluster"}
+2026-11-29T19:53:41-06:00 run-step: r26.11.1.cluster.nr50.06.rescorediagonal published 1 files
+2026-11-29T19:53:51-06:00 run-step: r26.11.1.cluster.nr50.07.align.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:53, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.08 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.55 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.07.align.cut"}, "step": "cluster"}
+2026-11-29T19:53:53-06:00 run-step: r26.11.1.cluster.nr50.07.align.cut published 1 files
+2026-11-29T19:54:07-06:00 run-step: r26.11.1.cluster.nr50.07.align.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:54, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.11 (not counted), ours elsewhere 0.00, ours in this unit 0.05; load average 17.90 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.07.align/out-00000"], "step": "cluster.nr50.07.align.part-00000"}, "step": "cluster"}
+2026-11-29T19:54:10-06:00 run-step: r26.11.1.cluster.nr50.07.align.part-00000 published 1 files
+2026-11-29T19:54:23-06:00 run-step: r26.11.1.cluster.nr50.07.align.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:54, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.84 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.07.align/out-00001"], "step": "cluster.nr50.07.align.part-00001"}, "step": "cluster"}
+2026-11-29T19:54:26-06:00 run-step: r26.11.1.cluster.nr50.07.align.part-00001 published 1 files
+2026-11-29T19:54:37-06:00 run-step: r26.11.1.cluster.nr50.07.align: allowance 2 threads of 2 asked: cap 56 (Sun 19:54, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.10 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.72 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/linclust/l/aln"], "step": "cluster.nr50.07.align"}, "step": "cluster"}
+2026-11-29T19:54:39-06:00 run-step: r26.11.1.cluster.nr50.07.align published 1 files
+2026-11-29T19:54:50-06:00 run-step: r26.11.1.cluster.nr50.08.clust: allowance 2 threads of 2 asked: cap 56 (Sun 19:54, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.05 (not counted), ours elsewhere 0.00, ours in this unit 0.05; load average 17.61 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/linclust/l/clust"], "step": "cluster.nr50.08.clust"}, "step": "cluster"}
+2026-11-29T19:54:53-06:00 run-step: r26.11.1.cluster.nr50.08.clust published 1 files
+2026-11-29T19:55:03-06:00 run-step: r26.11.1.cluster.nr50.09.mergeclusters: allowance 2 threads of 2 asked: cap 56 (Sun 19:54, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.16 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 17.70 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/clu_redundancy"], "step": "cluster.nr50.09.mergeclusters"}, "step": "cluster"}
+2026-11-29T19:55:06-06:00 run-step: r26.11.1.cluster.nr50.09.mergeclusters published 1 files
+2026-11-29T19:55:16-06:00 run-step: r26.11.1.cluster.nr50.10.createsubdb: allowance 2 threads of 2 asked: cap 56 (Sun 19:55, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.07 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.71 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/input_step_redundancy", "tmp50/w/input_step_redundancy_h"], "step": "cluster.nr50.10.createsubdb"}, "step": "cluster"}
+2026-11-29T19:55:19-06:00 run-step: r26.11.1.cluster.nr50.10.createsubdb published 1 files
+2026-11-29T19:55:29-06:00 run-step: r26.11.1.cluster.nr50.11.prefilter.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:55, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.04 CPUs (compute above 0.5), system accounts 0.17 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.68 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.11.prefilter.cut"}, "step": "cluster"}
+2026-11-29T19:55:32-06:00 run-step: r26.11.1.cluster.nr50.11.prefilter.cut published 1 files
+2026-11-29T19:55:45-06:00 run-step: r26.11.1.cluster.nr50.11.prefilter.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:55, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.07 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.60 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.11.prefilter/out-00000"], "step": "cluster.nr50.11.prefilter.part-00000"}, "step": "cluster"}
+2026-11-29T19:55:50-06:00 run-step: r26.11.1.cluster.nr50.11.prefilter.part-00000 published 1 files
+2026-11-29T19:56:04-06:00 run-step: r26.11.1.cluster.nr50.11.prefilter.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:55, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.22 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.56 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.11.prefilter/out-00001"], "step": "cluster.nr50.11.prefilter.part-00001"}, "step": "cluster"}
+2026-11-29T19:56:10-06:00 run-step: r26.11.1.cluster.nr50.11.prefilter.part-00001 published 1 files
+2026-11-29T19:56:21-06:00 run-step: r26.11.1.cluster.nr50.11.prefilter: allowance 2 threads of 2 asked: cap 56 (Sun 19:56, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.05 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.54 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/pref_step0"], "step": "cluster.nr50.11.prefilter"}, "step": "cluster"}
+2026-11-29T19:56:23-06:00 run-step: r26.11.1.cluster.nr50.11.prefilter published 1 files
+2026-11-29T19:56:34-06:00 run-step: r26.11.1.cluster.nr50.12.align.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:56, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.20 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 17.46 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.12.align.cut"}, "step": "cluster"}
+2026-11-29T19:56:37-06:00 run-step: r26.11.1.cluster.nr50.12.align.cut published 1 files
+2026-11-29T19:56:49-06:00 run-step: r26.11.1.cluster.nr50.12.align.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:56, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.04 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.43 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.12.align/out-00000"], "step": "cluster.nr50.12.align.part-00000"}, "step": "cluster"}
+2026-11-29T19:56:51-06:00 run-step: r26.11.1.cluster.nr50.12.align.part-00000 published 1 files
+2026-11-29T19:57:05-06:00 run-step: r26.11.1.cluster.nr50.12.align.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:56, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.20 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.40 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.12.align/out-00001"], "step": "cluster.nr50.12.align.part-00001"}, "step": "cluster"}
+2026-11-29T19:57:07-06:00 run-step: r26.11.1.cluster.nr50.12.align.part-00001 published 1 files
+2026-11-29T19:57:18-06:00 run-step: r26.11.1.cluster.nr50.12.align: allowance 2 threads of 2 asked: cap 56 (Sun 19:57, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.07 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.38 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/aln_step0"], "step": "cluster.nr50.12.align"}, "step": "cluster"}
+2026-11-29T19:57:20-06:00 run-step: r26.11.1.cluster.nr50.12.align published 1 files
+2026-11-29T19:57:31-06:00 run-step: r26.11.1.cluster.nr50.13.clust: allowance 2 threads of 2 asked: cap 56 (Sun 19:57, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.04 CPUs (compute above 0.5), system accounts 0.13 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.39 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/clu_step0"], "step": "cluster.nr50.13.clust"}, "step": "cluster"}
+2026-11-29T19:57:33-06:00 run-step: r26.11.1.cluster.nr50.13.clust published 1 files
+2026-11-29T19:57:44-06:00 run-step: r26.11.1.cluster.nr50.14.createsubdb: allowance 2 threads of 2 asked: cap 56 (Sun 19:57, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.18 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.37 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/input_step1", "tmp50/w/input_step1_h"], "step": "cluster.nr50.14.createsubdb"}, "step": "cluster"}
+2026-11-29T19:57:46-06:00 run-step: r26.11.1.cluster.nr50.14.createsubdb published 1 files
+2026-11-29T19:57:56-06:00 run-step: r26.11.1.cluster.nr50.15.prefilter.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:57, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.19 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.44 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.15.prefilter.cut"}, "step": "cluster"}
+2026-11-29T19:58:04-06:00 run-step: r26.11.1.cluster.nr50.15.prefilter.cut published 1 files
+2026-11-29T19:58:18-06:00 run-step: r26.11.1.cluster.nr50.15.prefilter.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:58, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.14 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.85 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.15.prefilter/out-00000"], "step": "cluster.nr50.15.prefilter.part-00000"}, "step": "cluster"}
+2026-11-29T19:58:21-06:00 run-step: r26.11.1.cluster.nr50.15.prefilter.part-00000 published 1 files
+2026-11-29T19:58:34-06:00 run-step: r26.11.1.cluster.nr50.15.prefilter.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:58, night or weekend) less 0 for ours elsewhere; over 5.1 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.23 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.81 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.15.prefilter/out-00001"], "step": "cluster.nr50.15.prefilter.part-00001"}, "step": "cluster"}
+2026-11-29T19:58:36-06:00 run-step: r26.11.1.cluster.nr50.15.prefilter.part-00001 published 1 files
+2026-11-29T19:58:47-06:00 run-step: r26.11.1.cluster.nr50.15.prefilter: allowance 2 threads of 2 asked: cap 56 (Sun 19:58, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.13 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.70 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/pref_step1"], "step": "cluster.nr50.15.prefilter"}, "step": "cluster"}
+2026-11-29T19:58:50-06:00 run-step: r26.11.1.cluster.nr50.15.prefilter published 1 files
+2026-11-29T19:59:00-06:00 run-step: r26.11.1.cluster.nr50.16.align.cut: allowance 2 threads of 2 asked: cap 56 (Sun 19:58, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.08 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.59 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.16.align.cut"}, "step": "cluster"}
+2026-11-29T19:59:02-06:00 run-step: r26.11.1.cluster.nr50.16.align.cut published 1 files
+2026-11-29T19:59:16-06:00 run-step: r26.11.1.cluster.nr50.16.align.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 19:59, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.07 (not counted), ours elsewhere 0.00, ours in this unit 0.05; load average 17.80 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.16.align/out-00000"], "step": "cluster.nr50.16.align.part-00000"}, "step": "cluster"}
+2026-11-29T19:59:18-06:00 run-step: r26.11.1.cluster.nr50.16.align.part-00000 published 1 files
+2026-11-29T19:59:31-06:00 run-step: r26.11.1.cluster.nr50.16.align.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 19:59, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.05 CPUs (compute above 0.5), system accounts 0.11 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.69 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.16.align/out-00001"], "step": "cluster.nr50.16.align.part-00001"}, "step": "cluster"}
+2026-11-29T19:59:33-06:00 run-step: r26.11.1.cluster.nr50.16.align.part-00001 published 1 files
+2026-11-29T19:59:43-06:00 run-step: r26.11.1.cluster.nr50.16.align: allowance 2 threads of 2 asked: cap 56 (Sun 19:59, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.05 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.60 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/aln_step1"], "step": "cluster.nr50.16.align"}, "step": "cluster"}
+2026-11-29T19:59:46-06:00 run-step: r26.11.1.cluster.nr50.16.align published 1 files
+2026-11-29T19:59:57-06:00 run-step: r26.11.1.cluster.nr50.17.clust: allowance 2 threads of 2 asked: cap 56 (Sun 19:59, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.61 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/clu_step1"], "step": "cluster.nr50.17.clust"}, "step": "cluster"}
+2026-11-29T19:59:59-06:00 run-step: r26.11.1.cluster.nr50.17.clust published 1 files
+2026-11-29T20:00:10-06:00 run-step: r26.11.1.cluster.nr50.18.createsubdb: allowance 2 threads of 2 asked: cap 56 (Sun 20:00, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.08 (not counted), ours elsewhere 0.00, ours in this unit 0.06; load average 17.52 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/input_step2", "tmp50/w/input_step2_h"], "step": "cluster.nr50.18.createsubdb"}, "step": "cluster"}
+2026-11-29T20:00:13-06:00 run-step: r26.11.1.cluster.nr50.18.createsubdb published 1 files
+2026-11-29T20:00:24-06:00 run-step: r26.11.1.cluster.nr50.19.prefilter.cut: allowance 2 threads of 2 asked: cap 56 (Sun 20:00, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.05 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.47 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.19.prefilter.cut"}, "step": "cluster"}
+2026-11-29T20:00:31-06:00 run-step: r26.11.1.cluster.nr50.19.prefilter.cut published 1 files
+2026-11-29T20:00:44-06:00 run-step: r26.11.1.cluster.nr50.19.prefilter.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 20:00, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.18 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.63 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.19.prefilter/out-00000"], "step": "cluster.nr50.19.prefilter.part-00000"}, "step": "cluster"}
+2026-11-29T20:00:46-06:00 run-step: r26.11.1.cluster.nr50.19.prefilter.part-00000 published 1 files
+2026-11-29T20:01:00-06:00 run-step: r26.11.1.cluster.nr50.19.prefilter.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 20:00, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.05 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.56 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.19.prefilter/out-00001"], "step": "cluster.nr50.19.prefilter.part-00001"}, "step": "cluster"}
+2026-11-29T20:01:02-06:00 run-step: r26.11.1.cluster.nr50.19.prefilter.part-00001 published 1 files
+2026-11-29T20:01:13-06:00 run-step: r26.11.1.cluster.nr50.19.prefilter: allowance 2 threads of 2 asked: cap 56 (Sun 20:01, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.04 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 17.50 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/pref_step2"], "step": "cluster.nr50.19.prefilter"}, "step": "cluster"}
+2026-11-29T20:01:16-06:00 run-step: r26.11.1.cluster.nr50.19.prefilter published 1 files
+2026-11-29T20:01:27-06:00 run-step: r26.11.1.cluster.nr50.20.align.cut: allowance 2 threads of 2 asked: cap 56 (Sun 20:01, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.05 CPUs (compute above 0.5), system accounts 0.12 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.46 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.20.align.cut"}, "step": "cluster"}
+2026-11-29T20:01:29-06:00 run-step: r26.11.1.cluster.nr50.20.align.cut published 1 files
+2026-11-29T20:01:42-06:00 run-step: r26.11.1.cluster.nr50.20.align.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 20:01, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.05 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.43 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.20.align/out-00000"], "step": "cluster.nr50.20.align.part-00000"}, "step": "cluster"}
+2026-11-29T20:01:45-06:00 run-step: r26.11.1.cluster.nr50.20.align.part-00000 published 1 files
+2026-11-29T20:01:58-06:00 run-step: r26.11.1.cluster.nr50.20.align.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 20:01, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.41 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.20.align/out-00001"], "step": "cluster.nr50.20.align.part-00001"}, "step": "cluster"}
+2026-11-29T20:02:01-06:00 run-step: r26.11.1.cluster.nr50.20.align.part-00001 published 1 files
+2026-11-29T20:02:12-06:00 run-step: r26.11.1.cluster.nr50.20.align: allowance 2 threads of 2 asked: cap 56 (Sun 20:02, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.10 (not counted), ours elsewhere 0.00, ours in this unit 0.04; load average 17.53 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/aln_step2"], "step": "cluster.nr50.20.align"}, "step": "cluster"}
+2026-11-29T20:02:14-06:00 run-step: r26.11.1.cluster.nr50.20.align published 1 files
+2026-11-29T20:02:25-06:00 run-step: r26.11.1.cluster.nr50.21.clust: allowance 2 threads of 2 asked: cap 56 (Sun 20:02, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.03 CPUs (compute above 0.5), system accounts 0.12 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.45 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["tmp50/w/clu_step2"], "step": "cluster.nr50.21.clust"}, "step": "cluster"}
+2026-11-29T20:02:28-06:00 run-step: r26.11.1.cluster.nr50.21.clust published 1 files
+2026-11-29T20:02:38-06:00 run-step: r26.11.1.cluster.nr50.22.mergeclusters: allowance 2 threads of 2 asked: cap 56 (Sun 20:02, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.12 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.48 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["clu50r"], "step": "cluster.nr50.22.mergeclusters"}, "step": "cluster"}
+2026-11-29T20:02:41-06:00 run-step: r26.11.1.cluster.nr50.22.mergeclusters published 1 files
+2026-11-29T20:02:51-06:00 run-step: r26.11.1.cluster.merge: allowance 2 threads of 2 asked: cap 56 (Sun 20:02, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.34 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.46 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["clu50"], "step": "cluster.merge"}, "step": "cluster"}
+2026-11-29T20:02:54-06:00 run-step: r26.11.1.cluster.merge published 1 files
+2026-11-29T20:03:05-06:00 run-step: r26.11.1.cluster.nr90.members.cut: allowance 2 threads of 2 asked: cap 56 (Sun 20:03, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.17 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.79 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr90.members.cut"}, "step": "cluster"}
+2026-11-29T20:03:08-06:00 run-step: r26.11.1.cluster.nr90.members.cut published 1 files
+2026-11-29T20:03:21-06:00 run-step: r26.11.1.cluster.nr90.members.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 20:03, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.04 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.71 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.members/out-00000"], "step": "cluster.nr90.members.part-00000"}, "step": "cluster"}
+2026-11-29T20:03:24-06:00 run-step: r26.11.1.cluster.nr90.members.part-00000 published 1 files
+2026-11-29T20:03:38-06:00 run-step: r26.11.1.cluster.nr90.members.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 20:03, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.09 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.69 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr90.members/out-00001"], "step": "cluster.nr90.members.part-00001"}, "step": "cluster"}
+2026-11-29T20:03:40-06:00 run-step: r26.11.1.cluster.nr90.members.part-00001 published 1 files
+2026-11-29T20:03:51-06:00 run-step: r26.11.1.cluster.nr90.members: allowance 2 threads of 2 asked: cap 56 (Sun 20:03, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.09 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.58 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["aln_nr90"], "step": "cluster.nr90.members"}, "step": "cluster"}
+2026-11-29T20:03:54-06:00 run-step: r26.11.1.cluster.nr90.members published 1 files
+2026-11-29T20:04:04-06:00 run-step: r26.11.1.cluster.nr50.members.cut: allowance 2 threads of 2 asked: cap 56 (Sun 20:03, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.20 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.84 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": [], "parts": 2, "step": "cluster.nr50.members.cut"}, "step": "cluster"}
+2026-11-29T20:04:07-06:00 run-step: r26.11.1.cluster.nr50.members.cut published 1 files
+2026-11-29T20:04:20-06:00 run-step: r26.11.1.cluster.nr50.members.part-00000: allowance 2 threads of 2 asked: cap 56 (Sun 20:04, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.08 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.72 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.members/out-00000"], "step": "cluster.nr50.members.part-00000"}, "step": "cluster"}
+2026-11-29T20:04:23-06:00 run-step: r26.11.1.cluster.nr50.members.part-00000 published 1 files
+2026-11-29T20:04:36-06:00 run-step: r26.11.1.cluster.nr50.members.part-00001: allowance 2 threads of 2 asked: cap 56 (Sun 20:04, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.18 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.63 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["parts/cluster.nr50.members/out-00001"], "step": "cluster.nr50.members.part-00001"}, "step": "cluster"}
+2026-11-29T20:04:39-06:00 run-step: r26.11.1.cluster.nr50.members.part-00001 published 1 files
+2026-11-29T20:04:49-06:00 run-step: r26.11.1.cluster.nr50.members: allowance 2 threads of 2 asked: cap 56 (Sun 20:04, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.69 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["aln_nr50"], "step": "cluster.nr50.members"}, "step": "cluster"}
+2026-11-29T20:04:52-06:00 run-step: r26.11.1.cluster.nr50.members published 1 files
+2026-11-29T20:05:03-06:00 run-step: r26.11.1.cluster.finish.nr90: allowance 2 threads of 2 asked: cap 56 (Sun 20:04, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.16 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.61 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["finish/nr90/cluster_member.parquet", "finish/nr90/cluster_member_aln.parquet", "finish/nr90/member_cluster.parquet"], "step": "cluster.finish.nr90"}, "step": "cluster"}
+2026-11-29T20:05:05-06:00 run-step: r26.11.1.cluster.finish.nr90 published 1 files
+2026-11-29T20:05:16-06:00 run-step: r26.11.1.cluster.finish.nr50: allowance 2 threads of 2 asked: cap 56 (Sun 20:05, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.51 (not used)
+{"action": "step", "release": "r26.11.1", "result": {"outputs": ["finish/nr50/cluster_member.parquet", "finish/nr50/cluster_member_aln.parquet", "finish/nr50/member_cluster.parquet"], "step": "cluster.finish.nr50"}, "step": "cluster"}
+2026-11-29T20:05:19-06:00 run-step: r26.11.1.cluster.finish.nr50 published 1 files
+2026-11-29T20:05:29-06:00 run-step: r26.11.1.cluster: allowance 2 threads of 2 asked: cap 56 (Sun 20:05, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.04 CPUs (compute above 0.5), system accounts 0.12 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.54 (not used)
+{"action": "finish", "release": "r26.11.1", "result": {"aligned": {"nr50": 589, "nr90": 589}, "clusters": {"nr50": 569, "nr90": 588}, "proteins": 589}, "step": "cluster"}
+2026-11-29T20:05:32-06:00 run-step: r26.11.1.cluster published 5 files
+2026-11-29T20:05:43-06:00 run-step: r26.11.1.tokens: allowance 2 threads of 2 asked: cap 56 (Sun 20:05, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.04 (not counted), ours elsewhere 0.00, ours in this unit 0.05; load average 17.48 (not used)
+{"release": "r26.11.1", "result": {"contigs": 2, "files": 2, "tokens": {"family": 0, "nr50": 569, "nr90": 588}}, "stages": ["S0", "S1"], "step": "tokens"}
+2026-11-29T20:05:46-06:00 run-step: r26.11.1.tokens published 2 files
+2026-11-29T20:05:56-06:00 run-step: r26.11.1.postings: allowance 2 threads of 2 asked: cap 56 (Sun 20:05, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.06 (not counted), ours elsewhere 0.01, ours in this unit 0.04; load average 17.41 (not used)
+{"release": "r26.11.1", "result": {"buckets": 1, "files": 1, "rows": 1178, "rows_by_level": {"family": 0, "nr50": 589, "nr90": 589}, "tape_version": "t-ca596dd85040"}, "stages": ["S0", "S1"], "step": "postings"}
+2026-11-29T20:05:59-06:00 run-step: r26.11.1.postings published 1 files
+2026-11-29T20:06:09-06:00 run-step: r26.11.1.dim: allowance 2 threads of 2 asked: cap 56 (Sun 20:06, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.11 (not counted), ours elsewhere 0.01, ours in this unit 0.03; load average 17.53 (not used)
+{"release": "r26.11.1", "result": {"circular": 1, "contigs": 2, "genomes": 2}, "stages": ["S0", "S1"], "step": "dim"}
+2026-11-29T20:06:12-06:00 run-step: r26.11.1.dim published 2 files
+2026-11-29T20:06:23-06:00 run-step: r26.11.1.manifest: allowance 2 threads of 2 asked: cap 56 (Sun 20:06, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.04 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.48 (not used)
+{"release": "r26.11.1", "result": {"artifacts": 7, "files": 41, "manifest_hash": "6c0bbca245202dd0d53aac40cddc8bb8"}, "stages": ["S0", "S1"], "step": "manifest"}
+2026-11-29T20:06:25-06:00 run-step: r26.11.1.manifest published 1 files
+2026-11-29T20:06:35-06:00 run-step: r26.11.1.catalog: allowance 2 threads of 2 asked: cap 56 (Sun 20:06, night or weekend) less 0 for ours elsewhere; over 5.2 s, other users 0.01 CPUs (compute above 0.5), system accounts 0.19 (not counted), ours elsewhere 0.00, ours in this unit 0.03; load average 17.48 (not used)
+{"release": "r26.11.1", "result": {"catalog": "release=r26.11.1.duckdb", "manifest_hash": "6c0bbca245202dd0d53aac40cddc8bb8"}, "stages": ["S0", "S1"], "step": "catalog"}
+2026-11-29T20:06:43-06:00 run-step: r26.11.1.catalog published 1 files
+2026-11-29T20:06:43-06:00 build-stage: stage S1 and release r26.11.1: all 12 steps done
+pod_run: c46-rh-r1 usage MemoryPeak=2376097792 CPUUsageNSec=499568097000
+pod_run: c46-rh-r1 exited 0

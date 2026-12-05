@@ -2255,6 +2255,26 @@ sources:
           b146639b9a45b7eb44afa0f01628c0397151c9eb787bc968d1eeb2e6c2888e73; s2_check_inputs.py LGRT1 problems: [];
           kept on /tmp per AGENTS.md §7.3 64 MB /stor floor)
     approved: under DEC-50 (entry written by card C-64 on 2026-11-24 before any fetch)
+  - name: ncbi_pebblescout_api
+    what: >-
+      NCBI Pebblescout public REST k-mer SRA/WGS run-discovery service (Shiryev & Agarwala 2024, Nature Methods,
+      doi:10.1038/s41592-024-02209-2) queried on demand by `bio-box search logan --mode kmer` to rank matching INSDC
+      SRA run accessions (`SRR`/`ERR`/`DRR`) for selective `s3://logan-pub/c/{acc}/{acc}.contigs.fa.zst` assembly pull,
+      with strict payload scrubbing (raw uppercase `A/C/G/T/N` sequence bytes only; zero headers, paths, usernames, or
+      project strings); card W-48 (DEC-50, DEC-65, DEC-69, AGENTS.md §8)
+    url: https://pebblescout.ncbi.nlm.nih.gov/api/v1/submit
+    url_status: https://pebblescout.ncbi.nlm.nih.gov/api/v1/status/{request_id}
+    url_results: https://pebblescout.ncbi.nlm.nih.gov/api/v1/results/{request_id}
+    url_portal: https://pebblescout.ncbi.nlm.nih.gov/
+    record: https://pebblescout.ncbi.nlm.nih.gov/about/ (NCBI / NLM public service; Shiryev & Agarwala 2024)
+    checksum: sha256 recorded per `bio-box search logan` run for `logan_runs.parquet`, `logan_contigs.parquet`, and `contigs.fna.gz`
+    limits: bounded connections (<= 4); User-Agent curl/8.5.0; stop after 5 refusals in a row (HTTP 403, 429, 503); raw ACGTN payload only
+    license: INSDC / NCBI public domain (https://www.ncbi.nlm.nih.gov/home/about/policies/)
+    redistributable: true
+    fetched: >-
+      pre-registered on-demand public REST endpoint (card W-48, 2026-12-01; pytest uses hermetic loopback server only,
+      zero external network requests during tests)
+    approved: by the PI on 2026-12-01 for card W-48 (DEC-50, AGENTS.md §8)
   # Entries `tower_<directory>`: files the PI's NAS `tower` holds or is to fetch under
   # /mnt/user/research-bulk/bio-box/sources_incoming/<directory>/ (card R-08, from the audit of 2026-11-25, section 2.1 (3)).
   # Three batches were fetched on 2026-11-25 by curl on tower before these entries existed (AGENTS.md section 8 and DEC-50
@@ -6691,6 +6711,9 @@ sources:
     limits: 1 SFTP stream (`ionice -c 3 nice -n 19`); SFTP credentials never stored in git or logs
     license: "Biosino NODE terms of use (redistributable: false under DEC-80 (3) until a saved provider record states an open licence)"
     redistributable: false
-    fetched: "nothing yet: deferred to card C-93 until the PI pulls Bucket B via SFTP fms.biosino.org:44398 (DEC-93)"
-    stored: will be tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BUCKET_B/
+    fetched: >-
+      11 of 11 files across 10 subdirectories (20,187,827,836 B = 20.19 GB *measured*, 0 partials, fail=0; provider MD5s,
+      archive/FASTA format checks, and per-directory SHA256SUMS verified; top-level SHA256SUMS sha256
+      d8224f7e22987078f2703f7e577b03354a96c966c029c6c1b706b347a3bad647 on tower as of 2026-12-01T20:45:58Z; DEC-93)
+    stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BUCKET_B/
     approved: "by the PI, 2026-11-28 17:25 CST: \"and rmake a card/memory about biosino bucket b. i will grab it later\" (DEC-93)"

@@ -579,7 +579,7 @@ def test_release_train_defaults_match_dec77():
     src = RELEASE_TRAIN.read_text()
     for line in (
         "CLUSTER_METHOD=${CLUSTER_METHOD:-hybrid-b1}",
-        "SCRATCH_MAX_GB=${SCRATCH_MAX_GB:-350}",
+        "SCRATCH_MAX_GB=${SCRATCH_MAX_GB:-}",  # card A-42 (DEC-103, amending DEC-77 (4)): from free space at launch
         "TMP_MIN_GB=${TMP_MIN_GB:-100}",
         "CPU_MAX=${CPU_MAX:-280}",
     ):

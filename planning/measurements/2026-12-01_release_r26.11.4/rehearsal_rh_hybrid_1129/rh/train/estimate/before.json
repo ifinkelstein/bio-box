@@ -1,0 +1,258 @@
+{
+ "cluster_method": "hybrid-b1",
+ "code": {
+  "cluster_cpu_min_one_process": 0.02,
+  "clusters_in_parts": true,
+  "cut": {
+   "one_process_cpu_min_max": 20000.0,
+   "parts": 2
+  },
+  "label": "estimate: biobox.stage and biobox.l2.cluster",
+  "margin_cpu_min": 240.0,
+  "reuse_reasons": {
+   "r26.11.1": "its plan differs from this release's in ['files', 'method', 'stages']"
+  },
+  "reuse_source": null
+ },
+ "earlier": "r26.11.1",
+ "earlier_stages": [
+  "S0",
+  "S1"
+ ],
+ "measured": {
+  "distinct_proteins": 854,
+  "distinct_proteins_earlier": 589,
+  "genes": 854,
+  "label": "measured: Parquet footers and DuckDB count(DISTINCT) over genecall outputs",
+  "per_stage": {
+   "S0": {
+    "genes": 62,
+    "protein_seq_rows": 62
+   },
+   "S1": {
+    "genes": 527,
+    "protein_seq_rows": 527
+   },
+   "S2": {
+    "genes": 265,
+    "protein_seq_rows": 265
+   }
+  },
+  "protein_seq_rows": 854
+ },
+ "projection": {
+  "calls": [
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr50.01.rescorediagonal",
+    "growth": 1.4499,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.1,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 6096.720818
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr50.06.rescorediagonal",
+    "growth": 1.4499,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.08,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 3566.302012
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr50.07.align",
+    "growth": 1.4881,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.1,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 80.013714
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr50.11.prefilter",
+    "growth": 1.451,
+    "largest_part_projected": 0.2,
+    "measured_earlier": 0.26,
+    "parts": 2,
+    "peak_rss_gb_projected": 1.3,
+    "projected": 0.4,
+    "raw_calibration_factor": 64.261221
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr50.12.align",
+    "growth": 1.4881,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.07,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 52.867892
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr50.15.prefilter",
+    "growth": 1.6083,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.1,
+    "parts": 2,
+    "peak_rss_gb_projected": 1.3,
+    "projected": 0.2,
+    "raw_calibration_factor": 650.88608
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr50.16.align",
+    "growth": 1.4826,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.07,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 59.237471
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr50.members",
+    "growth": 1.4663,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.1,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 60.045531
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr90.01.rescorediagonal",
+    "growth": 1.45,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.1,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 3318.485324
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr90.06.rescorediagonal",
+    "growth": 1.45,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.08,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 1810.68476
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr90.07.align",
+    "growth": 1.5273,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.08,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 223.939685
+   },
+   {
+    "calibration_factor": 1.0,
+    "call": "cluster.nr90.members",
+    "growth": 1.4607,
+    "largest_part_projected": 0.1,
+    "measured_earlier": 0.09,
+    "parts": 2,
+    "peak_rss_gb_projected": 0.5,
+    "projected": 0.1,
+    "raw_calibration_factor": 118.303515
+   }
+  ],
+  "cluster_cpu_min": 4.8,
+  "every_part_under_240": true,
+  "factors": {
+   "cluster.nr50.01.rescorediagonal": 1.0,
+   "cluster.nr50.06.rescorediagonal": 1.0,
+   "cluster.nr50.07.align": 1.0,
+   "cluster.nr50.11.prefilter": 1.0,
+   "cluster.nr50.12.align": 1.0,
+   "cluster.nr50.15.prefilter": 1.0,
+   "cluster.nr50.16.align": 1.0,
+   "cluster.nr50.members": 1.0,
+   "cluster.nr90.01.rescorediagonal": 1.0,
+   "cluster.nr90.06.rescorediagonal": 1.0,
+   "cluster.nr90.07.align": 1.0,
+   "cluster.nr90.members": 1.0
+  },
+  "label": "derived: scaled from earlier release",
+  "largest_part_cpu_min": 0.2,
+  "steps": {
+   "catalog": 0.086,
+   "cluster": 0.064,
+   "cluster.finish.nr50": 0.072,
+   "cluster.finish.nr90": 0.062,
+   "cluster.merge": 0.07,
+   "cluster.nr50.00.kmermatcher": 0.07,
+   "cluster.nr50.01.rescorediagonal": 0.064,
+   "cluster.nr50.01.rescorediagonal.cut": 0.074,
+   "cluster.nr50.02.clust": 0.061,
+   "cluster.nr50.03.createsubdb": 0.068,
+   "cluster.nr50.04.createsubdb": 0.067,
+   "cluster.nr50.05.filterdb": 0.062,
+   "cluster.nr50.06.rescorediagonal": 0.051,
+   "cluster.nr50.06.rescorediagonal.cut": 0.051,
+   "cluster.nr50.07.align": 0.058,
+   "cluster.nr50.07.align.cut": 0.057,
+   "cluster.nr50.08.clust": 0.068,
+   "cluster.nr50.09.mergeclusters": 0.058,
+   "cluster.nr50.10.createsubdb": 0.061,
+   "cluster.nr50.11.prefilter": 0.051,
+   "cluster.nr50.11.prefilter.cut": 0.058,
+   "cluster.nr50.12.align": 0.058,
+   "cluster.nr50.12.align.cut": 0.058,
+   "cluster.nr50.13.clust": 0.058,
+   "cluster.nr50.14.createsubdb": 0.051,
+   "cluster.nr50.15.prefilter": 0.058,
+   "cluster.nr50.15.prefilter.cut": 0.0,
+   "cluster.nr50.16.align": 0.07,
+   "cluster.nr50.16.align.cut": 0.051,
+   "cluster.nr50.17.clust": 0.064,
+   "cluster.nr50.members": 0.07,
+   "cluster.nr50.members.cut": 0.058,
+   "cluster.nr90.00.kmermatcher": 0.065,
+   "cluster.nr90.01.rescorediagonal": 0.059,
+   "cluster.nr90.01.rescorediagonal.cut": 0.061,
+   "cluster.nr90.02.clust": 0.071,
+   "cluster.nr90.03.createsubdb": 0.051,
+   "cluster.nr90.04.createsubdb": 0.065,
+   "cluster.nr90.05.filterdb": 0.064,
+   "cluster.nr90.06.rescorediagonal": 0.051,
+   "cluster.nr90.06.rescorediagonal.cut": 0.058,
+   "cluster.nr90.07.align": 0.07,
+   "cluster.nr90.07.align.cut": 0.067,
+   "cluster.nr90.08.clust": 0.07,
+   "cluster.nr90.09.mergeclusters": 0.068,
+   "cluster.nr90.members": 0.068,
+   "cluster.nr90.members.cut": 0.068,
+   "cluster.plan": 0.074,
+   "cluster.rep90": 0.07,
+   "dim": 0.067,
+   "manifest": 0.051,
+   "postings": 0.062,
+   "tokens": 0.068
+  }
+ },
+ "release": "r26.11.2",
+ "stages": [
+  "S0",
+  "S1",
+  "S2"
+ ]
+}

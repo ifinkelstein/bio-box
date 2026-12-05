@@ -3,7 +3,7 @@
 For a scientist who wants hits and gene neighbourhoods, not operations. State as of 2026-11-11 (keeping results:
 2026-11-12; the worked examples in `examples/`: 2026-11-13; the 50 Gbp release `rM.2`: 2026-11-15; the 59.88 Gbp
 rolling release `r26.11.1`: 2026-11-19; the 74.16 Gbp rolling release `r26.11.2`: 2026-11-22; the 119.90 Gbp rolling
-release `r26.11.3`: 2026-11-25); releases,
+release `r26.11.3`: 2026-11-25; the 287.03 Gbp rolling release `r26.11.4`: 2026-12-04); releases,
 paths and costs will change. The operator's version of every command is `RUNBOOK.md` (sections 0, 7, 10, 11).
 Numbers carry a label: *measured* (with the file it comes from) or *derived* (with the formula).
 
@@ -29,7 +29,8 @@ host profile's pack directory `/tmp/if2453/bio-box/packs`, card W-22):
 | `rM.2` | the 50 Gbp set (superseded as `--release latest` by `r26.11.1` on 2026-11-19; archived under DEC-66 on 2026-11-22): the genomes of `rN.3` and 9,469 more complete prokaryote genomes (stages `P3` to `P6`; *derived*: 39,224 less 29,755), 39,224 genomes in all; 45,815,843 distinct proteins; NR50 8,192,065 and NR90 31,183,876 clusters; Pfam 38.2 on every stage (*measured*, `planning/tasks/STATUS.md` handoff of 2026-11-14). Both worked examples hold on it (*measured*, `planning/measurements/2026-11-14_release_examples_rM2.md`). A search costs about four times what it costs on `rN.3` (the RNA polymerase search 40.9 CPU-minutes, *measured*, the same note). Two limits: it holds no CRISPR arrays; and its stages `S1`, `P1` and `P2` have no label table in its manifest, so a command that looks a contig up by accession prints one `note:` line and scans those stages (a few seconds; card W-36) | removed from `/tmp` under DEC-66 (it was pack `26e10f05401faeefb78769e83f7f6cb4`, 25.8 GB, built in parts, card W-35; reproducible with `pack build` after a restore) |
 | `r26.11.1` | the 59.88 Gbp nine-stage rolling release (`S1`, `P1` to `P6`, `H1` huge phages, `PL1` PLSDB plasmids; superseded as `--release latest` by `r26.11.2` on 2026-11-22; retired under DEC-66 on 2026-11-25): 114,629 genomes, 122,626 contigs (7,046 shared across genomes), 57,086,886 genes, 49,102,041 distinct proteins, NR50 9,291,312 and NR90 33,117,773 clusters, Pfam 38.2, both CRISPR array producers (16,067 default 3-repeat and 493 filtered 2-repeat near-Cas arrays) and `contig_label` on every stage (*measured*, `planning/measurements/2026-11-16_release_r26.11.1.md`). Both worked examples hold on it, all 39 invariants including the CRISPR array checks; the RNA polymerase example took 53.5 CPU-minutes (*derived*, the same note) | removed from `/tmp` on 2026-11-25 under DEC-66 (it was pack `f8ab9bd5c5a6c8858e60bf639323c457`, 29.29 GB, built in 10 parts, *measured*, `planning/measurements/2026-11-16_release_r26.11.1.md`; the release's files are in `added_r26_11_1.tar` on `/stor/work` and `tower`) |
 | `r26.11.2` | the 74.16 Gbp eleven-stage rolling release (`S1`, `P1` to `P6`, `H1` huge phages, `PL1` PLSDB plasmids, `C5` complete prokaryote strains, `V1` UHGV gut viruses; superseded as `--release latest` by `r26.11.3` on 2026-11-25; retired under DEC-83 on 2026-11-29): 285,014 genomes, 293,637 contigs (9,593 shared across genomes), 72,927,956 genes, 57,780,176 distinct proteins, NR50 10,091,519 and NR90 35,475,280 clusters, Pfam 38.2, both CRISPR array producers (18,553 default 3-repeat and 589 filtered 2-repeat near-Cas arrays) and `contig_label` on every stage (*measured*, `planning/measurements/2026-11-21_release_r26.11.2.md`). Both worked examples hold on it, all 39 invariants including the CRISPR array checks; the RNA polymerase example took 64.0 CPU-minutes (*derived*, the same note) | removed from `/tmp` on 2026-11-29 under DEC-83 (it was pack `02dec8312fff239cfed68b255e02f60e`, 36.01 GB, built in 10 parts, *measured*, `planning/measurements/2026-11-21_release_r26.11.2.md`; the release's files are in `added_r26_11_2.tar` on `/stor/work` and `tower`) |
-| `r26.11.3` | the 119.90 Gbp (*derived*) thirteen-stage rolling release (`S1`, `P1` to `P6`, `H1`, `PL1`, `C5`, `V1`, `G1` GlobDB archaea, `SPX1` SPIRE unbinned `>= 5 kb` metagenomes at `--depth called`), since 2026-11-25 **the one to use** (and what `--release latest` resolves to): 3,121,518 genomes, 4,338,167 contigs (21,710 shared across genomes), 119,876,311 genes, 102,337,875 distinct proteins, NR50 22,155,373 and NR90 71,208,987 clusters, Pfam 38.2 on 12 `annotated` stages (`SPX1` `called`), 25,659 default 3-repeat and 716 filtered 2-repeat near-Cas CRISPR arrays, and `contig_label` on all 13 stages (*measured*, `planning/measurements/2026-11-24_release_r26.11.3.md`). Both worked examples hold on it, all 39 invariants including the CRISPR array checks; the RNA polymerase example took 127.2 CPU-minutes (*derived*, the same note) | yes, in the profile's pack directory, found with `--profile` alone (pack `2c94c11d5ddacf0e1f0dc8a2724ae1a6`, 89.01 GB, built in 16 parts, *measured*, `planning/measurements/2026-11-24_release_r26.11.3.md`) |
+| `r26.11.3` | the 119.90 Gbp (*derived*) thirteen-stage rolling release (`S1`, `P1` to `P6`, `H1`, `PL1`, `C5`, `V1`, `G1` GlobDB archaea, `SPX1` SPIRE unbinned `>= 5 kb` metagenomes at `--depth called`), the one to use from 2026-11-25 to 2026-12-04 (superseded as `--release latest` by `r26.11.4`; still in place, searchable with `--release r26.11.3`): 3,121,518 genomes, 4,338,167 contigs (21,710 shared across genomes), 119,876,311 genes, 102,337,875 distinct proteins, NR50 22,155,373 and NR90 71,208,987 clusters, Pfam 38.2 on 12 `annotated` stages (`SPX1` `called`), 25,659 default 3-repeat and 716 filtered 2-repeat near-Cas CRISPR arrays, and `contig_label` on all 13 stages (*measured*, `planning/measurements/2026-11-24_release_r26.11.3.md`). Both worked examples hold on it, all 39 invariants including the CRISPR array checks; the RNA polymerase example took 127.2 CPU-minutes (*derived*, the same note) | yes, in the profile's pack directory, found with `--profile` alone (pack `2c94c11d5ddacf0e1f0dc8a2724ae1a6`, 89.01 GB, built in 16 parts, *measured*, `planning/measurements/2026-11-24_release_r26.11.3.md`) |
+| `r26.11.4` | the 287.03 Gbp thirty-two-stage rolling release (the thirteen stages of `r26.11.3`, then IMG/VR (`V2`), plasmids (`PL2`, `PL3`), Chinese gut viruses (`CG1`), mobile elements (`MGE1`, `MGE2`), satellites and small viruses (`SAT1`), Borgs and megaplasmids (`ECE1`), organelles (`O1`, `O2`), linear plasmids (`LPL1`), endosymbionts (`SYM1`), long-read viromes (`LRV1`), Logan RT contigs (`LGRT1`), MetaVR and VIRE viruses (`MV1`, `V3`), long-read metagenome contigs (`LR1`) and GlobDB uncultured bacteria (`GART1`, `GART2`)), since 2026-12-04 **the one to use** (and what `--release latest` resolves to): 6,719,966 genomes, 14,472,187 contigs, 310,002,845 genes, 245,081,508 distinct proteins, NR50 60,321,927 and NR90 172,244,440 clusters (`hybrid-b1` clustering, DEC-82), Pfam 38.2 on 24 `annotated` stages (`SPX1`, `CG1`, `LGRT1`, `MV1`, `V3`, `LR1`, `GART1`, `GART2` `called`: their proteins have no Pfam rows, though a search still finds them), and `contig_label` on all 32 stages (*measured*, `planning/measurements/2026-12-01_release_r26.11.4.md`). Both worked examples hold on it, all 39 invariants (the CRISPR-Cas example after a rerun with card `W-54`, DEC-105); the RNA polymerase example took 399.8 CPU-minutes at 16 threads (*derived*, the same note): budget about three times `r26.11.3`'s per search | yes, in the profile's pack directory, found with `--profile` alone (pack `070749574f91514300d859e886a6f41a`, 228.21 GB, built in 32 parts, *measured*, `planning/measurements/2026-12-01_release_r26.11.4.md`) |
 
 ## 2. Before you start
 
@@ -40,7 +41,7 @@ host profile's pack directory `/tmp/if2453/bio-box/packs`, card W-22):
   DEC-99; `~/bio-box` on the pod updates only when the PI runs `git push pod`, so ask the operator which mirrored tree
   is current).
 - The pod is shared: a search goes through `scripts/pod_run.sh` with at most a few threads (4 below). The 40
-  threads by day and 80 at night are a total over everything we run (RUNBOOK section 10).
+  threads by day and 56 at night are a total over everything we run (RUNBOOK section 10).
 
 Then your own directories; keep every file you pass under `/tmp/if2453`, which is bound into the image.
 
@@ -134,6 +135,20 @@ For multi-HMM panels (multiple subunits, subtype profiles, outgroup decoys, and 
 ```bash
 bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$PYTHONPATH_POD" pi-panel search panel --root "$ROOT" --release latest --profile "$PROFILE" --hmm "$WORK/anchors.hmm" --cutoff gathering --positive NZ_AP026781.1:426340-427525 --min-models 2 --max-gap-genes 10 --out "$WORK/panel_out" --cpus 4
 bio-box sql --root "$ROOT" --release latest --panel p="$WORK/panel_out" -e "SELECT contig_accession, models_ordered, span_bp FROM p_loci ORDER BY contig_accession"
+```
+
+For candidate-stage 3D structural homology follow-up on folded `protein_uid`s or `NR50`/`NR90` representatives (`.pdb`, `.cif`, `.cal`, `.bca`, or a manifest TSV) against external Reseek `.bcb` databases (`AFDB50`, `BFVD`, `PDB100`), use `bio-box search reseek` (card W-47) and mount its Parquet outputs in DuckDB with `bio-box sql --reseek NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 16G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$PYTHONPATH_POD" pi-reseek search reseek --root "$ROOT" --release latest --profile "$PROFILE" --structures "$WORK/folded_reps" --db afdb50="$WORK/dbs/afdb50.bcb" --mode sensitive --standard family,superfamily,fold --expand-cluster nr50 --out "$WORK/reseek_out" --cpus 4
+bio-box sql --root "$ROOT" --release latest --reseek st="$WORK/reseek_out" -e "SELECT contig_accession, model_standard, target_id, ts, pvalue, lddt, dali_score FROM st_orf_hits ORDER BY pvalue LIMIT 20"
+```
+
+When a rare hit is a singleton or truncated at a short metagenomic contig edge, expand it across `Logan` SRA assemblies (`s3://logan-pub/`) with `bio-box search logan` (card W-48) — either by nucleotide $k$-mer discovery (`--mode kmer` via NCBI Pebblescout or offline `--runs-tsv`) or streaming `logan50` byte-range HMM slices (`--mode hmm`) — deduplicating contigs against `--release` by `contig_uid`, trimming `DEC-65` terminal repeats, calling full neighborhoods locally, and mounting results in SQL with `bio-box sql --logan NAME=DIR`:
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 32G --threads 4 --bind /tmp/if2453 --bind /tmp/if2453/r10:/tmp/if2453/r10:ro --env PYTHONPATH="$PYTHONPATH_POD" pi-logan search logan --root "$ROOT" --release latest --profile "$PROFILE" --mode kmer --contig NZ_AP026781.1:426340-427525 --hmm "$WORK/anchors.hmm" --cutoff gathering --max-runs 100 --min-models 2 --out "$WORK/logan_out" --cpus 4
+bio-box sql --root "$ROOT" --release latest --logan lg="$WORK/logan_out" -e "SELECT logan_contig_id, contig_len, is_circular, models_hit FROM lg_contigs ORDER BY contig_len DESC LIMIT 20"
 ```
 
 The worked example is this exact search, kept as a directory that reruns it and checks its answer on every
@@ -442,15 +457,15 @@ runs as one command and checks its answer; both are rerun on every milestone rel
 
 - The active data root lives on the pod's local disk (`/tmp/if2453/r10/root`), with verified `.tar` backups of the
   stages and releases through `r26.11.3` on durable storage (`/stor/work/Wilke/if2453/all-the-data/root_backups/`,
-  mirrored to `tower`, `STATUS.md` handoff). Your own search results can be kept (section 5, *Keeping your results*)
-  under the pod's bulk area.
-- `r26.11.3` (`--release latest`) and `r26.11.2` have verified search packs in the profile's pack directory
-  (`/tmp/if2453/bio-box/packs`, card W-22), found with `--profile` alone; `r26.11.1` (retired on 2026-11-25) and the
-  older releases `rN.1a`..`rM.2` are archived (`DEC-66`): their large `release=` files and packs are off `/tmp`, and a
-  command on one of them names the backup tar to restore from.
-- `r26.11.3`, `r26.11.2` and `r26.11.1` have `member_cluster`, `contig_label`, `domain_family_tokens` and CRISPR
-  arrays on every stage (`S1`, `P1` to `P6`, `H1`, `PL1`, plus `C5`, `V1` in `r26.11.2`, plus `G1` `annotated` and
-  `SPX1` `called` in `r26.11.3`), so lookups prune and
+  mirrored to `tower`, `STATUS.md` handoff; `r26.11.4`'s release tar: `added_r26_11_4.tar` on `/stor/work` and `tower`, `104,552,407,040` B, sha256 `1f44b1a9…f3fc` read back on both (*measured*, 2026-12-04)). Your own
+  search results can be kept (section 5, *Keeping your results*) under the pod's bulk area.
+- `r26.11.4` (`--release latest`) and `r26.11.3` have verified search packs in the profile's pack directory
+  (`/tmp/if2453/bio-box/packs`, card W-22), found with `--profile` alone; `r26.11.2` (retired on 2026-11-29),
+  `r26.11.1` (retired on 2026-11-25) and the older releases `rN.1a`..`rM.2` are archived (`DEC-66`, `DEC-83`): their
+  large `release=` files and packs are off `/tmp`, and a command on one of them names the backup tar to restore from.
+- `r26.11.4` and `r26.11.3` have `member_cluster`, `contig_label`, `domain_family_tokens` and CRISPR
+  arrays on every stage (`S1`, `P1` to `P6`, `H1`, `PL1`, `C5`, `V1`, plus `G1` `annotated` and `SPX1` `called` in
+  `r26.11.3`, plus the nineteen stages of the `r26.11.4` wave), so lookups prune and
   print no slow-path note. Older releases lack some lookup tables: `rN.1` and `rN.2` were built before card B-27, so
   cluster and contig-name lookups read whole tables and print a `note: ... slow path` line; `rN.3` has the cluster
   lookup table but prints the note for contig names; `rM.2` has `contig_label` for stages `P3` to `P6` only

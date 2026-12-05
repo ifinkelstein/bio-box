@@ -1,0 +1,70 @@
+{
+ "action": "cut",
+ "cluster_method": "hybrid-b1",
+ "clustering": {
+  "cluster_cpu_min_one_process": 0.02,
+  "cluster_method": "hybrid-b1",
+  "clusters_in_parts": true,
+  "cut": {
+   "one_process_cpu_min_max": 20000.0,
+   "parts": 2
+  },
+  "label": "estimate: biobox.stage.cluster_cpu_min(protein_seq_rows)",
+  "margin_cpu_min": 240.0,
+  "protein_seq_rows": 854,
+  "reuse_reasons": {
+   "r26.11.1": "its plan differs from this release's in ['files', 'method', 'stages']"
+  },
+  "reuse_source": null
+ },
+ "date": "2026-11-19",
+ "earlier_manifest_releases": [
+  "r26.11.1"
+ ],
+ "excluded": [
+  {
+   "depth": "stored",
+   "problems": [],
+   "reason": "stored only (depth=stored; DEC-54 requires depth >= called)",
+   "stage": "S3"
+  }
+ ],
+ "last_stage": {
+  "crispr": false,
+  "depth": "called",
+  "gene_call_version": "pyrodigal-3.7.1-gv-0.3.2-p2",
+  "genomes": "/tmp/if2453/c46/rh_hybrid_1129/rh/inputs/genomes-S2.json",
+  "inputs_epoch": 1796004427.0,
+  "inputs_started_at": "2026-11-30T02:07:07+00:00",
+  "libraries": [],
+  "library_specs": [],
+  "ncrna_cm": null,
+  "ncrna_set": "prok-2",
+  "objects": "/tmp/if2453/c46/rh_hybrid_1129/rh/inputs/objects-S2.json",
+  "stage": "S2"
+ },
+ "latest_release": "r26.11.1",
+ "new_stages": [
+  "S2"
+ ],
+ "nothing_new": false,
+ "prior_stages": [
+  "S0",
+  "S1"
+ ],
+ "release": "r26.11.2",
+ "same_stages": false,
+ "stages": [
+  "S0",
+  "S1",
+  "S2"
+ ],
+ "threads": {
+  "cpu_min_per_process": 300,
+  "day_window": "08:00-20:00 weekdays",
+  "max_threads_day": 40,
+  "max_threads_night": 56,
+  "mem_scope": "16G",
+  "night_window": "20:00-08:00 weekdays & weekends (when other users < 0.5 cores)"
+ }
+}

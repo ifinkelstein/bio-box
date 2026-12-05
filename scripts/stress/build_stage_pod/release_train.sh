@@ -9,7 +9,8 @@
 # Card A-15: `run` in a $WORK whose release it launched and left unfinished (its plan.json names a release with run
 # records in the root and no manifest, and the plan names it again with the same stages) resumes it: it keeps the first
 # launch's before/listing.tsv, before/verify-*.log and estimate/before.json, verifies the earlier releases again into
-# $WORK/resume-<n>/ (each manifest hash must equal the first launch's), launches the same build-stage command (checked
+# $WORK/resume-<n>/ (each manifest hash must equal the first launch's; card A-41: not when the release's manifest is
+# published, which step 5 checks after the build), launches the same build-stage command (checked
 # against the first launch's line in driver.log, with the same profile copy) as unit <prefix>-rel-<n>, a name not used
 # before in this $WORK, and judges the rate guard against the first launch's estimate. Another release or other
 # stages while such a release is unfinished are refused. `--dry-run` says `Action: resume ...` in that state.
@@ -30,8 +31,17 @@
 #   DIGEST      expected sha256: digest of IMAGE
 #   PFAMDIR     Pfam directory to bind read-only
 #   PFAM        Pfam-A.hmm.gz path for pack build
-#   T, J, CPUS, Q, PARTS, CLUSTER_METHOD (hybrid-b1), PACK_PARTS, PACK_JOBS, MEM, PACK_MEM, EX_THREADS, EX_MEM
-#   CPU_MAX (280), TMP_MIN_GB (100), SCRATCH_MAX_GB (350), START_MIN_GB (250)
+#   PARTS, CLUSTER_METHOD (hybrid-b1), PACK_PARTS (48), MEM, PACK_MEM, EX_MEM
+#   T, CPUS     build-stage's --threads and --scan-cpus (card A-42, DEC-103; default: min(18, the profile's smaller
+#               cap), from the profile only; a resume takes unset ones from its first launch's line in driver.log)
+#   J           build-stage's --scan-jobs, passed only when set (or on a resume whose first launch passed it);
+#               otherwise build-stage runs cluster parts as many at once as the allowance admits at each launch
+#   Q           the build unit's CPU quota (pod_run.sh --threads; default: the profile's larger cap)
+#   PACK_JOBS, EX_THREADS  pack jobs and example threads (default: the live allowance, else the hour's cap)
+#   VERIFY_JOBS  release verifies at once (card A-41; default: the live allowance, else the profile's cap for the
+#                hour, divided by 2, at least 1, at most the number of releases)
+#   CPU_MAX (280), TMP_MIN_GB (100), START_MIN_GB (250)
+#   SCRATCH_MAX_GB  the scratch guard (default: free /tmp at launch plus the scratch present, less TMP_MIN_GB)
 set -u
 
 BIN=$(cd "$(dirname "$0")" && pwd)
@@ -48,21 +58,22 @@ PFAM=${PFAM:-$PFAMDIR/Pfam-A.hmm.gz}
 BACKUP_DIR=${BACKUP_DIR:-/stor/work/Wilke/if2453/all-the-data/root_backups}
 REAL_ROOT=${REAL_ROOT:-/tmp/if2453/r10/root}
 
-T=${T:-18}
-J=${J:-2}
-CPUS=${CPUS:-18}
-Q=${Q:-40}
+T=${T:-}  # card A-42 (DEC-103): unset ones come from the profile (thread_counts) or a resume's first launch
+J=${J:-}
+CPUS=${CPUS:-}
+Q=${Q:-}
 MEM=${MEM:-750G}
 PARTS=${PARTS:-}
 CLUSTER_METHOD=${CLUSTER_METHOD:-hybrid-b1}
 PACK_PARTS=${PACK_PARTS:-}
 PACK_JOBS=${PACK_JOBS:-}
+VERIFY_JOBS=${VERIFY_JOBS:-}
 PACK_MEM=${PACK_MEM:-}
 EX_THREADS=${EX_THREADS:-}
 EX_MEM=${EX_MEM:-}
 CPU_MAX=${CPU_MAX:-280}
 TMP_MIN_GB=${TMP_MIN_GB:-100}
-SCRATCH_MAX_GB=${SCRATCH_MAX_GB:-350}
+SCRATCH_MAX_GB=${SCRATCH_MAX_GB:-}  # card A-42 (DEC-103): unset, set at launch from free space (scratch_limit)
 START_MIN_GB=${START_MIN_GB:-250}
 ALLOW_EXAMPLES_FAIL=${ALLOW_EXAMPLES_FAIL:-0}
 UNIT_PREFIX=${UNIT_PREFIX:-c46-train}
@@ -113,9 +124,16 @@ fail() {
 }
 
 bb_ro() {
-  # Short read-only command in the runtime image (capped scope, nice 19, OMP_NUM_THREADS=2).
-  local what=$1 img=${IMG:-$IMAGE} quota=${BB_RO_QUOTA:-200%} omp=${BB_RO_OMP:-2} ro_binds=()
+  # Short read-only command in the runtime image (capped scope, idle I/O by default, nice 19, OMP_NUM_THREADS=2).
+  local what=$1 img=${IMG:-$IMAGE} quota=${BB_RO_QUOTA:-200%} omp=${BB_RO_OMP:-2} ro_binds=() io=()
   shift
+  if command -v ionice > /dev/null 2>&1; then
+    if [ "${BIOBOX_IO_CLASS:-idle}" = "best-effort" ]; then
+      io=(ionice -c 2 -n 0)
+    else
+      io=(ionice -c 3)
+    fi
+  fi
   case "$what" in
     cli) set -- python -m biobox.cli "$@" ;;
     py) set -- python "$@" ;;
@@ -124,7 +142,7 @@ bb_ro() {
   [ -d "$REAL_ROOT" ] && [ "$ROOT" != "$REAL_ROOT" ] && ro_binds+=(--bind "$REAL_ROOT:$REAL_ROOT:ro")
   [ -d "$PFAMDIR" ] && ro_binds+=(--bind "$PFAMDIR:$PFAMDIR:ro")
   [ -d "$BACKUP_DIR" ] && [ "$BACKUP_DIR" != "$ROOT" ] && ro_binds+=(--bind "$BACKUP_DIR:$BACKUP_DIR:ro")
-  systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p "CPUQuota=$quota" nice -n 19 \
+  systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p "CPUQuota=$quota" "${io[@]}" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env "OMP_NUM_THREADS=$omp" --env PYTHONUNBUFFERED=1 \
     --bind /tmp/if2453 "${ro_binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$img" "$@"
 }
@@ -151,7 +169,7 @@ except OSError:
 PY
 }
 
-profile_budget() {  # PROFILE DEFAULT_MEM [LIVE_ALLOWANCE]: print "<threads>\t<mem>" (card A-25, DEC-75)
+profile_budget() {  # PROFILE DEFAULT_MEM [LIVE_ALLOWANCE]: print "<threads>\t<mem>" (cards A-25, A-42; DEC-75, DEC-103)
   python3 -I - "$1" "$2" "${3:-}" "${BIOBOX_TRAIN_NOW:-}" <<'PY'
 import re, sys
 from datetime import datetime
@@ -185,10 +203,10 @@ mem_scope = kv.get("mem_scope", "")
 now = datetime.fromisoformat(now_iso) if now_iso else datetime.now().astimezone()
 is_day = now.weekday() < 5 and day_start <= now.hour < day_end
 window_cap = max_day if is_day else max_night
-cap_limit = 16 if is_day else 24
 
+# card A-42 (DEC-103, amending DEC-75 (1)): the live allowance (the hour's cap less ours elsewhere), else the hour's cap
 allowance = int(live_raw) if (live_raw and re.fullmatch(r"[0-9]+", live_raw)) else window_cap
-threads = max(1, min(cap_limit, allowance))
+threads = max(1, min(window_cap, allowance))
 
 size_re = re.compile(r"^([0-9]+)([KMGTPE]?)$", re.IGNORECASE)
 
@@ -261,12 +279,231 @@ listing() {
   find "$1" ! -type d ! -name STOP -printf '%P\t%s\t%T@\n' | LC_ALL=C sort > "$2"
 }
 
-verify_rel() {
-  local root=$1 rel=$2 outdir=$3
-  ROOT=$root bb_ro cli release verify --root "$root" --release "$rel" > "$outdir/verify-$rel.log" 2>&1
-  local rc=$?
-  log "verify $rel ($root): exit $rc: $(grep -E '^release ' "$outdir/verify-$rel.log" | tail -n 1)"
-  return $rc
+hour_cap() {  # PROFILE: the profile's thread cap for this hour (card A-41; the window of profile_budget, card A-25)
+  python3 -I - "$1" "${BIOBOX_TRAIN_NOW:-}" <<'PY'
+import sys
+from datetime import datetime
+from pathlib import Path
+
+kv = {}
+try:
+    for line in Path(sys.argv[1]).read_text().splitlines():
+        s = line.split("#", 1)[0].strip()
+        if ":" in s:
+            k, v = s.split(":", 1)
+            kv[k.strip()] = v.strip().strip("'\"")
+except OSError:
+    pass
+
+
+def _int(name, default):
+    try:
+        return int(kv[name])
+    except (KeyError, ValueError):
+        return default
+
+
+max_day = _int("max_threads_day", 40)
+max_night = _int("max_threads_night", max_day)
+now = datetime.fromisoformat(sys.argv[2]) if sys.argv[2] else datetime.now().astimezone()
+is_day = now.weekday() < 5 and _int("day_start_hour", 8) <= now.hour < _int("day_end_hour", 20)
+print(max_day if is_day else max_night)
+PY
+}
+
+profile_caps() {  # PROFILE: "<smaller cap> <larger cap>" of the profile's day and night caps (card A-42), whatever the hour
+  python3 -I - "$1" <<'PY'
+import sys
+from pathlib import Path
+
+kv = {}
+try:
+    for line in Path(sys.argv[1]).read_text().splitlines():
+        s = line.split("#", 1)[0].strip()
+        if ":" in s:
+            k, v = s.split(":", 1)
+            kv[k.strip()] = v.strip().strip("'\"")
+except OSError:
+    pass
+
+
+def _int(name, default):
+    try:
+        return int(kv[name])
+    except (KeyError, ValueError):
+        return default
+
+
+max_day = _int("max_threads_day", 40)
+max_night = _int("max_threads_night", max_day)
+print(min(max_day, max_night), max(max_day, max_night))
+PY
+}
+
+arg_of() {  # CMD FLAG: the number after FLAG in the command line CMD, or nothing
+  local re=" $2 ([0-9]+) "
+  [[ " $1 " =~ $re ]] && echo "${BASH_REMATCH[1]}"
+  return 0
+}
+
+T_EFF="" J_EFF="" CPUS_EFF=""
+thread_counts() {  # [FIRST_CMD]: build-stage's --threads, --scan-jobs, --scan-cpus into T_EFF, J_EFF, CPUS_EFF (card
+  # A-42, DEC-103). Explicit T, J, CPUS win; on a resume an unset one is the first launch's (A-15: the command must be
+  # the same); else T = CPUS = min(18, the profile's smaller cap), from the profile only (never the hour), and J stays
+  # unset: build-stage then takes it from the allowance, and runs cluster parts as many at once as it admits
+  local first=${1:-} lo hi d
+  read -r lo hi < <(profile_caps "$REALPROF")
+  d=18
+  [[ "$lo" =~ ^[0-9]+$ ]] && [ "$lo" -lt "$d" ] && d=$lo
+  [ "$d" -ge 1 ] || d=1
+  T_EFF=$T J_EFF=$J CPUS_EFF=$CPUS
+  if [ -n "$first" ]; then
+    [ -n "$T_EFF" ] || T_EFF=$(arg_of "$first" --threads)
+    [ -n "$J_EFF" ] || J_EFF=$(arg_of "$first" --scan-jobs)
+    [ -n "$CPUS_EFF" ] || CPUS_EFF=$(arg_of "$first" --scan-cpus)
+  fi
+  [ -n "$T_EFF" ] || T_EFF=$d
+  [ -n "$CPUS_EFF" ] || CPUS_EFF=$d
+  return 0
+}
+
+scratch_limit() {  # SCRATCH_DIR TMP_MIN_GB: "<limit>\t<free GB>\t<scratch GB>": free /tmp plus the bytes under
+  # SCRATCH_DIR (as r50_watch.py counts them, 1e9 bytes a GB), less TMP_MIN_GB, at least 0 (card A-42, DEC-103)
+  python3 -I - "$1" "$2" <<'PY'
+import math
+import os
+import shutil
+import sys
+
+scratch, tmp_min = sys.argv[1], float(sys.argv[2])
+free = shutil.disk_usage("/tmp").free
+used = 0
+for top, _, files in os.walk(scratch):
+    for f in files:
+        try:
+            used += os.lstat(os.path.join(top, f)).st_size
+        except OSError:
+            pass
+limit = max(0, math.floor((free + used) / 1e9 - tmp_min))
+print(f"{limit}\t{free / 1e9:.1f}\t{used / 1e9:.1f}")
+PY
+}
+
+VERIFY_ALLOW=""  # the thread allowance the verifies share (card A-41): set in do_run when VERIFY_JOBS is not given
+VERIFY_PIDS=""   # the verifies running, for on_exit
+
+verify_jobs() {  # N: how many of N release verifies run at once: VERIFY_JOBS, else min(N, allowance // 2), at least 1
+  local n=$1 j
+  if [ -n "$VERIFY_JOBS" ]; then
+    j=$VERIFY_JOBS
+  else
+    j=$(( ${VERIFY_ALLOW:-2} / 2 ))
+    [ "$j" -gt "$n" ] && j=$n
+  fi
+  [ "$j" -ge 1 ] || j=1
+  echo "$j"
+}
+
+verify_rels() {  # ROOT OUTDIR REL...: `release verify` of each release into OUTDIR/verify-<REL>.log, at most
+  # verify_jobs at once (card A-41; each in a 200% scope, so allowance // 2); then one line per release in the order
+  # given, the line a serial verify wrote; non-zero when any release did not verify
+  local root=$1 outdir=$2 nj r rc p alive bad=0
+  shift 2
+  nj=$(verify_jobs $#)
+  for r in "$@"; do
+    while :; do  # a free slot: fewer than nj of these verifies alive. `wait -n` also returns when another child of
+      # the train ends (a process substitution), so the slots are counted from the verifies' own pids
+      alive=0
+      for p in $VERIFY_PIDS; do
+        kill -0 "$p" 2> /dev/null && alive=$((alive + 1))
+      done
+      [ "$alive" -lt "$nj" ] && break
+      wait -n 2> /dev/null
+      [ $? = 127 ] && break  # no child left to wait for
+    done
+    (
+      ROOT=$root bb_ro cli release verify --root "$root" --release "$r" > "$outdir/verify-$r.log" 2>&1
+      echo $? > "$outdir/.verify-$r.rc"
+    ) &
+    VERIFY_PIDS="$VERIFY_PIDS $!"
+  done
+  for p in $VERIFY_PIDS; do  # the exit statuses are in the .rc files: one reaped by `wait -n` is not a child any more
+    wait "$p" 2> /dev/null
+  done
+  VERIFY_PIDS=""
+  for r in "$@"; do
+    rc=$(cat "$outdir/.verify-$r.rc" 2> /dev/null)
+    rm -f "$outdir/.verify-$r.rc"
+    [ -n "$rc" ] || rc=1
+    log "verify $r ($root): exit $rc: $(grep -E '^release ' "$outdir/verify-$r.log" | tail -n 1)"
+    [ "$rc" = 0 ] || bad=1
+  done
+  return $bad
+}
+
+record_names_pack() {  # PACK_DIR PACK_ID: 0 when PACK_DIR/pack_verified.json (the build's record, card W-19) names
+  # PACK_ID in its pack_id (card A-41: pack build's finalize verified that pack; it is not verified again)
+  [ -n "$2" ] && [ -f "$1/pack_verified.json" ] || return 1
+  python3 -I -c '
+import json, sys
+try:
+    sys.exit(0 if json.load(open(sys.argv[1])).get("pack_id") == sys.argv[2] else 1)
+except (OSError, ValueError, AttributeError):
+    sys.exit(1)
+' "$1/pack_verified.json" "$2"
+}
+
+pack_plan_check() {  # REL STAGES PARTS: the pack's part plan before any verify (card A-41), by the estimator of
+  # biobox.search.pack that `pack build --parts` refuses with (_cut, Counts, _planned_processes, parts_refusal), over
+  # the release's manifest when it is published, else over the plan's stages. Fails the train when a planned process is
+  # over budget (exit 3) or the check itself fails.
+  local rel=$1 stages=$2 parts=$3 libs=0 rc
+  [ -f "$PFAM" ] && libs=1
+  bb_ro py - pack-plan --root "$ROOT" --release "$rel" --stages "$stages" --parts "$parts" --profile "$PROF_COPY" \
+    --libraries "$libs" > "$WORK/pack/plan.out" 2> "$WORK/pack/plan.err" <<'PY'
+import argparse
+import sys
+from pathlib import Path
+
+from biobox import catalog, profile
+from biobox.search import pack
+
+ap = argparse.ArgumentParser(prog="pack-plan")
+ap.add_argument("--root", required=True)
+ap.add_argument("--release", required=True)
+ap.add_argument("--stages", required=True)
+ap.add_argument("--parts", type=int, required=True)
+ap.add_argument("--profile", required=True)
+ap.add_argument("--libraries", type=int, default=0)
+a = ap.parse_args(sys.argv[2:])
+if a.parts < 1:
+    sys.exit(f"--parts {a.parts}: must be at least 1")
+root = Path(a.root).resolve()
+if catalog.manifest_path(root, a.release).exists():
+    rf, src = catalog.ReleaseFiles.of(root, a.release), "its manifest"
+else:
+    stages = [s for s in a.stages.split(",") if s]
+    rf, src = catalog.ReleaseFiles(root, a.release, stages, rounds=[]), f"stages {','.join(stages)}"
+gcv = pack.GENE_CALL_VERSION
+cut = pack._cut(rf, pack.tape_version([gcv]), a.parts)
+c = pack.Counts(pack._n_rows(pack._protein_files(rf, gcv)), sum(p["bases"] for p in cut),
+                sum(p["contigs"] for p in cut), a.libraries)
+budget = profile.load(a.profile).cpu_min_per_process
+procs = pack._planned_processes(c, cut, budget, a.parts)
+why = pack.parts_refusal(procs, budget, a.parts)
+if why is not None:
+    print(why)
+    sys.exit(3)
+worst = max(p["estimate_cpu_min"] for p in procs)
+print(f"release {a.release} ({src}) in {a.parts} parts: {len(procs)} planned processes, the largest "
+      f"{worst:,.1f} CPU-minutes; budget {pack._margin() * budget:g} CPU-minutes per process")
+PY
+  rc=$?
+  case "$rc" in
+    0) log "pack plan: $(cat "$WORK/pack/plan.out")" ;;
+    3) fail "pack plan refused before any verify (PACK_PARTS=$parts): $(cat "$WORK/pack/plan.out")" ;;
+    *) fail "the pack plan check failed (exit $rc; see $WORK/pack/plan.err)" ;;
+  esac
 }
 
 plan_args() {
@@ -429,7 +666,10 @@ for a in args:
     print(a)
 PY
 )
-  BS_ARGS+=(--threads "$T" --scan-jobs "$J" --scan-cpus "$CPUS")
+  thread_counts "$first_cmd"  # card A-42: from the profile, or a resume's first launch; explicit values win
+  BS_ARGS+=(--threads "$T_EFF")
+  [ -n "$J_EFF" ] && BS_ARGS+=(--scan-jobs "$J_EFF")
+  BS_ARGS+=(--scan-cpus "$CPUS_EFF")
   [ -n "$PARTS" ] && BS_ARGS+=(--cluster-parts "$PARTS")
   plan_cm=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("cluster_method") or "")' "$1" 2> /dev/null)
   if [ -n "$plan_cm" ]; then
@@ -583,8 +823,12 @@ bgcall() {  # OUT CMD...: CMD in the background, its output into OUT, waited for
 }
 
 on_exit() {  # the train is leaving while its unit runs (a signal, a crash): stop the unit, as far as it can
-  local rc=$? k=0
+  local rc=$? k=0 p
   [ -n "$BGPID" ] && kill "$BGPID" 2> /dev/null
+  for p in $VERIFY_PIDS; do  # card A-41: the verifies running (each a subshell around its bb_ro)
+    pkill -TERM -P "$p" 2> /dev/null
+    kill "$p" 2> /dev/null
+  done
   if [ -n "$RUNNING_UNIT" ]; then
     log "the driver exits (status $rc) while $RUNNING_UNIT runs: stopping it"
     while ! unit_ended "$RUNNING_UNIT" "$RUNNING_LOGS" && [ "$k" -lt 60 ]; do
@@ -706,13 +950,30 @@ do_run() {
   fi
   [ -n "$stages" ] || fail "no complete stages found in $ROOT"
 
+  # 1b. Card A-41: the pack's part plan, before any verify, so that a part over budget is refused in the first minute
+  # and not after the verifies and the build. The verifies share the thread allowance of the hour, two threads each.
+  local eff_pack_parts=${PACK_PARTS:-48}
+  pack_plan_check "$rel" "$stages" "$eff_pack_parts"
+  if [ -n "$VERIFY_JOBS" ]; then
+    [[ "$VERIFY_JOBS" =~ ^[1-9][0-9]*$ ]] || fail "VERIFY_JOBS=$VERIFY_JOBS: must be a whole number, at least 1"
+  else
+    VERIFY_ALLOW=$(live_allowance)
+    [ -n "$VERIFY_ALLOW" ] || VERIFY_ALLOW=$(hour_cap "$PROF_COPY")
+    [[ "$VERIFY_ALLOW" =~ ^[0-9]+$ ]] || VERIFY_ALLOW=2
+  fi
+
   # 2. Before: verify every earlier manifest release & snapshot listing. A resume keeps the first launch's listing and
   # verify logs (taken before anything of the release was written) and verifies again into its own directory: each
-  # manifest hash must equal the first launch's.
+  # manifest hash must equal the first launch's. A resume whose manifest is published (card A-20) skips this verify
+  # (card A-41): nothing of the earlier releases is written after it, and step 5 verifies them all once, against the
+  # first launch's hashes.
   local r ok=1 h0 h1
-  if [ "$resume" = 1 ]; then
+  if [ "$resume" = 1 ] && [ -e "$ROOT/manifests/release=$rel.json" ]; then
+    log "resume: the manifest of $rel is published; skips the pre-build verify of the earlier releases (verified after the build against the first launch's hashes)"
+  elif [ "$resume" = 1 ]; then
+    # shellcheck disable=SC2086
+    verify_rels "$ROOT" "$rdir" $earlier_rels || ok=0
     for r in $earlier_rels; do
-      verify_rel "$ROOT" "$r" "$rdir" || ok=0
       h0=$(hash_of "$WORK/before/verify-$r.log")
       h1=$(hash_of "$rdir/verify-$r.log")
       [ -n "$h1" ] && [ "$h0" = "$h1" ] || { log "resume: $r hash '$h1' != the first launch's '$h0'"; ok=0; }
@@ -720,9 +981,8 @@ do_run() {
     [ "$ok" = 1 ] || fail "an earlier release did not verify before the resume, or its manifest hash is not the first launch's (see $rdir/verify-*.log and $WORK/before/verify-*.log)"
     log "resume: keeps the first launch's before/listing.tsv ($(wc -l < "$WORK/before/listing.tsv") files), its verify logs and estimate/before.json"
   else
-    for r in $earlier_rels; do
-      verify_rel "$ROOT" "$r" "$WORK/before" || ok=0
-    done
+    # shellcheck disable=SC2086
+    verify_rels "$ROOT" "$WORK/before" $earlier_rels || ok=0
     [ "$ok" = 1 ] || fail "an earlier release did not verify before launch (see $WORK/before/verify-*.log)"
     listing "$ROOT" "$WORK/before/listing.tsv"
     log "before: $(wc -l < "$WORK/before/listing.tsv") files in $ROOT"
@@ -750,11 +1010,26 @@ do_run() {
   local ro_binds=()
   [ -d "$REAL_ROOT" ] && [ "$ROOT" != "$REAL_ROOT" ] && ro_binds+=(--bind "$REAL_ROOT:$REAL_ROOT:ro")
   [ -d "$PFAMDIR" ] && ro_binds+=(--bind "$PFAMDIR:$PFAMDIR:ro")
+  # card A-42 (DEC-103): the unit's CPU quota defaults to the profile's larger cap (build-stage and run-step hold the
+  # cap of the hour within it); an unset scratch guard is free /tmp now plus the scratch already present (a resume's),
+  # less TMP_MIN_GB
+  local q=$Q lim_line _lim _free _used
+  [ -n "$q" ] || q=$(profile_caps "$REALPROF" | awk '{print $2}')
+  [[ "$q" =~ ^[1-9][0-9]*$ ]] || fail "Q='$q': the unit's CPU quota must be a whole number, at least 1"
+  if [ -n "$SCRATCH_MAX_GB" ]; then
+    log "scratch guard: SCRATCH_MAX_GB=$SCRATCH_MAX_GB (set)"
+  else
+    lim_line=$(scratch_limit "$SCRATCH" "$TMP_MIN_GB") || fail "could not read /tmp's free space for the scratch guard"
+    IFS=$'\t' read -r _lim _free _used <<< "$lim_line"
+    [[ "$_lim" =~ ^[0-9]+$ ]] || fail "the scratch guard's limit could not be computed: '$lim_line'"
+    SCRATCH_MAX_GB=$_lim
+    log "scratch guard: SCRATCH_MAX_GB=$SCRATCH_MAX_GB (unset: free /tmp $_free GB + scratch $_used GB present - TMP_MIN_GB $TMP_MIN_GB)"
+  fi
   log "launch $unit: build-stage --profile $PROF_COPY --root $ROOT ${bs_args[*]}"
   RUNNING_UNIT=$unit  # the trap stops it if the train itself is stopped while it runs (card A-14)
   RUNNING_LOGS=$LOGS
   bash "$TREE/scripts/pod_run.sh" --profile "$PROF_COPY" --image "$IMAGE" --digest "$DIGEST" --mem "$MEM" \
-    --threads "$Q" --bind /tmp/if2453 "${ro_binds[@]}" --env "PYTHONPATH=$PYPATH" \
+    --threads "$q" --bind /tmp/if2453 "${ro_binds[@]}" --env "PYTHONPATH=$PYPATH" \
     --log "$LOGS/$unit.log" "$unit" build-stage --profile "$PROF_COPY" --root "$ROOT" "${bs_args[@]}" >> "$LOG" 2>&1
   sleep 2
   watch_unit "$ROOT" "$rel" "$unit" "$WORK/run/$unit" "$WORK/estimate/before.json" "${UNIT_PREFIX}-rel-" "$SCRATCH"
@@ -770,11 +1045,11 @@ do_run() {
   # 5. After: verify new release and every earlier release (hashes unchanged)
   listing "$ROOT" "$WORK/after/listing.tsv"
   ok=1
-  verify_rel "$ROOT" "$rel" "$WORK/after" || ok=0
+  # shellcheck disable=SC2086
+  verify_rels "$ROOT" "$WORK/after" "$rel" $earlier_rels || ok=0
   local new_hash h0 h1
   new_hash=$(hash_of "$WORK/after/verify-$rel.log")
   for r in $earlier_rels; do
-    verify_rel "$ROOT" "$r" "$WORK/after" || ok=0
     h0=$(hash_of "$WORK/before/verify-$r.log")
     h1=$(hash_of "$WORK/after/verify-$r.log")
     [ -n "$h1" ] && [ "$h0" = "$h1" ] || { log "after: $r hash '$h1' != '$h0'"; ok=0; }
@@ -811,7 +1086,7 @@ do_run() {
     fi
   fi
   if [ "$pack_reused" = 0 ]; then
-    local eff_pack_parts=${PACK_PARTS:-24} eff_pack_jobs=$PACK_JOBS eff_pack_mem=$PACK_MEM
+    local eff_pack_jobs=$PACK_JOBS eff_pack_mem=$PACK_MEM  # eff_pack_parts: step 1b (card A-41)
     if [ -z "$eff_pack_jobs" ] || [ -z "$eff_pack_mem" ]; then
       local _pa="" _pj _pm
       [ -z "$eff_pack_jobs" ] && _pa=$(live_allowance)
@@ -838,10 +1113,16 @@ do_run() {
     done
     rc=$(exit_of "$punit")
     [ "$rc" = 0 ] || fail "pack build exited '$rc' (see $LOGS/$punit.log)"
-    bb_ro cli pack verify --root "$ROOT" --release "$rel" --profile "$PROF_COPY" > "$WORK/pack/verify.log" 2>&1 \
-      || fail "pack verify failed (see $WORK/pack/verify.log)"
     pack_id=$(sed -n 's/.*pack \([0-9a-f]\{32\}\).*/\1/p' "$LOGS/$punit.log" | tail -n 1)
     [ -n "$pack_id" ] || pack_id=$(find_verified_pack "$WORK/tmp/packs" "$rel")
+    # card A-41: pack build's finalize verified the pack it placed (verify_dir) and wrote its record; a pack whose
+    # record names it is not verified again
+    if record_names_pack "$WORK/tmp/packs/release=$rel/$pack_id" "$pack_id"; then
+      log "pack: $WORK/tmp/packs/release=$rel/$pack_id/pack_verified.json names pack $pack_id (verified by pack build); pack verify not run again"
+    else
+      bb_ro cli pack verify --root "$ROOT" --release "$rel" --profile "$PROF_COPY" > "$WORK/pack/verify.log" 2>&1 \
+        || fail "pack verify failed (see $WORK/pack/verify.log)"
+    fi
   fi
   if [ "$ROOT" = "$REAL_ROOT" ] && [ -n "$real_packs" ] && [ "$real_packs" != "$WORK/tmp/packs" ] && [ -n "$pack_id" ]; then
     local src_pack="$WORK/tmp/packs/release=$rel/$pack_id"
@@ -862,7 +1143,9 @@ do_run() {
       log "pack: published $pack_id into $dst_pack"
     fi
     if [ -d "$dst_pack" ]; then
-      if [ "$pack_in_real" != 1 ]; then
+      if [ "$pack_in_real" != 1 ] && record_names_pack "$dst_pack" "$pack_id"; then  # card A-41
+        log "pack: $dst_pack/pack_verified.json names pack $pack_id (verified by pack build); pack verify with $REALPROF not run again"
+      elif [ "$pack_in_real" != 1 ]; then
         bb_ro cli pack verify --root "$ROOT" --release "$rel" --profile "$REALPROF" > "$WORK/pack/verify-realprof.log" 2>&1 \
           || fail "pack verify with $REALPROF failed (see $WORK/pack/verify-realprof.log)"
       fi
@@ -882,7 +1165,20 @@ do_run() {
     [ -z "$eff_ex_threads" ] && eff_ex_threads=$_et
     [ -z "$eff_ex_mem" ] && eff_ex_mem=$_em
   fi
-  log "examples: threads=$eff_ex_threads mem=$eff_ex_mem"
+  # card A-39: release_examples.sh runs the examples at most EX_JOBS (default: all) at once and divides these
+  # threads between them (at least 1 each); MEM is per unit. Log the split it will make.
+  local _exn=0 _exd _exj _exp
+  for _exd in "$TREE"/examples/*/; do
+    case "$(basename "$_exd")" in _*) continue ;; esac
+    [ -f "$_exd/run.sh" ] && [ -f "$_exd/expected.tsv" ] && _exn=$((_exn + 1))
+  done
+  [ "$_exn" -ge 1 ] || _exn=1
+  _exj=${EX_JOBS:-$_exn}
+  [[ "$_exj" =~ ^[1-9][0-9]*$ ]] || _exj=$_exn
+  [ "$_exj" -le "$_exn" ] || _exj=$_exn
+  _exp=$((eff_ex_threads / _exj))
+  [ "$_exp" -ge 1 ] || _exp=1
+  log "examples: threads=$eff_ex_threads mem=$eff_ex_mem ($_exn examples, $_exj at once, $_exp threads each, $eff_ex_mem per unit)"
   rm -rf "$WORK/examples"
   TREE=$TREE PROFILE=$ex_prof IMAGE=$IMAGE DIGEST=$DIGEST ROOT=$ROOT OUT=$WORK/examples \
     UNIT="${UNIT_PREFIX}-ex" THREADS=$eff_ex_threads MEM=$eff_ex_mem PFAM=$PFAM \

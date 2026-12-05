@@ -277,15 +277,22 @@ profile_copy() {  # the profile with this driver's own tmp
 }
 
 bb() {  # a short command in the image, in a capped scope (2 CPUs: HELPER_THREADS), the root bound read-only
-  local what=$1 binds=(--bind /tmp/if2453 --bind "$ROOT:$ROOT:ro")
+  local what=$1 binds=(--bind /tmp/if2453 --bind "$ROOT:$ROOT:ro") io=()
   shift
+  if command -v ionice > /dev/null 2>&1; then
+    if [ "${BIOBOX_IO_CLASS:-idle}" = "best-effort" ]; then
+      io=(ionice -c 2 -n 0)
+    else
+      io=(ionice -c 3)
+    fi
+  fi
   case "$what" in
     cli) set -- python -m biobox.cli "$@" ;;
     py) set -- python "$@" ;;
   esac
   [ -d "$PFAMDIR" ] && binds+=(--bind "$PFAMDIR:$PFAMDIR:ro")
   [ -d "$STOR_RO" ] && binds+=(--bind "$STOR_RO:$STOR_RO:ro")
-  systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p CPUQuota=200% nice -n 19 \
+  systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p CPUQuota=200% "${io[@]}" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env OMP_NUM_THREADS=2 --env PYTHONUNBUFFERED=1 \
     "${binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$IMAGE" "$@"
 }
@@ -876,7 +883,14 @@ check() {  # its report in check/<n>/, one numbered directory per run, kept
 
 backup() {
   local name=added_$LC.tar
-  local dst_dir tar tmp local_tar=$C/$name rec_tar want_tar backup_real small_real sz sha1 sha2 n
+  local dst_dir tar tmp local_tar=$C/$name rec_tar want_tar backup_real small_real sz sha1 sha2 n io=()
+  if command -v ionice > /dev/null 2>&1; then
+    if [ "${BIOBOX_IO_CLASS:-idle}" = "best-effort" ]; then
+      io=(ionice -c 2 -n 0)
+    else
+      io=(ionice -c 3)
+    fi
+  fi
   withdraw backup
   read_conf
   need check
@@ -932,7 +946,7 @@ backup() {
   n=$(wc -l < "$C/added_paths.txt")
   [ "$n" -gt 0 ] || fail "root_added.tsv lists no file"
   rm -f "$local_tar"
-  tar -C "$ROOT" -cf "$local_tar" -T "$C/added_paths.txt" || fail "tar of the added files failed"
+  "${io[@]}" nice -n 19 tar -C "$ROOT" -cf "$local_tar" -T "$C/added_paths.txt" || fail "tar of the added files failed"
   [ "$(tar -tf "$local_tar" | wc -l)" = "$n" ] || fail "the tar does not hold the $n added files"
   sz=$(stat -c %s "$local_tar")
   if [ "$sz" -ge "$TAR_FLOOR_BYTES" ]; then
@@ -960,11 +974,11 @@ backup() {
   tmp=$dst_dir/.$name.tmp
   [ ! -e "$tar" ] && [ ! -L "$tar" ] || refuse "$tar already exists; it is never overwritten"
   [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || refuse "$tmp exists (an earlier copy that did not finish; a person reads it)"
-  sha1=$(sha256sum "$local_tar" | cut -d' ' -f1)
+  sha1=$("${io[@]}" nice -n 19 sha256sum "$local_tar" | cut -d' ' -f1)
   [[ "$sha1" =~ ^[0-9a-f]{64}$ ]] || fail "the sha256 of $local_tar is not 64 hex digits: '$sha1'"
   log "backup: local tar $local_tar: $n files, $sz bytes, sha256 $sha1 -> $tar"
-  dd if="$local_tar" of="$tmp" bs=16M conv=fsync 2>> "$LOG" || fail "the copy to $tmp failed (left for a person)"
-  sha2=$(sha256sum "$tmp" | cut -d' ' -f1)
+  "${io[@]}" nice -n 19 dd if="$local_tar" of="$tmp" bs=16M conv=fsync 2>> "$LOG" || fail "the copy to $tmp failed (left for a person)"
+  sha2=$("${io[@]}" nice -n 19 sha256sum "$tmp" | cut -d' ' -f1)
   [[ "$sha2" =~ ^[0-9a-f]{64}$ ]] || fail "the sha256 read back from $tmp is not 64 hex digits: '$sha2' (left for a person)"
   [ "$sha1" = "$sha2" ] || fail "read back sha256 $sha2, not $sha1 (left $tmp for a person)"
   mv -n "$tmp" "$tar" || fail "mv -n $tmp $tar failed"

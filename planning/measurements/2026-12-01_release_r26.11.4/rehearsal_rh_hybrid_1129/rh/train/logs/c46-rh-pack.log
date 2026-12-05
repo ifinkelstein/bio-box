@@ -1,0 +1,55 @@
+2026-11-29T20:28:14-06:00 pack build: release r26.11.2: estimate 2.7 CPU-minutes in one process for 797,481 genome bases in 3 contigs, 854 protein_seq rows and 1 domain libraries (0.25 CPU-minutes per million protein_seq rows for unique, 0.7 and 5.45 per Gbp for igr and dark_orf, 0.25 per million rows, 0.7 per Gbp and 2.6 per library for the last process: the rates in biobox.search.pack, card W-35); the budget of a process is 240 CPU-minutes (80% of cpu_min_per_process 300, AGENTS §7.2)
+2026-11-29T20:28:14-06:00 pack build: release r26.11.2: in 2 parts: unique 0.05 CPU-minutes (3 contigs, 797,481 bases); igr-0-of-2 0.05 CPU-minutes (1 contigs, 168,903 bases); igr-1-of-2 0.05 CPU-minutes (2 contigs, 628,578 bases); dark_orf-0-of-2 0.05 CPU-minutes (1 contigs, 168,903 bases); dark_orf-1-of-2 0.05 CPU-minutes (2 contigs, 628,578 bases); assemble 2.65 CPU-minutes (3 contigs, 797,481 bases); budget 240 CPU-minutes per process
+2026-11-29T20:28:14-06:00 pack build: release r26.11.2: checking genetic codes
+2026-11-29T20:28:14-06:00 pack build: release r26.11.2: hashing the input files
+2026-11-29T20:28:15-06:00 pack build: release r26.11.2: 5 of 5 parts to run, at most 2 at once, one thread each; work directory /tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch/pack/release=r26.11.2/860f4cccd51763782caf73e781ba1dcc
+2026-11-29T20:28:20-06:00 pack build: allowance 56 threads: cap 56 (Sun 20:28, night or weekend) less 0 for ours elsewhere; over 5.3 s, other users 0.00 CPUs (compute above 0.5), system accounts 0.07 (not counted), ours elsewhere 0.00, ours in this unit 0.05
+2026-11-29T20:28:23-06:00 pack part unique: unique: start, 3 contigs, 797,481 bases (estimate 0.05 CPU-minutes), in /tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch/pack/release=r26.11.2/860f4cccd51763782caf73e781ba1dcc/.unique.tmp-2379764-e855ddc8
+2026-11-29T20:28:23-06:00 pack part unique: unique: sorting 854 rows into one run
+2026-11-29T20:28:23-06:00 pack part unique: done: 854 rows, 0.04 CPU-minutes (estimate 0.05), wall 0.0 s, peak RSS 331.6 MiB
+2026-11-29T20:28:28-06:00 pack part igr-0-of-2: igr: start, 1 contigs, 168,903 bases (estimate 0.05 CPU-minutes), in /tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch/pack/release=r26.11.2/860f4cccd51763782caf73e781ba1dcc/.igr-0-of-2.tmp-2380088-6149b4da
+2026-11-29T20:28:28-06:00 pack part igr-0-of-2: igr: sorting 104 rows into one run
+2026-11-29T20:28:28-06:00 pack part igr-0-of-2: done: 104 rows, 0.04 CPU-minutes (estimate 0.05), wall 0.0 s, peak RSS 331.6 MiB
+2026-11-29T20:28:33-06:00 pack part igr-1-of-2: igr: start, 2 contigs, 628,578 bases (estimate 0.05 CPU-minutes), in /tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch/pack/release=r26.11.2/860f4cccd51763782caf73e781ba1dcc/.igr-1-of-2.tmp-2380463-efadf125
+2026-11-29T20:28:33-06:00 pack part igr-1-of-2: igr: sorting 189 rows into one run
+2026-11-29T20:28:34-06:00 pack part igr-1-of-2: done: 189 rows, 0.04 CPU-minutes (estimate 0.05), wall 0.0 s, peak RSS 331.6 MiB
+2026-11-29T20:28:39-06:00 pack part dark_orf-0-of-2: dark_orf: start, 1 contigs, 168,903 bases (estimate 0.05 CPU-minutes), in /tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch/pack/release=r26.11.2/860f4cccd51763782caf73e781ba1dcc/.dark_orf-0-of-2.tmp-2380604-372e883c
+2026-11-29T20:28:39-06:00 pack part dark_orf-0-of-2: dark_orf: 265 genes read; finding dark ORFs contig by contig
+2026-11-29T20:28:39-06:00 pack part dark_orf-0-of-2: dark_orf: 1 of 1 contigs, 227 regions so far
+2026-11-29T20:28:39-06:00 pack part dark_orf-0-of-2: dark_orf: sorting 227 rows into one run
+2026-11-29T20:28:39-06:00 pack part dark_orf-0-of-2: done: 227 rows, 0.04 CPU-minutes (estimate 0.05), wall 0.1 s, peak RSS 330.7 MiB
+2026-11-29T20:28:45-06:00 pack part dark_orf-1-of-2: dark_orf: start, 2 contigs, 628,578 bases (estimate 0.05 CPU-minutes), in /tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch/pack/release=r26.11.2/860f4cccd51763782caf73e781ba1dcc/.dark_orf-1-of-2.tmp-2380659-639dfae1
+2026-11-29T20:28:45-06:00 pack part dark_orf-1-of-2: dark_orf: 589 genes read; finding dark ORFs contig by contig
+2026-11-29T20:28:45-06:00 pack part dark_orf-1-of-2: dark_orf: 1 of 2 contigs, 401 regions so far
+2026-11-29T20:28:45-06:00 pack part dark_orf-1-of-2: dark_orf: 2 of 2 contigs, 611 regions so far
+2026-11-29T20:28:45-06:00 pack part dark_orf-1-of-2: dark_orf: sorting 611 rows into one run
+2026-11-29T20:28:45-06:00 pack part dark_orf-1-of-2: done: 611 rows, 0.05 CPU-minutes (estimate 0.05), wall 0.3 s, peak RSS 330.7 MiB
+2026-11-29T20:28:45-06:00 pack build: part unique done: 854 rows, 0.04 CPU-minutes (estimate 0.05), wall 0.0 s, peak RSS 331.6 MiB
+2026-11-29T20:28:45-06:00 pack build: part igr-0-of-2 done: 104 rows, 0.04 CPU-minutes (estimate 0.05), wall 0.0 s, peak RSS 331.6 MiB
+2026-11-29T20:28:45-06:00 pack build: part igr-1-of-2 done: 189 rows, 0.04 CPU-minutes (estimate 0.05), wall 0.0 s, peak RSS 331.6 MiB
+2026-11-29T20:28:45-06:00 pack build: part dark_orf-0-of-2 done: 227 rows, 0.04 CPU-minutes (estimate 0.05), wall 0.1 s, peak RSS 330.7 MiB
+2026-11-29T20:28:45-06:00 pack build: part dark_orf-1-of-2 done: 611 rows, 0.05 CPU-minutes (estimate 0.05), wall 0.3 s, peak RSS 330.7 MiB
+2026-11-29T20:28:52-06:00 pack part assemble: release r26.11.2: building in /tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch/pack/release=r26.11.2/860f4cccd51763782caf73e781ba1dcc/.building-2380854-94024eec (scratch /tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch/pack/release=r26.11.2/860f4cccd51763782caf73e781ba1dcc/.scratch-2380854-94024eec)
+2026-11-29T20:28:52-06:00 pack part assemble: unique: merging 1 part runs, 854 rows
+2026-11-29T20:28:52-06:00 pack part assemble: unique: shard part-0.faa.zst written: 854 sequences, 249,733 residues, 162,878 bytes
+2026-11-29T20:28:52-06:00 pack part assemble: unique: done, 854 proteins in 1 shards
+2026-11-29T20:28:52-06:00 pack part assemble: igr: merging 2 part runs, 293 rows
+2026-11-29T20:28:52-06:00 pack part assemble: igr: shard part-0.fna.zst written: 293 sequences, 47,107 residues, 21,829 bytes
+2026-11-29T20:28:52-06:00 pack part assemble: igr: igr_meta.parquet written: 293 rows in 1 row groups
+2026-11-29T20:28:52-06:00 pack part assemble: dark_orf: merging 2 part runs, 838 rows
+2026-11-29T20:28:52-06:00 pack part assemble: dark_orf: shard part-0.faa.zst written: 838 sequences, 40,627 residues, 45,381 bytes
+2026-11-29T20:28:52-06:00 pack part assemble: dark_orf: dark_orf_meta.parquet written: 838 rows in 1 row groups
+2026-11-29T20:28:52-06:00 pack part assemble: models: start, 1 libraries
+2026-11-29T20:31:15-06:00 pack part assemble: models: pfam-38.2.hmm written: 30,134 models
+2026-11-29T20:31:22-06:00 pack part assemble: release r26.11.2: verifying the pack (C-12)
+2026-11-29T20:32:15-06:00 pack part assemble: release r26.11.2: the pack verifies; record pack_verified.json written
+2026-11-29T20:32:15-06:00 pack part assemble: release r26.11.2: pack 96fd14a3daaae665b8713449e35ac439 written: 8 files, 2,244,745,823 bytes in shards and meta
+2026-11-29T20:32:15-06:00 pack part assemble: done: 3.39 CPU-minutes (estimate 2.65), wall 202.6 s, peak RSS 331.6 MiB
+2026-11-29T20:32:15-06:00 pack build: part assemble done: pack 96fd14a3daaae665b8713449e35ac439, 3.39 CPU-minutes (estimate 2.65), wall 202.6 s, peak RSS 331.6 MiB
+2026-11-29T20:32:15-06:00 pack build: release r26.11.2: pack 96fd14a3daaae665b8713449e35ac439 built in 2 parts; work directory /tmp/if2453/c46/rh_hybrid_1129/rh/train/tmp/scratch/pack/release=r26.11.2/860f4cccd51763782caf73e781ba1dcc removed
+{"schema":"pack_target/1","release_id":"r26.11.2","pack_id":"96fd14a3daaae665b8713449e35ac439","target":"dark_orf","kind":"dark_orf","n_seq":838,"n_residues":40627,"shards":1}
+{"schema":"pack_target/1","release_id":"r26.11.2","pack_id":"96fd14a3daaae665b8713449e35ac439","target":"igr","kind":"igr","n_seq":293,"n_residues":47107,"shards":1}
+{"schema":"pack_target/1","release_id":"r26.11.2","pack_id":"96fd14a3daaae665b8713449e35ac439","target":"models","kind":"models","n_seq":30134,"n_residues":4754065,"shards":1}
+{"schema":"pack_target/1","release_id":"r26.11.2","pack_id":"96fd14a3daaae665b8713449e35ac439","target":"unique","kind":"protein","n_seq":854,"n_residues":249733,"shards":1}
+pod_run: c46-rh-pack usage MemoryPeak=2830479360 CPUUsageNSec=224676296000
+pod_run: c46-rh-pack exited 0

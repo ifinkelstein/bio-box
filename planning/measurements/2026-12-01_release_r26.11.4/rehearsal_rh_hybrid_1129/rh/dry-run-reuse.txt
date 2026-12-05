@@ -1,0 +1,9 @@
+Next release: r26.11.3 (date 2026-11-19)
+Latest defined release: r26.11.2
+Stages (3): S0,S1,S2
+New stages (0): (none)
+Action: cut
+Excluded stages (1; left out, never waited for):
+  - S3 (stored): stored only (depth=stored; DEC-54 requires depth >= called)
+Clustering: REUSE from r26.11.2 (card B-49; no MMseqs2 run; protein_seq rows: 854)
+Thread plan by the hour: day (08:00-20:00 weekdays) <= 40; night/weekend (20:00-08:00 weekdays & weekends (when other users < 0.5 cores)) <= 56; mem_scope=16G, cpu_min_per_process=300

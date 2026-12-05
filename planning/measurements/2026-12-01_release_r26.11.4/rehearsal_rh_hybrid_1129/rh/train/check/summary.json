@@ -1,0 +1,28 @@
+{
+ "added": {
+  "bytes": 1534044,
+  "files": 162
+ },
+ "changed": 0,
+ "earlier": "r26.11.1",
+ "failed": [],
+ "gone": 0,
+ "manifest": {
+  "artifacts": 10,
+  "files": 56,
+  "stages": [
+   "S0",
+   "S1",
+   "S2"
+  ]
+ },
+ "manifest_hash": "fbece9465449b90c1b552d20e798d296",
+ "pack_id": "96fd14a3daaae665b8713449e35ac439",
+ "release": "r26.11.2",
+ "stages": [
+  "S0",
+  "S1",
+  "S2"
+ ],
+ "stray": 0
+}

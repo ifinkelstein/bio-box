@@ -1,0 +1,1 @@
+{"time": "2026-11-29T20:27:34-0600", "tmp_free_gb": 386.4, "scratch_gb": 0.0, "scratch_peak_gb": 0.9, "records": {"n": 76, "max_cpu_min": 0.15}, "live": [{"pid": 2376912, "step": "release manifest release=r26.11.2", "cpu_min": 0.02}], "reasons": []}

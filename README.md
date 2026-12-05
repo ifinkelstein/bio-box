@@ -2,11 +2,15 @@
 
 **Documentation map:** **[`DOCS.md`](DOCS.md)** indexes every user guide, operator runbook, catalog register, design note, measurement report, and archived spec in one place.
 
-**Status, 2026-11-30:** the 119.90 Gbp rolling release `r26.11.3` (thirteen stages `S1`, `P1` to `P6`, `H1`, `PL1`, `C5`,
-`V1`, `G1` `annotated` Pfam 38.2, and `SPX1` `called`; *measured*,
-[`2026-11-24_release_r26.11.3.md`](planning/measurements/2026-11-24_release_r26.11.3.md)) is **the live release to
-search** (`--release latest` resolves to `r26.11.3`, while the 32-stage `287.03 Gbp` `r26.11.4` release train finishes clustering on `wilkcomp02`; earlier releases `rN.1a`..`r26.11.2` are durably archived on `/stor/work` and `tower` via `bio-box release retire`, cards `C-54` and `DEC-83`). `r26.11.3` holds `3,121,518` genomes, `4,338,167` contigs, `119,876,311` genes, `102,337,875` distinct
-proteins, `71,208,987` NR90 and `22,155,373` NR50 clusters, and verified search pack `2c94c11d…` (`89.01 GB`, *measured*).
+**Status, 2026-12-04:** the 287.03 Gbp rolling release `r26.11.4` (thirty-two stages: the thirteen of `r26.11.3` and
+the nineteen of the `r26.11.4` wave, `V2` to `GART2`; 24 `annotated` with Pfam 38.2, 8 `called`; clustered with
+`hybrid-b1`; *measured*,
+[`2026-12-01_release_r26.11.4.md`](planning/measurements/2026-12-01_release_r26.11.4.md)) is **the live release to
+search** (`--release latest` resolves to `r26.11.4`; both worked examples hold on it, all 39 invariants, the CRISPR-Cas
+example after its `W-54` rerun, DEC-105). `r26.11.4` holds `6,719,966` genomes, `14,472,187` contigs, `310,002,845`
+genes, `245,081,508` distinct proteins, `172,244,440` NR90 and `60,321,927` NR50 clusters, and verified search pack
+`07074957…` (`228.21 GB`, *measured*). `r26.11.3` is still in place and searchable by name; earlier releases
+`rN.1a`..`r26.11.2` are durably archived on `/stor/work` and `tower` via `bio-box release retire` (cards `C-54`, `DEC-83`).
 No release has been signed yet. The running record is [`planning/tasks/STATUS.md`](planning/tasks/STATUS.md); where this
 file and that one differ, that one is newer.
 
@@ -80,8 +84,8 @@ are counts, not significance: no enrichment statistic exists yet, and identical 
 
 The data are not in this repository. Built stages and releases live in one data root on the local disk of a shared
 university server (the pod, `wilkcomp02` in [`AGENTS.md`](AGENTS.md) §7), with verified `.tar` backups of the stages
-and releases through `r26.11.3` on the server's durable storage (`/stor/work/Wilke/if2453/all-the-data/root_backups/`,
-mirrored to the PI's NAS `tower`, STATUS handoff). Fetched inputs are archived on the server's network storage, each file with a sha256 in
+and releases through `r26.11.3` on the server's durable storage (`/stor/work/Wilke/if2453/all-the-data/root_backups/`;
+`r26.11.4`'s release files: `added_r26_11_4.tar` on `/stor/work` and `tower`, `104,552,407,040` B, sha256 `1f44b1a9…f3fc` read back on both (*measured*, 2026-12-04)), mirrored to the PI's NAS `tower`, STATUS handoff). Fetched inputs are archived on the server's network storage, each file with a sha256 in
 [`sources.yaml`](sources.yaml); reference libraries are pinned in [`refdb.yaml`](refdb.yaml). The repository holds
 code, plans, decisions, measurement records and tests.
 
@@ -123,7 +127,8 @@ command prints the name it took and records that name, and `bio-box releases` ma
 | `rM.2` | `S1`, `P1` to `P6` | 54,265 contigs, 39,224 genomes, 45,815,843 distinct proteins, 31,183,876 NR90 and 8,192,065 NR50 clusters, Pfam 38.2 on every stage (*measured*, 2026-11-14, STATUS handoff; the cluster counts are `rM.1`'s, whose cluster files are the same bytes) | verified (2026-11-14); search pack `26e10f05…` (25.8 GB); both worked examples hold, 37 invariants (*measured*, 2026-11-15, [`2026-11-14_release_examples_rM2.md`](planning/measurements/2026-11-14_release_examples_rM2.md)); superseded as `--release latest` by `r26.11.1`; retired under DEC-66 (card C-54): its large `release=` files and pack are off `/tmp`, `release verify` reports it archived, and its files are in the `/stor/work` and `tower` tars |
 | `r26.11.1` | `S1`, `P1` to `P6`, `H1`, `PL1` | 59.88 Gbp stored across 122,626 contigs (7,046 shared across genomes) and 114,629 genomes; 57,086,886 genes, 49,102,041 distinct proteins, 33,117,773 NR90 and 9,291,312 NR50 clusters, Pfam 38.2, both CRISPR producers (16,067 default 3-repeat and 493 filtered 2-repeat near-Cas arrays) and `contig_label` on every stage (*measured*, 2026-11-18/19, [`2026-11-16_release_r26.11.1.md`](planning/measurements/2026-11-16_release_r26.11.1.md)) | verified (manifest hash `202b4cad…`); search pack `f8ab9bd5…` (29.29 GB); both worked examples hold, all 39 invariants (*measured*, 2026-11-19); superseded as `--release latest` by `r26.11.2`; retired under DEC-66 on 2026-11-25: its large `release=` files and pack are off `/tmp`, `release verify` reports it archived, and its files are in `added_r26_11_1.tar` on `/stor/work` and `tower` |
 | `r26.11.2` | `S1`, `P1` to `P6`, `H1`, `PL1`, `C5`, `V1` | 74.16 Gbp stored across 293,637 contigs (9,593 shared across genomes) and 285,014 genomes; 72,927,956 genes, 57,780,176 distinct proteins, 35,475,280 NR90 and 10,091,519 NR50 clusters, Pfam 38.2, both CRISPR producers (18,553 default 3-repeat and 589 filtered 2-repeat near-Cas arrays) and `contig_label` on every stage (*measured*, 2026-11-21/22, [`2026-11-21_release_r26.11.2.md`](planning/measurements/2026-11-21_release_r26.11.2.md)) | verified (manifest hash `46454d51…`); search pack `02dec831…` (36.01 GB); both worked examples hold, all 39 invariants (*measured*, 2026-11-22); superseded as `--release latest` by `r26.11.3`, still available |
-| `r26.11.3` | `S1`, `P1` to `P6`, `H1`, `PL1`, `C5`, `V1`, `G1`, `SPX1` | 119.90 Gbp (*derived*) stored across 4,338,167 contigs (21,710 shared across genomes) and 3,121,518 genomes; 119,876,311 genes, 102,337,875 distinct proteins (44,557,699 new vs `r26.11.2`), 71,208,987 NR90 and 22,155,373 NR50 clusters, Pfam 38.2 on 12 `annotated` stages (`SPX1` `called`), 25,659 default 3-repeat and 716 filtered 2-repeat near-Cas CRISPR arrays, and `contig_label` on all 13 stages (*measured*, 2026-11-23/25, [`2026-11-24_release_r26.11.3.md`](planning/measurements/2026-11-24_release_r26.11.3.md)) | verified (manifest hash `956c237f…`); search pack `2c94c11d…` (89.01 GB); both worked examples hold, all 39 invariants including the CRISPR array checks (*measured*, 2026-11-25): **the one to use** (`--release latest`) |
+| `r26.11.3` | `S1`, `P1` to `P6`, `H1`, `PL1`, `C5`, `V1`, `G1`, `SPX1` | 119.90 Gbp (*derived*) stored across 4,338,167 contigs (21,710 shared across genomes) and 3,121,518 genomes; 119,876,311 genes, 102,337,875 distinct proteins (44,557,699 new vs `r26.11.2`), 71,208,987 NR90 and 22,155,373 NR50 clusters, Pfam 38.2 on 12 `annotated` stages (`SPX1` `called`), 25,659 default 3-repeat and 716 filtered 2-repeat near-Cas CRISPR arrays, and `contig_label` on all 13 stages (*measured*, 2026-11-23/25, [`2026-11-24_release_r26.11.3.md`](planning/measurements/2026-11-24_release_r26.11.3.md)) | verified (manifest hash `956c237f…`); search pack `2c94c11d…` (89.01 GB); both worked examples hold, all 39 invariants including the CRISPR array checks (*measured*, 2026-11-25); superseded as `--release latest` by `r26.11.4` on 2026-12-04, still available with its pack |
+| `r26.11.4` | the 13 of `r26.11.3`, then `V2`, `PL2`, `PL3`, `CG1`, `MGE1`, `SAT1`, `ECE1`, `O1`, `O2`, `LPL1`, `SYM1`, `LRV1`, `LGRT1`, `MGE2`, `MV1`, `V3`, `LR1`, `GART1`, `GART2` | 287.03 Gbp stored across 14,472,187 contigs and 6,719,966 genomes; 310,002,845 genes, 245,081,508 distinct proteins (142,743,633 more than `r26.11.3`, *derived*), 172,244,440 NR90 and 60,321,927 NR50 clusters (`hybrid-b1`, DEC-82), Pfam 38.2 on 24 `annotated` stages (`SPX1`, `CG1`, `LGRT1`, `MV1`, `V3`, `LR1`, `GART1`, `GART2` `called`), `contig_label` on all 32 stages (*measured*, 2026-11-29 to 2026-12-04, [`2026-12-01_release_r26.11.4.md`](planning/measurements/2026-12-01_release_r26.11.4.md)) | verified (manifest hash `d695ce47…`); search pack `07074957…` (228.21 GB); both worked examples hold, all 39 invariants (*measured*, 2026-12-04; CRISPR-Cas after its `W-54` rerun, DEC-105): **the one to use** (`--release latest`) |
 
 Non-coding RNA: the producer and its frozen model set exist (DEC-28, DEC-30), but no built stage has been scanned, so no
 release has ncRNA features.
@@ -209,11 +214,18 @@ The specification and plan behind these are [`00-spec.md`](docs/archive/00-spec.
 | 2026-11-19 to 22 | Stages `C5` (9.11 Gbp, 2,029 complete prokaryote genomes, card C-47) and `V1` (5.18 Gbp, 168,536 UHGV gut viral genomes, card C-48c part 1) built; representative-based Pfam domain inference evaluated against `C5`'s full scan and `r26.11.2` NR90 clusters (1.07% and 1.18% missed pairs, stopping at DEC-35 (6); DEC-62 chooses full scans for `C1` to `C4` and `C6`); second rolling release `r26.11.2` cut by `release_train.sh` over all 11 stages (74.16 Gbp, 285,014 genomes, 57,780,176 distinct proteins, 35,475,280 NR90 and 10,091,519 NR50 clusters, 18,553 + 589 CRISPR arrays, *measured*), verified, backed up onto `/stor/work`, mirrored to `tower`, search-packed (36.01 GB) and passed all 39 worked-example invariants (cards C-46, A-15 to A-20, B-54, B-61 to B-65) | [`2026-11-20_stage_C5.md`](planning/measurements/2026-11-20_stage_C5.md), [`2026-11-20_stage_V1.md`](planning/measurements/2026-11-20_stage_V1.md), [`2026-11-20_c5_pfam_by_representatives.md`](planning/measurements/2026-11-20_c5_pfam_by_representatives.md), [`2026-11-21_release_r26.11.2.md`](planning/measurements/2026-11-21_release_r26.11.2.md) |
 
 | 2026-11-23 to 25 | Stages `G1` (10.04 Gbp GlobDB archaea, `annotated`) and `SPX1` (35.69 Gbp SPIRE unbinned `>= 5 kb`, `called`) cut into rolling release `r26.11.3` over 13 stages (119.90 Gbp *derived*, 3,121,518 genomes, 4,338,167 contigs, 119,876,311 genes, 102,337,875 distinct proteins, 71,208,987 NR90 and 22,155,373 NR50 clusters, 25,659 + 716 CRISPR arrays, *measured*), verified, backed up onto `/stor/work`, search-packed (89.01 GB) and passed all 39 worked-example invariants (cards B-68, B-70, W-41, A-25b, W-42); `DEC-77` hybrid clustering (`B-71`, `B-72`, `A-27`) merged for `r26.11.4` | [`2026-11-23_stage_G1.md`](planning/measurements/2026-11-23_stage_G1.md), [`2026-11-23_stage_SPX1.md`](planning/measurements/2026-11-23_stage_SPX1.md), [`2026-11-24_release_r26.11.3.md`](planning/measurements/2026-11-24_release_r26.11.3.md) |
+| 2026-11-29 to 2026-12-04 | The 19-stage wave (`V2` to `GART2`, `+167.14` Gbp) cut into rolling release `r26.11.4` over 32 stages with `hybrid-b1` clustering (287.03 Gbp, 6,719,966 genomes, 14,472,187 contigs, 310,002,845 genes, 245,081,508 distinct proteins, 172,244,440 NR90 and 60,321,927 NR50 clusters, *measured*), verified, search-packed (228.21 GB, cards W-46, W-49) and passed all 39 worked-example invariants (CRISPR-Cas after card E-18 and the `W-54` rerun; DEC-102, DEC-104, DEC-105) | [`2026-12-01_release_r26.11.4.md`](planning/measurements/2026-12-01_release_r26.11.4.md) |
 
-**Now** (2026-11-25; STATUS handoff)
+**Now** (2026-12-04; STATUS handoff)
 
+- `r26.11.4`, the 287.03 Gbp thirty-two-stage rolling release, is the release to use since 2026-12-04
+  (`--release latest` resolves to it; *measured*, [`2026-12-01_release_r26.11.4.md`](planning/measurements/2026-12-01_release_r26.11.4.md)):
+  6,719,966 genomes, 14,472,187 contigs, 245,081,508 distinct proteins, 172,244,440 NR90 and 60,321,927 NR50 clusters,
+  verified search pack `070749574f91514300d859e886a6f41a` (228.21 GB). Both worked examples hold, all 39 invariants:
+  16,408 RNA polymerase hit proteins across 20,272 genes; 223 TniQ+Cas7f loci, 140 of them with a CRISPR array
+  (*measured*). It stays live and idle for the PI's search (STATUS A2 step 2); its durable backup tar: `added_r26_11_4.tar` on `/stor/work` and `tower`, `104,552,407,040` B, sha256 `1f44b1a9…f3fc` read back on both (*measured*, 2026-12-04).
 - `r26.11.3`, the 119.90 Gbp (*derived*) thirteen-stage rolling release (`S1`, `P1` to `P6`, `H1`, `PL1`, `C5`, `V1`,
-  `G1`, and `SPX1`), is the release to use since 2026-11-25 (`--release latest` resolves to it). It holds 3,121,518
+  `G1`, and `SPX1`), was the release to use from 2026-11-25 to 2026-12-04 and is still in place. It holds 3,121,518
   genomes, 4,338,167 contigs (21,710 shared across genomes), 102,337,875 distinct proteins (44,557,699 not in
   `r26.11.2`), 71,208,987 NR90 and 22,155,373 NR50 clusters, Pfam 38.2 on 12 `annotated` stages (`SPX1` `called`),
   `contig_label` on all 13 stages, and 25,659 default 3-repeat plus 716 filtered 2-repeat near-Cas CRISPR arrays
@@ -224,10 +236,7 @@ The specification and plan behind these are [`00-spec.md`](docs/archive/00-spec.
   4,392 genes, *measured*), and its additions (`43,744,563,200` B) are backed up onto
   `/stor/work/Wilke/if2453/all-the-data/root_backups/added_r26_11_3.tar` and mirrored to `tower` (2026-11-25).
 - Staged inputs are built into the DuckDB/Parquet corpus through `stage_queue.sh` and `release_train.sh` (cards A-12,
-  C-46). All 19 stages of **`r26.11.4`** (`+167.14 Gbp` -> `287.03 Gbp` cumulative across 32 stages, `245,081,508`
-  distinct proteins, `172,244,440` NR90 and `60,321,927` NR50 clusters, *measured* `2026-12-01`) have completed stage
-  builds and clustering and are finishing post-cluster packaging (`r26.11.3` stays `--release latest` until `r26.11.4`'s
-  worked examples pass, AGENTS.md §5.7). New sources are fetched only from URLs listed in `sources.yaml` (AGENTS.md §8,
+  C-46). New sources are fetched only from URLs listed in `sources.yaml` (AGENTS.md §8,
   DEC-69, DEC-70, DEC-88..DEC-93) and synchronized with [`planning/CATALOG_GOAL.md`](planning/CATALOG_GOAL.md) (`R-26`).
 - `main` catches up with `plan/task-cards` via pull request (`PR #6` on `2026-12-01` and at rolling-release boundaries,
   DEC-99), building fresh `ghcr.io/ifinkelstein/bio-box` images on each merge while active `wilkcomp02` builds remain
@@ -237,9 +246,9 @@ The specification and plan behind these are [`00-spec.md`](docs/archive/00-spec.
 
 **Next, in order**
 
-1. Finish packaging and worked-example verification of **`r26.11.4`** (`287.03 Gbp`, 32 stages), mirror
-   `added_r26_11_4.tar` to `tower`, retire `r26.11.3` and `r26.11.4` (`--keep-latest 0`, DEC-98 (1), card A-34) to free
-   `/tmp` scratch, then build **`r26.12.1`** (`24` promoted stages `GRARE1`..`GBRMGD`, `+151.205 Gbp` -> `438.238 Gbp`
+1. Pause with **`r26.11.4`** live for the PI's search (STATUS A2 step 2). Only on the PI's word: retire `r26.11.3` and
+   `r26.11.4` (`--keep-latest 0`, DEC-98 (1), card A-34) to free `/tmp`, then build **`r26.12.1`** (venue open: Oracle
+   did not approve the limit request on 2026-12-04, [`oracle-compute.md`](oracle-compute.md) §1.2) (`24` promoted stages `GRARE1`..`GBRMGD`, `+151.205 Gbp` -> `438.238 Gbp`
    across 56 stages, *derived*, [`2026-11-27_a29_r26_11_5_confs.md`](planning/measurements/2026-11-27_a29_r26_11_5_confs.md),
    DEC-95).
 2. Cold-tier completed stages' `>= 64 MiB` files onto `/stor/work` + `tower` (card A-35, DEC-98 (2)) and advance

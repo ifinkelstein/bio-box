@@ -31,17 +31,26 @@ genomes, card C-21c: counts by genome count every genome of a contig, counts by 
 Every read is of one release's files (card B-28): `occurrences` and `fetch` take `files`, a
 `catalog.ReleaseFiles` (its manifest's files, else those of its `release_def` stages), so an anchor's
 occurrence in a stage the release does not hold is not found.
+
+The `protein_occurrence` and `contig_tapes` files are read with a filter in a thread pool (card W-50) of at most
+`READ_THREADS` threads, no more than Arrow's CPU count (a search worker sets it to its `cpus`) and no more than
+the number of files. The results are merged in file order, so the rows are those of the serial reads. At most one
+filtered table per thread is held beyond the one being merged. With one thread the files are read one after
+another in the calling thread.
 """
 
 from __future__ import annotations
 
+import collections
 import contextlib
 import hashlib
 import json
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Callable, Iterable, Iterator
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -53,6 +62,9 @@ from biobox.registry.schemas import table
 
 FLAG_CENSORED = 1
 FLAG_CROSSES_ORIGIN = 2
+# most files `occurrences` and `_tapes` read at once (card W-50); each read holds its file's filtered rows and
+# Arrow's buffers for the row groups it decodes, so the cap bounds the memory of the reads as well as the threads
+READ_THREADS = 8
 _BP = re.compile(r"^(\d+(?:\.\d+)?)(bp|kb|mb)$")
 _UNITS = {"bp": 1, "kb": 1_000, "mb": 1_000_000}
 
@@ -205,12 +217,47 @@ def resolve_tape_version(gene_call_version: str = GENE_CALL_VERSION, tape_versio
     return tape_version_of(producers if producers is not None else [gene_call_version])
 
 
+def _read_workers(n_files: int) -> int:
+    """The threads that read `n_files` files at once: at most `READ_THREADS` and Arrow's CPU count (module
+    docstring)."""
+    return max(1, min(READ_THREADS, pa.cpu_count(), n_files))
+
+
+def _read_each(paths: Iterable, read: Callable) -> Iterator:
+    """`read(path)` for each of `paths`, yielded in the order of `paths` (card W-50). The reads run in a pool of
+    `_read_workers` threads, and no more reads are started than the pool has threads, so at most that many results
+    wait beyond the one the caller holds. With one thread the reads run here, one after another."""
+    paths = list(paths)
+    k = _read_workers(len(paths))
+    if k == 1:
+        for p in paths:
+            yield read(p)
+        return
+    with ThreadPoolExecutor(k, thread_name_prefix="biobox-nbr-read") as ex:
+        rest = iter(paths)
+        pending = collections.deque(ex.submit(read, p) for _, p in zip(range(k), rest))
+        try:
+            while pending:
+                got = pending.popleft().result()
+                for p in rest:  # the next file, if any, takes the place of the one just done
+                    pending.append(ex.submit(read, p))
+                    break
+                yield got
+                del got
+        finally:
+            for f in pending:  # a failed read or a closed generator: start no more reads
+                f.cancel()
+
+
 def _tapes(files, tv: str, contigs: set[bytes]) -> dict[bytes, dict]:
     """The tapes of tape version tv for the contigs in the release's files, each with its `tape_version`."""
     out = {}
-    for f in files.table("contig_tapes", tape_version=tv):
-        t = pq.read_table(f, filters=[("contig_uid", "in", sorted(contigs))]) if contigs else None
-        for r in (t.to_pylist() if t is not None else []):
+    paths = files.table("contig_tapes", tape_version=tv)
+    if not contigs:
+        return out
+    keys = sorted(contigs)
+    for t in _read_each(paths, lambda f: pq.read_table(f, filters=[("contig_uid", "in", keys)])):
+        for r in t.to_pylist():
             out[r["contig_uid"]] = {**r, "tape_version": tv}
     return out
 
@@ -243,8 +290,10 @@ def occurrences(root: Path, protein_uids: set[bytes], gene_call_version: str = G
     files = _release_files(root, files)
     if not protein_uids:
         return []
-    rows = [r for f in files.table("protein_occurrence", gene_call_version=gene_call_version)
-            for r in pq.read_table(f, filters=[("protein_uid", "in", sorted(protein_uids))]).to_pylist()]
+    keys = sorted(protein_uids)
+    rows = [r for t in _read_each(files.table("protein_occurrence", gene_call_version=gene_call_version),
+                                  lambda f: pq.read_table(f, filters=[("protein_uid", "in", keys)]))
+            for r in t.to_pylist()]
     if tape_version is None:
         return rows
     tapes, index = _tapes(files, tape_version, {r["contig_uid"] for r in rows}), {}
