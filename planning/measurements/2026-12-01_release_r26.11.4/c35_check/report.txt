@@ -1,0 +1,91 @@
+1. listing: 5928 files before, 6418 after; 490 new, 0 gone, 0 changed in size or mtime; 0 new files not naming r26.11.4
+2. root_added.tsv: 490 files, 104,552,039,848 bytes
+   catalog/release=r26.11.4.duckdb: 1 files, 1,323,008 bytes
+   dim/contig_dim: 1 files, 471,266,179 bytes
+   dim/genome_dim: 1 files, 135,978,620 bytes
+   l2/cluster_member: 17 files, 16,680,514,676 bytes
+   l2/cluster_member_aln: 15 files, 16,594,340,033 bytes
+   l2/cluster_plan: 186 files, 306,295 bytes
+   l2/member_cluster: 19 files, 24,596,110,326 bytes
+   l3/tape_tokens: 10 files, 4,551,930,852 bytes
+   l3/token_dict: 13 files, 4,326,811,677 bytes
+   l3/token_postings: 32 files, 37,192,645,569 bytes
+   ledger/release=r26.11.4: 1 files, 2,600 bytes
+   manifests/release=r26.11.4.json: 1 files, 513,939 bytes
+   release_def/release=r26.11.4: 1 files, 863 bytes
+   runs/stage=r26.11.4: 192 files, 295,211 bytes
+3. manifest: stages ['S1', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'H1', 'PL1', 'C5', 'V1', 'G1', 'SPX1', 'V2', 'PL2', 'PL3', 'CG1', 'MGE1', 'SAT1', 'ECE1', 'O1', 'O2', 'LPL1', 'SYM1', 'LRV1', 'LGRT1', 'MGE2', 'MV1', 'V3', 'LR1', 'GART1', 'GART2'], 915 table files, 403 artifacts
+   contig_label rows per stage: {'S1': 27258, 'P1': 539, 'P2': 5018, 'P3': 9108, 'P4': 4006, 'P5': 4112, 'P6': 4228, 'H1': 7228, 'PL1': 68693, 'C5': 5203, 'V1': 168536, 'G1': 1227222, 'SPX1': 2829368, 'V2': 261578, 'PL2': 178450, 'PL3': 753619, 'CG1': 120428, 'MGE1': 13943, 'SAT1': 42565, 'ECE1': 13780, 'O1': 15150, 'O2': 2412, 'LPL1': 573, 'SYM1': 2722, 'LRV1': 2535, 'LGRT1': 378, 'MGE2': 22927, 'MV1': 1171915, 'V3': 691723, 'LR1': 856719, 'GART1': 5218158, 'GART2': 1212969}
+   arrays S1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 34 arrays, 178 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 213 arrays, 2517 l1_crispr rows
+   arrays P1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 6 arrays, 24 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 286 arrays, 18288 l1_crispr rows
+   arrays P2: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 72 arrays, 624 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 2291 arrays, 124343 l1_crispr rows
+   arrays P3: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 118 arrays, 742 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 3921 arrays, 237893 l1_crispr rows
+   arrays P4: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 69 arrays, 457 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 2520 arrays, 126202 l1_crispr rows
+   arrays P5: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 56 arrays, 336 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 2205 arrays, 118009 l1_crispr rows
+   arrays P6: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 59 arrays, 433 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 2041 arrays, 109137 l1_crispr rows
+   arrays H1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 30 arrays, 284 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 954 arrays, 15304 l1_crispr rows
+   arrays PL1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 49 arrays, 355 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 1636 arrays, 49752 l1_crispr rows
+   arrays C5: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 87 arrays, 425 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 1761 arrays, 62983 l1_crispr rows
+   arrays V1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 9 arrays, 35 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 725 arrays, 15439 l1_crispr rows
+   arrays G1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 127 arrays, 451 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 1773 arrays, 46703 l1_crispr rows
+   arrays SPX1: minced-0.4.2-w8-nr3-r23x47-s26x50: 5333 arrays, 124125 l1_crispr rows
+   arrays V2: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 11 arrays, 67 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 1242 arrays, 21378 l1_crispr rows
+   arrays PL2: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 18 arrays, 204 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 559 arrays, 13647 l1_crispr rows
+   arrays PL3: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 211 arrays, 1409 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 5234 arrays, 177178 l1_crispr rows
+   arrays CG1: minced-0.4.2-w8-nr3-r23x47-s26x50: 5230 arrays, 105570 l1_crispr rows
+   arrays MGE1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 11 arrays, 43 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 24 arrays, 984 l1_crispr rows
+   arrays SAT1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 0 arrays, 0 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 26 arrays, 774 l1_crispr rows
+   arrays ECE1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 3 arrays, 9 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 54 arrays, 2538 l1_crispr rows
+   arrays O1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 0 arrays, 0 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 107 arrays, 957 l1_crispr rows
+   arrays O2: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 0 arrays, 0 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 74 arrays, 728 l1_crispr rows
+   arrays LPL1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 0 arrays, 0 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 3 arrays, 23 l1_crispr rows
+   arrays SYM1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 1 arrays, 5 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 43 arrays, 2645 l1_crispr rows
+   arrays LRV1: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 3 arrays, 29 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 3 arrays, 25 l1_crispr rows
+   arrays LGRT1: minced-0.4.2-w8-nr3-r23x47-s26x50: 0 arrays, 0 l1_crispr rows
+   arrays MGE2: minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2: 0 arrays, 0 l1_crispr rows; minced-0.4.2-w8-nr3-r23x47-s26x50: 140 arrays, 3358 l1_crispr rows
+   arrays MV1: minced-0.4.2-w8-nr3-r23x47-s26x50: 6845 arrays, 113765 l1_crispr rows
+   arrays V3: minced-0.4.2-w8-nr3-r23x47-s26x50: 4030 arrays, 59688 l1_crispr rows
+   arrays LR1: minced-0.4.2-w8-nr3-r23x47-s26x50: 3895 arrays, 190679 l1_crispr rows
+   arrays GART1: minced-0.4.2-w8-nr3-r23x47-s26x50: 5899 arrays, 141257 l1_crispr rows
+   arrays GART2: minced-0.4.2-w8-nr3-r23x47-s26x50: 1481 arrays, 35999 l1_crispr rows
+   arrays in all: {'minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2': 974, 'minced-0.4.2-w8-nr3-r23x47-s26x50': 60548}
+4. clusters: {"r26.11.3": {"nr50": {"members": 102337875, "clusters": 22155373}, "nr90": {"members": 102337875, "clusters": 71208987}}, "r26.11.4": {"nr50": {"members": 245081508, "clusters": 60321927}, "nr90": {"members": 245081508, "clusters": 172244440}}}
+   nr50: 37,200,937 clusters of the release hold no protein of r26.11.3 (62,017,859 members)
+5. nr50: {"earlier_clusters": 22155373, "earlier_members": 102337875, "lost_members": 0, "same_members": 14701307, "same_members_proteins": 22083981, "same_members_same_uid": 14701307, "grew_with_new_only": 3754671, "merged_with_earlier": 1419476, "split": 2279919, "uid_kept": 14701307, "uid_kept_other_members": 0}
+   nr90: 99,456,498 clusters of the release hold no protein of r26.11.3 (120,747,187 members)
+5. nr90: {"earlier_clusters": 71208987, "earlier_members": 102337875, "lost_members": 0, "same_members": 64133651, "same_members_proteins": 79988657, "same_members_same_uid": 64133651, "grew_with_new_only": 5356949, "merged_with_earlier": 368486, "split": 1349901, "uid_kept": 64133651, "uid_kept_other_members": 0}
+   S1: {"proteins": 1134550, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   P1: {"proteins": 918765, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   P2: {"proteins": 8580713, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   P3: {"proteins": 8965818, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   P4: {"proteins": 8928132, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   P5: {"proteins": 8970130, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   P6: {"proteins": 8896652, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   H1: {"proteins": 1608023, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   PL1: {"proteins": 1900057, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   C5: {"proteins": 3972512, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   V1: {"proteins": 5542734, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   G1: {"proteins": 11053665, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   SPX1: {"proteins": 34039158, "not_in_earlier": 0, "new_at_nr50": 0, "new_nr50_clusters_with_a_member": 0, "new_at_nr90": 0, "new_nr90_clusters_with_a_member": 0}
+   V2: {"proteins": 10458464, "not_in_earlier": 9171774, "new_at_nr50": 4935413, "new_nr50_clusters_with_a_member": 3867334, "new_at_nr90": 7842184, "new_nr90_clusters_with_a_member": 7232195}
+   PL2: {"proteins": 1096089, "not_in_earlier": 748499, "new_at_nr50": 160543, "new_nr50_clusters_with_a_member": 118570, "new_at_nr90": 370700, "new_nr90_clusters_with_a_member": 306899}
+   PL3: {"proteins": 8537731, "not_in_earlier": 7500531, "new_at_nr50": 1555163, "new_nr50_clusters_with_a_member": 1045683, "new_at_nr90": 4455053, "new_nr90_clusters_with_a_member": 3449167}
+   CG1: {"proteins": 6490115, "not_in_earlier": 5718542, "new_at_nr50": 1153799, "new_nr50_clusters_with_a_member": 557898, "new_at_nr90": 2794835, "new_nr90_clusters_with_a_member": 1602114}
+   MGE1: {"proteins": 83096, "not_in_earlier": 51326, "new_at_nr50": 8396, "new_nr50_clusters_with_a_member": 5724, "new_at_nr90": 22732, "new_nr90_clusters_with_a_member": 17892}
+   SAT1: {"proteins": 497720, "not_in_earlier": 340781, "new_at_nr50": 83394, "new_nr50_clusters_with_a_member": 58583, "new_at_nr90": 159549, "new_nr90_clusters_with_a_member": 134165}
+   ECE1: {"proteins": 70700, "not_in_earlier": 54647, "new_at_nr50": 8391, "new_nr50_clusters_with_a_member": 7812, "new_at_nr90": 34544, "new_nr90_clusters_with_a_member": 29978}
+   O1: {"proteins": 574434, "not_in_earlier": 571871, "new_at_nr50": 161250, "new_nr50_clusters_with_a_member": 40373, "new_at_nr90": 413059, "new_nr90_clusters_with_a_member": 170399}
+   O2: {"proteins": 191702, "not_in_earlier": 190965, "new_at_nr50": 133851, "new_nr50_clusters_with_a_member": 85469, "new_at_nr90": 175860, "new_nr90_clusters_with_a_member": 131165}
+   LPL1: {"proteins": 1784, "not_in_earlier": 1747, "new_at_nr50": 1379, "new_nr50_clusters_with_a_member": 1080, "new_at_nr90": 1664, "new_nr90_clusters_with_a_member": 1466}
+   SYM1: {"proteins": 178662, "not_in_earlier": 157200, "new_at_nr50": 40959, "new_nr50_clusters_with_a_member": 34668, "new_at_nr90": 105591, "new_nr90_clusters_with_a_member": 93037}
+   LRV1: {"proteins": 107257, "not_in_earlier": 102501, "new_at_nr50": 52171, "new_nr50_clusters_with_a_member": 33056, "new_at_nr90": 93099, "new_nr90_clusters_with_a_member": 68960}
+   LGRT1: {"proteins": 2999, "not_in_earlier": 2489, "new_at_nr50": 650, "new_nr50_clusters_with_a_member": 640, "new_at_nr90": 1515, "new_nr90_clusters_with_a_member": 1506}
+   MGE2: {"proteins": 589891, "not_in_earlier": 414638, "new_at_nr50": 116034, "new_nr50_clusters_with_a_member": 102345, "new_at_nr90": 249838, "new_nr90_clusters_with_a_member": 228141}
+   MV1: {"proteins": 31029707, "not_in_earlier": 29012376, "new_at_nr50": 15923923, "new_nr50_clusters_with_a_member": 11196807, "new_at_nr90": 25745734, "new_nr90_clusters_with_a_member": 22418033}
+   V3: {"proteins": 30545286, "not_in_earlier": 27130304, "new_at_nr50": 12790642, "new_nr50_clusters_with_a_member": 7664123, "new_at_nr90": 20977142, "new_nr90_clusters_with_a_member": 17104416}
+   LR1: {"proteins": 22469329, "not_in_earlier": 21992643, "new_at_nr50": 8678105, "new_nr50_clusters_with_a_member": 6939509, "new_at_nr90": 18929996, "new_nr90_clusters_with_a_member": 16571001}
+   GART1: {"proteins": 35813026, "not_in_earlier": 35568159, "new_at_nr50": 14824009, "new_nr50_clusters_with_a_member": 8379807, "new_at_nr90": 33444465, "new_nr90_clusters_with_a_member": 28819907}
+   GART2: {"proteins": 11844920, "not_in_earlier": 11668860, "new_at_nr50": 5212936, "new_nr50_clusters_with_a_member": 3081438, "new_at_nr90": 11079203, "new_nr90_clusters_with_a_member": 9433293}
+6. DEC-27: genomes 6,719,966 (genome_input, independent), 6,719,966 (catalog genome_member), 6,719,966 (genome_dim rows); contigs held by 2 or more genomes 55,835, of them spanning PL1 and an earlier stage 9,594
+   q1 on shared contig 000b81e3c71d263d0cf80fa98bbd4d70, NR50 tokens 4611686018478444629 and 4611686018464422341 on slots 1 and 2: q1_count 257, independent loci 257 on 256 contigs; q1_genomes 269, independent genomes 269
+checks: all pass

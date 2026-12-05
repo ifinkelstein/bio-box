@@ -1,0 +1,763 @@
+{
+ "added": {
+  "bytes": 104552039848,
+  "files": 490
+ },
+ "added_by_dir": {
+  "catalog/release=r26.11.4.duckdb": [
+   1,
+   1323008
+  ],
+  "dim/contig_dim": [
+   1,
+   471266179
+  ],
+  "dim/genome_dim": [
+   1,
+   135978620
+  ],
+  "l2/cluster_member": [
+   17,
+   16680514676
+  ],
+  "l2/cluster_member_aln": [
+   15,
+   16594340033
+  ],
+  "l2/cluster_plan": [
+   186,
+   306295
+  ],
+  "l2/member_cluster": [
+   19,
+   24596110326
+  ],
+  "l3/tape_tokens": [
+   10,
+   4551930852
+  ],
+  "l3/token_dict": [
+   13,
+   4326811677
+  ],
+  "l3/token_postings": [
+   32,
+   37192645569
+  ],
+  "ledger/release=r26.11.4": [
+   1,
+   2600
+  ],
+  "manifests/release=r26.11.4.json": [
+   1,
+   513939
+  ],
+  "release_def/release=r26.11.4": [
+   1,
+   863
+  ],
+  "runs/stage=r26.11.4": [
+   192,
+   295211
+  ]
+ },
+ "arrays": {
+  "C5": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 87,
+    "l1_crispr_rows": 425
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 1761,
+    "l1_crispr_rows": 62983
+   }
+  },
+  "CG1": {
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 5230,
+    "l1_crispr_rows": 105570
+   }
+  },
+  "ECE1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 3,
+    "l1_crispr_rows": 9
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 54,
+    "l1_crispr_rows": 2538
+   }
+  },
+  "G1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 127,
+    "l1_crispr_rows": 451
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 1773,
+    "l1_crispr_rows": 46703
+   }
+  },
+  "GART1": {
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 5899,
+    "l1_crispr_rows": 141257
+   }
+  },
+  "GART2": {
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 1481,
+    "l1_crispr_rows": 35999
+   }
+  },
+  "H1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 30,
+    "l1_crispr_rows": 284
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 954,
+    "l1_crispr_rows": 15304
+   }
+  },
+  "LGRT1": {
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 0,
+    "l1_crispr_rows": 0
+   }
+  },
+  "LPL1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 0,
+    "l1_crispr_rows": 0
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 3,
+    "l1_crispr_rows": 23
+   }
+  },
+  "LR1": {
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 3895,
+    "l1_crispr_rows": 190679
+   }
+  },
+  "LRV1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 3,
+    "l1_crispr_rows": 29
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 3,
+    "l1_crispr_rows": 25
+   }
+  },
+  "MGE1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 11,
+    "l1_crispr_rows": 43
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 24,
+    "l1_crispr_rows": 984
+   }
+  },
+  "MGE2": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 0,
+    "l1_crispr_rows": 0
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 140,
+    "l1_crispr_rows": 3358
+   }
+  },
+  "MV1": {
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 6845,
+    "l1_crispr_rows": 113765
+   }
+  },
+  "O1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 0,
+    "l1_crispr_rows": 0
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 107,
+    "l1_crispr_rows": 957
+   }
+  },
+  "O2": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 0,
+    "l1_crispr_rows": 0
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 74,
+    "l1_crispr_rows": 728
+   }
+  },
+  "P1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 6,
+    "l1_crispr_rows": 24
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 286,
+    "l1_crispr_rows": 18288
+   }
+  },
+  "P2": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 72,
+    "l1_crispr_rows": 624
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 2291,
+    "l1_crispr_rows": 124343
+   }
+  },
+  "P3": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 118,
+    "l1_crispr_rows": 742
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 3921,
+    "l1_crispr_rows": 237893
+   }
+  },
+  "P4": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 69,
+    "l1_crispr_rows": 457
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 2520,
+    "l1_crispr_rows": 126202
+   }
+  },
+  "P5": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 56,
+    "l1_crispr_rows": 336
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 2205,
+    "l1_crispr_rows": 118009
+   }
+  },
+  "P6": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 59,
+    "l1_crispr_rows": 433
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 2041,
+    "l1_crispr_rows": 109137
+   }
+  },
+  "PL1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 49,
+    "l1_crispr_rows": 355
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 1636,
+    "l1_crispr_rows": 49752
+   }
+  },
+  "PL2": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 18,
+    "l1_crispr_rows": 204
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 559,
+    "l1_crispr_rows": 13647
+   }
+  },
+  "PL3": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 211,
+    "l1_crispr_rows": 1409
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 5234,
+    "l1_crispr_rows": 177178
+   }
+  },
+  "S1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 34,
+    "l1_crispr_rows": 178
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 213,
+    "l1_crispr_rows": 2517
+   }
+  },
+  "SAT1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 0,
+    "l1_crispr_rows": 0
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 26,
+    "l1_crispr_rows": 774
+   }
+  },
+  "SPX1": {
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 5333,
+    "l1_crispr_rows": 124125
+   }
+  },
+  "SYM1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 1,
+    "l1_crispr_rows": 5
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 43,
+    "l1_crispr_rows": 2645
+   }
+  },
+  "V1": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 9,
+    "l1_crispr_rows": 35
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 725,
+    "l1_crispr_rows": 15439
+   }
+  },
+  "V2": {
+   "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": {
+    "arrays": 11,
+    "l1_crispr_rows": 67
+   },
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 1242,
+    "l1_crispr_rows": 21378
+   }
+  },
+  "V3": {
+   "minced-0.4.2-w8-nr3-r23x47-s26x50": {
+    "arrays": 4030,
+    "l1_crispr_rows": 59688
+   }
+  }
+ },
+ "arrays_total": {
+  "minced-0.4.2-w8-nr2-r23x47-s26x50-cas1kb-caspfam1-pfam-38.2": 974,
+  "minced-0.4.2-w8-nr3-r23x47-s26x50": 60548
+ },
+ "clusters": {
+  "r26.11.3": {
+   "nr50": {
+    "clusters": 22155373,
+    "members": 102337875
+   },
+   "nr90": {
+    "clusters": 71208987,
+    "members": 102337875
+   }
+  },
+  "r26.11.4": {
+   "nr50": {
+    "clusters": 60321927,
+    "members": 245081508
+   },
+   "nr90": {
+    "clusters": 172244440,
+    "members": 245081508
+   }
+  }
+ },
+ "contig_label_rows": {
+  "C5": 5203,
+  "CG1": 120428,
+  "ECE1": 13780,
+  "G1": 1227222,
+  "GART1": 5218158,
+  "GART2": 1212969,
+  "H1": 7228,
+  "LGRT1": 378,
+  "LPL1": 573,
+  "LR1": 856719,
+  "LRV1": 2535,
+  "MGE1": 13943,
+  "MGE2": 22927,
+  "MV1": 1171915,
+  "O1": 15150,
+  "O2": 2412,
+  "P1": 539,
+  "P2": 5018,
+  "P3": 9108,
+  "P4": 4006,
+  "P5": 4112,
+  "P6": 4228,
+  "PL1": 68693,
+  "PL2": 178450,
+  "PL3": 753619,
+  "S1": 27258,
+  "SAT1": 42565,
+  "SPX1": 2829368,
+  "SYM1": 2722,
+  "V1": 168536,
+  "V2": 261578,
+  "V3": 691723
+ },
+ "dec27": {
+  "contigs": 256,
+  "contigs_multi_genome": 55835,
+  "contigs_pl1_and_earlier": 9594,
+  "genome_dim_rows": 6719966,
+  "genomes_genome_member": 6719966,
+  "genomes_independent": 6719966,
+  "genomes_independent_q1": 269,
+  "loci_independent": 257,
+  "q1_contig": "000b81e3c71d263d0cf80fa98bbd4d70",
+  "q1_count": 257,
+  "q1_genomes": 269,
+  "q1_tokens": [
+   4611686018478444629,
+   4611686018464422341
+  ]
+ },
+ "earlier": "r26.11.3",
+ "estimate": 26980.4,
+ "failed": [],
+ "manifest": {
+  "artifacts": 403,
+  "files": 915,
+  "stages": [
+   "S1",
+   "P1",
+   "P2",
+   "P3",
+   "P4",
+   "P5",
+   "P6",
+   "H1",
+   "PL1",
+   "C5",
+   "V1",
+   "G1",
+   "SPX1",
+   "V2",
+   "PL2",
+   "PL3",
+   "CG1",
+   "MGE1",
+   "SAT1",
+   "ECE1",
+   "O1",
+   "O2",
+   "LPL1",
+   "SYM1",
+   "LRV1",
+   "LGRT1",
+   "MGE2",
+   "MV1",
+   "V3",
+   "LR1",
+   "GART1",
+   "GART2"
+  ]
+ },
+ "per_stage": {
+  "C5": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 3972512
+  },
+  "CG1": {
+   "new_at_nr50": 1153799,
+   "new_at_nr90": 2794835,
+   "new_nr50_clusters_with_a_member": 557898,
+   "new_nr90_clusters_with_a_member": 1602114,
+   "not_in_earlier": 5718542,
+   "proteins": 6490115
+  },
+  "ECE1": {
+   "new_at_nr50": 8391,
+   "new_at_nr90": 34544,
+   "new_nr50_clusters_with_a_member": 7812,
+   "new_nr90_clusters_with_a_member": 29978,
+   "not_in_earlier": 54647,
+   "proteins": 70700
+  },
+  "G1": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 11053665
+  },
+  "GART1": {
+   "new_at_nr50": 14824009,
+   "new_at_nr90": 33444465,
+   "new_nr50_clusters_with_a_member": 8379807,
+   "new_nr90_clusters_with_a_member": 28819907,
+   "not_in_earlier": 35568159,
+   "proteins": 35813026
+  },
+  "GART2": {
+   "new_at_nr50": 5212936,
+   "new_at_nr90": 11079203,
+   "new_nr50_clusters_with_a_member": 3081438,
+   "new_nr90_clusters_with_a_member": 9433293,
+   "not_in_earlier": 11668860,
+   "proteins": 11844920
+  },
+  "H1": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 1608023
+  },
+  "LGRT1": {
+   "new_at_nr50": 650,
+   "new_at_nr90": 1515,
+   "new_nr50_clusters_with_a_member": 640,
+   "new_nr90_clusters_with_a_member": 1506,
+   "not_in_earlier": 2489,
+   "proteins": 2999
+  },
+  "LPL1": {
+   "new_at_nr50": 1379,
+   "new_at_nr90": 1664,
+   "new_nr50_clusters_with_a_member": 1080,
+   "new_nr90_clusters_with_a_member": 1466,
+   "not_in_earlier": 1747,
+   "proteins": 1784
+  },
+  "LR1": {
+   "new_at_nr50": 8678105,
+   "new_at_nr90": 18929996,
+   "new_nr50_clusters_with_a_member": 6939509,
+   "new_nr90_clusters_with_a_member": 16571001,
+   "not_in_earlier": 21992643,
+   "proteins": 22469329
+  },
+  "LRV1": {
+   "new_at_nr50": 52171,
+   "new_at_nr90": 93099,
+   "new_nr50_clusters_with_a_member": 33056,
+   "new_nr90_clusters_with_a_member": 68960,
+   "not_in_earlier": 102501,
+   "proteins": 107257
+  },
+  "MGE1": {
+   "new_at_nr50": 8396,
+   "new_at_nr90": 22732,
+   "new_nr50_clusters_with_a_member": 5724,
+   "new_nr90_clusters_with_a_member": 17892,
+   "not_in_earlier": 51326,
+   "proteins": 83096
+  },
+  "MGE2": {
+   "new_at_nr50": 116034,
+   "new_at_nr90": 249838,
+   "new_nr50_clusters_with_a_member": 102345,
+   "new_nr90_clusters_with_a_member": 228141,
+   "not_in_earlier": 414638,
+   "proteins": 589891
+  },
+  "MV1": {
+   "new_at_nr50": 15923923,
+   "new_at_nr90": 25745734,
+   "new_nr50_clusters_with_a_member": 11196807,
+   "new_nr90_clusters_with_a_member": 22418033,
+   "not_in_earlier": 29012376,
+   "proteins": 31029707
+  },
+  "O1": {
+   "new_at_nr50": 161250,
+   "new_at_nr90": 413059,
+   "new_nr50_clusters_with_a_member": 40373,
+   "new_nr90_clusters_with_a_member": 170399,
+   "not_in_earlier": 571871,
+   "proteins": 574434
+  },
+  "O2": {
+   "new_at_nr50": 133851,
+   "new_at_nr90": 175860,
+   "new_nr50_clusters_with_a_member": 85469,
+   "new_nr90_clusters_with_a_member": 131165,
+   "not_in_earlier": 190965,
+   "proteins": 191702
+  },
+  "P1": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 918765
+  },
+  "P2": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 8580713
+  },
+  "P3": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 8965818
+  },
+  "P4": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 8928132
+  },
+  "P5": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 8970130
+  },
+  "P6": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 8896652
+  },
+  "PL1": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 1900057
+  },
+  "PL2": {
+   "new_at_nr50": 160543,
+   "new_at_nr90": 370700,
+   "new_nr50_clusters_with_a_member": 118570,
+   "new_nr90_clusters_with_a_member": 306899,
+   "not_in_earlier": 748499,
+   "proteins": 1096089
+  },
+  "PL3": {
+   "new_at_nr50": 1555163,
+   "new_at_nr90": 4455053,
+   "new_nr50_clusters_with_a_member": 1045683,
+   "new_nr90_clusters_with_a_member": 3449167,
+   "not_in_earlier": 7500531,
+   "proteins": 8537731
+  },
+  "S1": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 1134550
+  },
+  "SAT1": {
+   "new_at_nr50": 83394,
+   "new_at_nr90": 159549,
+   "new_nr50_clusters_with_a_member": 58583,
+   "new_nr90_clusters_with_a_member": 134165,
+   "not_in_earlier": 340781,
+   "proteins": 497720
+  },
+  "SPX1": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 34039158
+  },
+  "SYM1": {
+   "new_at_nr50": 40959,
+   "new_at_nr90": 105591,
+   "new_nr50_clusters_with_a_member": 34668,
+   "new_nr90_clusters_with_a_member": 93037,
+   "not_in_earlier": 157200,
+   "proteins": 178662
+  },
+  "V1": {
+   "new_at_nr50": 0,
+   "new_at_nr90": 0,
+   "new_nr50_clusters_with_a_member": 0,
+   "new_nr90_clusters_with_a_member": 0,
+   "not_in_earlier": 0,
+   "proteins": 5542734
+  },
+  "V2": {
+   "new_at_nr50": 4935413,
+   "new_at_nr90": 7842184,
+   "new_nr50_clusters_with_a_member": 3867334,
+   "new_nr90_clusters_with_a_member": 7232195,
+   "not_in_earlier": 9171774,
+   "proteins": 10458464
+  },
+  "V3": {
+   "new_at_nr50": 12790642,
+   "new_at_nr90": 20977142,
+   "new_nr50_clusters_with_a_member": 7664123,
+   "new_nr90_clusters_with_a_member": 17104416,
+   "not_in_earlier": 27130304,
+   "proteins": 30545286
+  }
+ },
+ "release": "r26.11.4",
+ "uid_stability": {
+  "nr50": {
+   "earlier_clusters": 22155373,
+   "earlier_members": 102337875,
+   "grew_with_new_only": 3754671,
+   "lost_members": 0,
+   "merged_with_earlier": 1419476,
+   "new_cluster_members": 62017859,
+   "new_clusters": 37200937,
+   "same_members": 14701307,
+   "same_members_proteins": 22083981,
+   "same_members_same_uid": 14701307,
+   "split": 2279919,
+   "uid_kept": 14701307,
+   "uid_kept_other_members": 0
+  },
+  "nr90": {
+   "earlier_clusters": 71208987,
+   "earlier_members": 102337875,
+   "grew_with_new_only": 5356949,
+   "lost_members": 0,
+   "merged_with_earlier": 368486,
+   "new_cluster_members": 120747187,
+   "new_clusters": 99456498,
+   "same_members": 64133651,
+   "same_members_proteins": 79988657,
+   "same_members_same_uid": 64133651,
+   "split": 1349901,
+   "uid_kept": 64133651,
+   "uid_kept_other_members": 0
+  }
+ }
+}
