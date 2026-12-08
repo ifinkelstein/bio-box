@@ -18,6 +18,8 @@ End-to-end operational runbook and measured account record for bursting `bio-box
 | Initial promotional credit | `$300.00` USD (valid 30 days; preserved across PAYG conversion) | *published* / *measured*, OCI Billing, `2026-12-02` |
 | Payment method | UT Austin ProCard (attached `2026-12-02`; note UT ProCard MCC cloud/software scrutiny effective Dec 2026 — retain itemized OCI invoices and terminate instances immediately after each burst) | *measured*, `2026-12-02` |
 | Monthly budget guard | **`free-trial-guard`** (`$250.00`/month recurring on root compartment `finkelsteinlab`, OCID `ocid1.budget.oc1.iad.amaaaaaax6leg7yakmijyawaib2yihuj32g7n5xgkyxa2wq56heaxk6qig4a`) | *measured*, OCI Cost Management API, `2026-12-02` |
+| Budget raised (`2026-12-08`, PI-approved) | `free-trial-guard` amount `$250` -> **`$500`**/month; the alert rules are percentages, so they now fire at `$400` and `$500` actual and `$500` forecast. Spend at the change: `$0.50` actual, `$2.17` forecast for December | *measured*, `oci budgets budget budget update` / `alert-rule list`, Cloud Shell, `2026-12-08` |
+| Promotional credit (`2026-12-08`) | Subscription `100001000526357` (Universal Credits): total commitment `$300.00`, consumption `$0.50`, overage `$0.00`; renewal date `Dec 31, 2026` (the credit's end; the console shows no other expiry) | *measured*, OCI Billing > Subscriptions, `2026-12-08` |
 | Active email alert rules (`ilya@finkelsteinlab.org`) | 1. **`80%` Actual Spend** (`$200.00`)<br>2. **`100%` Actual Spend** (`$250.00`)<br>3. **`100%` Forecasted Spend** (`$250.00`) | *measured*, OCI Budget Alert Rules, `2026-12-02` |
 
 ### 1.2 Pay-As-You-Go Conversion & New-Account `Dynamic` Throttle (`2026-12-02`)
