@@ -197,7 +197,7 @@ def test_c98_tranches_respect_both_caps_and_each_is_the_longest_run_that_does(ma
         if i + 1 < len(tranches):
             nxt = tranches[i + 1][0]
             assert bp + int(nxt["est_bp_ge_5000"]) > max_bp or wire + int(nxt["est_wire_bytes"]) > max_wire
-    for r in seq:
+    for r in (r for t in tranches for r in t):
         assert r["est_wire_bytes"] == round(int(r["assembly_bp"]) * 0.31)
 
 
