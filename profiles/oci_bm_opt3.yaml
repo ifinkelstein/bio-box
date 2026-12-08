@@ -44,3 +44,10 @@ small_file_floor_bytes: 67108864
 
 # Card C-07: require systemd MemoryMax cgroup cap around every step and search worker (launch via scripts/pod_run.sh).
 require_mem_cap: true
+
+# Card B-84: MinCED processes of the CRISPR steps (in place of the wave's --scan-cpus 4), and the default CRISPR step
+# runs beside gene calling with them (gene calling gets the other 68 of 72 threads). Why 4 (PI, 2026-12-08, "Go with your
+# recommendation"): 1.10-1.11x the CRISPR estimate measured at 4 processes against 1.29-1.33x at 16 (DEC-64 records above
+# 1.20), and at about 4 cores GRARE1's CRISPR (29.2 CPU-min on OCI) takes about 7 min, inside gene calling's projected
+# 7-10 min after card B-83. planning/measurements/2026-12-08_b84_crispr_parallel.md.
+crispr_cpus: 4

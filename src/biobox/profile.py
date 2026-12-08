@@ -41,6 +41,10 @@ class Profile:
     # are cut to about one per thread of the profile's cap (`stage._pass1_bytes`). Optional: a profile without it
     # (or with null) keeps the rule before card B-82, byte for byte (the pod's).
     ingest_batch_above_cpu_min: int | None = None
+    # Card B-84: the MinCED processes at once of the CRISPR steps (`biobox.stage.crispr_cpus`), at most `--threads`;
+    # set, the default CRISPR step also runs beside gene calling (`biobox.stage`, "CRISPR arrays"). Optional: a profile
+    # without it (or with null) gives the CRISPR steps `--scan-cpus` and runs them in their slots, as before the card.
+    crispr_cpus: int | None = None
 
     def threads_at(self, hour: int, weekday: int = 0) -> int:
         """Thread cap at a local hour (0-23) and weekday (Monday = 0): the day cap on Monday to

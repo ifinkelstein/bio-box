@@ -33,6 +33,17 @@ around its circular contigs (`crispr_flank_bases`, card B-53) — at `CRISPR_CPU
 budget the step is refused (exit 2), since it has no shards: at the fitted rate that is about 85.7 Gbp scanned
 (constant below).
 
+The CRISPR steps' own process count, and the default step beside gene calling (card B-84). A profile that sets
+`crispr_cpus` gives both CRISPR steps that many MinCED processes (`crispr_cpus`, at most `--threads`) in place of
+`--scan-cpus`. With it set, and when gene calling and the default CRISPR step both have no run record (or an intent
+file), the step is within its budget and its processes are fewer than `--threads`, the default CRISPR step starts
+when the build reaches gene calling (ingest is published: it reads only sequences), held until `--threads` fit the
+allowance, as its own `bio-box run-step` process; gene calling takes the other threads (its `--workers` and its
+run-step's threads, and every launch of its batches is counted against the allowance less the CRISPR step's threads
+while it runs). The CRISPR step's slot after `features` waits for it and returns its code, so `igr` and every later
+step (and a `features` step with a command) start after both; its run record, files and bytes are those of the step
+run in its slot. A profile without `crispr_cpus` builds as before the card.
+
 Two-repeat arrays beside Cas genes (card E-15, DEC-40). With `--crispr` and a `--library` named `pfam`, a second
 CRISPR step follows the last domain scan step: `crispr-<filtered producer>` (`stage crispr --near-cas --library pfam
 --library-version V`, `crispr.run_near_cas`), the producer of MinCED's calls at 2 repeats kept only beside a Cas gene of
@@ -570,7 +581,12 @@ def cas_libraries(b: Build) -> tuple[Library, ...]:
 
 
 def crispr_cpus(prof: Profile, b: Build) -> int:
-    """MinCED processes at once in the CRISPR step: `--scan-cpus`, else `DEFAULT_SCAN_CPUS`, at most `--threads`."""
+    """MinCED processes at once in the CRISPR steps: the profile's `crispr_cpus` when it sets one (card B-84), else
+    `--scan-cpus`, else `DEFAULT_SCAN_CPUS`; at most `--threads`. ValueError for a profile value below 1."""
+    if prof.crispr_cpus is not None:
+        if isinstance(prof.crispr_cpus, bool) or not isinstance(prof.crispr_cpus, int) or prof.crispr_cpus < 1:
+            raise ValueError(f"the profile's crispr_cpus {prof.crispr_cpus!r}: give at least 1 (card B-84)")
+        return min(threads_of(prof, b), prof.crispr_cpus)
     return min(threads_of(prof, b), b.scan_cpus if b.scan_cpus is not None else DEFAULT_SCAN_CPUS)
 
 
@@ -1279,30 +1295,38 @@ def build_stage(prof: Profile, b: Build, *, run: Runner | None = None,
     jobs, cpus = scan_slots(b, allowance)
     last = [(said.threads, said.cap)]
 
+    reserved = [0]  # card B-84: threads of the default CRISPR step while it runs beside gene calling
+    beside: dict = {}  # card B-84: that step's thread, its name and its outcome
+
     def allow(threads: int) -> int:
         """The threads that work in flight may total now, for a launch of `threads` (`runstep.allowance`: read again
-        at every call, cards C-12, C-28): the cap less the account's processes outside this unit. Said again when it
-        changes."""
+        at every call, cards C-12, C-28): the cap less the account's processes outside this unit, less the threads of
+        the CRISPR step running beside gene calling (card B-84). Said again when it changes."""
         a = runstep.allowance(prof, clock(), reading(), threads=threads, load1=load_avg())
         if (a.threads, a.cap) != last[0]:
             _say(f"{a.line} (was {last[0][0]})")
             last[0] = (a.threads, a.cap)
-        return a.threads
+        return max(0, a.threads - reserved[0])
 
-    def one(step: Step, **kw: str) -> int | None:
-        """Run `step` (STOP checked first, then held while its threads do not fit the allowance); its non-zero exit
-        code, else None. `kw` goes on to `run` (`budget_reason` for clustering, card B-36)."""
+    def one(step: Step, *, threads: int | None = None, runner: Runner | None = None, held: bool = False,
+            **kw: str) -> int | None:
+        """Run `step` (STOP checked first, then held while its threads do not fit the allowance, unless `held`: the
+        caller held it); its non-zero exit code, else None. `threads`: the step's threads, default `--threads`;
+        `runner`: what runs it, default `run`. `kw` goes on to the runner (`budget_reason` for clustering, card
+        B-36)."""
+        need = n if threads is None else threads
         if (root / "STOP").exists():
             _say(f"{root / 'STOP'} exists; stopping before {step.run_stage}.{step.name}")
             return runstep.EXIT_STOP
         if not _record(root, step).exists() or _intent(root, step).exists():
-            code = _hold_step(root, step, n, allow, _hook)
-            if code is not None:
-                return code
+            if not held:
+                code = _hold_step(root, step, need, allow, _hook)
+                if code is not None:
+                    return code
             if step.scratch is not None:
                 _fresh_scratch(step)
         cmd: Sequence[str] = [sys.executable, "-m", step.module, *step.argv]
-        code = run(prof, root, step.run_stage, step.name, cmd, threads=n, **kw)
+        code = (run if runner is None else runner)(prof, root, step.run_stage, step.name, cmd, threads=need, **kw)
         if code != 0:
             _say(f"{step.run_stage}.{step.name} exited {code}; stopping here; the next call resumes at this step"
                  + ("" if step.scratch is None else f", after removing its scratch {step.scratch}"))
@@ -1311,69 +1335,135 @@ def build_stage(prof: Profile, b: Build, *, run: Runner | None = None,
             shutil.rmtree(step.scratch, ignore_errors=True)  # done: nothing reads a step's scratch after it
         return None
 
-    for step in plan:
-        if (root / "STOP").exists():
-            _say(f"{root / 'STOP'} exists; stopping before {step.run_stage}.{step.name}")
-            return runstep.EXIT_STOP
-        if step.argv is not None:
-            if step.check == "scan" and not _record(root, step).exists() and _sharded(prof, b, root, step):
-                code = _scan_in_shards(prof, b, root, step, one, _hook, jobs, cpus, shard_run, allow)
-            elif step.check == "ingest" and not _record(root, step).exists() and _batched(prof, b, root):
-                code = _ingest_in_batches(prof, b, root, one, _hook, jobs * cpus, shard_run, allow)
-            elif step.check == "cluster":
-                why = None if _record(root, step).exists() else _cluster_gate(prof, b, root)
-                if why is None and not _record(root, step).exists():
-                    why = dim.owner_problem(root, b.release, _release_stages(b, root), tmp=scratch_of(prof, b))
-                if why is not None:
-                    _say(f"refused before {step.run_stage}.{step.name}: {why}")
-                    return runstep.EXIT_REFUSED
-                source = None if _record(root, step).exists() else _reuse_source(prof, b, root, step)
-                if source is not None:  # card B-49: an earlier release's clustering of the same proteins
-                    code = one(reuse_step(prof, b, step, source))
-                elif not _record(root, step).exists() and _cluster_split(prof, b, root):
-                    code = _cluster_in_parts(prof, b, root, one, _hook, jobs, cpus, shard_run, allow)
-                else:  # in one process, within the budget (card B-42: no exemption)
-                    code = one(step)
-            elif step.check == "ncrna":
-                sharded = not _record(root, step).exists() and _ncrna_sharded(prof, b, root, step)
-                nc_cpus, nc_jobs = ncrna_cpus(prof, b), jobs if sharded else 1
-                if not _record(root, step).exists() or _intent(root, step).exists():
-                    cap = mem_cap()
-                    nc_jobs = ncrna_jobs(nc_jobs, nc_cpus, cap)
-                    if nc_jobs < 1:
-                        _say(f"refused before {step.run_stage}.{step.name}: one cmsearch of {nc_cpus} threads is "
-                             f"counted at {ncrna_job_bytes(nc_cpus) / 2**30:.1f} GiB, above the memory cap of "
-                             f"{cap / 2**30:.1f} GiB this build runs under; give the unit more memory or lower "
-                             "--scan-cpus")
+    def start_beside(gc: Step) -> int:
+        """Card B-84: with the profile's `crispr_cpus` set, start the default CRISPR step beside gene calling `gc`
+        when both are still to run, the step is within its budget and its processes leave gene calling a thread:
+        held until `--threads` fit the allowance (the two together), then run in a thread of its own (as its own
+        `bio-box run-step` process, `_batch_process`, so a signal to this group reaches it), its threads reserved
+        until it ends. Returns the threads it took (0 when it does not start), or 75 for `STOP` as a negative."""
+        cs = next((s for s in plan if s.check == "crispr"), None)
+        if prof.crispr_cpus is None or cs is None:
+            return 0
+        c = crispr_cpus(prof, b)
+        todo = [s for s in (gc, cs) if not _record(root, s).exists() or _intent(root, s).exists()]
+        if c >= n or len(todo) < 2 or crispr_refusal(prof, b, root, cs) is not None:
+            return 0  # in its slot, as before (a refusal is said there)
+        code = _hold_step(root, cs, n, allow, _hook)
+        if code is not None:
+            return -code
+        step = with_seq_stages(cs, root, b.stage)
+        _say(f"{b.stage}.{cs.name}: runs beside {b.stage}.genecall with {c} MinCED processes; gene calling takes the "
+             f"other {n - c} of the {n} threads, and {b.stage}.igr waits for both (card B-84)")
+
+        def work() -> None:
+            try:
+                beside["code"] = one(step, threads=c, runner=shard_run or _batch_process, held=True)
+            except BaseException as e:  # handed to the main thread, which raises it when it joins
+                beside["error"] = e
+            finally:
+                reserved[0] = 0
+
+        reserved[0] = c
+        beside.update(name=cs.name, thread=threading.Thread(target=work, name=f"build-stage {cs.name}"))
+        beside["thread"].start()
+        return c
+
+    def join_beside() -> int | None:
+        """Wait for the CRISPR step running beside gene calling (card B-84), if any: its exit code, else None; an
+        exception it raised is raised again."""
+        t = beside.pop("thread", None)
+        if t is None:
+            return None
+        t.join()
+        if "error" in beside:
+            raise beside.pop("error")
+        return beside.get("code")
+
+    try:
+        for step in plan:
+            if (root / "STOP").exists():
+                _say(f"{root / 'STOP'} exists; stopping before {step.run_stage}.{step.name}")
+                return runstep.EXIT_STOP
+            if "thread" in beside and step.argv is not None and step.name != beside["name"]:
+                code = join_beside()  # card B-84: a features step with a command, igr and later wait for it
+                if code is not None:
+                    return code
+            if step.argv is not None:
+                if step.check == "scan" and not _record(root, step).exists() and _sharded(prof, b, root, step):
+                    code = _scan_in_shards(prof, b, root, step, one, _hook, jobs, cpus, shard_run, allow)
+                elif step.check == "ingest" and not _record(root, step).exists() and _batched(prof, b, root):
+                    code = _ingest_in_batches(prof, b, root, one, _hook, jobs * cpus, shard_run, allow)
+                elif step.check == "cluster":
+                    why = None if _record(root, step).exists() else _cluster_gate(prof, b, root)
+                    if why is None and not _record(root, step).exists():
+                        why = dim.owner_problem(root, b.release, _release_stages(b, root), tmp=scratch_of(prof, b))
+                    if why is not None:
+                        _say(f"refused before {step.run_stage}.{step.name}: {why}")
                         return runstep.EXIT_REFUSED
-                if sharded:
-                    code = _ncrna_in_shards(prof, b, root, step, one, _hook, nc_jobs, nc_cpus, shard_run, allow)
-                else:
+                    source = None if _record(root, step).exists() else _reuse_source(prof, b, root, step)
+                    if source is not None:  # card B-49: an earlier release's clustering of the same proteins
+                        code = one(reuse_step(prof, b, step, source))
+                    elif not _record(root, step).exists() and _cluster_split(prof, b, root):
+                        code = _cluster_in_parts(prof, b, root, one, _hook, jobs, cpus, shard_run, allow)
+                    else:  # in one process, within the budget (card B-42: no exemption)
+                        code = one(step)
+                elif step.check == "ncrna":
+                    sharded = not _record(root, step).exists() and _ncrna_sharded(prof, b, root, step)
+                    nc_cpus, nc_jobs = ncrna_cpus(prof, b), jobs if sharded else 1
+                    if not _record(root, step).exists() or _intent(root, step).exists():
+                        cap = mem_cap()
+                        nc_jobs = ncrna_jobs(nc_jobs, nc_cpus, cap)
+                        if nc_jobs < 1:
+                            _say(f"refused before {step.run_stage}.{step.name}: one cmsearch of {nc_cpus} threads is "
+                                 f"counted at {ncrna_job_bytes(nc_cpus) / 2**30:.1f} GiB, above the memory cap of "
+                                 f"{cap / 2**30:.1f} GiB this build runs under; give the unit more memory or lower "
+                                 "--scan-cpus")
+                            return runstep.EXIT_REFUSED
+                    if sharded:
+                        code = _ncrna_in_shards(prof, b, root, step, one, _hook, nc_jobs, nc_cpus, shard_run, allow)
+                    else:
+                        code = one(with_seq_stages(step, root, b.stage))
+                elif step.name == beside.get("name"):  # card B-84: it ran beside gene calling
+                    code = join_beside()
+                elif step.check in ("crispr", "crispr-cas"):  # cards E-12, E-15: no shards; refused above the margin
+                    why = None if _record(root, step).exists() else crispr_refusal(prof, b, root, step)
+                    if why is not None:
+                        _say(f"refused before {step.run_stage}.{step.name}: {why}")
+                        return runstep.EXIT_REFUSED
                     code = one(with_seq_stages(step, root, b.stage))
-            elif step.check in ("crispr", "crispr-cas"):  # cards E-12, E-15: no shards; refused above the margin
-                why = None if _record(root, step).exists() else crispr_refusal(prof, b, root, step)
-                if why is not None:
-                    _say(f"refused before {step.run_stage}.{step.name}: {why}")
-                    return runstep.EXIT_REFUSED
-                code = one(with_seq_stages(step, root, b.stage))
-            elif step.name == "genecall":  # card B-48: in one process within the margin, else in batches
-                code = _genecall(prof, b, root, step, one, _hook, jobs, cpus, batch_run, allow)
-            elif step.name == "tokens" and not _record(root, step).exists() and _tokens_split(prof, b, root, step):
-                code = _tokens_in_parts(prof, b, root, step, one, _hook, jobs, cpus, shard_run, allow)
-            elif step.name == "postings" and not _record(root, step).exists() and _postings_split(prof, b, root, step):
-                code = _postings_in_parts(prof, b, root, step, one, _hook, jobs, cpus, shard_run, allow)
-            else:
-                code = one(step)
-            if code is not None:
-                return code
-        if _hook is not None:
-            _hook(f"after:{step.name}")
-        if step.check == "cluster" and catalog.release_rounds(root, b.release):  # card C-38g: merge release rounds
-            code = one(rounds_step(prof, b))
-            if code is not None:
-                return code
+                elif step.name == "genecall":  # card B-48: in one process within the margin, else in batches
+                    took = start_beside(step)  # card B-84: the default CRISPR step beside it, with `took` threads
+                    if took < 0:
+                        return -took
+                    if took:  # gene calling gets the other threads, as `--workers` and as its run-step's threads
+                        a = list(step.argv)
+                        a[a.index("--workers") + 1] = str(n - took)
+                        code = _genecall(prof, b, root, dataclasses.replace(step, argv=tuple(a)),
+                                         lambda s, **kw: one(s, threads=n - took, **kw), _hook, jobs, cpus, batch_run,
+                                         allow)
+                    else:
+                        code = _genecall(prof, b, root, step, one, _hook, jobs, cpus, batch_run, allow)
+                elif step.name == "tokens" and not _record(root, step).exists() and _tokens_split(prof, b, root, step):
+                    code = _tokens_in_parts(prof, b, root, step, one, _hook, jobs, cpus, shard_run, allow)
+                elif (step.name == "postings" and not _record(root, step).exists()
+                      and _postings_split(prof, b, root, step)):
+                    code = _postings_in_parts(prof, b, root, step, one, _hook, jobs, cpus, shard_run, allow)
+                else:
+                    code = one(step)
+                if code is not None:
+                    return code
             if _hook is not None:
-                _hook("after:rounds")
+                _hook(f"after:{step.name}")
+            if step.check == "cluster" and catalog.release_rounds(root, b.release):  # card C-38g: merge release rounds
+                code = one(rounds_step(prof, b))
+                if code is not None:
+                    return code
+                if _hook is not None:
+                    _hook("after:rounds")
+    finally:  # card B-84: a CRISPR step running beside gene calling ends (and publishes) before the build returns
+        t = beside.get("thread")
+        if t is not None:
+            t.join()
     done_head = (f"stage {b.stage} and release {b.release}" if b.release is not None
                  else f"stage {b.stage} (depth {depth_of(b)})")
     _say(f"{done_head}: all {len(plan)} steps done")
