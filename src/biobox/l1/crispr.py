@@ -66,6 +66,16 @@ these changes MinCED's output, they fix its footprint. Up to `cpus` MinCED proce
 batch file; the rows go to unsorted scratch Parquet files and one DuckDB connection (one thread) sorts them into the
 outputs, so the bytes depend neither on `cpus`, nor on the batches, nor on the genome order.
 
+Feeding (card B-84). The contigs are read, written into batch files and searched in up to `cpus` worker processes
+(`_Feeders`, `_feed_main`), not in the calling process: one thread reading every sequence (a `SeqStore` point lookup,
+its decompression, the owner check) and parsing MinCED's GFF kept MinCED from using the processes it was given
+(`planning/measurements/2026-12-08_b84_crispr_parallel.md`). The caller streams the contigs, in contig_uid order, in
+chunks of `CHUNK_CONTIGS` to whichever worker asks for more; each worker reads its chunks from a `SeqStore` of its own,
+cuts its own batches at `batch_bases` and runs their MinCED processes one at a time (so `cpus` workers use at most
+`cpus` CPUs and run at most `cpus` MinCED processes), writes its rows to scratch files of its own and at the end hands
+them back; the caller appends them to the scan's scratch files, which are sorted as above. Which worker searched a
+contig and in which batch changes no byte (tested: `cpus` 1 and 16).
+
 Writes, under the output root `out` (the data root by default; `$BIOBOX_STAGING` under run-step, card C-08), through
 `biobox.io.write_parts`:
 
@@ -98,9 +108,10 @@ features do (tested). `build-stage --crispr` does not pass it yet: the C-08 prov
 version lists this producer would fail it; that and what arrays as slots mean for `nbr` windows are a later card.
 
 Bounded memory (AGENTS §4.1): contigs are streamed in `contig_uid` order from the stage's `genome_input`, one contig's
-sequence at a time, appended to a FASTA batch file in a private scratch directory; a batch of at least `batch_bases`
-bases (or the last) is one MinCED process with the fixed heap. Only a batch's parsed rows are held (its arrays, a
-few hundred rows), then appended to the scratch Parquet files. Nothing is published if a batch fails.
+sequence at a time in each feeding worker, appended to a FASTA batch file in a private scratch directory; a batch of
+at least `batch_bases` bases (or a worker's last) is one MinCED process with the fixed heap. Only a batch's parsed
+rows are held (its arrays, a few hundred rows), then appended to the scratch Parquet files, which the caller reads
+back one row group at a time. Nothing is published if a batch or a worker fails.
 
 The second producer: two-repeat arrays beside Cas genes (card E-15, DEC-40; `run_near_cas`). MinCED's minimum stays 3
 for the default producer above. A second producer runs MinCED exactly as above but at a minimum of 2 repeats
@@ -150,10 +161,16 @@ scratch directory), never in Python objects.
 
 from __future__ import annotations
 
+import contextlib
 import os
+import pickle
+import queue
 import re
 import shutil
 import subprocess
+import sys
+import threading
+import traceback
 from collections.abc import Iterable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
@@ -194,6 +211,11 @@ JVM_OPTIONS = (f"-Xms{JAVA_HEAP}", f"-Xmx{JAVA_HEAP}", "-XX:+UseSerialGC", "-XX:
 # bases of records per MinCED process: chosen, not tuned. A process costs a JVM start (about 0.5 CPU-s, measured in
 # the note), so a batch should be large beside that; one record is held at a time, whatever the batch
 BATCH_BASES = 50_000_000
+# contigs per message to a feeding worker (card B-84, `_scan`): chosen, not tuned. Small, so the workers share a
+# stage's contigs evenly to the end (64 contigs of a MAG stage's mean 7 kb are about 0.45 Mbp, of 5 Mbp genomes 320
+# Mbp, about a CPU-minute at `stage.CRISPR_CPU_S_PER_GBP`; *derived*); large beside the cost of a message (a pickle of
+# 64 short tuples). A worker cuts its own MinCED batches at `batch_bases` across the chunks it is given
+CHUNK_CONTIGS = 64
 DUCK_MEMORY_LIMIT = "2GB"  # the sorting connection's cap; larger sorts spill into the scratch directory
 # estimated zstd bytes per row; they only cut parts at `max_file_bytes` (card B-19). Not measured
 EST_FEATURE_ROW = 24  # estimate: feature_uid 16 + delta-coded coordinates (as genecall's)
@@ -578,12 +600,14 @@ class _ScratchWriter:
 class _Scan:
     """The scan of a run of contigs into unsorted scratch Parquet files: arrays, elements and, per contig, arrays in
     and rejected (a row of zeros for each contig searched, the counts per batch, the reason for a contig another stage
-    owns). Up to `cpus` MinCED processes at once; only this thread writes the scratch files."""
+    owns). Up to `cpus` MinCED processes at once; only this thread writes the scratch files. `inline` (card B-84, a
+    feeding worker's scan): each batch's MinCED runs in this thread, so the scan never holds more than one CPU."""
 
     def __init__(self, java: str, jar: Path, cpus: int, scratch: Path, batch_bases: int,
-                 min_repeats: int = MIN_REPEATS, topology: bool = False):
+                 min_repeats: int = MIN_REPEATS, topology: bool = False, inline: bool = False):
         self.java, self.jar, self.cpus, self.scratch, self.batch_bases = java, jar, cpus, scratch, batch_bases
-        self.min_repeats = min_repeats
+        self.min_repeats, self.inline = min_repeats, inline
+        self.feeders = 0  # card B-84: the worker processes that fed this scan (`_scan`)
         kinds = (("arrays", _ARRAY_SCRATCH), ("elements", _ELEMENT_SCRATCH), ("contigs", _CONTIG_SCRATCH),
                  *((("topology", _TOPO_SCRATCH),) if topology else ()))
         self.paths = {k: scratch / f"{k}.parquet" for k, _ in kinds}
@@ -597,7 +621,10 @@ class _Scan:
         self.k = 0
 
     def _collect(self, fut: Future) -> None:
-        arrays, elements_, contigs = fut.result()
+        self._take(fut.result())
+
+    def _take(self, result: tuple[pa.RecordBatch, pa.RecordBatch, pa.RecordBatch]) -> None:
+        arrays, elements_, contigs = result
         self.writers["arrays"].append_batch(arrays)
         self.writers["elements"].append_batch(elements_)
         self.writers["contigs"].append_batch(contigs)
@@ -620,8 +647,24 @@ class _Scan:
         if b is None:
             return
         b.close()
+        if self.inline:
+            self._take(_search(self.java, self.jar, b, self.scratch, self.min_repeats))
+            return
         self._drain(self.cpus - 1)
         self.running.add(self.pool.submit(_search, self.java, self.jar, b, self.scratch, self.min_repeats))
+
+    def absorb(self, rep: dict) -> None:
+        """Card B-84: a feeding worker's scan (`_feed_main`): the rows of its scratch files appended to this scan's,
+        one row group at a time, and its counts and shared contigs added."""
+        for k, path in rep["paths"].items():
+            w = self.writers[k]
+            pf = pq.ParquetFile(path)
+            for g in range(pf.num_row_groups):
+                for batch in pf.read_row_group(g).to_batches():
+                    w.append_batch(pa.RecordBatch.from_arrays(batch.columns, schema=w.schema))
+        for k, v in rep["stats"].items():
+            self.stats[k] += v
+        self.shared.update(rep["shared"])
 
     def skip(self, cu: bytes, owner: str) -> None:
         self.writers["contigs"].append_row(cu, 0, 0, f"{SKIP_REASON}{owner}")
@@ -661,18 +704,15 @@ class _Scan:
                 w.close()
 
 
-def _scan(root: Path, stage: str, contigs: Iterator[tuple[bytes, bool, bytes | None]], stages: list[str], cpus: int,
-          scratch: Path, batch_bases: int, java: str, jar: Path,
-          min_repeats: int = MIN_REPEATS, topology: bool = False) -> tuple[_Scan, dict[bytes, str]]:
-    """Search `contigs` ((contig_uid, circular, owner genome), sorted by contig_uid) into scratch; a contig another
+def _feed(root: Path, stage: str, contigs: Iterable[tuple[bytes, bool, bytes | None]], stages: list[str],
+          sc: _Scan) -> dict[bytes, str]:
+    """Read `contigs` ((contig_uid, circular, owner genome)) from the store and hand each to `sc`; a contig another
     stage owns is not searched (DEC-26) and is returned with its owner. A contig in several genomes of this stage
     (DEC-27) is searched once, for its owner genome, and `sc.shared` holds it with that owner (`<stage>/<genome_uid>`),
     which its contig row carries as the reason of the other genomes' skip."""
     store = SeqStore(root, stages)
     owners = ContigOwners(root, stage, stages)
     skipped: dict[bytes, str] = {}
-    sc = _Scan(java, jar, cpus, scratch, batch_bases, min_repeats, topology)
-    ok = False
     try:
         for cu, circ, genome in contigs:
             s = owners.owner(cu)
@@ -684,10 +724,185 @@ def _scan(root: Path, stage: str, contigs: Iterator[tuple[bytes, bool, bytes | N
                 sc.shared[cu] = f"{stage}{OWNER_SEP}{genome.hex()}"
                 sc.skip(cu, sc.shared[cu])
             sc.contig(cu, store.get(cu).upper(), circ)
+    finally:
+        store.close()
+    return skipped
+
+
+def _put(out, msg: tuple) -> None:
+    out.write(pickle.dumps(msg, protocol=pickle.HIGHEST_PROTOCOL))
+    out.flush()
+
+
+def _feed_main() -> None:
+    """A feeding worker (card B-84), run as `python -c ... <its scratch directory>` by `_Feeders`: its settings, then
+    chunks of contigs, come on stdin as pickles (None ends them); it reads, batches and searches them into a scan of
+    its own (`_Scan`, inline: one MinCED process at a time, never more than one CPU), asks for the next chunk with
+    `("more",)` once a chunk is done, and at the end flushes its last batch and answers `("done", report)`: its
+    scratch files, counts, shared and skipped contigs. A failure answers `("error", text)` and exits 1."""
+    inp = sys.stdin.buffer
+    out = os.fdopen(os.dup(1), "wb")  # the pipe; anything printed goes to stderr, never into the answers
+    os.dup2(2, 1)
+    cfg = pickle.load(inp)
+
+    def contigs() -> Iterator[tuple[bytes, bool, bytes | None]]:
+        while (chunk := pickle.load(inp)) is not None:
+            yield from chunk
+            _put(out, ("more",))
+
+    try:
+        sc = _Scan(cfg["java"], Path(cfg["jar"]), 1, Path(cfg["scratch"]), cfg["batch_bases"], cfg["min_repeats"],
+                   cfg["topology"], inline=True)
+        ok = False
+        try:
+            skipped = _feed(Path(cfg["root"]), cfg["stage"], contigs(), cfg["stages"], sc)
+            ok = True
+        finally:
+            sc.close(ok)
+        _put(out, ("done", {"paths": {k: str(p) for k, p in sc.paths.items()}, "stats": sc.stats,
+                            "shared": sc.shared, "skipped": skipped}))
+    except BaseException as e:  # noqa: BLE001 - told to the parent as text (an exception may not pickle)
+        _put(out, ("error", f"{type(e).__name__}: {e}\n{traceback.format_exc()}"))
+        sys.exit(1)
+
+
+class _Feeders:
+    """Up to `n` feeding worker processes (card B-84), each `python -c` running `_feed_main` in a scratch
+    subdirectory of its own, started when a chunk finds none to take it (an idle stage of a few contigs starts one).
+    Not `multiprocessing` (as `genecall._Workers`: its spawn and forkserver methods run the caller's main script again,
+    fork is unsafe beside threads). Chunks go to a worker's stdin and its answers come back on stdout as pickles; one
+    reader thread per worker drains stdout into one queue, so neither side blocks on a full pipe. Each worker has two
+    chunks queued while there are chunks, so it never waits for this process. The workers are children in this
+    process's group: a signal to the group reaches them and their MinCED processes."""
+
+    def __init__(self, n: int, scratch: Path, cfg: dict):
+        src = str(Path(__file__).resolve().parents[2])  # the directory that holds this `biobox`
+        self._boot = f"import sys; sys.path.insert(0, {src!r}); from biobox.l1.crispr import _feed_main; _feed_main()"
+        self._n, self._scratch, self._cfg = n, scratch, cfg
+        self._q: queue.SimpleQueue = queue.SimpleQueue()
+        self._procs: list[subprocess.Popen] = []
+        self._readers: list[threading.Thread] = []
+
+    def _drain(self, i: int, p: subprocess.Popen) -> None:
+        try:
+            while True:
+                self._q.put((i, pickle.load(p.stdout)))
+        except BaseException as e:  # noqa: BLE001 - EOF or a torn stream: the worker is gone
+            self._q.put((i, ("eof", repr(e))))
+
+    def _start(self) -> int:
+        i = len(self._procs)
+        d = self._scratch / f"feed-{i:03d}"
+        d.mkdir()
+        p = subprocess.Popen([sys.executable, "-c", self._boot, str(d)], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE)
+        self._procs.append(p)
+        t = threading.Thread(target=self._drain, args=(i, p), daemon=True, name=f"crispr-feed-reader-{i}")
+        self._readers.append(t)
+        t.start()
+        self._send(i, {**self._cfg, "scratch": str(d)})
+        return i
+
+    def _send(self, i: int, msg) -> None:
+        p = self._procs[i]
+        try:
+            p.stdin.write(pickle.dumps(msg, protocol=pickle.HIGHEST_PROTOCOL))
+            p.stdin.flush()
+        except BrokenPipeError:
+            raise RuntimeError(f"CRISPR feeding worker {i} exited with code {p.wait()}") from None
+
+    def run(self, chunks: Iterator[list]) -> Iterator[dict]:
+        """Feed `chunks` to the workers and yield each worker's report as it ends. RuntimeError when one fails."""
+        ended: set[int] = set()
+        left = [True]
+
+        def give(i: int) -> None:  # one more message to worker i: the next chunk, or the end once there is none
+            if i in ended:
+                return
+            chunk = next(chunks, None) if left[0] else None
+            if chunk is None:
+                left[0] = False
+                ended.add(i)
+                self._send(i, None)
+            else:
+                self._send(i, chunk)
+
+        while left[0] and len(self._procs) < self._n:
+            chunk = next(chunks, None)
+            if chunk is None:
+                left[0] = False
+                break
+            i = self._start()
+            self._send(i, chunk)
+            give(i)
+        for i in range(len(self._procs)):
+            if not left[0]:
+                give(i)
+        done: set[int] = set()
+        while len(done) < len(self._procs):
+            i, msg = self._q.get()
+            if msg[0] == "more":
+                give(i)
+            elif msg[0] == "done":
+                done.add(i)
+                yield msg[1]
+            elif msg[0] == "eof" and i in done:
+                continue  # a worker that answered and exited
+            elif msg[0] == "error":
+                raise RuntimeError(f"CRISPR feeding worker {i} failed: {msg[1]}")
+            else:
+                raise RuntimeError(f"CRISPR feeding worker {i} exited with code {self._procs[i].wait()} before it was "
+                                   f"done ({msg[1]})")
+
+    def close(self, kill: bool) -> None:
+        for p in self._procs:
+            if kill:
+                p.kill()
+            with contextlib.suppress(OSError):
+                p.stdin.close()
+        for p in self._procs:
+            p.wait()
+        for t in self._readers:
+            t.join()
+        for p in self._procs:
+            p.stdout.close()
+
+
+def _chunks(it: Iterable, n: int) -> Iterator[list]:
+    chunk: list = []
+    for x in it:
+        chunk.append(x)
+        if len(chunk) >= n:
+            yield chunk
+            chunk = []
+    if chunk:
+        yield chunk
+
+
+def _scan(root: Path, stage: str, contigs: Iterator[tuple[bytes, bool, bytes | None]], stages: list[str], cpus: int,
+          scratch: Path, batch_bases: int, java: str, jar: Path,
+          min_repeats: int = MIN_REPEATS, topology: bool = False) -> tuple[_Scan, dict[bytes, str]]:
+    """Search `contigs` ((contig_uid, circular, owner genome), sorted by contig_uid) into scratch (`_feed`: owners,
+    DEC-26 and DEC-27, as there) in up to `cpus` feeding worker processes (card B-84, `_Feeders`), each reading its
+    chunks of `CHUNK_CONTIGS` contigs from a `SeqStore` of its own and running its MinCED batches one at a time; their
+    scratch rows are appended to this scan's files as each worker ends. Returns the scan and the contigs another
+    stage owns, with their owners."""
+    sc = _Scan(java, jar, cpus, scratch, batch_bases, min_repeats, topology)
+    skipped: dict[bytes, str] = {}
+    cfg = {"root": str(root), "stage": stage, "stages": list(stages), "java": java, "jar": str(jar),
+           "batch_bases": batch_bases, "min_repeats": min_repeats, "topology": topology}
+    feeders = _Feeders(cpus, Path(scratch), cfg)
+    ok = False
+    try:
+        for rep in feeders.run(_chunks(contigs, CHUNK_CONTIGS)):
+            sc.absorb(rep)
+            skipped.update(rep["skipped"])
+            shutil.rmtree(Path(next(iter(rep["paths"].values()))).parent, ignore_errors=True)
         ok = True
     finally:
+        feeders.close(kill=not ok)
+        sc.feeders = len(feeders._procs)
         sc.close(ok)
-        store.close()
     return sc, skipped
 
 
@@ -747,7 +962,7 @@ def run(root: Path, stage: str, cpus: int, genomes: Iterable[GenomeInput] | None
         sc, skipped = _scan(root, stage, contigs, stages, cpus, scratch, batch_bases, java, jar, min_repeats)
         rejected = _publish(out, stage, prod, sc, scratch, tools, max_file_bytes)
         return {**sc.stats, "producer": prod, "rejected": rejected, "minced_args": tools["minced_args"],
-                "java": tools["java"],
+                "java": tools["java"], "feeders": sc.feeders,
                 "skipped_contigs": [skipped_entry(cu, s) for cu, s in sorted({**skipped, **sc.shared}.items())]}
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
@@ -919,6 +1134,7 @@ def run_near_cas(root: Path, stage: str, cpus: int, *, library_version: str,
         if report is not None:
             report["scans"] = scans
         return {**sc.stats, "producer": prod, "kept": counts["ok"], "rejected": counts[REJECT_CIRCLE],
+                "feeders": sc.feeders,
                 "rejected_by_reason": {r: counts[r] for r in NEAR_CAS_REASONS}, "minced_args": tools["minced_args"],
                 "java": tools["java"], "gene_call_version": gene_call_version, "domain_library": lib,
                 "cas_families": CAS_SET, "overlap_producer": producer(),
