@@ -5742,9 +5742,16 @@ sources:
     checksum: no provider md5 in the job list (field -); our sha256 only, and the archive test of the fetcher
     license: CC BY 4.0   # as the job list states it
     fetched: 2026-11-27 (1 file, 68,777,672 B, file sha256 8de5a3e531900dcbb1d8e229bfd1b502da96267eb79d26a5241e3b01cf281344, SHA256SUMS sha256 9ed8be6b6ae9a440a7644560e4ab62e6d6d9d468392767bf5f082f87963fc3dc, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-28T18:06:34Z)
+    fetched_contigs: >-
+      2026-12-08 (DEC-106 (5)): SMAGs_contigs_individual.fna.tar.gz, 7,295,935,491 B (the server's Content-Length),
+      sha256 a3ee26b4aacdea37d5b41de9f9eb229afe5aa2b0339512b5cbf196e59dedc837, gzip -t OK; SHA256SUMS now 2 lines,
+      its sha256 1031d8cfb991fa00e564ccc768d7ac188dca23f7cd5c0049f7fcfb55fdc6e068 (*measured*, tower). Genoscope ends
+      each response after about 1.08 GB (curl 18), so fetch_to_tower.sh failed it three times (2026-11-27, retry20,
+      2026-12-08 17:30); fetch_logs/fetch_smags_resume.sh resumed by byte range (curl -C -, 7 passes, 17:30:46 to
+      17:48:05 UTC, log fetch_logs/2026-12-08_smags_resume.log) to the full length, same URL, User-Agent curl
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/batch6_euks_org/C60_SMAG/
     note: >-
-      no provider record of the licence was kept (www.genoscope.cns.fr)
+      no provider record of the licence was kept (www.genoscope.cns.fr). Staging waits for eukaryote calling (C-60)
     approved: "by the PI, 2026-11-25 19:47 CST, in general words only: \"make sure to download everything per the plan above\" (the plan of 19:47 was batches 4 and 5). No PI message names batch 6 or a source in it: the orchestrator wrote _batch6.tsv at 20:54 CST from its scouts, after the PI asked at 20:05 (\"run even more diversity scouts ... really want to go deep on high quality data, no matter where you can find it\") and at 20:26 (\"... add those to the wish list as well\") for scouts and a wish list, not for a fetch (the Antigravity transcript, steps 7345 to 7461). Held for the PI by card R-11"
   - name: tower_wrgm1
     what: >-
