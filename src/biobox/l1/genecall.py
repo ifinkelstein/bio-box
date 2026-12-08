@@ -27,8 +27,9 @@ small stage is one `part-0.parquet` per table.
 Bounded memory (AGENTS §4.1): a genome of at least `THREAD_MIN_BASES` bases is a batch alone, and
 shorter consecutive genomes are grouped into batches of at most `batch_bases` bases (lengths from
 `contig_index`). A batch is called genome by genome, in the calling process or, with `workers` > 1,
-a long genome in a worker thread and a batch of short ones in a worker process, at most `workers`
-batches at once (card B-32). Each batch comes back as two Arrow record batches that are appended,
+a long genome of at most `THREAD_MAX_CONTIGS` contigs in a worker thread, and a long genome of more
+contigs (card B-83) or a batch of short ones in a worker process, at most `workers` batches at once
+(card B-32). Each batch comes back as two Arrow record batches that are appended,
 in the order the batches finish, to unsorted scratch Parquet files in a private
 temporary directory; one DuckDB connection (`DUCK_MEMORY_LIMIT`, spilling into that directory,
 one thread so that the output order is fixed) then sorts each table into its file, so the output
