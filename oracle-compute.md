@@ -182,7 +182,7 @@ Every key of [`profiles/oci_bm_opt3.yaml`](profiles/oci_bm_opt3.yaml) (`biobox.p
 | `day_end_hour` | `20` | Required `Profile` field (`C-01`); `threads_at()` returns `72` in both windows |
 | `cpu_min_per_process` | `300` | Per-process shard ceiling (`AGENTS.md` §7.2) |
 | `cluster_cpu_min_max` | `30000` | Single-process MMseqs2 prefilter ceiling (*estimate*, `1.5x` `wilkcomp02`'s `20000` for `500M+` proteins, `DEC-29`) |
-| `ingest_batch_above_cpu_min` | `10` | Ingest runs as `B-30`'s batch processes above `10` CPU-min estimated in one process, pass-1 shards cut to about one per thread (`B-82`; *derived*: below it a stage holds about two batches of `2^30` bases and the batched path's serial part, plan + merge `~60 s` and one batch `~5 min`, *measured* on `SPX1`, is most of its wall; `planning/measurements/2026-12-08_b82_split_objects.md`) |
+| `ingest_batch_above_cpu_min` | `10` | Ingest runs as `B-30`'s batch processes above `10` CPU-min estimated in one process, pass-1 shards cut to about one per thread (`B-82`; *derived*: below it a stage holds about two batches of `2^30` bases and the batched path's serial part, plan + merge `60 s` and one batch `5.2` CPU-min mean, *measured* on `SPX1`, is most of its wall; `planning/measurements/2026-12-08_b82_split_objects.md`) |
 | `small_file_floor_bytes` | `67108864` | `64 MiB` `LY-04` small-file floor (kept identical to `wilkcomp02` so `stage_check` / `tar` rules match) |
 | `require_mem_cap` | `true` | Enforces `MemoryMax=460G` systemd cgroup scope via `scripts/pod_run.sh` (`C-07`) |
 

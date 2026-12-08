@@ -178,6 +178,23 @@ def test_b82_new_objects_are_deterministic_gzip_without_name_or_time(staged, tmp
     assert again.stdout == staged[2].stdout
 
 
+def test_b82_several_objects_cut_in_parallel_processes_give_the_same_bytes(tmp_path):
+    src = tmp_path / "src"
+    make_stage(src)
+    objs = json.loads((src / "objects.json").read_text())
+    rng = random.Random(8203)
+    with gzip.GzipFile(src / "more.fa.gz", "wb", mtime=0) as fh:
+        fh.write(b"".join(_rec(f"y{i}", _rand(rng, 20_000 + 1_000 * i)) for i in range(6)))
+    (src / "objects.json").write_text(json.dumps([*objs, {**objs[0], "path": "more.fa.gz"}], indent=1) + "\n")
+    one, three = split(src, tmp_path / "one", TARGET, "--threads", "1"), split(src, tmp_path / "three", TARGET,
+                                                                                  "--threads", "3")
+    assert one.returncode == three.returncode == 0, one.stderr + three.stderr
+    assert tree(tmp_path / "one") == tree(tmp_path / "three") and one.stdout == three.stdout
+    names = [p.name for p in objects(tmp_path / "one")]
+    assert names[-3:] == ["more.part-00000.fna.gz", "more.part-00001.fna.gz", "more.part-00002.fna.gz"]
+    assert names[0] == "stage.part-00000.fna.gz"
+
+
 def test_b82_a_directory_already_split_is_left_unchanged(staged, tmp_path):
     base, _, _ = staged
     res = split(base / "dst", tmp_path / "twice")
