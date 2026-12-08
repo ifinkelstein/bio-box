@@ -1,0 +1,157 @@
+# B-82 part 1: staged FASTA split into many objects; ingest batched on a wide host
+
+Card B-82 (part 1, steps 1-5), 2026-12-08. Code: `scripts/stress/build_stage_pod/b82_split_objects.py`, the profile
+field `ingest_batch_above_cpu_min` (`src/biobox/profile.py`, `stage._batched`, `stage._pass1_bytes`), set to `10` in
+`profiles/oci_bm_opt3.yaml`. Tests: `tests/r1/test_b82_split_objects.py`, `tests/r2/test_b82_ingest_wide_host.py`.
+Part 2 (splitting the `23` `r26.12.2` sets and their `SUM=` lines) is not done here.
+
+## 1. What the split does
+
+`b82_split_objects.py SRC_DIR DST_DIR --target-bytes N [--threads T]` copies a staged input directory and writes
+every FASTA object of more than `N` decompressed bytes as `<name>.part-<k>.fna.gz` objects:
+
+- records are found as `biobox.fasta.iter_records` finds them (a record starts at a line beginning `>`) and keyed by
+  `ids.contig_uid`; a cut falls only where no genome of `genomes.json` has records on both sides (genomes that share a
+  contig, DEC-27, are joined; records of a contig in no genome are joined by contig_uid). The uncuttable blocks are
+  packed in order into objects of at most `N` bytes; a larger block is an object of its own;
+- the new objects decompressed and concatenated in `objects.json`'s order are the original bytes exactly;
+- `objects.json` lists the parts at the original's place with every other field unchanged (the `path` keeps its
+  directory part, so a production path such as `/tmp/if2453/s2/inputs/<STAGE>/x.fna.gz` stays one); `genomes.json`
+  names no object, so it is copied as it is, as is every other file; `SHA256SUMS` and the conf's `SUM=` lines
+  (`genomes.json`, `objects.json`, the objects) are written;
+- gzip level `6`, `mtime 0`, no file name: a second run, at any `--threads`, gives the same bytes; a directory already
+  split (or with no object over `N`) is left unchanged.
+
+## 2. Same stage either way (step 3)
+
+The fixture (`tests/r1/test_b82_split_objects.py::make_stage`): one `.fna.gz` object of `14` records, `11` genomes
+(lambda, T4, M. genitalium, a three-contig genome interleaved with two others, two genomes sharing a contig, five
+small ones), `916,213` bytes of FASTA; split at `60,000` bytes into `6` objects. Built to depth `called` (inputs,
+ingest, gene calls, IGRs, tapes) three ways, `shard_bases 150,000`: **A** the original directory, ingest in one
+process; **C** the split directory, one process (no field); **B** the split directory with the field at `0`, ingest as
+`4` pass-1 shards, a plan, `4` batches and a merge.
+
+- **B equals C byte for byte**, every published file through the tapes (card B-30's property, here at depth called).
+- **A against C**: these files differ, and only these (*measured*, wilkcomp02, 2026-12-08, the test's `B82-DIFFER`
+  line): `l0/l0_manifest` (the objects: their names, sha256s, sizes), `l0seq/contig_occurrence` (each record's
+  `l0_object_sha256` and `record_ordinal`), `l0seq/contig_label` (each contig's first record by object and ordinal),
+  `l0seq/seq_shards/shard-*.fa.gz` with `.fai` and `.gzi` (`1` shard from one object against `4` from the batches of
+  the parts) and `l0seq/seq_locator` (each sequence's shard), and the ingest ledger (one row per object).
+- **The same**: `contig_index` (contig_uid, raw_digest, length, default variant: the file is byte-identical), every
+  stored sequence read back through `SeqStore` under its contig_uid, every record's contig_uid, raw_digest, accession
+  and header, `seq_locator`'s digests and lengths, the gene calls (`protein_occurrence`: `902` genes, feature_uid and
+  coordinates; byte-identical), IGRs and tapes. No contig, sequence, contig_uid or feature_uid differs.
+
+So a stage not yet built takes its split directory as its input; its object-keyed tables then name the parts. One case
+the split could change and the fixture does not hold: a contig whose case variants (same contig_uid, other raw bytes)
+lie in two different source objects takes as default variant the one of the lowest object sha256 (`store._write_tables`,
+schema doc of `contig_index`), and the parts have other sha256s. Within one object the split keeps every record of a
+contig_uid in one part and in order, so the default is unchanged there. The staging scripts write each contig once per
+set (for example `c92_ext2_phg2_inputs.py`'s `written_uid_in_slice`); part 2 should still check the `contig_index` of
+the first stage built from a split set.
+
+## 3. The profile field (step 4)
+
+`ingest_batch_above_cpu_min` (int, optional). Absent or null: today's rule and cut, byte for byte (every profile but
+`oci_bm_opt3`, `wilkcomp02` included; `test_b82_every_profile_but_the_oci_one_keeps_todays_ingest_rule` over a wave of
+seven stage sizes against the pre-B-82 formula written out). Set: ingest is batched when its one-process estimate is
+over it (as well as over `SHARD_MARGIN x cpu_min_per_process`), and `pass1_bytes` is
+
+    max(1, min(cut at the margin (as before), max(ceil(bytes on disk / min(max_threads_day, max_threads_night)), floor)))
+
+- **floor**: the bytes of file priced (at the stage's average cost per byte, as card B-61 prices a pass-1 byte) at the
+  batched path's fixed costs, plan + merge = `0.254 + 0.876 = 1.130` CPU-min (*measured*, SPX1,
+  `2026-11-23_stage_SPX1/steps.tsv`): no pass-1 process does less work than the path adds. For gzip FASTA without a
+  least length at `4.37` CPU-min per `1e9` B (*derived*: `4.11 + 0.26`) that is `258.6 MB` of FASTA, about `79 MB` of
+  file at `3.28` bytes of FASTA per byte on disk (*derived*, PHG2's ratio: `34,832,434,887 / 10,609,914,233`).
+- **the cap**: `min(max_threads_day, max_threads_night)` = `72` on `oci_bm_opt3`, a pure function of the profile (never
+  of the hour), as the card asks ("about as many one-thread processes as the step's allowance").
+- **`10` on `oci_bm_opt3`** (*derived*): the batched path's serial part is the plan and the merge (`13.3 s + 46.7 s`
+  wall, *measured* SPX1) and one batch of up to `2^30` new bases (`0.07 + 0.98 x 2^30 x 4.37 / 1e9 = 4.67` CPU-min,
+  *derived*; SPX1's `40` batches `5.2` mean and `11.0` at most, *measured*, but they also read `221 Gbp` of records under
+  its least length). Below `10` CPU-min a stage holds about `2.3 Gbp` (*derived*: `10 / 4.37`), two batches; the
+  batched wall (`~5.8` min, *derived* below) is then not much under the one-process wall.
+
+### `--target-bytes`: `268,435,456` (`2^28`) (*derived*)
+
+Batches are capped by `shard_bases` (`2^30`, LY-04), and a batch is a run of whole objects in sha256 order
+(`store._batches`), so a stage has about `new bases / 2^30` batches only if its objects are small beside `2^30`:
+
+1. batches stay near `2^30`: a batch closes only when the next object does not fit, so it holds more than
+   `2^30 - 2^28` = `75%` of `2^30` new bases at worst; parts are packed to just under `2^28` bytes, about
+   `0.98 x 2^28` bases each (each byte of FASTA is at most one base; `~0.98` with 60-80-column lines and headers,
+   *derived*), so four fit and a batch is typically `~98%` full;
+2. objects >= batches: a stage of `F` bytes of FASTA has `>= F / 2^28` objects and `~F / 2^30` batches, four times as
+   many objects as batches;
+3. pass-1 width: a stage reaches `72` pass-1 shards when it has `>= 72` objects, `F >= 72 x 2^28 = 19.3 GB`; every
+   `r26.12.2` stage over `10` CPU-min but GV2 and HROM1 is over `27 GB` (table below), so its pass 1 runs `72` wide;
+4. the object count stays modest: `708 Gbp / 2^28 / 0.98` = `~2,690` objects for all `23` stages (*derived*), one
+   `l0_manifest` row and one ledger row each.
+
+## 4. Fixture timings (step 5)
+
+*Measured*, wilkcomp02, 2026-12-08, in the test image, `tests/r2/test_b82_ingest_wide_host.py` (`B82-MEASURE`): the
+ingest step(s) of the fixture's three builds; wall from the end of `inputs` to the end of `ingest` (the build's hook),
+CPU-min the sum of the run records.
+
+| build | ingest records | pass-1 shards | batches | CPU-min | wall (s) |
+|---|---:|---:|---:|---:|---:|
+| A: one object, one process | 1 | 0 | 0 | 0.0465 | 7.06 |
+| C: split (6 objects), one process | 1 | 0 | 0 | 0.0551 | 3.22 |
+| B: split, batched (field 0) | 10 | 4 | 4 | 0.4202 | 10.26 |
+
+The fixture is under `1 MB`: every number is start-up cost (about `0.04` CPU-min and `2-3 s` per process; A's wall
+includes the first build's cold start), so the batched path costs `~9x` the CPU here and is slower. This is why the
+field has a threshold and the cut a floor; the gain is at stage scale (below), where the fixed costs are measured on
+SPX1, not here.
+
+## 5. Projected ingest of `r26.12.2` on `oci_bm_opt3` (*derived*)
+
+Inputs per stage from the templates and their notes (total bp of the stage's contigs as its bytes of FASTA, an
+*estimate* `~1.5%` low for headers and line ends; held bases; all objects `.gz`; no least length). One process:
+`stage.ingest_cpu_min(F, held, gz_bytes=F)`, CPU-min = wall at one thread. Split at `2^28` and batched (field `10`):
+pass 1 at `0.252` CPU-min per `1e9` B read (*measured* SPX1: `64.807` CPU-min over `256,948,810,775` B; an *estimate*
+for stages without its short records), `min(objects, 72)` at once; plan `13.3 s`; `ceil(new / (0.98 x 2^30))` batches
+of `4.67` CPU-min each, one wave (`<= 72`); merge `46.7 s`. Stage ingests stay serial (part 2 of the card's later work).
+
+| stage | FASTA bytes | one process (min) | objects | batches | split + batched (min) |
+|---|---:|---:|---:|---:|---:|
+| O4 | 544,499,955 | 1.8 | 3 | 1 | 1.8 (one process: under 10) |
+| GV2 | 3,155,057,728 | 10.2 | 12 | 3 | 5.8 |
+| HROM1 | 5,883,730,291 | 24.8 | 23 | 6 | 5.8 |
+| JGIUG1 | 34,657,341,931 | 150.7 | 132 | 33 | 5.9 |
+| ARC2 | 41,814,730,503 | 161.7 | 159 | 35 | 5.9 |
+| GHM1 | 44,554,643,255 | 194.1 | 170 | 43 | 5.9 |
+| SEGC1A | 38,389,239,147 | 167.8 | 146 | 37 | 5.9 |
+| SEGC1B | 38,695,922,714 | 169.1 | 148 | 37 | 5.9 |
+| PROMGE1 | 33,663,421,208 | 141.0 | 128 | 31 | 5.9 |
+| BBSAG1 | 39,968,467,080 | 174.7 | 152 | 38 | 5.9 |
+| LR3A | 29,318,627,750 | 127.8 | 112 | 28 | 5.8 |
+| LR3B | 29,210,792,682 | 127.7 | 112 | 28 | 5.8 |
+| LR4WWA | 34,057,634,176 | 147.3 | 130 | 33 | 5.9 |
+| LR4WWB | 34,596,371,124 | 147.5 | 132 | 33 | 5.9 |
+| LR4WWC | 33,768,394,729 | 147.3 | 129 | 33 | 5.9 |
+| HOLOB1A | 33,132,895,238 | 143.9 | 126 | 32 | 5.9 |
+| HOLOB1B | 32,908,037,054 | 143.8 | 126 | 32 | 5.9 |
+| SYMPLNT1A | 38,354,504,280 | 140.9 | 146 | 31 | 5.9 |
+| SYMPLNT1B | 40,923,202,763 | 173.3 | 156 | 38 | 5.9 |
+| EXT2A | 27,690,798,008 | 119.5 | 106 | 26 | 5.8 |
+| EXT2B | 29,602,060,840 | 120.0 | 113 | 26 | 5.8 |
+| EXT2C | 28,240,185,067 | 119.6 | 108 | 26 | 5.8 |
+| PHG2 | 34,832,434,887 | 143.9 | 133 | 32 | 5.9 |
+| **23 stages** | **707,962,992,410** | **2,998 (50.0 h)** | | | **131 (2.2 h)** |
+
+The card's `~47 h` (`~683 Gbp` at `4.11`) and this `50.0 h` differ by `6%` (the gzip term and `708` against `683` Gbp).
+The batched wall is set by one batch (`4.67` CPU-min at the fitted rate), so the chain's floor moves from `~50 h` to
+`~2.2 h` of ingest, if OCI's per-thread speed is the pod's (*estimate*; not measured on OCI).
+
+What the projection does not cover:
+
+- **The rate guard.** `stage_est.py rates` judges every `ingest*` record of a stage against the one-process estimate.
+  Batched, pass 1 reads everything once more (`~0.25` CPU-min per `1e9` B, `~6%` of `4.37`) and each of `~105`
+  processes pays `~0.07` to start (`~7` CPU-min on a `35 Gbp` stage, `~5%`): about `1.10-1.20` of the estimate
+  (*estimate*; SPX1 batched `1.121`, *measured*). Over `1.20` is recorded, not stopped (DEC-64).
+- **`stage_est.py before`** decides `ingest_in_batches` (and so `ingest_pass1_bytes`) by the old comparison with the
+  margin only; it does not know the field. That changes only its report, not the build (not in this card's files).
+- **The split itself** (part 2): two reads and one gzip write per object, one process per object (`--threads` over
+  objects); not measured at scale here.

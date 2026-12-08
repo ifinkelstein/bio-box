@@ -36,6 +36,11 @@ class Profile:
     # DEC-98 (2), card A-35: optional cold-tier directory for completed stages' >= small_file_floor_bytes heavy
     # files (`bio-box stage tier`); unset (`None`) on hosts that keep all stage files hot on local NVMe.
     cold_stages: str | None = None
+    # Card B-82: on a host with threads to spare, ingest runs as card B-30's batch processes when its one-process
+    # estimate is above this many CPU-minutes (as well as above SHARD_MARGIN of the budget), and its pass-1 shards
+    # are cut to about one per thread of the profile's cap (`stage._pass1_bytes`). Optional: a profile without it
+    # (or with null) keeps the rule before card B-82, byte for byte (the pod's).
+    ingest_batch_above_cpu_min: int | None = None
 
     def threads_at(self, hour: int, weekday: int = 0) -> int:
         """Thread cap at a local hour (0-23) and weekday (Monday = 0): the day cap on Monday to
