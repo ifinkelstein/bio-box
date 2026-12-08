@@ -1059,7 +1059,8 @@ sources:
     checksum: none published per sample; fetch_to_tower.sh records each file's bytes and sha256 in SHA256SUMS and SOURCE_URLS.tsv
     limits: >-
       one connection (fetch_to_tower.sh --jobs 1, --pause 1), at most 2 requests per second (the pilot's entry; the
-      SPIRE API documents 120 requests per minute); User-Agent curl (no name, email address or project detail); run on
+      SPIRE API documents 120 requests per minute); three connections (--jobs 3, --pause 1) from 2026-12-08 21:07 UTC
+      at the PI's word ("raise spire fetch to 3 cnxn"; one ran 11.2 MB/s, measured), still under 3 requests per second; User-Agent curl (no name, email address or project detail); run on
       tower under nice -n 19 and ionice -c 3, one list at a time; the chain stops if tower has less than 5 TB free
     license: >-
       CC BY-SA 4.0 (https://spire.embl.de/faqs, read 2026-11-18 for entry spire_pilot_assemblies; paper
