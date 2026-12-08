@@ -155,3 +155,47 @@ What the projection does not cover:
   margin only; it does not know the field. That changes only its report, not the build (not in this card's files).
 - **The split itself** (part 2): two reads and one gzip write per object, one process per object (`--threads` over
   objects); not measured at scale here.
+
+## 6. Part 2: stopped after the first sets (2026-12-08)
+
+Part 2 started on the PI's word (2026-12-08) and was **stopped by its worker** under AGENTS §1.7 and §9: on the
+`r26.12.2` sets the split leaves nearly all of a stage in one object, so the object counts of §5 (*derived*: `12` to
+`170` per stage) are missed by far more than `20%`, and the batched ingest of §3-§5 would not run. No template's `SUM=`
+lines were changed.
+
+**Run** (*measured*, wilkcomp02, 2026-12-08, `15:25`-`15:58` CST): the sources were the pod's copies (big objects in
+`/stor/scratch/Wilke/if2453/bio-box-staging/<STAGE>/`, the rest in `/tmp/if2453/c*/meta/<STAGE>/`), each set checked
+with `sha256sum -c` against tower's `sources/<STAGE>/SHA256SUMS` (all `23` sets present on the pod, all `9` checked
+before the stop passed). Eight one-process lanes, `nice 19`, idle I/O, one `systemd-run` unit (`MemoryMax=64G`):
+`12,568` CPU-s in its first `26.5` min (`~7.9` cores). The split writes `~3.6 MB` of FASTA per CPU-second at gzip level
+`6` (HROM1: one `2^28` part every `~75 s`; O4 `432 MB` in `120` CPU-s), so the `23` sets would take `~55` CPU-hours
+(*derived*: `708 GB / 3.6 MB/s`) and the tower relay `~9 h` at the `7.4 MB/s` measured for O4.
+
+**Done and checked**: O4 and GV2 (`s2_check_inputs.py` `problems: []`; decompressed parts concatenated equal each source
+object, sha256 and length; `objects.json` as expected; `SHA256SUMS`; for O4 `stage_est.py conf --tree` exit `0` and
+`sha256sum -c` of its `SUM=` lines; no contig_uid in two source objects). Both mirrored to `tower:sources/<STAGE>.split/`
+and verified there (`sha256sum -c`, no other file). Neither gains anything: O4 `2` parts (`15.4 MB`, `416.8 MB` of
+FASTA), GV2 `2` parts (`3,370,098,391` and `17,952,631` bytes: `99.5%` in one).
+
+**What the split did on the others before the stop** (one part growing past `0.8-1.4 GB` compressed, `2^28` bytes of
+FASTA being `~80 MB`): GHM1, SEGC1A, SEGC1B, SYMPLNT1A, ARC2 (`arc2_arc1`), PHG2 (`phg2_restricted`). Only HROM1 cut
+as §3 assumed (`15` parts of `~80 MB` when stopped).
+
+**Why** (*measured*, `why_blocks.py` over the cut of `b82_split_objects.py` itself, pod scratch): a cut needs a point
+that no genome component straddles, and in these files one component spans almost every record:
+
+- **GV2** (`742,653` records, `10,284` genomes, `8,878` components): single genomes whose records lie at both ends of
+  the file. The same MAG came from two cohorts (`GV_POLAR_2026` near record `1,635`, `GV_POLAR_MARINE_...` near record
+  `742,462`; for example `PAT_oce4_5m_gi-107`, by the headers at those records), so (inferred from the headers, not
+  traced in the staging script) one genome's contig_uids have records at both places (DEC-27 exact repeats); `398` components are not contiguous, the widest spans `740,827` records.
+- **SEGC1A** (`5,449,955` records, `15,024` genomes, `13,373` components): genomes that share contigs (`24,566`
+  contigs in two or more genomes, DEC-27) are joined; the largest component holds `484` genomes and `107,451` records
+  from record `11,495` to `5,445,751`. The cut is `3` objects: `10.9 MB`, `39.27 GB`, `14.2 MB` of FASTA.
+
+So the rule of step 1 ("cut only between genomes ... two genomes that share a contig stay together"), with records of
+one contig kept in one object, cannot cut these sets. Ways forward, for the orchestrating session and the PI (not
+chosen here): (a) let a cut fall inside a genome component when the stage's tables allow it (what ingest needs of a
+genome's records being in one object is the question; Part 1's §2 found only object-keyed tables differ); (b) reorder
+records so each component's records are contiguous (the concatenated bytes then differ from the source; contig bytes
+and uids do not); (c) re-stage the sets with each component's records written together. The pod outputs
+of the stopped sets were removed; O4 and GV2 remain at `/tmp/if2453/b82p2/<STAGE>/`.
