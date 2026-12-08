@@ -142,6 +142,12 @@ bb_ro() {
   [ -d "$REAL_ROOT" ] && [ "$ROOT" != "$REAL_ROOT" ] && ro_binds+=(--bind "$REAL_ROOT:$REAL_ROOT:ro")
   [ -d "$PFAMDIR" ] && ro_binds+=(--bind "$PFAMDIR:$PFAMDIR:ro")
   [ -d "$BACKUP_DIR" ] && [ "$BACKUP_DIR" != "$ROOT" ] && ro_binds+=(--bind "$BACKUP_DIR:$BACKUP_DIR:ro")
+  local cold_dir=""
+  if [ -f "$REALPROF" ]; then
+    cold_dir=$(sed -n 's/^cold_stages:[[:space:]]*\([^#[:space:]]*\).*/\1/p' "$REALPROF")
+  fi
+  case "$cold_dir" in ""|null|None|"~") cold_dir="" ;; esac
+  [ -n "$cold_dir" ] && [ -d "$cold_dir" ] && [ "$cold_dir" != "$ROOT" ] && ro_binds+=(--bind "$cold_dir:$cold_dir:ro")
   systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p "CPUQuota=$quota" "${io[@]}" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env "OMP_NUM_THREADS=$omp" --env PYTHONUNBUFFERED=1 \
     --bind /tmp/if2453 "${ro_binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$img" "$@"

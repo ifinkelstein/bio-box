@@ -1,0 +1,383 @@
+{
+  "assembly_bp_in_tranches": 22528329631005,
+  "by_habitat": {
+    "air": {
+      "assembly_bp_left": 493581209,
+      "est_bp_ge_5000_left": 187986672,
+      "est_n_ge_5000_left": 7804,
+      "est_wire_bytes_left": 152853734,
+      "excluded": 0,
+      "no_assembly_size_left": 0,
+      "novel_nr50_per_gbp": 90813.89,
+      "ordered_left": 17,
+      "pilot_train_samples": 4,
+      "study_samples": 17
+    },
+    "anthropogenic": {
+      "assembly_bp_left": 1659417188756,
+      "est_bp_ge_5000_left": 268150130216,
+      "est_n_ge_5000_left": 19964047,
+      "est_wire_bytes_left": 513893374688,
+      "excluded": 0,
+      "no_assembly_size_left": 107,
+      "novel_nr50_per_gbp": 425039.82,
+      "ordered_left": 9555,
+      "pilot_train_samples": 199,
+      "study_samples": 9662
+    },
+    "aquatic": {
+      "assembly_bp_left": 4542472987958,
+      "est_bp_ge_5000_left": 520302577809,
+      "est_n_ge_5000_left": 44879443,
+      "est_wire_bytes_left": 1406726885215,
+      "excluded": 162,
+      "no_assembly_size_left": 113,
+      "novel_nr50_per_gbp": 465323.25,
+      "ordered_left": 10866,
+      "pilot_train_samples": 452,
+      "study_samples": 11141
+    },
+    "host-associated": {
+      "assembly_bp_left": 12369776720381,
+      "est_bp_ge_5000_left": 3943915785338,
+      "est_n_ge_5000_left": 258852743,
+      "est_wire_bytes_left": 3830710171044,
+      "excluded": 0,
+      "no_assembly_size_left": 1865,
+      "novel_nr50_per_gbp": 269797.16,
+      "ordered_left": 62044,
+      "pilot_train_samples": 279,
+      "study_samples": 63909
+    },
+    "terrestrial": {
+      "assembly_bp_left": 3956169152701,
+      "est_bp_ge_5000_left": 438294666882,
+      "est_n_ge_5000_left": 38463567,
+      "est_wire_bytes_left": 1225158525833,
+      "excluded": 142,
+      "no_assembly_size_left": 248,
+      "novel_nr50_per_gbp": 407439.1,
+      "ordered_left": 7102,
+      "pilot_train_samples": 452,
+      "study_samples": 7492
+    },
+    "unlabelled": {
+      "assembly_bp_left": 0,
+      "est_bp_ge_5000_left": 0,
+      "est_n_ge_5000_left": 0,
+      "est_wire_bytes_left": 0,
+      "excluded": 0,
+      "no_assembly_size_left": 3846,
+      "novel_nr50_per_gbp": 493911.72,
+      "ordered_left": 0,
+      "pilot_train_samples": 56,
+      "study_samples": 3846
+    }
+  },
+  "caps": {
+    "max_bp_ge_5000": 350000000000,
+    "max_wire_bytes": 1000000000000
+  },
+  "card": "C-98",
+  "est_bp_ge_5000_in_tranches": 5170851146917,
+  "est_n_ge_5000_in_tranches": 362167604,
+  "est_wire_bytes_in_tranches": 6976641810482,
+  "excluded_distinct": 304,
+  "excluded_in_universe": 304,
+  "excluded_lists": {
+    "selection.tsv": 304
+  },
+  "habitat_order": [
+    "unlabelled",
+    "aquatic",
+    "anthropogenic",
+    "terrestrial",
+    "host-associated",
+    "air"
+  ],
+  "k_nearest_n50": 15,
+  "no_assembly_size_left": 6179,
+  "pilot": {
+    "no_size_pilot_measured_by_habitat": {
+      "anthropogenic": {
+        "bp_ge_5000": 72200823,
+        "non_empty": 3,
+        "samples": 3,
+        "total_bp": 653228143
+      },
+      "aquatic": {
+        "bp_ge_5000": 8401767,
+        "non_empty": 2,
+        "samples": 2,
+        "total_bp": 37395764
+      },
+      "host-associated": {
+        "bp_ge_5000": 708701429,
+        "non_empty": 8,
+        "samples": 8,
+        "total_bp": 1626480021
+      },
+      "terrestrial": {
+        "bp_ge_5000": 74365816,
+        "non_empty": 6,
+        "samples": 13,
+        "total_bp": 1333787333
+      },
+      "unlabelled": {
+        "bp_ge_5000": 844413032,
+        "non_empty": 56,
+        "samples": 59,
+        "total_bp": 2863790877
+      }
+    },
+    "pilot_samples_in_tranches": 903,
+    "pilot_samples_in_tranches_assembly_bp": 322924623951,
+    "pilot_samples_in_tranches_by_tranche": {
+      "10": 26,
+      "11": 23,
+      "12": 20,
+      "13": 23,
+      "14": 24,
+      "15": 26,
+      "16": 16,
+      "2": 149,
+      "3": 171,
+      "4": 203,
+      "5": 126,
+      "6": 31,
+      "7": 25,
+      "8": 23,
+      "9": 17
+    },
+    "pilot_samples_in_tranches_empty_in_pilot": [],
+    "pilot_samples_in_tranches_measured_bp_ge_5000": 51837623470
+  },
+  "probe": {
+    "available_by_habitat": {
+      "anthropogenic": 104,
+      "aquatic": 111,
+      "host-associated": 1857,
+      "terrestrial": 235,
+      "unlabelled": 3787
+    },
+    "n": 100,
+    "seed": 20261208,
+    "skipped_lists": 1,
+    "taken": 100,
+    "taken_by_habitat": {
+      "anthropogenic": 7,
+      "aquatic": 7,
+      "host-associated": 31,
+      "terrestrial": 11,
+      "unlabelled": 44
+    }
+  },
+  "rule": "1. Universe: SPIRE v1 study samples (`c42_select.merge_sample_tables`, rows with `in_study_tsv`), as tranche 1.\n2. Level-1 habitats in order of card C-42's measured novel NR50 clusters per Gbp (`novelty_by_habitat1.tsv`,\n   column `novel_per_gbp`), highest first (ties by name); a habitat without a figure comes after all that have one,\n   by name.\n3. Within a habitat, the order of tranche 1 (`c48e_select.tranche_order` on that habitat alone, seed 20261120):\n   studies in turn within a level-2 stratum, strata interleaved by Webster's divisor method on sqrt(N_h). Webster's\n   sequence restricted to some strata is the sequence of those strata alone, so for aquatic and terrestrial this is\n   tranche 1's joint order with the other habitat's samples left out. A sample without a published assembly size is\n   not ordered: it is listed apart (`no_assembly_size.tsv`), as tranche 1 did.\n4. Contigs and bases at >= 5 kb per sample (*estimate*): `c48e_select.estimate_5k` (the k = 15 pilot samples nearest\n   in ln(N50), ratio of sums, times the published assembly size). The pilot samples it learns from: for aquatic and\n   terrestrial the pilot's aquatic and terrestrial samples together (tranche 1's pool, so the estimates equal tranche\n   1's remainder file); for any other habitat the pilot's samples of that habitat alone.\n5. Download bytes per sample (*estimate*): the published assembly size times SPX1's measured gzip bytes per assembled\n   base (75,267,693,104 / 243,047,507,220).\n6. Samples of `--exclude` lists (SPX1's selection; DEC-107 (2) puts the pilot's other samples back) are skipped; the\n   order is not recomputed. Tranches are numbered from 2 (tranche 1 is SPX1). Each tranche is the longest run of the\n   order, from where the previous one ended, whose estimated bases at >= 5 kb stay within `--max-bp` and estimated\n   download bytes within `--max-wire-bytes`; a sample larger than a cap alone is refused.\n7. The probe of samples without a published size (DEC-107 (3)): from those in no `--exclude` or `--probe-skip` list\n   (the pilot's are skipped: it fetched them already), `--probe-n` samples (seed `--probe-seed`). Habitats get their\n   share by Webster's divisor method on the square root of their available samples (the first n of that sequence);\n   within a habitat, level-2 strata are interleaved the same way and studies taken in turn within a stratum\n   (`c48e_select.order_stratum`). The probe lists habitats in the order of item 2 (unlabelled first). No estimate of\n   their bases is made.",
+  "samples_in_tranches": 89584,
+  "seed": 20261120,
+  "spire_study_samples": 96067,
+  "train_pilot_samples": 990,
+  "tranche_rows": [
+    {
+      "assembly_bp": 2416019089601,
+      "est_bp_ge_5000": 349895462084,
+      "est_n_ge_5000": 29426308,
+      "est_wire_bytes": 748200158308,
+      "first_order_rank": 163,
+      "habitats": "aquatic:5235",
+      "last_order_rank": 5397,
+      "samples": 5235,
+      "strata": 10,
+      "studies": 118,
+      "tranche": 2
+    },
+    {
+      "assembly_bp": 3200517185712,
+      "est_bp_ge_5000": 349996178605,
+      "est_n_ge_5000": 29014127,
+      "est_wire_bytes": 991145920634,
+      "first_order_rank": 5398,
+      "habitats": "aquatic:5631,anthropogenic:2838",
+      "last_order_rank": 13866,
+      "samples": 8469,
+      "strata": 12,
+      "studies": 132,
+      "tranche": 3
+    },
+    {
+      "assembly_bp": 2866999263416,
+      "est_bp_ge_5000": 349553895765,
+      "est_n_ge_5000": 29202580,
+      "est_wire_bytes": 887861073550,
+      "first_order_rank": 13867,
+      "habitats": "anthropogenic:6717,terrestrial:2811",
+      "last_order_rank": 23536,
+      "samples": 9528,
+      "strata": 13,
+      "studies": 125,
+      "tranche": 4
+    },
+    {
+      "assembly_bp": 2376539617870,
+      "est_bp_ge_5000": 349801483070,
+      "est_n_ge_5000": 27453995,
+      "est_wire_bytes": 735974035118,
+      "first_order_rank": 23537,
+      "habitats": "terrestrial:4291,host-associated:2174",
+      "last_order_rank": 30001,
+      "samples": 6465,
+      "strata": 11,
+      "studies": 451,
+      "tranche": 5
+    },
+    {
+      "assembly_bp": 1368536796187,
+      "est_bp_ge_5000": 349946417634,
+      "est_n_ge_5000": 23694189,
+      "est_wire_bytes": 423812647795,
+      "first_order_rank": 30002,
+      "habitats": "host-associated:4872",
+      "last_order_rank": 34873,
+      "samples": 4872,
+      "strata": 2,
+      "studies": 394,
+      "tranche": 6
+    },
+    {
+      "assembly_bp": 1269637039280,
+      "est_bp_ge_5000": 349866573702,
+      "est_n_ge_5000": 22981560,
+      "est_wire_bytes": 393185069521,
+      "first_order_rank": 34874,
+      "habitats": "host-associated:5333",
+      "last_order_rank": 40206,
+      "samples": 5333,
+      "strata": 2,
+      "studies": 339,
+      "tranche": 7
+    },
+    {
+      "assembly_bp": 997652537893,
+      "est_bp_ge_5000": 349983723983,
+      "est_n_ge_5000": 22293789,
+      "est_wire_bytes": 308956079855,
+      "first_order_rank": 40207,
+      "habitats": "host-associated:5317",
+      "last_order_rank": 45523,
+      "samples": 5317,
+      "strata": 1,
+      "studies": 264,
+      "tranche": 8
+    },
+    {
+      "assembly_bp": 980994559041,
+      "est_bp_ge_5000": 349914902959,
+      "est_n_ge_5000": 22180401,
+      "est_wire_bytes": 303797386143,
+      "first_order_rank": 45524,
+      "habitats": "host-associated:5372",
+      "last_order_rank": 50895,
+      "samples": 5372,
+      "strata": 1,
+      "studies": 203,
+      "tranche": 9
+    },
+    {
+      "assembly_bp": 989381659520,
+      "est_bp_ge_5000": 349897382341,
+      "est_n_ge_5000": 22270841,
+      "est_wire_bytes": 306394729028,
+      "first_order_rank": 50896,
+      "habitats": "host-associated:5463",
+      "last_order_rank": 56358,
+      "samples": 5463,
+      "strata": 1,
+      "studies": 154,
+      "tranche": 10
+    },
+    {
+      "assembly_bp": 1046820723572,
+      "est_bp_ge_5000": 349947594786,
+      "est_n_ge_5000": 22777620,
+      "est_wire_bytes": 324182633498,
+      "first_order_rank": 56359,
+      "habitats": "host-associated:5481",
+      "last_order_rank": 61839,
+      "samples": 5481,
+      "strata": 1,
+      "studies": 110,
+      "tranche": 11
+    },
+    {
+      "assembly_bp": 1131980969068,
+      "est_bp_ge_5000": 349917136553,
+      "est_n_ge_5000": 23445217,
+      "est_wire_bytes": 350555317945,
+      "first_order_rank": 61840,
+      "habitats": "host-associated:5836",
+      "last_order_rank": 67675,
+      "samples": 5836,
+      "strata": 1,
+      "studies": 81,
+      "tranche": 12
+    },
+    {
+      "assembly_bp": 1160592409857,
+      "est_bp_ge_5000": 349932067136,
+      "est_n_ge_5000": 23573061,
+      "est_wire_bytes": 359415796214,
+      "first_order_rank": 67676,
+      "habitats": "host-associated:6020",
+      "last_order_rank": 73695,
+      "samples": 6020,
+      "strata": 1,
+      "studies": 59,
+      "tranche": 13
+    },
+    {
+      "assembly_bp": 1099348909346,
+      "est_bp_ge_5000": 349833171770,
+      "est_n_ge_5000": 23198571,
+      "est_wire_bytes": 340449722213,
+      "first_order_rank": 73696,
+      "habitats": "host-associated:6441",
+      "last_order_rank": 80136,
+      "samples": 6441,
+      "strata": 1,
+      "studies": 33,
+      "tranche": 14
+    },
+    {
+      "assembly_bp": 912919291117,
+      "est_bp_ge_5000": 349974346360,
+      "est_n_ge_5000": 22731682,
+      "est_wire_bytes": 282715629635,
+      "first_order_rank": 80137,
+      "habitats": "host-associated:6854",
+      "last_order_rank": 86990,
+      "samples": 6854,
+      "strata": 1,
+      "studies": 16,
+      "tranche": 15
+    },
+    {
+      "assembly_bp": 710389579525,
+      "est_bp_ge_5000": 272390810169,
+      "est_n_ge_5000": 17923663,
+      "est_wire_bytes": 219995611025,
+      "first_order_rank": 86991,
+      "habitats": "host-associated:2881,air:17",
+      "last_order_rank": 89888,
+      "samples": 2898,
+      "strata": 2,
+      "studies": 9,
+      "tranche": 16
+    }
+  ],
+  "tranches": 15,
+  "wire_bytes_per_assembled_bp": {
+    "denominator": 243047507220,
+    "numerator": 75267693104,
+    "value": 0.30968304906690414
+  }
+}

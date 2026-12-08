@@ -1254,6 +1254,18 @@ ARTIFACTS: dict[str, ArtifactSpec] = {
         in_manifest=False,
         small_ok=True,
     ),
+    "stage_archived": ArtifactSpec(
+        name="stage_archived",
+        layer="L0-seq",
+        location="archived",
+        partition_keys=(),
+        pattern=r"stage=[^/=]+\.json",
+        doc="record of a completed stage whose >= small_file_floor_bytes heavy files were cold-tiered out of the "
+            "hot root onto cold_dir after multi-tar + off-pod copy verification (DEC-98 (2), card A-35); never "
+            "listed in a release manifest",
+        in_manifest=False,
+        small_ok=True,
+    ),
 }
 
 

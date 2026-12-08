@@ -177,7 +177,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from blake3 import blake3
 
-from biobox import ids, io, layout, provenance, runstep
+from biobox import catalog, ids, io, layout, provenance, runstep
 from biobox.catalog import ReleaseFiles
 from biobox.l0seq.bgzf import BgzfFasta
 from biobox.l0seq.store import SeqStore
@@ -300,7 +300,7 @@ def find(packs: Path, release: str, pack_id: bytes | str | None = None, *, root:
 
 
 def _rel(root: Path, p: Path) -> str:
-    return p.relative_to(root).as_posix()
+    return catalog.root_rel_path(root, p)
 
 
 def _preamble_threads(jobs: int | None = None) -> int:
@@ -334,10 +334,10 @@ def _digests(paths: Iterable[Path], threads: int = 1) -> dict[Path, str]:
 
 
 def _source_hash(root: Path, paths: list[Path], digests: dict[Path, str] | None = None) -> dict:
-    """The files and the BLAKE3 of `<path>:<sha256>` lines over `paths` in path order; the sha256s from `digests`
-    when given (card W-51: hashed beforehand in a pool), the bytes the same either way."""
+    """The files and the BLAKE3 of `<path>:<sha256>` lines over `paths` in canonical root-relative path order; the
+    sha256s from `digests` when given (card W-51: hashed beforehand in a pool), the bytes the same either way."""
     h = blake3()
-    for p in sorted(paths):
+    for p in sorted(paths, key=lambda x: _rel(root, x)):
         h.update(f"{_rel(root, p)}:{digests[p] if digests is not None else _sha256_hex(p)}\n".encode())
     return {"files": len(paths), "blake3": h.hexdigest()}
 
@@ -887,7 +887,15 @@ class _ContigSeqStream:
         while len(self._shards) >= MAX_OPEN_SHARDS:
             _, old = self._shards.popitem(last=False)
             old.close()
-        bf = BgzfFasta(self._root / shard, cache_blocks=SHARD_CACHE_BLOCKS)
+        shard_path = catalog.resolve_stage_file(self._root, shard)
+        hot_fai = self._root / f"{shard}.fai"
+        hot_gzi = self._root / f"{shard}.gzi"
+        bf = BgzfFasta(
+            shard_path,
+            cache_blocks=SHARD_CACHE_BLOCKS,
+            fai_path=hot_fai if hot_fai.is_file() else None,
+            gzi_path=hot_gzi if hot_gzi.is_file() else None,
+        )
         self._shards[shard] = bf
         return bf
 

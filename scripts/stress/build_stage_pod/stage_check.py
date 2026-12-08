@@ -118,10 +118,16 @@ def record(root: Path, stage: str, step: str) -> dict | None:
 
 
 def files(root: Path, stage: str, step: str, prefix: str) -> list[Path]:
+    from biobox import catalog
+
     r = record(root, stage, step)
     if r is None:
         return []
-    return [root / o["path"] for o in r["outputs"] if o["path"].startswith(prefix) and o["path"].endswith(".parquet")]
+    return [
+        catalog.resolve_stage_file(root, o["path"])
+        for o in r["outputs"]
+        if o["path"].startswith(prefix) and o["path"].endswith(".parquet")
+    ]
 
 
 def lst(ps) -> str:
@@ -143,7 +149,7 @@ def main() -> int:
     conf = est.read_conf(a.conf, a.stage)
     import duckdb
 
-    from biobox import stage as bs
+    from biobox import catalog, stage as bs
     from biobox.l0seq.store import INDEX_DIR
     from biobox.l1 import crispr
     from biobox.l1.genecall import GENE_CALL_VERSION as GCV
@@ -429,7 +435,7 @@ def main() -> int:
         dom = files(root, st, f"domains-{lib}", f"l1/domains/library={lib}/stage={st}/")
         copy = plan.get("copy") or {}
         shards = plan.get("shards", [])
-        owned_fp = [root / x["path"] for o in (plan.get("owned") or {}).get("stages", [])
+        owned_fp = [catalog.resolve_stage_file(root, x["path"]) for o in (plan.get("owned") or {}).get("stages", [])
                     for x in o.get("feature_protein", [])]
         if owned_fp:
             con.execute(f"CREATE TEMP TABLE mine AS SELECT protein_uid FROM {src(ps, [('protein_uid', 'BLOB')])} x "
@@ -464,16 +470,16 @@ def main() -> int:
             con.execute("CREATE TEMP TABLE claimed (protein_uid BLOB, src INTEGER)")
             for k, s in enumerate(copy["sources"]):
                 if "coverage_files" in s:
-                    measured = src([root / x["path"] for x in s["coverage_files"]], [("protein_uid", "BLOB")])
+                    measured = src([catalog.resolve_stage_file(root, x["path"]) for x in s["coverage_files"]], [("protein_uid", "BLOB")])
                 else:
-                    own_ps = [root / x["path"] for x in s.get("protein_files", [])]
+                    own_ps = [catalog.resolve_stage_file(root, x["path"]) for x in s.get("protein_files", [])]
                     parts = [f"SELECT protein_uid FROM {rp(own_ps)}"] if own_ps else []
                     owned = s.get("owned") or {}
-                    gi_o = [root / x["path"] for x in owned.get("genome_input", [])]
+                    gi_o = [catalog.resolve_stage_file(root, x["path"]) for x in owned.get("genome_input", [])]
                     if gi_o:
                         for o in owned.get("stages", []):
-                            ofp = [root / x["path"] for x in o.get("feature_protein", [])]
-                            ops = [root / x["path"] for x in o.get("protein_files", [])]
+                            ofp = [catalog.resolve_stage_file(root, x["path"]) for x in o.get("feature_protein", [])]
+                            ops = [catalog.resolve_stage_file(root, x["path"]) for x in o.get("protein_files", [])]
                             if ofp and ops:
                                 parts.append(
                                     f"SELECT ps.protein_uid FROM {rp(ops)} ps SEMI JOIN "
@@ -491,7 +497,7 @@ def main() -> int:
             cols = ", ".join(COLS)
             for k, s in enumerate(copy["sources"]):
                 sname = s.get("stage") or s.get("round")
-                src_dom = [root / x["path"] for x in s["files"]]
+                src_dom = [catalog.resolve_stage_file(root, x["path"]) for x in s["files"]]
                 m_rows = (f"SELECT {cols} FROM {rp(dom)} d SEMI JOIN (SELECT protein_uid FROM claimed WHERE src = {k}) "
                           "USING (protein_uid)")
                 s_rows = (f"SELECT {cols} FROM {rp(src_dom)} d SEMI JOIN (SELECT protein_uid FROM claimed WHERE "

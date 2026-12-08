@@ -95,7 +95,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import pyhmmer
 
-from biobox import ids, layout, ledger, provenance
+from biobox import catalog, ids, layout, ledger, provenance
 from biobox import io as bio
 from biobox.registry.schemas import ARTIFACTS, table
 
@@ -132,8 +132,11 @@ def iter_hmms(path: Path):
 
 
 def _protein_files(root: Path, gene_call_version: str, stage: str) -> list[Path]:
-    return sorted((Path(root) / "l0seq/protein_seq").glob(
-        f"gene_call_version={gene_call_version}/stage={stage}/protein_prefix=*/part-*.parquet"))
+    return catalog.stage_part_files(
+        Path(root),
+        f"l0seq/protein_seq/gene_call_version={gene_call_version}/stage={stage}",
+        "protein_prefix=*/part-*.parquet",
+    )
 
 
 def load_proteins(root: Path, gene_call_version: str, stage: str) -> dict[bytes, str]:
@@ -374,7 +377,7 @@ def plan(root: Path, stage: str, gene_call_version: str, library: str, library_v
     head = {"format": PLAN_FORMAT, "stage": stage, "gene_call_version": gene_call_version, "library": library,
             "library_version": library_version, "cutoff": cutoff, "hmm_sha256": hmm_sha256,
             "shard_residues": shard_residues,
-            "files": [{"path": f.relative_to(root).as_posix(), "bytes": f.stat().st_size} for f in files]}
+            "files": [{"path": catalog.root_rel_path(root, f), "bytes": f.stat().st_size} for f in files]}
     has_rounds = seq_stages is not None and bool(round_scan_ids(root, library, library_version))
     if not named and not has_rounds:
         shards = list(_cut(_uid_lengths(files), shard_residues))
@@ -438,16 +441,18 @@ def _duck() -> Iterator[duckdb.DuckDBPyConnection]:
 
 
 def _feature_protein_files(root: Path, gene_call_version: str, stage: str) -> list[Path]:
-    return bio.part_files(Path(root) / table("feature_protein").location
-                          / f"gene_call_version={gene_call_version}" / f"stage={stage}")
+    return catalog.stage_part_files(
+        Path(root),
+        f"{table('feature_protein').location}/gene_call_version={gene_call_version}/stage={stage}",
+    )
 
 
 def _genome_input_files(root: Path, stage: str) -> list[Path]:
-    return bio.part_files(Path(root) / table("genome_input").location / f"stage={stage}")
+    return catalog.stage_part_files(Path(root), f"{table('genome_input').location}/stage={stage}")
 
 
 def _file_entries(root: Path, files: list[Path]) -> list[dict]:
-    return [{"path": f.relative_to(root).as_posix(), "bytes": f.stat().st_size} for f in files]
+    return [{"path": catalog.root_rel_path(Path(root), f), "bytes": f.stat().st_size} for f in files]
 
 
 def _owned_plan(root: Path, stage: str, gene_call_version: str, named: list[str]) -> dict | None:
@@ -586,7 +591,7 @@ def _checked(root: Path, files: list[dict], what: str) -> list[Path]:
     entry; a missing file or other bytes is a ValueError naming `what`."""
     out = []
     for f in files:
-        path = Path(root) / f["path"]
+        path = catalog.resolve_stage_file(Path(root), f["path"])
         if not path.is_file():
             raise ValueError(f"{path}: missing ({what} lists it)")
         if path.stat().st_size != f["bytes"]:
@@ -947,7 +952,7 @@ def _walk(root: Path, files: list[Path], srcs: list[dict], columns: list[str] | 
     `owned` when given, card C-38h), in uid order: k the index of its source in `srcs` (the first that measured it)
     or -1, and for k >= 0 that source's measured rows of the protein (`columns` of its domain files; empty when it
     had no hit)."""
-    cursors = [_Rows([Path(root) / f["path"] for f in s["files"]], columns, measured_only=True) for s in srcs]
+    cursors = [_Rows([catalog.resolve_stage_file(Path(root), f["path"]) for f in s["files"]], columns, measured_only=True) for s in srcs]
     measured = [_measured_uids(root, s) for s in srcs]
     for u, n, k in _assign(_stage_uid_lengths(root, files, owned), measured):
         yield u, n, k, (cursors[k].take(u) if k >= 0 else [])
@@ -959,7 +964,7 @@ def _shard_proteins(root: Path, p: dict, s: dict) -> dict[bytes, str]:
     lo, hi = bytes.fromhex(s["first"]), bytes.fromhex(s["last"])
     out: dict[bytes, str] = {}
     for f in p["files"]:
-        path = Path(root) / f["path"]
+        path = catalog.resolve_stage_file(Path(root), f["path"])
         if path.stat().st_size != f["bytes"]:
             raise ValueError(f"{path}: {path.stat().st_size} bytes, the shard plan lists {f['bytes']}")
         pf = pq.ParquetFile(path)
@@ -1617,7 +1622,7 @@ def _walk_requested(root: Path, req_pq: Path, srcs: list[dict], columns: list[st
     tuple[bytes, int, int, list[pa.Table]]
 ]:
     """Stream `(uid, length, k, rows)` for every protein of `req_pq` against `srcs` in uid order."""
-    cursors = [_Rows([Path(root) / f["path"] for f in s["files"]], columns, measured_only=True) for s in srcs]
+    cursors = [_Rows([catalog.resolve_stage_file(Path(root), f["path"]) for f in s["files"]], columns, measured_only=True) for s in srcs]
     measured = [_measured_uids(root, s) for s in srcs]
     for u, n, k in _assign(_req_uid_lengths(req_pq), measured):
         yield u, n, k, (cursors[k].take(u) if k >= 0 else [])

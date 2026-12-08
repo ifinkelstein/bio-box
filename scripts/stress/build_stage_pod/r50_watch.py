@@ -15,9 +15,10 @@ Prints one JSON line and exits 0 when the build may go on, 3 when it must stop (
 - `records`: run records under R/runs written after FILE's mtime (this driver's), each with its CPU-minutes; a
   reason for each over --cpu-max (AGENTS §7.2).
 - `live`: each step command running in a systemd unit whose name starts with --unit-prefix (a process whose
-  command line runs `-m biobox.cli stage|release ...`, `-m biobox.l1.domains` or `-m biobox.l0seq.store`, counted
-  once at the topmost such process), with the CPU-minutes of its whole process tree so far (utime + stime of each
-  live process, plus cutime + cstime for the children each has reaped); a reason for each over --cpu-max.
+  command line runs `-m biobox.cli stage|release ...`, `-m biobox.l1.domains`, `-m biobox.l0seq.store`,
+  `-m biobox.l3.postings` or `-m biobox.l3.tokens`, counted once at the topmost such process), with the
+  CPU-minutes of its whole process tree so far (utime + stime of each live process, plus cutime + cstime for
+  the children each has reaped); a reason for each over --cpu-max.
 
 Clustering's exemptions (DEC-29, DEC-77) raise a step's limit to the one-process cap only where build-stage grants
 them. A live shared-index `<call>.cut` whose cut record is not yet written gets DEC-77's cap only when build-stage's
@@ -40,7 +41,7 @@ import time
 from pathlib import Path
 
 TICK = os.sysconf("SC_CLK_TCK")
-MODULES = ("biobox.l1.domains", "biobox.l0seq.store")
+MODULES = ("biobox.l1.domains", "biobox.l0seq.store", "biobox.l3.postings", "biobox.l3.tokens")
 DEC29_EXEMPT = "exempt: DEC-29"
 DEC77_EXEMPT = "exempt: DEC-77"
 

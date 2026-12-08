@@ -63,6 +63,9 @@
                 [--seq-stages S,S0,S1]   (card B-47b: copy the rows those stages measured)
     bio-box stage domains shard --root R --stage S --library L --library-version V --hmm F --shard K --cpus N --tmp D
     bio-box stage domains merge --root R --stage S --library L --library-version V --tmp D
+    bio-box stage tier --root R --stage S [--profile P] [--cold-dir DIR] [--min-file-bytes N]
+                --tar PATH=SHA256 [--tar ...] --copy HOST:PATH=SHA256 [--copy ...]
+    bio-box stage restore --root R --stage S [--profile P] [--cold-dir DIR] [--tar PATH=SHA256 ...]
     bio-box stage ncrna --root R --stage S --cm Rfam.cm.gz [--ncrna-set prok-2] --cpus N [--tmp D] [--seq-stages S0,S1]
                 [--out DIR]
     bio-box stage ncrna plan --root R --stage S --cm F [--ncrna-set SET] --scan-bases N [--tmp D]
@@ -2029,7 +2032,10 @@ def sql_connection(root: Path, release: str, *, runs=(), panels=(), reseeks=(), 
         raise
     try:
         built = Path(con.execute("SELECT value FROM catalog_info WHERE key = 'root'").fetchall()[0][0])
-        allowed = {str(built / p) for (p,) in con.execute("SELECT path FROM catalog_files").fetchall()}
+        allowed: set[str] = set()
+        for (p,) in con.execute("SELECT path FROM catalog_files").fetchall():
+            rp = catalog.resolve_stage_file(built, p)
+            allowed |= {str(built / p), str(rp), str(rp.resolve(strict=False))}
         for d in runs:
             for name in catalog.SEARCH_RUN_FILES.values():
                 if (Path(d) / name).is_file():
@@ -2108,7 +2114,7 @@ def _scan_name(path: str, built: Path) -> str:
     file stands for the table, as every file of a scan is one table's."""
     p = Path(path.split(".parquet, ", 1)[0] + ".parquet" if ".parquet, " in path else path)
     try:
-        hit = catalog.classify(p.relative_to(built).as_posix())
+        hit = catalog.classify(catalog.root_rel_path(built, p))
         if hit is not None:
             return hit[0].name
     except (ValueError, catalog.LayoutError):
@@ -2375,7 +2381,8 @@ RELEASE_STEPS = ("define", "cluster", "tokens", "postings", "dim", "manifest", "
 CLUSTER_ACTIONS = ("plan", "step", "finish", "redo", "reuse")  # card B-41; reuse: card B-49
 CLUSTERING_MODES = ("cascade", "hybrid-a", "hybrid-b1", "linclust")  # card B-71 (DEC-77)
 DEFAULT_CLUSTERING_MODE = "cascade"
-STAGE_STEPS = ("inputs", "ingest", "genecall", "igr", "tapes", "domains", "ncrna", "crispr", "labels")
+STAGE_STEPS = ("inputs", "ingest", "genecall", "igr", "tapes", "domains", "ncrna", "crispr", "labels",
+               "tier", "restore")
 DOMAIN_ACTIONS = ("plan", "shard", "merge")  # `stage domains plan|shard|merge` (card B-24)
 INGEST_ACTIONS = ("pass1", "plan", "batch", "merge")  # `stage ingest pass1|plan|batch|merge` (card B-30)
 NCRNA_ACTIONS = ("plan", "shard", "merge")  # `stage ncrna plan|shard|merge` (card E-07)
@@ -2679,6 +2686,28 @@ def _stage_step(a, root: Path, out: Path) -> dict:
     if a.action is not None and a.action not in STEP_ACTIONS.get(a.step, ()):
         raise ValueError(f"stage {a.step}: {a.action} is not one of its actions "
                          f"({'; '.join(f'{s}: ' + ', '.join(v) for s, v in STEP_ACTIONS.items())})")
+    if a.step == "tier":
+        from biobox import catalog
+
+        return catalog.tier_stage(
+            root,
+            a.stage,
+            tars=a.tar,
+            copies=a.copy,
+            cold_dir=a.cold_dir,
+            profile_path=a.profile or os.environ.get("BIOBOX_PROFILE"),
+            min_file_bytes=a.min_file_bytes,
+        )
+    if a.step == "restore":
+        from biobox import catalog
+
+        return catalog.restore_stage(
+            root,
+            a.stage,
+            cold_dir=a.cold_dir,
+            profile_path=a.profile or os.environ.get("BIOBOX_PROFILE"),
+            tars=a.tar,
+        )
     if a.step == "inputs":
         from biobox.l0seq.inputs import write_genome_input
 
@@ -3377,6 +3406,14 @@ def _main(argv: list[str] | None = None) -> int:
     st.add_argument("--batch-cpu-min", type=float, help="genecall plan: the CPU-minutes a batch may be estimated at "
                                                         "(build-stage gives 80%% of cpu_min_per_process)")
     st.add_argument("--batches", type=int, help="genecall plan: cut into this many batches (forced)")
+    st.add_argument("--profile", help="tier, restore: host profile YAML providing default cold_stages and small_file_floor_bytes")
+    st.add_argument("--cold-dir", help="tier, restore: cold-stage storage directory outside --root (default: profile cold_stages)")
+    st.add_argument("--min-file-bytes", type=int,
+                    help="tier: minimum file size in bytes to move to cold_dir (default: 67108864; never < 67108864 on /stor)")
+    st.add_argument("--tar", action="append", default=[], metavar="PATH=SHA256",
+                    help="tier, restore: local durable backup tar holding the stage's files and its 64-hex sha256 (repeatable)")
+    st.add_argument("--copy", action="append", default=[], metavar="HOST:PATH=SHA256",
+                    help="tier: off-pod copy statement matching a --tar sha256, e.g. tower:/path/stage.tar=<sha256> (repeatable)")
     an = sub.add_parser("annotate", parents=[common], help="annotation rounds over a list of proteins (card C-38f)")
     an.add_argument("what", choices=["round"])
     an.add_argument("action", nargs="?", choices=["plan", "shard", "merge"],

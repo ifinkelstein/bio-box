@@ -187,16 +187,25 @@ class BgzfFasta:
 
     FAI_CACHE = 1024
 
-    def __init__(self, path: Path, cache_blocks: int = 0, name_sorted: bool = True):
+    def __init__(
+        self,
+        path: Path,
+        cache_blocks: int = 0,
+        name_sorted: bool = True,
+        *,
+        fai_path: Path | None = None,
+        gzi_path: Path | None = None,
+    ):
         self._fd: int | None = None
         self.path = Path(path)
-        self.fai_path = Path(str(path) + ".fai")
+        self.fai_path = Path(fai_path) if fai_path is not None else Path(str(path) + ".fai")
+        self.gzi_path = Path(gzi_path) if gzi_path is not None else Path(str(path) + ".gzi")
         self._fai_all: dict[str, FaiEntry] | None = (
             None if name_sorted else {e.name: e for e in read_fai(self.fai_path)})
         self._fai_mm: mmap.mmap | None = None
         self._fai_size: int | None = None
         self._fai_cache: OrderedDict[str, FaiEntry] = OrderedDict()
-        pairs = read_gzi(str(path) + ".gzi")
+        pairs = read_gzi(self.gzi_path)
         self._cstart = [0] + [c for c, _ in pairs]
         self._ustart = [0] + [u for _, u in pairs]
         self._size = self.path.stat().st_size

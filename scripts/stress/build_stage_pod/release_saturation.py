@@ -984,9 +984,47 @@ def _check_not_inside(child: Path, parent: Path, label: str) -> None:
         raise ValueError(f"{label} ({child}) must not lie inside the data root ({parent})")
 
 
+def _resolve_stage_path(
+    root: Path,
+    rel_path: str,
+    stage_cache: dict[str, tuple[Path, set[str]] | None],
+) -> Path:
+    hot = root / rel_path
+    if hot.is_file():
+        return hot
+    stage = None
+    for seg in rel_path.split("/")[:-1]:
+        if seg.startswith("stage="):
+            stage = seg[len("stage="):]
+            break
+    if not stage:
+        return hot
+    if stage not in stage_cache:
+        apath = root / "archived" / f"stage={stage}.json"
+        info: tuple[Path, set[str]] | None = None
+        if apath.is_file():
+            try:
+                rec = json.loads(apath.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                rec = None
+            if isinstance(rec, dict) and isinstance(rec.get("cold_dir"), str) and rec["cold_dir"]:
+                tpaths = {
+                    item["path"]
+                    for item in rec.get("tiered_files") or ()
+                    if isinstance(item, dict) and isinstance(item.get("path"), str)
+                }
+                info = (Path(rec["cold_dir"]), tpaths)
+        stage_cache[stage] = info
+    cached = stage_cache[stage]
+    if cached is not None and rel_path in cached[1]:
+        return cached[0] / rel_path
+    return hot
+
+
 def _manifest_files(root: Path, files: list[dict], tbl_name: str, **parts: str) -> list[Path]:
+    stage_cache: dict[str, tuple[Path, set[str]] | None] = {}
     matched = [
-        root / f["path"]
+        _resolve_stage_path(root, f["path"], stage_cache)
         for f in files
         if f.get("table") == tbl_name and all(f.get("partitions", {}).get(k) == v for k, v in parts.items())
     ]

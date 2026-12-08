@@ -23,6 +23,7 @@ from pathlib import Path
 import duckdb
 import pyarrow.parquet as pq
 
+from biobox import catalog
 from biobox.l0seq.bgzf import BgzfFasta, block_starts, read_fai, read_gzi
 from biobox.registry.schemas import ARTIFACTS, TABLES
 
@@ -38,14 +39,14 @@ def _sort_ok(rows: list[tuple]) -> int | None:
     return None
 
 
-def check_sort_order(manifest: dict) -> list[str]:
+def check_sort_order(manifest: dict, root: Path | None = None) -> list[str]:
     """LY-02. Sort keys are compared as Python values (bytes compare as unsigned, like Parquet)."""
-    root = Path(manifest["root"])
+    root = Path(root or manifest["root"])
     problems = []
     for f in manifest["files"]:
         spec = TABLES[f["table"]]
         cols = list(spec.sort_key)
-        t = pq.read_table(root / f["path"], columns=cols)
+        t = pq.read_table(catalog.resolve_stage_file(root, f["path"]), columns=cols)
         rows = list(zip(*(t.column(c).to_pylist() for c in cols)))
         i = _sort_ok(rows)
         if i is not None:
@@ -53,13 +54,13 @@ def check_sort_order(manifest: dict) -> list[str]:
     return problems
 
 
-def check_statistics(manifest: dict) -> list[str]:
+def check_statistics(manifest: dict, root: Path | None = None) -> list[str]:
     """LY-03."""
-    root = Path(manifest["root"])
+    root = Path(root or manifest["root"])
     problems = []
     for f in manifest["files"]:
         spec = TABLES[f["table"]]
-        md = pq.ParquetFile(root / f["path"]).metadata
+        md = pq.ParquetFile(catalog.resolve_stage_file(root, f["path"])).metadata
         leaf = {md.schema.column(i).path: i for i in range(md.num_columns)}  # leaf columns, lists flattened
         for rg in range(md.num_row_groups):
             if md.row_group(rg).num_rows == 0:
@@ -176,7 +177,7 @@ def check_search_links(con: duckdb.DuckDBPyConnection) -> list[str]:
     return problems
 
 
-def check_shards(manifest: dict) -> list[str]:
+def check_shards(manifest: dict, root: Path | None = None) -> list[str]:
     """C-03 for the shards, and LY-02 inside each.
 
     Every seq_locator row names a shard of the manifest whose `.fai` has a record
@@ -185,7 +186,7 @@ def check_shards(manifest: dict) -> list[str]:
     ingest batch writes one shard, card B-15). Each `.gzi` lists exactly the block starts found
     by walking the block headers.
     """
-    root = Path(manifest["root"])
+    root = Path(root or manifest["root"])
     problems = []
     shards = sorted(a["path"] for a in manifest.get("artifacts", [])
                     if a["artifact"] == "seq_shards" and a["path"].endswith(".fa.gz"))
@@ -193,15 +194,20 @@ def check_shards(manifest: dict) -> list[str]:
     locator: dict[str, int] = {}
     by_shard: dict[str, dict[str, int]] = {}
     for f in loc_files:
-        t = pq.read_table(root / f["path"])
+        t = pq.read_table(catalog.resolve_stage_file(root, f["path"]))
         for rd, shard, n in zip(*(t.column(c).to_pylist() for c in ("raw_digest", "shard", "contig_len"))):
             by_shard.setdefault(shard, {})[rd.hex()] = n
             locator[rd.hex()] = n
     for shard in sorted(set(by_shard) - set(shards)):
         problems.append(f"seq_locator names {shard}, which is not in the manifest ({len(by_shard[shard])} rows)")
     for shard in shards:
-        fai = read_fai(root / (shard + ".fai"))
-        bg = BgzfFasta(root / shard)
+        shard_path = catalog.resolve_stage_file(root, shard)
+        hot_fai = root / (shard + ".fai")
+        hot_gzi = root / (shard + ".gzi")
+        fai_path = hot_fai if hot_fai.is_file() else Path(str(shard_path) + ".fai")
+        gzi_path = hot_gzi if hot_gzi.is_file() else Path(str(shard_path) + ".gzi")
+        fai = read_fai(fai_path)
+        bg = BgzfFasta(shard_path, fai_path=fai_path, gzi_path=gzi_path)
         if not bg.check_sorted():  # the readers bisect the .fai, so its names must increase
             problems.append(f"{shard}: records not sorted by raw_digest (LY-02)")
         bg.close()
@@ -212,7 +218,7 @@ def check_shards(manifest: dict) -> list[str]:
             wrong = {k for k in set(got) & set(want) if got[k] != want[k]}
             problems.append(f"{shard}: .fai vs seq_locator: {len(extra)} unlisted, {len(missing)} missing, "
                             f"{len(wrong)} lengths differ")
-        if read_gzi(root / (shard + ".gzi")) != block_starts(root / shard)[1:]:
+        if read_gzi(gzi_path) != block_starts(shard_path)[1:]:
             problems.append(f"{shard}: .gzi does not list the shard's blocks")
     return problems
 
@@ -353,16 +359,16 @@ def check_append_only(before: dict, after: dict) -> list[str]:
     return problems
 
 
-def content_hashes(manifest: dict) -> dict[str, str]:
+def content_hashes(manifest: dict, root: Path | None = None) -> dict[str, str]:
     """D-01/D-02/D-04: per table, sha256 over the sorted per-row hashes (partition values included).
 
     Independent of file layout, row order and thread count; equal hashes mean equal row multisets.
     Artifacts are hashed by (path, sha256): shard bytes depend only on the set of sequences.
     """
-    root = Path(manifest["root"])
+    root = Path(root or manifest["root"])
     per: dict[str, list[bytes]] = {}
     for f in manifest["files"]:
-        t = pq.read_table(root / f["path"])
+        t = pq.read_table(catalog.resolve_stage_file(root, f["path"]))
         part = repr(sorted(f["partitions"].items())).encode()
         cols = [t.column(c).to_pylist() for c in t.column_names]
         rows = per.setdefault(f["table"], [])

@@ -292,6 +292,10 @@ bb() {  # a short command in the image, in a capped scope (2 CPUs: HELPER_THREAD
   esac
   [ -d "$PFAMDIR" ] && binds+=(--bind "$PFAMDIR:$PFAMDIR:ro")
   [ -d "$STOR_RO" ] && binds+=(--bind "$STOR_RO:$STOR_RO:ro")
+  local cold_dir=""
+  [ -f "$REALPROF" ] && cold_dir=$(prof_key cold_stages)
+  case "$cold_dir" in ""|null|None|"~") cold_dir="" ;; esac
+  [ -n "$cold_dir" ] && [ -d "$cold_dir" ] && [ "$cold_dir" != "$ROOT" ] && binds+=(--bind "$cold_dir:$cold_dir:ro")
   systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p CPUQuota=200% "${io[@]}" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env OMP_NUM_THREADS=2 --env PYTHONUNBUFFERED=1 \
     "${binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$IMAGE" "$@"

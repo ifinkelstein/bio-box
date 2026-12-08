@@ -55,6 +55,7 @@ from typing import Callable, Iterable, Iterator
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from biobox import catalog
 from biobox.l1.genecall import GENE_CALL_VERSION
 from biobox.l3.geometry import cyclic_offset, pair_geometry
 from biobox.l3.tapes import tape_version as tape_version_of
@@ -644,13 +645,17 @@ def _store_files(root: Path, name: str, want: dict[str, str], manifest) -> list[
     """(path, partitions) of one table's files whose partitions include `want`: from a `catalog.ReleaseFiles`
     (card B-28), or from a release manifest dict (AGENTS §3.9). Readers never list the registry location (no
     glob over stages): since card W-12 every caller passes its release's files, so None is a TypeError."""
+    root = Path(root)
     if hasattr(manifest, "entries"):  # catalog.ReleaseFiles
-        return sorted(manifest.entries(name, **want), key=lambda x: str(x[0]))
+        return sorted(manifest.entries(name, **want), key=lambda x: catalog.root_rel_path(root, x[0]))
     if manifest is None:
         raise TypeError(f"{name}: a reader takes its release's files (catalog.ReleaseFiles or a manifest), never a glob")
-    found = [(root / f["path"], f["partitions"]) for f in manifest["files"] if f["table"] == name]
-    return sorted(((p, parts) for p, parts in found if all(parts.get(k) == v for k, v in want.items())),
-                  key=lambda x: str(x[0]))
+    found = [
+        (catalog.resolve_stage_file(root, f["path"]), f["partitions"], f["path"])
+        for f in manifest["files"]
+        if f["table"] == name and all(f["partitions"].get(k) == v for k, v in want.items())
+    ]
+    return [(p, parts) for p, parts, _ in sorted(found, key=lambda x: x[2])]
 
 
 def _store_view(con, name: str, files: list[tuple[Path, dict]], select: str, partition_cols: tuple[str, ...] = ()) -> None:

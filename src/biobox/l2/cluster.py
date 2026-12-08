@@ -201,8 +201,11 @@ def _protein_files(root: Path, gene_call_version: str, stages: list[str]) -> lis
     is read; a listed stage without `protein_seq` files raises FileNotFoundError)."""
     out = []
     for s in stages:
-        found = io.part_files(root / f"l0seq/protein_seq/gene_call_version={gene_call_version}/stage={s}",
-                              "protein_prefix=*/part-*.parquet")
+        found = catalog.stage_part_files(
+            Path(root),
+            f"l0seq/protein_seq/gene_call_version={gene_call_version}/stage={s}",
+            "protein_prefix=*/part-*.parquet",
+        )
         if not found:
             raise FileNotFoundError(f"stage {s}: no protein_seq files for gene_call_version={gene_call_version}")
         out.append(found)
@@ -1546,7 +1549,7 @@ def _make_db(root: Path, w: Path, plan_: dict) -> tuple[int, dict[str, str]]:
     for group in plan_["files"]:
         paths = []
         for f in group:
-            p = Path(root) / f["path"]
+            p = catalog.resolve_stage_file(Path(root), f["path"])
             if p.stat().st_size != f["bytes"]:
                 raise ValueError(f"{p}: {p.stat().st_size} bytes, the plan of release {plan_['release']} lists "
                                  f"{f['bytes']}")
@@ -1599,7 +1602,7 @@ def plan_inputs(root: Path, release: str, gene_call_version: str, stages: list[s
     files = _protein_files(root, gene_call_version, stages)
     return {"format": PLAN_FORMAT, "release": release, "stages": list(stages), "gene_call_version": gene_call_version,
             "mmseqs2": provenance.tool_versions("mmseqs2")["mmseqs2"],
-            "files": [[{"path": p.relative_to(root).as_posix(), "bytes": p.stat().st_size} for p in g] for g in files],
+            "files": [[{"path": catalog.root_rel_path(root, p), "bytes": p.stat().st_size} for p in g] for g in files],
             "cut": cut_, "method": mode}
 
 
@@ -3412,7 +3415,7 @@ def _uids_digest(root: Path, inputs: dict, tmp: Path) -> tuple[int, str]:
     for group in inputs["files"]:
         paths = []
         for f in group:
-            p = Path(root) / f["path"]
+            p = catalog.resolve_stage_file(Path(root), f["path"])
             if p.stat().st_size != f["bytes"]:
                 raise ValueError(f"{p}: {p.stat().st_size} bytes, the plan inputs list {f['bytes']}")
             paths.append(p)

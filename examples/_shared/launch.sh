@@ -123,8 +123,13 @@ bb() {  # bb NAME ARGS...: one bio-box command in its own unit through the runbo
 }
 
 tool() {  # tool LOG ARGS...: one non-bio-box command of the image (HMMER, python) in a capped scope
-  local log=$1 io=()
+  local log=$1 io=() cold_dir="" cold_bind=()
   shift
+  if [ -n "${PROFILE:-}" ] && [ -f "$PROFILE" ]; then
+    cold_dir=$(sed -n 's/^cold_stages:[[:space:]]*\([^#[:space:]]*\).*/\1/p' "$PROFILE")
+  fi
+  case "$cold_dir" in ""|null|None|"~") cold_dir="" ;; esac
+  [ -n "$cold_dir" ] && [ -d "$cold_dir" ] && cold_bind=(--bind "$cold_dir:$cold_dir:ro")
   if command -v ionice > /dev/null 2>&1; then
     if [ "${BIOBOX_IO_CLASS:-idle}" = "best-effort" ]; then
       io=(ionice -c 2 -n 0)
@@ -135,5 +140,5 @@ tool() {  # tool LOG ARGS...: one non-bio-box command of the image (HMMER, pytho
   room
   systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p CPUQuota=$((THREADS * 100))% \
     "${io[@]}" nice -n 19 /usr/bin/time -v -a -o "$log" singularity exec --cleanenv --bind "$BIND" --bind "$ROOT:$ROOT:ro" \
-    ${PFAM_DIR:+--bind "$PFAM_DIR:$PFAM_DIR:ro"} "$IMAGE" "$@"
+    "${cold_bind[@]}" ${PFAM_DIR:+--bind "$PFAM_DIR:$PFAM_DIR:ro"} "$IMAGE" "$@"
 }

@@ -199,8 +199,11 @@ def _digital(name: str, seq: str) -> pyhmmer.easel.DigitalSequence:
 def _hmm_text(hmm) -> bytes:
     buf = io.BytesIO()
     hmm.write(buf)
-    # HMMER writes the build time (DATE); drop it so a profile's bytes depend only on its content
-    return b"".join(l for l in buf.getvalue().splitlines(keepends=True) if not l.startswith(b"DATE"))
+    # HMMER writes the build time (DATE) and command line (COM, naming the worker's job.json path; card W-55);
+    # drop both header tags (never the COMPO score line) so a profile's bytes depend only on its content
+    return b"".join(
+        l for l in buf.getvalue().splitlines(keepends=True) if l.split(None, 1)[:1] not in ([b"DATE"], [b"COM"])
+    )
 
 
 def _msa_text(msa) -> bytes:
