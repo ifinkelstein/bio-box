@@ -75,6 +75,19 @@ MEM=${MEM:-$(prof mem_scope)}
 THREADS=${THREADS:-$(prof max_threads_night)}
 NICE=${NICE:-$(prof nice_monolithic)}
 TMPDIR_PROFILE=$(prof tmp)
+COLD_STAGES=$(prof cold_stages)
+case "$COLD_STAGES" in ""|null|None|"~") COLD_STAGES="" ;; esac
+if [ -n "$COLD_STAGES" ] && [ -d "$COLD_STAGES" ]; then
+  has_cold_bind=0
+  for ((i=0; i<${#BINDS[@]}; i++)); do
+    if [ "${BINDS[i]}" = "--bind" ] && [ $((i + 1)) -lt ${#BINDS[@]} ]; then
+      case "${BINDS[i+1]}" in
+        "$COLD_STAGES"|"$COLD_STAGES:"*) has_cold_bind=1; break ;;
+      esac
+    fi
+  done
+  [ "$has_cold_bind" = 1 ] || BINDS+=(--bind "$COLD_STAGES:$COLD_STAGES:ro")
+fi
 LOG=${LOG:-$TMPDIR_PROFILE/logs/$UNIT.log}
 [ -n "$MEM" ] || die "no memory cap: give --mem or a profile with mem_scope"
 [[ "$THREADS" =~ ^[1-9][0-9]*$ ]] || die "bad thread count '$THREADS'"

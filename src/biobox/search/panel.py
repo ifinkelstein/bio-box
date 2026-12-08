@@ -1291,10 +1291,10 @@ def _load_carry_from(prev_dir: Path, models: list[ModelSpec], root: Path) -> tup
     ):
         return set(), [], []
 
-    # Verify all covered protein_seq files still exist on disk
+    # Verify all covered protein_seq files still exist on disk (hot or cold-tiered)
     covered_paths: list[Path] = []
     for entry in cov.get("protein_seq_files", []):
-        p = Path(root) / entry["path"]
+        p = catalog.resolve_stage_file(Path(root), entry["path"])
         if not p.is_file():
             return set(), [], []
         covered_paths.append(p)
@@ -1806,7 +1806,7 @@ def run_panel(
             p for p, parts in files.entries("protein_seq", gene_call_version=gene_call_version)
             if str(parts.get("stage")) in target_stages
         ]
-        pseq_files.sort(key=str)
+        pseq_files.sort(key=lambda p: catalog.root_rel_path(root, p))
         shards_meta = [{"path": str(p), "n_residues": pq.read_metadata(p).num_rows * 300} for p in pseq_files]
     else:
         pseq_files = None

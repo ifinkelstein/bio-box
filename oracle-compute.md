@@ -175,6 +175,7 @@ Every key of [`profiles/oci_bm_opt3.yaml`](profiles/oci_bm_opt3.yaml) (`biobox.p
 | `mem_scope` | `460G` | `512 GB` RAM (*published*) less `52 GB` (`~10%`, *derived*) headroom for kernel + XFS cache |
 | `tmp` | `/tmp/if2453/bio-box` | NVMe scratch & host search pack directory `/tmp/if2453/bio-box/packs` (`W-22`) |
 | `durable` | `/tmp/if2453/root_backups` | Local NVMe staging directory for `added_<stage>.tar` (`>= 64 MiB`) before relay to `tower` |
+| `cold_stages` | `None` | Optional pod `/stor/work` cold-stage tiering directory (`DEC-98 (2)`, card `A-35`); unset (`None`) on OCI where `3.84 TB` local NVMe holds all stages hot |
 | `bulk` | `/tmp/if2453/bulk` | Bulk results flush directory (`W-33`) |
 | `nice_monolithic` | `0` | Normal scheduler priority `0` on single-tenant bare metal (`A-28` §6) |
 | `nice_fanout` | `0` | Normal scheduler priority `0` across fan-out shards (`A-28` §6) |

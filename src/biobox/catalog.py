@@ -70,6 +70,7 @@ when it has one, else from the stages its `release_def` names, one explicit stag
 from __future__ import annotations
 
 import bisect
+from fnmatch import fnmatchcase
 import hashlib
 import json
 import os
@@ -191,6 +192,7 @@ def all_keys(spec: TableSpec) -> tuple[str, ...]:
 
 def classify_artifact(rel: str) -> tuple[ArtifactSpec, dict[str, str], str] | None:
     """Map a path under an artifact location to (artifact, partitions, companion suffix or "")."""
+    loc_matches: list[ArtifactSpec] = []
     for spec in ARTIFACTS.values():
         if spec.single_file:
             if rel == spec.location:
@@ -198,16 +200,29 @@ def classify_artifact(rel: str) -> tuple[ArtifactSpec, dict[str, str], str] | No
             continue
         if not rel.startswith(spec.location + "/"):
             continue
+        loc_matches.append(spec)
+    if not loc_matches:
+        return None
+    bad_keys: LayoutError | None = None
+    has_key_match = False
+    for spec in loc_matches:
         parts = rel[len(spec.location) + 1 :].split("/")
         dirs, fname = parts[:-1], parts[-1]
         kv = [d.split("=", 1) for d in dirs]
         if any(len(x) != 2 for x in kv) or tuple(k for k, _ in kv) != spec.partition_keys:
-            raise LayoutError(f"{rel}: partition path {dirs} does not match {spec.name} keys {spec.partition_keys} (LY-05)")
+            if bad_keys is None:
+                bad_keys = LayoutError(
+                    f"{rel}: partition path {dirs} does not match {spec.name} keys {spec.partition_keys} (LY-05)"
+                )
+            continue
+        has_key_match = True
         for suffix in ("",) + spec.companions:
             if re.fullmatch(spec.pattern + re.escape(suffix), fname):
                 return spec, dict(kv), suffix
-        raise LayoutError(f"{rel}: not a {spec.name} file (LY-10)")
-    return None
+    if not has_key_match and bad_keys is not None:
+        raise bad_keys
+    names = " or ".join(s.name for s in loc_matches)
+    raise LayoutError(f"{rel}: not a {names} file (LY-10)")
 
 
 def _path_parts(rel: str) -> dict[str, str]:
@@ -229,11 +244,31 @@ def _artifact_files(root: Path, spec: ArtifactSpec) -> list[Path]:
 def _artifact_entries(root: Path, in_release) -> list[dict]:
     """The artifact files `in_release(name, partitions)` keeps; a file of another stage is skipped before
     it is classified, so a stage still being written cannot fail the manifest of a release without it."""
+    root = Path(root)
+    cold_by_rel: dict[str, Path] = {}
+    arch_dir = root / ARTIFACTS["stage_archived"].location
+    if arch_dir.is_dir():
+        for ap in sorted(arch_dir.glob("stage=*.json")):
+            rec = json.loads(ap.read_text())
+            if isinstance(rec, dict) and isinstance(rec.get("cold_dir"), str):
+                cdir = Path(rec["cold_dir"])
+                for item in rec.get("tiered_files") or ():
+                    if isinstance(item, dict) and isinstance(item.get("path"), str):
+                        rel = item["path"]
+                        if not rel.endswith(".parquet"):
+                            cold_by_rel[rel] = cdir / rel
     out = []
     for spec in ARTIFACTS.values():
+        if not spec.in_manifest:
+            continue
+        by_rel: dict[str, Path] = {
+            path.relative_to(root).as_posix(): path for path in _artifact_files(root, spec)
+        }
+        for rel, cpath in cold_by_rel.items():
+            if (rel == spec.location if spec.single_file else rel.startswith(spec.location + "/")):
+                by_rel.setdefault(rel, cpath)
         found = {}
-        for path in _artifact_files(root, spec):
-            rel = path.relative_to(root).as_posix()
+        for rel, path in sorted(by_rel.items()):
             if not in_release(spec.name, _path_parts(rel)):
                 continue
             _, parts, suffix = classify_artifact(rel)
@@ -1220,6 +1255,811 @@ def retire_release(
     }
 
 
+# --- cold-stage tiering (DEC-98 (2), card A-35) ------------------------------
+
+STOR_FLOOR_BYTES = 64 * 2**20  # 67,108,864 B (AGENTS.md §7.3: no file under 64 MiB on /stor)
+COLD_STAGE_TABLES = frozenset({
+    "protein_seq",
+    "igr",
+    "feature",
+    "feature_protein",
+    "protein_occurrence",
+    "l1_domains",
+    "l1_crispr",
+    "l1_ncrna",
+    "contig_tapes",
+})
+COLD_STAGE_ARTIFACTS = frozenset({"seq_shards"})
+STAGE_ARCHIVED_BY = "bio-box stage tier"
+
+
+def stage_archived_path(root: Path, stage: str) -> Path:
+    """Where a cold-tiered stage's record is written: `archived/stage=<S>.json` (DEC-98 (2), card A-35)."""
+    return Path(root) / ARTIFACTS["stage_archived"].location / f"stage={stage}.json"
+
+
+def is_stage_archived(root: Path, stage: str) -> bool:
+    """Whether `stage` has a cold-tiering archive record under `root`."""
+    return stage_archived_path(root, stage).is_file()
+
+
+def read_stage_archived(root: Path, stage: str) -> dict | None:
+    """Read `archived/stage=<S>.json` when present, else None."""
+    p = stage_archived_path(root, stage)
+    if not p.is_file():
+        return None
+    rec = json.loads(p.read_text())
+    if not isinstance(rec, dict):
+        raise ValueError(f"{p}: expected JSON object")
+    return rec
+
+
+def _is_eligible_cold_stage_rel(rel: str, stage: str) -> bool:
+    """True iff `rel` is an eligible heavy stage table file or `seq_shards` `.fa.gz` (never `.fai`/`.gzi`) of `stage`."""
+    try:
+        hit = classify(rel)
+        if hit is not None:
+            spec, parts = hit
+            return spec.name in COLD_STAGE_TABLES and parts.get("stage") == stage
+        ahit = classify_artifact(rel)
+        if ahit is not None:
+            aspec, parts, suffix = ahit
+            return aspec.name in COLD_STAGE_ARTIFACTS and suffix == "" and parts.get("stage") == stage
+    except LayoutError:
+        return False
+    return False
+
+
+def _is_under_stor(path: Path) -> bool:
+    """True when `path` (either as written or after symlink resolution) is `/stor` or inside `/stor/...`."""
+    stor = Path("/stor")
+    for candidate in (Path(os.path.abspath(os.fspath(path))), Path(path).resolve(strict=False)):
+        if candidate == stor or stor in candidate.parents:
+            return True
+    return False
+
+
+def _is_subpath(child: Path, parent: Path) -> bool:
+    c = Path(child).resolve(strict=False)
+    p = Path(parent).resolve(strict=False)
+    return c == p or p in c.parents
+
+
+def resolve_stage_file(root: Path, rel_path: str) -> Path:
+    """Resolve canonical root-relative `rel_path` to `<root>/<rel_path>` when hot, else `<cold_dir>/<rel_path>` when
+    recorded in `<root>/archived/stage=<S>.json` (DEC-98 (2), card A-35)."""
+    root_p = Path(root)
+    rel = str(rel_path).lstrip("/")
+    hot = root_p / rel
+    if hot.is_file():
+        return hot
+    st = _path_parts(rel).get("stage")
+    if st:
+        try:
+            rec = read_stage_archived(root_p, st)
+        except (OSError, ValueError):
+            rec = None
+        if isinstance(rec, dict) and isinstance(rec.get("cold_dir"), str) and rec["cold_dir"]:
+            for item in rec.get("tiered_files") or ():
+                if isinstance(item, dict) and item.get("path") == rel:
+                    return Path(rec["cold_dir"]) / rel
+    return hot
+
+
+def root_rel_path(root: Path, path: Path) -> str:
+    """Return the canonical root-relative POSIX path of `path`, whether `path` lies under `root` or under a
+    cold-tiered stage's `cold_dir` recorded in `<root>/archived/stage=*.json` (AGENTS.md §4.3)."""
+    p = Path(path)
+    r = Path(root)
+    for cand_p, cand_base in ((p, r), (p.resolve(strict=False), r.resolve(strict=False))):
+        try:
+            return cand_p.relative_to(cand_base).as_posix()
+        except ValueError:
+            pass
+    arch_dir = r / ARTIFACTS["stage_archived"].location
+    if arch_dir.is_dir():
+        for ap in sorted(arch_dir.glob("stage=*.json")):
+            try:
+                rec = json.loads(ap.read_text())
+            except (OSError, ValueError):
+                continue
+            if not isinstance(rec, dict) or not isinstance(rec.get("cold_dir"), str) or not rec["cold_dir"]:
+                continue
+            cdir = Path(rec["cold_dir"])
+            for cand_p, cand_base in ((p, cdir), (p.resolve(strict=False), cdir.resolve(strict=False))):
+                try:
+                    return cand_p.relative_to(cand_base).as_posix()
+                except ValueError:
+                    pass
+    raise ValueError(f"{path} is under neither {root} nor any cold_dir in {arch_dir}")
+
+
+def _rel_matches_glob(rel: str, full_pat: str) -> bool:
+    rel_parts = [x for x in rel.split("/") if x and x != "."]
+    pat_parts = [x for x in full_pat.split("/") if x and x != "."]
+    return len(rel_parts) == len(pat_parts) and all(fnmatchcase(a, b) for a, b in zip(rel_parts, pat_parts))
+
+
+def stage_part_entries(root: Path, rel_dir: str, pattern: str = "part-*.parquet") -> list[tuple[str, Path]]:
+    """Return `[(canonical_rel_path, resolved_disk_path), ...]` across both hot `<root>/<rel_dir>` and cold-tiered
+    files in `<root>/archived/stage=*.json`, ordered strictly by `io.part_key(canonical_rel_path)` so file order never
+    depends on `/stor` vs `/tmp` path prefixes (AGENTS.md §4.3, card A-35)."""
+    root_p = Path(root)
+    clean_dir = rel_dir.strip("/")
+    clean_pat = pattern.strip("/")
+    full_pat = f"{clean_dir}/{clean_pat}".strip("/") if clean_dir else clean_pat
+
+    by_rel: dict[str, Path] = {}
+    if any(ch in clean_dir for ch in "*?["):
+        hot_iter = root_p.glob(full_pat) if root_p.is_dir() else ()
+    else:
+        base = root_p / clean_dir if clean_dir else root_p
+        hot_iter = base.glob(clean_pat) if base.is_dir() else ()
+    for p in hot_iter:
+        if p.is_file():
+            by_rel[p.relative_to(root_p).as_posix()] = p
+
+    fixed_stage = _path_parts(full_pat).get("stage")
+    if fixed_stage and not any(ch in fixed_stage for ch in "*?["):
+        arch_paths = [stage_archived_path(root_p, fixed_stage)]
+    else:
+        arch_dir = root_p / ARTIFACTS["stage_archived"].location
+        arch_paths = sorted(arch_dir.glob("stage=*.json")) if arch_dir.is_dir() else []
+
+    for ap in arch_paths:
+        if not ap.is_file():
+            continue
+        try:
+            rec = json.loads(ap.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(rec, dict) or not isinstance(rec.get("cold_dir"), str) or not rec["cold_dir"]:
+            continue
+        cdir = Path(rec["cold_dir"])
+        for item in rec.get("tiered_files") or ():
+            if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+                continue
+            rel = item["path"]
+            if rel not in by_rel and _rel_matches_glob(rel, full_pat):
+                cp = cdir / rel
+                if cp.is_file():
+                    by_rel[rel] = cp
+
+    ordered_rels = sorted(by_rel, key=io.part_key)
+    return [(rel, by_rel[rel]) for rel in ordered_rels]
+
+
+def stage_part_files(root: Path, rel_dir: str, pattern: str = "part-*.parquet") -> list[Path]:
+    """Resolved `Path`s of `stage_part_entries(root, rel_dir, pattern)`, ordered by canonical root-relative path."""
+    return [p for _, p in stage_part_entries(root, rel_dir, pattern)]
+
+
+def _validate_stage_archived_record(
+    rec: object, stage: str, root: Path
+) -> tuple[list[str], dict[str, tuple[Path, int, str]]]:
+    """Validate `archived/stage=<S>.json` against `root` and `<cold_dir>`.
+
+    Returns `(problems, {rel_path: (cold_path, size_bytes, sha256)})`.
+    """
+    rel_doc = f"archived/stage={stage}.json"
+    if not isinstance(rec, dict):
+        return [f"stage archived record invalid: {rel_doc} is not a JSON object"], {}
+    problems: list[str] = []
+    if rec.get("schema_version") != 1:
+        problems.append(f"stage archived record invalid: {rel_doc} schema_version must be 1")
+    if rec.get("stage") != stage:
+        problems.append(f"stage archived record invalid: {rel_doc} stage {rec.get('stage')!r} != {stage!r}")
+    if rec.get("archived_by") != STAGE_ARCHIVED_BY:
+        problems.append(
+            f"stage archived record invalid: {rel_doc} archived_by {rec.get('archived_by')!r} != {STAGE_ARCHIVED_BY!r}"
+        )
+    raw_cold = rec.get("cold_dir")
+    if not isinstance(raw_cold, str) or not raw_cold.strip():
+        problems.append(f"stage archived record invalid: {rel_doc} missing cold_dir")
+        return problems, {}
+    cold_dir = Path(raw_cold)
+    if _is_subpath(cold_dir, root):
+        problems.append(f"stage archived record invalid: {rel_doc} cold_dir {cold_dir} lies inside root {root}")
+    under_stor = _is_under_stor(cold_dir)
+
+    tars = rec.get("tars")
+    if not isinstance(tars, list) or not tars:
+        problems.append(f"stage archived record invalid: {rel_doc} has no tars")
+    else:
+        for t in tars:
+            if not isinstance(t, dict) or not t.get("path") or not _HEX64.fullmatch(str(t.get("sha256", ""))):
+                problems.append(f"stage archived record invalid: {rel_doc} has malformed tar entry")
+                break
+    copies = rec.get("copies")
+    if not isinstance(copies, list) or not copies:
+        problems.append(f"stage archived record invalid: {rel_doc} has no copies")
+    else:
+        problems += _validate_archived_copies(rec, rel_doc)
+
+    tiered = rec.get("tiered_files")
+    if not isinstance(tiered, list) or not tiered:
+        problems.append(f"stage archived record invalid: {rel_doc} has no tiered_files")
+        return problems, {}
+
+    valid_map: dict[str, tuple[Path, int, str]] = {}
+    seen: set[str] = set()
+    for item in tiered:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("path"), str)
+            or not isinstance(item.get("size_bytes"), int)
+            or isinstance(item.get("size_bytes"), bool)
+            or not _HEX64.fullmatch(str(item.get("sha256", "")))
+        ):
+            problems.append(f"stage archived record invalid: {rel_doc} has malformed tiered_files entry")
+            continue
+        p = item["path"]
+        sz = item["size_bytes"]
+        sha = str(item["sha256"]).lower()
+        if p in seen:
+            problems.append(f"stage archived record duplicate path: {p}")
+            continue
+        seen.add(p)
+        if not _is_eligible_cold_stage_rel(p, stage):
+            problems.append(f"stage archived record lists ineligible file: {p}")
+            continue
+        if under_stor and sz < STOR_FLOOR_BYTES:
+            problems.append(
+                f"stage archived record lists < {STOR_FLOOR_BYTES} B file on /stor ({sz} B): {p}"
+            )
+            continue
+        if (Path(root) / p).exists():
+            problems.append(f"cold-tiered stage file still present on hot root: {p}")
+            continue
+        valid_map[p] = (cold_dir / p, sz, sha)
+    return problems, valid_map
+
+
+def _parse_kv_specs(items, flag: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for raw in items or ():
+        if isinstance(raw, (tuple, list)) and len(raw) == 2:
+            out.append((str(raw[0]), str(raw[1])))
+        elif isinstance(raw, str) and "=" in raw:
+            k, v = raw.rsplit("=", 1)
+            out.append((k, v))
+        else:
+            raise ValueError(f"malformed {flag} entry {raw!r}: expected <PATH_OR_HOST:PATH>=<64-hex-sha256>")
+    return out
+
+
+def _parse_stage_tars(tars) -> list[dict]:
+    pairs = _parse_kv_specs(tars, "--tar")
+    if not pairs:
+        raise ValueError("stage tier requires at least one --tar <PATH>=<SHA256>")
+    tar_entries: list[dict] = []
+    for raw_path, raw_sha in pairs:
+        p_str = raw_path.strip()
+        sha = raw_sha.strip().lower()
+        if not p_str or not _HEX64.fullmatch(sha):
+            raise ValueError(f"malformed --tar entry {raw_path!r}={raw_sha!r}: expected <PATH>=<64-hex-sha256>")
+        p = Path(p_str)
+        if not p.is_file():
+            raise FileNotFoundError(f"--tar file does not exist on disk: {p}")
+        tar_entries.append({"path": str(p), "sha256": sha})
+    uniq = {(d["path"], d["sha256"]): d for d in tar_entries}
+    return [uniq[k] for k in sorted(uniq)]
+
+
+def _parse_stage_copies(copies, tar_shas: set[str]) -> list[dict]:
+    """Validate `--copy HOST:PATH=SHA256`: each must be an independent off-pod `HOST:PATH` whose sha256 matches one
+    of `--tar`, and every `--tar` sha256 must be covered by at least one off-pod `--copy` (DEC-98 (2), card A-35)."""
+    pairs = _parse_kv_specs(copies, "--copy")
+    if not pairs:
+        raise ValueError("stage tier requires at least one off-pod --copy <HOST:PATH>=<SHA256>")
+    out: list[dict] = []
+    for raw_loc, raw_sha in pairs:
+        loc, sha = raw_loc.strip(), raw_sha.strip().lower()
+        if not loc or not _HEX64.fullmatch(sha):
+            raise ValueError(f"malformed --copy entry {raw_loc!r}={raw_sha!r}: expected <HOST:PATH>=<64-hex-sha256>")
+        host, sep, remote_path = loc.partition(":")
+        if not sep or not host or "/" in host or not remote_path.strip() or loc.startswith("/"):
+            raise ValueError(
+                f"--copy {loc!r} must be an independent off-pod HOST:PATH location (e.g. tower:/mnt/...), not a local path"
+            )
+        if sha not in tar_shas:
+            raise ValueError(f"--copy {loc} has sha256 {sha}, which matches no --tar ({', '.join(sorted(tar_shas))})")
+        out.append({"location": loc, "sha256": sha, "stated_by": "operator"})
+    covered = {d["sha256"] for d in out}
+    uncovered = sorted(tar_shas - covered)
+    if uncovered:
+        raise ValueError(f"every --tar must have an off-pod --copy statement; missing --copy for tar sha256 {uncovered[0]}")
+    uniq = {(d["location"], d["sha256"]): d for d in out}
+    return [uniq[k] for k in sorted(uniq)]
+
+
+def _copy_verified_atomic(src: Path, dst: Path, want_size: int, want_sha256: str) -> None:
+    """Stream-copy `src` -> `dst` via dot-temp + `fsync`, read back dot-temp to verify `want_size` and `want_sha256`,
+    and atomically `os.replace` into `dst`. If `dst` already exists, verify its size and sha256 match."""
+    if dst.is_symlink():
+        raise ValueError(f"{dst}: refusing symlink destination")
+    if dst.exists():
+        if not dst.is_file():
+            raise ValueError(f"{dst}: destination exists and is not a regular file")
+        got_sz = dst.stat().st_size
+        if got_sz != want_size:
+            raise ValueError(f"{dst}: existing file size mismatch (got {got_sz}, expected {want_size})")
+        got_sha = ids.sha256_file(dst).hex()
+        if got_sha != want_sha256:
+            raise ValueError(f"{dst}: existing file sha256 mismatch (got {got_sha}, expected {want_sha256})")
+        return
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp_dst = dst.with_name(f".{dst.name}.tmp-{os.getpid()}")
+    if tmp_dst.exists() or tmp_dst.is_symlink():
+        tmp_dst.unlink()
+    try:
+        with open(src, "rb") as rfh, open(tmp_dst, "wb") as wfh:
+            while True:
+                buf = rfh.read(8 << 20)
+                if not buf:
+                    break
+                wfh.write(buf)
+            wfh.flush()
+            os.fsync(wfh.fileno())
+        got_sz = tmp_dst.stat().st_size
+        got_sha = ids.sha256_file(tmp_dst).hex()
+        if got_sz != want_size or got_sha != want_sha256:
+            raise ValueError(
+                f"{tmp_dst}: post-copy verification mismatch (size {got_sz}/{want_size}, sha256 {got_sha}/{want_sha256})"
+            )
+        os.replace(tmp_dst, dst)
+    except BaseException:
+        if tmp_dst.exists() or tmp_dst.is_symlink():
+            tmp_dst.unlink(missing_ok=True)
+        raise
+
+
+def _prune_empty_stage_dirs(root: Path, rel_path: str) -> None:
+    """Prune empty leaf directories under `root` after unlinking `rel_path`, stopping above table/artifact `location`."""
+    hit = classify(rel_path)
+    if hit is not None:
+        stop_rel = hit[0].location
+    else:
+        ahit = classify_artifact(rel_path)
+        stop_rel = ahit[0].location if ahit is not None else rel_path.split("/", 1)[0]
+    stop_dir = (Path(root) / stop_rel).resolve(strict=False)
+    root_res = Path(root).resolve(strict=False)
+    cur = (Path(root) / rel_path).parent
+    while cur.resolve(strict=False) != stop_dir and cur.resolve(strict=False) != root_res:
+        try:
+            cur.rmdir()
+        except OSError:
+            break
+        cur = cur.parent
+
+
+def _check_stage_complete_for_tier(root: Path, stage: str) -> None:
+    """Refuse `stage tier` if `stage` does not exist, has an active `.publishing.json` intent, is at depth `stored`
+    or `incomplete`, or fails `biobox.stage.stage_incomplete` against its `runs/stage=<S>` records."""
+    rf = ReleaseFiles(root, "_", [stage])
+    if not rf.entries("contig_index"):
+        raise FileNotFoundError(f"stage {stage}: no contig_index under {root}")
+
+    runs_dir = root / "runs" / f"stage={stage}"
+    if runs_dir.is_dir():
+        intents = sorted(p.name for p in runs_dir.glob("*.publishing.json"))
+        if intents:
+            raise ValueError(f"stage {stage} has unpublished intent record(s) in {runs_dir}: {', '.join(intents)}")
+
+    depth = stage_depth_on_disk(root, stage)
+    if depth not in ("called", "annotated"):
+        raise ValueError(
+            f"stage {stage} is at depth {depth!r}; only completed stages at depth 'called' or 'annotated' may be cold-tiered"
+        )
+
+    if runs_dir.is_dir() and any(runs_dir.glob("*.json")):
+        from biobox import stage as stage_mod
+        from biobox.l1 import ncrna as ncrna_mod
+        from biobox.l1.genecall import GENE_CALL_VERSION
+
+        def _arg_after(argv: list[str], flag: str) -> str | None:
+            for i, tok in enumerate(argv):
+                if tok == flag and i + 1 < len(argv):
+                    return argv[i + 1]
+                if tok.startswith(flag + "="):
+                    return tok.split("=", 1)[1]
+            return None
+
+        run_files = sorted(p for p in runs_dir.glob("*.json") if p.is_file())
+        gcvs = sorted({parts["gene_call_version"] for _, parts in rf.entries("protein_seq") if "gene_call_version" in parts})
+        gcv = gcvs[0] if gcvs else GENE_CALL_VERSION
+        lib_names = {parts["library"] for _, parts in rf.entries("l1_domains") if "library" in parts}
+        for rp in run_files:
+            if not rp.name.startswith("domains-"):
+                continue
+            rec = json.loads(rp.read_text())
+            argv = rec.get("argv") or []
+            lname = _arg_after(argv, "--library")
+            lver = _arg_after(argv, "--library-version")
+            if lname and lver:
+                lib_names.add(f"{lname}-{lver}")
+                continue
+            stem = rp.name.removesuffix(".json")
+            for suf in (".plan", ".merge"):
+                if stem.endswith(suf):
+                    stem = stem[: -len(suf)]
+            if ".shard-" in stem:
+                stem = stem.split(".shard-", 1)[0]
+            lib_tag = stem.removeprefix("domains-")
+            if "-" in lib_tag:
+                lib_names.add(lib_tag)
+        libs: list[tuple[str, str]] = []
+        for lib_full in sorted(lib_names):
+            lname, sep, lver = lib_full.rpartition("-")
+            if sep and lname and lver:
+                libs.append((lname, lver))
+
+        has_crispr = any(rp.name.startswith("crispr-") for rp in run_files)
+        ncrna_cm: Path | None = None
+        ncrna_set = ncrna_mod.DEFAULT_SET
+        ncrna_tags: set[str] = set()
+        for rp in run_files:
+            if not rp.name.startswith("ncrna-"):
+                continue
+            stem = rp.name.removesuffix(".json")
+            for suf in (".plan", ".merge"):
+                if stem.endswith(suf):
+                    stem = stem[: -len(suf)]
+            if ".shard-" in stem:
+                stem = stem.split(".shard-", 1)[0]
+            ncrna_tags.add(stem)
+            rec = json.loads(rp.read_text())
+            argv = rec.get("argv") or []
+            cm_val = _arg_after(argv, "--cm")
+            if cm_val and Path(cm_val).is_file():
+                ncrna_cm = Path(cm_val)
+            set_val = _arg_after(argv, "--ncrna-set")
+            if set_val:
+                ncrna_set = set_val
+
+        for tag in sorted(ncrna_tags):
+            merged_rp = runs_dir / f"{tag}.json"
+            if not merged_rp.is_file():
+                raise ValueError(f"stage {stage} is incomplete: {tag}: no run record ({merged_rp.relative_to(root)})")
+
+        for rp in run_files:
+            rec = json.loads(rp.read_text())
+            if rec.get("exit_code") != 0:
+                raise ValueError(f"stage {stage} has failed run record {rp.name}: exit_code={rec.get('exit_code')}")
+
+        eff_depth = "annotated" if libs else "called"
+        inc = stage_mod.stage_incomplete(
+            root,
+            stage,
+            eff_depth,
+            libraries=libs,
+            crispr=has_crispr,
+            ncrna_cm=ncrna_cm if libs or ncrna_cm is not None else None,
+            ncrna_set=ncrna_set,
+            gene_call_version=gcv,
+        )
+        if inc:
+            raise ValueError(f"stage {stage} is incomplete ({len(inc)} missing step(s)): {', '.join(inc)}")
+
+
+def tier_stage(
+    root: Path,
+    stage: str,
+    *,
+    tars,
+    copies,
+    cold_dir: Path | str | None = None,
+    profile_path: Path | str | None = None,
+    min_file_bytes: int | None = None,
+) -> dict:
+    """Cold-tier completed stage `stage`'s `>= min_file_bytes` eligible heavy files from `root` to `cold_dir`,
+    writing `archived/stage=<stage>.json` atomically before unlinking hot originals (DEC-98 (2), card A-35)."""
+    root = Path(root).resolve()
+    if (root / "STOP").exists():
+        raise ValueError(f"STOP file exists in {root}; refusing stage tier (AGENTS.md §7.4)")
+    check_stages([stage])
+
+    prof = None
+    if profile_path is not None:
+        from biobox import profile
+
+        prof = profile.load(profile_path)
+
+    raw_cold = cold_dir if cold_dir is not None else (prof.cold_stages if prof is not None else None)
+    if raw_cold is None or not str(raw_cold).strip():
+        raise ValueError("stage tier requires --cold-dir DIR or --profile PROFILE with cold_stages configured")
+    cold_raw_path = Path(raw_cold)
+    under_stor = _is_under_stor(cold_raw_path)
+    cold_p = cold_raw_path.resolve(strict=False)
+    if _is_subpath(cold_p, root) or _is_subpath(root, cold_p):
+        raise ValueError(f"--cold-dir {cold_p} must be outside --root {root}")
+
+    floor = (
+        int(min_file_bytes)
+        if min_file_bytes is not None
+        else (int(prof.small_file_floor_bytes) if prof is not None else STOR_FLOOR_BYTES)
+    )
+    if floor < 1:
+        raise ValueError(f"--min-file-bytes must be >= 1, got {floor}")
+    if under_stor and floor < STOR_FLOOR_BYTES:
+        raise ValueError(
+            f"refusing --min-file-bytes {floor} < {STOR_FLOOR_BYTES} (64 MiB) for /stor destination {cold_raw_path} "
+            "(AGENTS.md §7.3 forbids files under 64 MiB on /stor)"
+        )
+
+    tar_entries = _parse_stage_tars(tars)
+    copy_entries = _parse_stage_copies(copies, {t["sha256"] for t in tar_entries})
+
+    apath = stage_archived_path(root, stage)
+    if apath.is_file():
+        existing = read_stage_archived(root, stage)
+        assert existing is not None
+        rec_cold = Path(str(existing.get("cold_dir", ""))).resolve(strict=False)
+        if rec_cold != cold_p:
+            raise ValueError(
+                f"stage {stage} is already tiered ({apath}) to {rec_cold}, not {cold_p}"
+            )
+        if existing.get("tars") != tar_entries:
+            raise ValueError(
+                f"stage {stage} is already tiered ({apath}) with different tars: "
+                f"recorded {existing.get('tars')}, requested {tar_entries}"
+            )
+        recorded = list(existing.get("tiered_files") or ())
+        if not recorded:
+            raise ValueError(f"{apath}: empty tiered_files in existing archive record")
+        for item in recorded:
+            if not (
+                isinstance(item, dict)
+                and isinstance(item.get("path"), str)
+                and isinstance(item.get("size_bytes"), int)
+                and _HEX64.fullmatch(str(item.get("sha256", "")))
+            ):
+                raise ValueError(f"{apath}: malformed tiered_files entry {item!r}")
+        tar_probs = _check_tars(tar_entries, recorded)
+        if tar_probs:
+            shown = "; ".join(tar_probs[:3]) + ("; ..." if len(tar_probs) > 3 else "")
+            raise ValueError(f"stage {stage}: --tar verification failed ({len(tar_probs)} problems): {shown}")
+        for item in recorded:
+            cp = cold_p / item["path"]
+            if not cp.is_file() or cp.is_symlink():
+                raise ValueError(f"stage {stage}: cold file missing at {cp}")
+            if cp.stat().st_size != item["size_bytes"] or ids.sha256_file(cp).hex() != item["sha256"]:
+                raise ValueError(f"stage {stage}: cold file mismatch at {cp}")
+        for item in recorded:
+            hp = root / item["path"]
+            if hp.exists():
+                hp.unlink()
+                _prune_empty_stage_dirs(root, item["path"])
+        return {
+            "already_archived": True,
+            "archived_path": apath.relative_to(root).as_posix(),
+            "bytes_moved": sum(item["size_bytes"] for item in recorded),
+            "cold_dir": str(cold_p),
+            "stage": stage,
+            "tiered_files": recorded,
+        }
+
+    _check_stage_complete_for_tier(root, stage)
+
+    eligible: list[dict] = []
+    for p in sorted(root.rglob("*")):
+        if not p.is_file() or p.name.startswith("."):
+            continue
+        rel = p.relative_to(root).as_posix()
+        if rel.split("/", 1)[0] in EXCLUDED_TREES:
+            continue
+        if _path_parts(rel).get("stage") != stage:
+            continue
+        if not _is_eligible_cold_stage_rel(rel, stage):
+            continue
+        sz = p.stat().st_size
+        if sz < floor:
+            continue
+        if under_stor and sz < STOR_FLOOR_BYTES:
+            raise ValueError(f"refusing to write {sz} B (< {STOR_FLOOR_BYTES} B) to /stor: {rel}")
+        eligible.append({
+            "path": rel,
+            "sha256": ids.sha256_file(p).hex(),
+            "size_bytes": sz,
+        })
+    eligible.sort(key=lambda e: e["path"])
+
+    # Always verify --tar sha256(s) and member integrity BEFORE touching cold_dir or root
+    tar_probs = _check_tars(tar_entries, eligible)
+    if tar_probs:
+        shown = "; ".join(tar_probs[:3]) + ("; ..." if len(tar_probs) > 3 else "")
+        raise ValueError(
+            f"stage {stage}: --tar verification failed ({len(tar_probs)} problems; nothing moved): {shown}"
+        )
+
+    if not eligible:
+        return {
+            "already_archived": False,
+            "archived_path": None,
+            "bytes_moved": 0,
+            "cold_dir": str(cold_p),
+            "stage": stage,
+            "tiered_files": [],
+        }
+
+    # Pre-check any pre-existing cold files before copying so a stale mismatch fails cleanly before writing anything new
+    for item in eligible:
+        dst = cold_p / item["path"]
+        if dst.exists() or dst.is_symlink():
+            _copy_verified_atomic(root / item["path"], dst, item["size_bytes"], item["sha256"])
+
+    for item in eligible:
+        _copy_verified_atomic(root / item["path"], cold_p / item["path"], item["size_bytes"], item["sha256"])
+
+    record = {
+        "archived_by": STAGE_ARCHIVED_BY,
+        "cold_dir": str(cold_p),
+        "copies": copy_entries,
+        "schema_version": 1,
+        "stage": stage,
+        "tars": tar_entries,
+        "tiered_files": eligible,
+    }
+    _atomic_write(apath, json.dumps(record, indent=2, sort_keys=True).encode() + b"\n")
+
+    for item in eligible:
+        hp = root / item["path"]
+        if hp.exists():
+            hp.unlink()
+        _prune_empty_stage_dirs(root, item["path"])
+
+    return {
+        "already_archived": False,
+        "archived_path": apath.relative_to(root).as_posix(),
+        "bytes_moved": sum(item["size_bytes"] for item in eligible),
+        "cold_dir": str(cold_p),
+        "stage": stage,
+        "tiered_files": eligible,
+    }
+
+
+def _restore_from_tars(root: Path, tar_entries: list[dict], missing_items: list[dict]) -> None:
+    """Fallback streaming restore of `missing_items` from `tar_entries` into `root`, verifying each tar's sha256 and
+    each extracted file's `size_bytes` and `sha256` via dot-temp + `fsync` + `os.replace`."""
+    import tarfile
+
+    need = {e["path"]: e for e in missing_items}
+    restored: set[str] = set()
+    for t in tar_entries:
+        tp = Path(t["path"])
+        if not tp.is_file():
+            continue
+        with open(tp, "rb") as fh:
+            reader = _HashingReader(fh)
+            staged_tmps: list[tuple[Path, Path, str]] = []
+            try:
+                with tarfile.open(fileobj=reader, mode="r|*") as tf:
+                    while True:
+                        m = tf.next()
+                        if m is None:
+                            break
+                        tf.members.clear()
+                        name = _tar_member_path(m.name)
+                        if name not in need or name in restored:
+                            continue
+                        want = need[name]
+                        if _tar_member_kind(m) != "file" or m.size != want["size_bytes"]:
+                            raise ValueError(f"{tp}: invalid member {name} during stage restore")
+                        dst = root / name
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        tmp_dst = dst.with_name(f".{dst.name}.restore-{os.getpid()}")
+                        tmp_dst.unlink(missing_ok=True)
+                        member = tf.extractfile(m)
+                        h = hashlib.sha256()
+                        with open(tmp_dst, "wb") as wfh:
+                            for block in iter(lambda: member.read(_TAR_BLOCK), b""):
+                                h.update(block)
+                                wfh.write(block)
+                            wfh.flush()
+                            os.fsync(wfh.fileno())
+                        if h.hexdigest() != want["sha256"]:
+                            tmp_dst.unlink(missing_ok=True)
+                            raise ValueError(f"{tp}: member {name} sha256 mismatch during stage restore")
+                        staged_tmps.append((tmp_dst, dst, name))
+                for _ in iter(lambda: reader.read(_TAR_BLOCK), b""):
+                    pass
+                if reader.sha.hexdigest() != t["sha256"]:
+                    raise ValueError(
+                        f"--tar sha256 mismatch for {tp}: expected {t['sha256']}, got {reader.sha.hexdigest()}"
+                    )
+                for tmp_dst, dst, name in staged_tmps:
+                    os.replace(tmp_dst, dst)
+                    restored.add(name)
+                staged_tmps.clear()
+            finally:
+                for tmp_dst, _, _ in staged_tmps:
+                    tmp_dst.unlink(missing_ok=True)
+
+    still_missing = sorted(set(need) - restored)
+    if still_missing:
+        raise FileNotFoundError(
+            f"stage restore could not find {len(still_missing)} file(s) in cold_dir or tars: {still_missing[0]}"
+        )
+
+
+def restore_stage(
+    root: Path,
+    stage: str,
+    *,
+    cold_dir: Path | str | None = None,
+    profile_path: Path | str | None = None,
+    tars=(),
+) -> dict:
+    """Restore cold-tiered files of `stage` back to `<root>/<path>`, leaving `<cold_dir>` untouched (AGENTS.md §7.5)
+    and unlinking `<root>/archived/stage=<stage>.json` only after every file is verified in `<root>`."""
+    root = Path(root).resolve()
+    if (root / "STOP").exists():
+        raise ValueError(f"STOP file exists in {root}; refusing stage restore (AGENTS.md §7.4)")
+    check_stages([stage])
+
+    apath = stage_archived_path(root, stage)
+    if not apath.is_file():
+        raise FileNotFoundError(f"stage {stage} is not cold-tiered (no {apath})")
+    rec = read_stage_archived(root, stage)
+    assert rec is not None
+
+    prof = None
+    if profile_path is not None:
+        from biobox import profile
+
+        prof = profile.load(profile_path)
+
+    if cold_dir is not None:
+        eff_cold = Path(cold_dir)
+    elif isinstance(rec.get("cold_dir"), str) and rec["cold_dir"]:
+        eff_cold = Path(rec["cold_dir"])
+    elif prof is not None and prof.cold_stages:
+        eff_cold = Path(prof.cold_stages)
+    else:
+        eff_cold = None
+
+    tar_entries = _parse_stage_tars(tars) if tars else list(rec.get("tars") or ())
+    tiered = list(rec.get("tiered_files") or ())
+    need_from_tar: list[dict] = []
+
+    for item in tiered:
+        rel = item["path"]
+        sz = int(item["size_bytes"])
+        sha = str(item["sha256"]).lower()
+        dst = root / rel
+        if dst.exists() or dst.is_symlink():
+            if dst.is_symlink() or not dst.is_file():
+                raise ValueError(f"{dst}: non-regular file blocks stage restore")
+            if dst.stat().st_size != sz or ids.sha256_file(dst).hex() != sha:
+                raise ValueError(f"{dst}: existing hot file differs from recorded sha256/size")
+            continue
+        if eff_cold is not None and (eff_cold / rel).is_file():
+            _copy_verified_atomic(eff_cold / rel, dst, sz, sha)
+        else:
+            need_from_tar.append({"path": rel, "size_bytes": sz, "sha256": sha})
+
+    if need_from_tar:
+        if not tar_entries:
+            raise FileNotFoundError(
+                f"stage {stage}: {need_from_tar[0]['path']} missing from cold_dir and no --tar available"
+            )
+        _restore_from_tars(root, tar_entries, need_from_tar)
+
+    apath.unlink()
+    arch_parent = apath.parent
+    try:
+        arch_parent.rmdir()
+    except OSError:
+        pass
+
+    return {
+        "bytes_restored": sum(int(e["size_bytes"]) for e in tiered),
+        "restored_files": len(tiered),
+        "stage": stage,
+    }
+
+
 class NoLatestRelease(ValueError):
     """No release of the root qualifies for `--release latest`; the message says why each candidate did not."""
 
@@ -1301,6 +2141,11 @@ class ReleaseFiles:
         self._round_rank = {r: i for i, r in enumerate(self.rounds)}
 
     @classmethod
+    def from_manifest(cls, root: Path, manifest: dict) -> "ReleaseFiles":
+        """The release's files strictly from `manifest` under `root`."""
+        return cls.of(root, manifest["release_id"], manifest)
+
+    @classmethod
     def of(cls, root: Path, release: str, manifest: dict | None = None) -> "ReleaseFiles":
         """The release's files: from `manifest`, else from `manifests/release=<R>.json` if present, else from
         `release_stages` (FileNotFoundError when the release has neither a manifest nor a `release_def`)."""
@@ -1318,29 +2163,37 @@ class ReleaseFiles:
         """`manifest` or `release_def`: where the file lists come from."""
         return "manifest" if self.manifest is not None else "release_def"
 
-    def _order(self, path: Path, parts: dict) -> tuple:
-        return (self._rank.get(parts.get("stage"), -1), self._round_rank.get(parts.get("round"), -1), io.part_key(path))
+    def _order(self, rel_path: str, parts: dict) -> tuple:
+        return (
+            self._rank.get(parts.get("stage"), -1),
+            self._round_rank.get(parts.get("round"), -1),
+            io.part_key(rel_path),
+        )
 
     def entries(self, name: str, **want) -> list[tuple[Path, dict]]:
         """(path, partitions) of table `name`'s files of the release whose partitions include `want`."""
         want = {k: str(v) for k, v in want.items()}
         if self.manifest is not None:
-            found = [(self.root / f["path"], f["partitions"]) for f in self.manifest["files"] if f["table"] == name]
+            found = [
+                (resolve_stage_file(self.root, f["path"]), f["partitions"], f["path"])
+                for f in self.manifest["files"]
+                if f["table"] == name
+            ]
         else:
             found = self._layout(name, want)
-        keep = [(p, parts) for p, parts in found if all(parts.get(k) == v for k, v in want.items())]
-        return sorted(keep, key=lambda x: self._order(*x))
+        keep = [(p, parts, rel) for p, parts, rel in found if all(parts.get(k) == v for k, v in want.items())]
+        return [(p, dict(parts)) for p, parts, _ in sorted(keep, key=lambda x: self._order(x[2], x[1]))]
 
     def table(self, name: str, **want) -> list[Path]:
         """The paths of `entries(name, **want)`."""
         return [p for p, _ in self.entries(name, **want)]
 
-    def _layout(self, name: str, want: dict[str, str]) -> list[tuple[Path, dict]]:
+    def _layout(self, name: str, want: dict[str, str]) -> list[tuple[Path, dict, str]]:
         """A table's files from the registry layout: one listing per key set, per listed stage and per listed round."""
         spec = TABLES[name]
         base = self.root / spec.location
         if spec.location.endswith(".parquet"):
-            return [(base, {})] if base.is_file() else []
+            return [(base, {}, spec.location)] if base.is_file() else []
         out = []
         fixed = {"release": self.release}  # a `release=` partition holds that release's files only (card B-33)
         # limitation: a version-only table (tape_version_def) is listed by `want`, not by the versions the release uses
@@ -1351,32 +2204,50 @@ class ReleaseFiles:
                         f"{k}={stage if k == 'stage' else rnd if k == 'round' else fixed.get(k, want.get(k, '*'))}"
                         for k in keys
                     )
-                    for p in io.part_files(base, f"{dirs}/*.parquet" if dirs else "*.parquet"):
-                        hit = classify(p.relative_to(self.root).as_posix())
+                    rel_dir = f"{spec.location}/{dirs}" if dirs else spec.location
+                    for rel, p in stage_part_entries(self.root, rel_dir, "*.parquet"):
+                        hit = classify(rel)
                         if hit is not None and hit[0].name == name:
-                            out.append((p, hit[1]))
+                            out.append((p, hit[1], rel))
         return out
 
     def artifact(self, name: str) -> list[Path]:
         """The files of artifact `name` in the release (its main files; companions such as a shard's `.fai`
-        and `.gzi` are left out), in stage order, then by path."""
+        and `.gzi` are left out), in stage order, then by canonical root-relative path."""
         spec = ARTIFACTS[name]
         if self.manifest is not None:
-            found = [(self.root / a["path"], a["partitions"]) for a in self.manifest.get("artifacts", [])
-                     if a["artifact"] == name]
+            found = [
+                (resolve_stage_file(self.root, a["path"]), a["partitions"], a["path"])
+                for a in self.manifest.get("artifacts", [])
+                if a["artifact"] == name
+            ]
         elif spec.single_file:
             base = self.root / spec.location
-            found = [(base, {})] if base.is_file() else []
+            found = [(base, {}, spec.location)] if base.is_file() else []
         else:
-            found = []
+            by_rel: dict[str, tuple[Path, dict]] = {}
             for stage in (self.stages if "stage" in spec.partition_keys else [None]):
                 dirs = "/".join(f"{k}={stage if k == 'stage' else '*'}" for k in spec.partition_keys)
                 base = self.root / spec.location
                 for p in sorted(base.glob(f"{dirs}/*" if dirs else "*")) if base.exists() else []:
                     if p.is_file() and re.fullmatch(spec.pattern, p.name):
-                        found.append((p, classify_artifact(p.relative_to(self.root).as_posix())[1]))
-        main = [(p, parts) for p, parts in found if re.fullmatch(spec.pattern, p.name)]
-        return [p for p, parts in sorted(main, key=lambda x: (self._rank.get(x[1].get("stage"), -1), str(x[0])))]
+                        rel = p.relative_to(self.root).as_posix()
+                        by_rel[rel] = (p, classify_artifact(rel)[1])
+                if stage is not None and is_stage_archived(self.root, stage):
+                    rec = read_stage_archived(self.root, stage)
+                    if isinstance(rec, dict) and isinstance(rec.get("cold_dir"), str) and rec["cold_dir"]:
+                        cdir = Path(rec["cold_dir"])
+                        full_pat = f"{spec.location}/{dirs}/*" if dirs else f"{spec.location}/*"
+                        for item in rec.get("tiered_files") or ():
+                            if isinstance(item, dict) and isinstance(item.get("path"), str):
+                                rel = item["path"]
+                                if rel not in by_rel and _rel_matches_glob(rel, full_pat):
+                                    cp = cdir / rel
+                                    if cp.is_file() and re.fullmatch(spec.pattern, cp.name):
+                                        by_rel[rel] = (cp, classify_artifact(rel)[1])
+            found = [(p, parts, rel) for rel, (p, parts) in sorted(by_rel.items())]
+        main = [(p, parts, rel) for p, parts, rel in found if re.fullmatch(spec.pattern, Path(rel).name)]
+        return [p for p, parts, rel in sorted(main, key=lambda x: (self._rank.get(x[1].get("stage"), -1), x[2]))]
 
 
 def build_manifest(root: Path, release_id: str, stages) -> dict:
@@ -1390,11 +2261,30 @@ def build_manifest(root: Path, release_id: str, stages) -> dict:
     root = Path(root).resolve()
     stages = verify_release_def(root, release_id, stages)
     rounds = release_rounds(root, release_id)
-    hits = []
+    by_rel_pq: dict[str, Path] = {}
     for path in sorted(root.rglob("*.parquet")):
         rel = path.relative_to(root).as_posix()
         if rel.split("/", 1)[0] in EXCLUDED_TREES:
             continue
+        by_rel_pq[rel] = path
+    cold_stage_artifacts: set[str] = set()
+    for s in stages:
+        if is_stage_archived(root, s):
+            rec = read_stage_archived(root, s)
+            s_probs, s_map = _validate_stage_archived_record(rec, s, root)
+            if s_probs:
+                raise ValueError(f"release {release_id}: {s_probs[0]}")
+            for rel, (cp, want_sz, _) in s_map.items():
+                if not cp.is_file():
+                    raise FileNotFoundError(f"release {release_id}: cold-tiered file missing at {cp}")
+                if cp.stat().st_size != want_sz:
+                    raise ValueError(f"release {release_id}: cold-tiered file size differs at {cp}")
+                if rel.endswith(".parquet"):
+                    by_rel_pq[rel] = cp
+                else:
+                    cold_stage_artifacts.add(s)
+    hits = []
+    for rel, path in sorted(by_rel_pq.items()):
         hit = classify(rel)
         if hit is None:
             raise LayoutError(f"{rel}: no registered table claims this path (LY-10)")
@@ -1405,9 +2295,17 @@ def build_manifest(root: Path, release_id: str, stages) -> dict:
     used = _used_tape_versions(parts for _, _, spec, parts in hits if direct(spec.name, parts))
     in_release = _in_release(set(stages), release_id, used, rounds=set(rounds))
     picked = [h for h in hits if in_release(h[2].name, h[3])]
-    present = {parts.get("stage") for _, _, _, parts in picked} | {
-        s for spec in ARTIFACTS.values() if spec.partition_keys[:1] == ("stage",)
-        for s in stages if (root / spec.location / f"stage={s}").is_dir()}
+    present = (
+        {parts.get("stage") for _, _, _, parts in picked}
+        | {
+            s
+            for spec in ARTIFACTS.values()
+            if spec.partition_keys[:1] == ("stage",)
+            for s in stages
+            if (root / spec.location / f"stage={s}").is_dir()
+        }
+        | cold_stage_artifacts
+    )
     missing = [s for s in stages if s not in present]
     if missing:
         raise FileNotFoundError(f"release {release_id}: listed stages {missing} have no files under {root}")
@@ -1529,6 +2427,18 @@ def verify_manifest(manifest: dict, root: Path | None = None) -> list[str]:
         else:
             arch_probs, valid_retired = _validate_archived_record(arch_rec, manifest, root)
             problems.extend(arch_probs)
+    cold_stage_files: dict[str, tuple[Path, int, str]] = {}
+    for s in manifest.get("stages", ()):
+        sapath = stage_archived_path(root, s)
+        if sapath.is_file():
+            try:
+                srec = json.loads(sapath.read_text())
+            except (OSError, ValueError):
+                problems.append(f"stage archived record invalid: archived/stage={s}.json")
+            else:
+                s_probs, s_map = _validate_stage_archived_record(srec, s, root)
+                problems.extend(s_probs)
+                cold_stage_files.update(s_map)
     listed = set()
     owned = {None}  # with the (table, stage, partitions) of every listed stage file that has more than a stage
     for f in manifest["files"] + manifest.get("artifacts", []):
@@ -1536,7 +2446,14 @@ def verify_manifest(manifest: dict, root: Path | None = None) -> list[str]:
         owned.add(_owner_key(f.get("table") or f["artifact"], f["partitions"]))
         if f["path"] in valid_retired:
             continue
-        p = root / f["path"]
+        if f["path"] in cold_stage_files:
+            cp, rec_sz, rec_sha = cold_stage_files[f["path"]]
+            if rec_sz != f["bytes"] or rec_sha != f["sha256"]:
+                problems.append(f"stage archived record mismatch: {f['path']}")
+                continue
+            p = cp
+        else:
+            p = root / f["path"]
         if not p.exists():
             problems.append(f"missing: {f['path']}")
             continue
@@ -1544,11 +2461,11 @@ def verify_manifest(manifest: dict, root: Path | None = None) -> list[str]:
             problems.append(f"size differs: {f['path']}")
         elif ids.sha256_file(p).hex() != f["sha256"]:
             problems.append(f"sha256 differs: {f['path']}")
-    present = list(root.rglob("*.parquet"))
+    present_rels = {p.relative_to(root).as_posix() for p in root.rglob("*.parquet")}
     for spec in ARTIFACTS.values():
-        present += _artifact_files(root, spec)
-    for p in sorted(set(present)):
-        rel = p.relative_to(root).as_posix()
+        present_rels.update(p.relative_to(root).as_posix() for p in _artifact_files(root, spec))
+    present_rels.update(cold_stage_files.keys())
+    for rel in sorted(present_rels):
         if rel in listed or rel.split("/", 1)[0] in EXCLUDED_TREES:  # as build_manifest: runs carry their own records
             continue
         hit = _claimed_by(rel)
@@ -2247,9 +3164,9 @@ def generate_catalog(manifest: dict, out_path: Path | None = None, root: Path | 
     for p in (tmp, Path(str(tmp) + ".wal")):
         if p.exists():
             p.unlink()
-    by_table: dict[str, list[tuple[str, tuple[str, ...]]]] = {name: [] for name in TABLES}
+    by_table: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {name: [] for name in TABLES}
     for f in manifest["files"]:
-        by_table[f["table"]].append((str(root / f["path"]), tuple(f["partitions"])))
+        by_table[f["table"]].append((f["path"], str(resolve_stage_file(root, f["path"])), tuple(f["partitions"])))
     con = duckdb.connect(str(tmp))
     try:
         widest: dict[str, dict[tuple[str, ...], int]] = {}
@@ -2260,10 +3177,11 @@ def generate_catalog(manifest: dict, out_path: Path | None = None, root: Path | 
             by_ks[ks] = max(by_ks.get(ks, 0), f.get("n_columns", len(TABLES[t].schema)))
         for name in sorted(TABLES):
             if name != "contig_label":  # the release's labels, merged over its stages (label_view_sql)
-                con.execute(_view_sql(TABLES[name], sorted(by_table[name]), widest.get(name)))
+                ordered_files = [(disk_p, ks) for _, disk_p, ks in sorted(by_table[name])]
+                con.execute(_view_sql(TABLES[name], ordered_files, widest.get(name)))
         label_stages = {f["partitions"].get("stage") for f in manifest["files"] if f["table"] == "contig_label"}
-        fallback = [str(root / p) for p in _label_fallback(manifest)]  # card W-36: stages without label files
-        con.execute(label_view_sql([p for p, _ in sorted(by_table["contig_label"])], len(label_stages), fallback))
+        fallback = [str(resolve_stage_file(root, p)) for p in _label_fallback(manifest)]  # card W-36: stages without label files
+        con.execute(label_view_sql([disk_p for _, disk_p, _ in sorted(by_table["contig_label"])], len(label_stages), fallback))
         con.execute(genome_member_sql())  # the release's membership over its stages' genome_input (card C-21b)
         rel_id = manifest["release_id"]
         rel_round_libs = sorted({
@@ -2901,9 +3819,9 @@ def _posting_files(con: duckdb.DuckDBPyConnection, root: Path) -> list[Path]:
 
 
 def _domain_files(con: duckdb.DuckDBPyConnection, root: Path) -> list[tuple[Path, str]]:
-    """The catalog's `l1_domains` files (its release's stages), under `root`, each with its library."""
+    """The catalog's `l1_domains` files (its release's stages), under `root` or cold_dir, each with its library."""
     rows = con.execute("SELECT path FROM catalog_files WHERE \"table\" = 'l1_domains' ORDER BY path").fetchall()
-    return [(Path(root) / p, classify(p)[1].get("library", "")) for (p,) in rows]
+    return [(resolve_stage_file(Path(root), p), classify(p)[1].get("library", "")) for (p,) in rows]
 
 
 def _round_table_files(con: duckdb.DuckDBPyConnection, root: Path, table_name: str) -> list[tuple[Path, str]]:
@@ -2936,7 +3854,7 @@ def _annotated_protein_files(con: duckdb.DuckDBPyConnection, root: Path) -> dict
     by_stage: dict[str, list[Path]] = {}
     for f in man["files"]:
         if f["table"] == "protein_seq" and "stage" in f["partitions"]:
-            by_stage.setdefault(f["partitions"]["stage"], []).append(Path(root) / f["path"])
+            by_stage.setdefault(f["partitions"]["stage"], []).append(resolve_stage_file(Path(root), f["path"]))
     return {lib: [p for s in stages for p in by_stage.get(s, ())]
             for lib, stages in annotated_stages_by_library(man).items()}
 
@@ -3485,6 +4403,34 @@ def catalog_release_files(con: duckdb.DuckDBPyConnection, root: Path) -> Release
     return ReleaseFiles(root, rel, stages, {"release_id": rel, "stages": stages, "files": files, "artifacts": []})
 
 
+def _shadow_cold_stage_views(con: duckdb.DuckDBPyConnection, built: Path) -> None:
+    """Card A-35: when a release's catalog was built before one of its stages was cold-tiered (or while a stage was
+    cold-tiered and later restored via `bio-box stage restore`), shadow any table view whose resolved paths under
+    `built` differ from the stored view SQL with a temporary view over `resolve_stage_file(built, path)`."""
+    rows = con.execute('SELECT path, "table" FROM catalog_files ORDER BY path').fetchall()
+    if not rows:
+        return
+    stored = dict(con.execute("SELECT view_name, sql FROM duckdb_views() WHERE NOT temporary").fetchall())
+    by_table: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {}
+    for rel_p, tbl in rows:
+        if tbl not in TABLES or tbl == "contig_label":
+            continue
+        cls = classify(rel_p)
+        ks = tuple(cls[1]) if cls is not None else ()
+        by_table.setdefault(tbl, []).append((rel_p, str(resolve_stage_file(built, rel_p)), ks))
+    for tbl, entries in sorted(by_table.items()):
+        vsql_stored = stored.get(tbl)
+        if vsql_stored is not None and all(_sql_str(disk_p) in vsql_stored for _, disk_p, _ in entries):
+            continue
+        widest_t: dict[tuple[str, ...], int] = {}
+        for _, disk_p, ks in entries:
+            ncols = compatible_columns(pq.read_schema(disk_p), TABLES[tbl].schema) or len(TABLES[tbl].schema)
+            widest_t[ks] = max(widest_t.get(ks, 0), ncols)
+        ordered_files = [(disk_p, ks) for _, disk_p, ks in sorted(entries)]
+        sql = _view_sql(TABLES[tbl], ordered_files, widest_t)
+        con.execute("CREATE OR REPLACE TEMP VIEW" + sql.removeprefix("CREATE VIEW"))
+
+
 def _shadow_partial_labels(con: duckdb.DuckDBPyConnection, built: Path) -> None:
     """Card W-36: when the catalog's release has `contig_label` files for some of its stages and not for others
     (`unlabelled_stages`, from `catalog_files` and the stages in `catalog_info`), shadow the stored `contig_label`
@@ -3601,6 +4547,8 @@ def open_catalog(path: Path, local_dir: Path | None = None, threads: int | None 
     _add_domain_state_view(con)
     # a catalog of a partly labelled release built before card W-36 stores a contig_label view over the label files
     _shadow_partial_labels(con, built)
+    # card A-35: shadow any table view whose stage files were cold-tiered (or restored) after generate_catalog ran
+    _shadow_cold_stage_views(con, built)
     # a catalog built before card C-21c has no q1_genomes, and a q1_count whose tier filter reads contig_dim only
     for stmt in q1_macro_sql("CREATE OR REPLACE TEMP MACRO"):
         con.execute(stmt)

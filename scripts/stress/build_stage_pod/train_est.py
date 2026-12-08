@@ -188,12 +188,32 @@ def _load_json(p: Path) -> dict | None:
         return None
 
 
+def _resolve_stage_path(root: Path, rel_path: str) -> Path:
+    """Resolve canonical root-relative `rel_path` to `<root>/<rel_path>` when hot, else `<cold_dir>/<rel_path>`
+    from `<root>/archived/stage=<S>.json` using stdlib only (DEC-98 (2), card A-35)."""
+    hot = root / rel_path
+    if hot.is_file():
+        return hot
+    stage = None
+    for seg in rel_path.split("/")[:-1]:
+        if seg.startswith("stage="):
+            stage = seg[len("stage="):]
+            break
+    if stage:
+        rec = _load_json(root / "archived" / f"stage={stage}.json")
+        if isinstance(rec, dict) and isinstance(rec.get("cold_dir"), str) and rec["cold_dir"]:
+            for item in rec.get("tiered_files") or ():
+                if isinstance(item, dict) and item.get("path") == rel_path:
+                    return Path(rec["cold_dir"]) / rel_path
+    return hot
+
+
 def _gene_call_outputs(root: Path, stage: str, table: str, gcv: str) -> list[Path]:
     rec = _load_json(root / "runs" / f"stage={stage}" / "genecall.json")
     if not rec:
         return []
     prefix = f"{table}/gene_call_version={gcv}/stage={stage}/"
-    return [root / o["path"] for o in rec.get("outputs", ())
+    return [_resolve_stage_path(root, o["path"]) for o in rec.get("outputs", ())
             if o["path"].startswith(prefix) and o["path"].endswith(".parquet")]
 
 
