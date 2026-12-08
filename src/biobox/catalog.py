@@ -4405,22 +4405,23 @@ def catalog_release_files(con: duckdb.DuckDBPyConnection, root: Path) -> Release
 
 def _shadow_cold_stage_views(con: duckdb.DuckDBPyConnection, built: Path) -> None:
     """Card A-35: when a release's catalog was built before one of its stages was cold-tiered (or while a stage was
-    cold-tiered and later restored via `bio-box stage restore`), shadow any table view whose resolved paths under
-    `built` differ from the stored view SQL with a temporary view over `resolve_stage_file(built, path)`."""
+    cold-tiered and later restored via `bio-box stage restore`), shadow any stored `COLD_STAGE_TABLES` view whose
+    resolved paths under `built` differ from the stored view SQL with a temporary view over
+    `resolve_stage_file(built, path)`."""
     rows = con.execute('SELECT path, "table" FROM catalog_files ORDER BY path').fetchall()
     if not rows:
         return
     stored = dict(con.execute("SELECT view_name, sql FROM duckdb_views() WHERE NOT temporary").fetchall())
     by_table: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {}
     for rel_p, tbl in rows:
-        if tbl not in TABLES or tbl == "contig_label":
+        if tbl not in COLD_STAGE_TABLES:
             continue
         cls = classify(rel_p)
         ks = tuple(cls[1]) if cls is not None else ()
         by_table.setdefault(tbl, []).append((rel_p, str(resolve_stage_file(built, rel_p)), ks))
     for tbl, entries in sorted(by_table.items()):
         vsql_stored = stored.get(tbl)
-        if vsql_stored is not None and all(_sql_str(disk_p) in vsql_stored for _, disk_p, _ in entries):
+        if vsql_stored is None or all(_sql_str(disk_p) in vsql_stored for _, disk_p, _ in entries):
             continue
         widest_t: dict[tuple[str, ...], int] = {}
         for _, disk_p, ks in entries:

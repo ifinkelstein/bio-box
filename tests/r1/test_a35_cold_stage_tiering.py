@@ -1144,3 +1144,44 @@ def test_pod_run_and_example_launch_bind_cold_stages_ro_without_clobbering_rw(tm
     args_rw = captured.read_text().splitlines()
     assert f"{cold_dir}:{cold_dir}" in args_rw
     assert f"{cold_dir}:{cold_dir}:ro" not in args_rw
+
+
+def test_shadow_cold_stage_views_preserves_legacy_catalog_temp_views(tmp_path):
+    """Regression check for C-21b legacy catalogs: `_shadow_cold_stage_views` must shadow only stored
+    `COLD_STAGE_TABLES` views whose stage file paths moved, never creating views for dropped/absent
+    release-level views such as a pre-C-21b catalog without `genome_dim`."""
+    import duckdb
+
+    root = tmp_path / "root"
+    cold = tmp_path / "cold"
+    _write_full_synthetic_stage(root, "S0")
+    _write_minimal_release_over_stage(root, "r0", "S0")
+    cat_path = root / "catalog/release=r0.duckdb"
+
+    raw = duckdb.connect(str(cat_path))
+    try:
+        for stmt in (
+            "DROP VIEW IF EXISTS genome_member",
+            "DROP MACRO TABLE IF EXISTS genomes_of",
+            "DROP MACRO TABLE IF EXISTS genome_dim_now",
+            "DROP VIEW IF EXISTS genome_dim",
+        ):
+            raw.execute(stmt)
+    finally:
+        raw.close()
+
+    all_rels = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+    tar_p = tmp_path / "s0.tar"
+    tar_sha = _make_tar(tar_p, root, all_rels)
+    catalog.tier_stage(
+        root, "S0", cold_dir=cold, min_file_bytes=2500,
+        tars=[f"{tar_p}={tar_sha}"], copies=[f"tower:/mnt/user/backup/s0.tar={tar_sha}"],
+    )
+
+    con = catalog.open_catalog(cat_path)
+    try:
+        assert con.execute("SELECT count(*) FROM genome_dim_now()").fetchone()[0] == 0
+        assert con.execute("SELECT count(*) FROM protein_seq").fetchone()[0] == 13
+    finally:
+        con.close()
+
