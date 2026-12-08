@@ -193,7 +193,8 @@ BATCH_BASES = 1_000_000
 THREAD_MIN_BASES = 10_000
 # a long genome of more contigs than this is called in a worker process, which reads its own sequences, not in a
 # thread (card B-83; planning/measurements/2026-12-08_b83_genecall_processes.md). In a thread the caller reads the
-# genome's sequences itself, one contig at a time, holding the GIL, and the reads slow as the threads it feeds grow:
+# genome's sequences itself, one contig at a time, taking the GIL back after each of its zlib and pyarrow calls, and
+# the reads slow as the threads it feeds grow:
 # 0.45 ms a contig alone, 0.75 beside 4 busy threads, 1.19 beside 16 (*measured*, wilkcomp02, 2026-12-08, a MAG-like
 # genome of 158 contigs), so on MAGs the caller bounds the step (64 MAG-like genomes, 18,036 contigs, 123.8 Mbp, at 16
 # workers: threads 20.6 s and 6.7 cores, processes 14.8 s and 11.7 cores; GRARE1 on OCI, 347 contigs a genome: 3.2
