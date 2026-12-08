@@ -251,6 +251,76 @@ def test_c98_selection_files_are_deterministic_and_sha256sums_names_each(tmp_pat
         assert len(lines) == 1 + len(tranches[k - 2])
 
 
+def test_c98_pilot_samples_not_in_spx1_are_selected_with_their_measured_values():
+    """DEC-107 (2): the pilot's samples are back in the universe; one the pilot measured carries its measured values."""
+    m = c98()
+    rows = _table() + [_row("PA1", "Sp9", "aquatic:marine", 1_000_000, 1000),
+                       _row("PW1", "Sw9", "anthropogenic:wastewater", 1_000_000, 900)]
+    _o, _e, tranches, _u = _plan(m, rows=rows, exclude={"MAR03"})
+    got = {r["sample_id"]: r for t in tranches for r in t}
+    assert got["PA1"]["est_source"] == "measured_pilot" and got["PA1"]["est_bp_ge_5000"] == 100_000
+    assert got["PW1"]["est_source"] == "measured_pilot" and got["PW1"]["est_n_ge_5000"] == 20
+    assert "MAR03" not in got
+
+
+# --- 5b. the probe of samples without a published size (DEC-107 (3)) --------------------------------------------------
+
+
+def _unsized_table() -> list[dict]:
+    rows = [_row(f"U{i:03d}", f"Su{i % 9}", "unlabelled", None) for i in range(60)]
+    rows += [_row(f"H{i:03d}", f"Sh{i % 5}", "host-associated:animal host" if i % 4 else "host-associated:plant host", None)
+             for i in range(30)]
+    rows += [_row(f"T{i:03d}", f"St{i % 3}", "terrestrial:soil", None) for i in range(8)]
+    rows += [_row(f"A{i:03d}", "Sa1", "aquatic:marine", None) for i in range(3)]
+    rows += [_row("SIZED", "Sz", "aquatic:marine", 5_000_000)]
+    return rows
+
+
+def test_c98_probe_is_stratified_by_habitat_unlabelled_first_and_skips_spx1_and_pilot():
+    m = c98()
+    _o, unsized = m.order_all(_unsized_table(), YIELDS, seed=7)
+    skip = {"U000", "U001", "H005", "T007"}
+    pr = m.probe(unsized, YIELDS, n=20, seed=7, skip=skip)
+    assert len(pr) == 20 and [r["probe_rank"] for r in pr] == list(range(1, 21))
+    ids = [r["sample_id"] for r in pr]
+    assert len(set(ids)) == 20 and not set(ids) & skip and "SIZED" not in ids
+    # habitats in yield order, unlabelled first; each habitat's share is Webster's on sqrt(available)
+    habs = []
+    for r in pr:
+        if not habs or habs[-1] != r["habitat"]:
+            habs.append(r["habitat"])
+    assert habs[0] == "unlabelled" and habs == sorted(habs, key=lambda h: -YIELDS[h])
+    avail = {"unlabelled": 58, "host-associated": 29, "terrestrial": 7, "aquatic": 3}
+    assert Counter(r["habitat"] for r in pr) == _webster_oracle(avail, {h: math.sqrt(n) for h, n in avail.items()}, 20)
+    # studies in turn within a habitat's stratum
+    unl = [r["study"] for r in pr if r["habitat"] == "unlabelled"]
+    assert len(set(unl[:9])) == min(9, len(unl))
+
+
+def test_c98_probe_is_a_pure_function_and_takes_all_when_fewer_than_n():
+    m = c98()
+    rows = _unsized_table()
+    _o, unsized = m.order_all(rows, YIELDS, seed=7)
+    a = m.probe(unsized, YIELDS, n=20, seed=7, skip=set())
+    random.Random(5).shuffle(rows)
+    _o, unsized2 = m.order_all(rows, YIELDS, seed=7)
+    assert m.probe(unsized2, YIELDS, n=20, seed=7, skip=set()) == a
+    assert [r["sample_id"] for r in m.probe(unsized, YIELDS, n=20, seed=8, skip=set())] != [r["sample_id"] for r in a]
+    assert len(m.probe(unsized, YIELDS, n=1000, seed=7, skip=set())) == 101
+
+
+def test_c98_write_plan_writes_the_probe_with_its_sha256(tmp_path):
+    m = c98()
+    _o, _e, tranches, unsized = _plan(m)
+    pr = m.probe(m.order_all(_unsized_table(), YIELDS, seed=7)[1], YIELDS, n=10, seed=7, skip=set())
+    m.write_plan(tmp_path, tranches, unsized, {"seed": 7}, probe=pr)
+    f = tmp_path / "probe_nosize" / "selection.tsv"
+    lines = f.read_text().splitlines()
+    assert lines[0].split("\t")[:2] == ["probe_rank", "sample_id"] and len(lines) == 11
+    sums = (tmp_path / "SHA256SUMS").read_text()
+    assert f"{hashlib.sha256(f.read_bytes()).hexdigest()}  probe_nosize/selection.tsv" in sums
+
+
 # --- 6. the job list -------------------------------------------------------------------------------------------------
 
 SOURCES_OK = """version: 1
