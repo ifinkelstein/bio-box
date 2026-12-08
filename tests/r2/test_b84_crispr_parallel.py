@@ -105,7 +105,9 @@ def test_b84_without_the_field_every_profile_keeps_the_scan_cpus_rule():
 def test_b84_the_field_sets_the_crispr_steps_process_count_at_most_the_threads(tmp_path):
     prof = host_profile.load(PROFILES / "oci_bm_opt3.yaml")
     c = prof.crispr_cpus
-    assert isinstance(c, int) and 4 < c < prof.max_threads_day  # above the wave's --scan-cpus, below the host's
+    # a count of the profile's own, within the host's threads; 4 on oci_bm_opt3 at the PI's word (2026-12-08, the
+    # measured 1.10x of the estimate at 4 against 1.29-1.33x at 16), equal to the wave's --scan-cpus by choice
+    assert isinstance(c, int) and 1 <= c <= prof.max_threads_day
     for scan in (None, 4):
         assert bs.crispr_cpus(prof, _build(72, scan)) == c
         assert set(_cpus_args(prof, _build(72, scan)).values()) == {str(c)}
