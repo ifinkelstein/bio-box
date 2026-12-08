@@ -67,7 +67,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from biobox import fasta, ids, io, layout, ledger, provenance
+from biobox import catalog, fasta, ids, io, layout, ledger, provenance
 from biobox.l0seq.bgzf import BgzfFasta, write_bgzf_fasta
 from biobox.l0seq.lookup import KeyLookup
 from biobox.registry.schemas import ARTIFACTS, table
@@ -624,7 +624,8 @@ def ingest(
 
 
 def _refuse_stage_written(root: Path, out: Path, stage: str, dirs: list[str]) -> None:
-    """FileExistsError when any file (a temporary one included) is in `dirs` of the stage under `root` or `out`."""
+    """FileExistsError when any file (a temporary or cold-tiered one included) is in `dirs` of the stage under `root` or `out`."""
+    prefixes = tuple(d.strip("/") + "/" for d in dirs if d.strip("/"))
     for base in dict.fromkeys([Path(root).resolve(), Path(out).resolve()]):
         left = sorted(p for d in dirs if (base / d).is_dir() for p in (base / d).rglob("*") if not p.is_dir())
         if left:
@@ -632,6 +633,19 @@ def _refuse_stage_written(root: Path, out: Path, stage: str, dirs: list[str]) ->
                 f"{left[0]}: stage {stage} already has {len(left)} ingest file(s) under {base}; ingest "
                 f"writes a stage once. A direct call needs a clean stage directory: if an earlier ingest "
                 f"died, remove {', '.join(stage_dirs(stage))} and run it again, or ingest under run-step")
+        if catalog.is_stage_archived(base, stage):
+            rec = catalog.read_stage_archived(base, stage) or {}
+            tiered_hits = [
+                item["path"]
+                for item in rec.get("tiered_files") or ()
+                if isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"].startswith(prefixes)
+            ]
+            if tiered_hits or not prefixes:
+                first = tiered_hits[0] if tiered_hits else f"archived/stage={stage}.json"
+                raise FileExistsError(
+                    f"{first}: stage {stage} is already written and cold-tiered under {base} "
+                    f"(archived/stage={stage}.json); refusing to overwrite"
+                )
 
 
 def _params(shard_bases: int, line_width: int) -> dict:
@@ -1713,7 +1727,15 @@ class SeqStore:
 
     def _shard(self, rel: str) -> BgzfFasta:
         if rel not in self._shards:
-            self._shards[rel] = BgzfFasta(self.root / rel, cache_blocks=self._cache_blocks)
+            shard_path = catalog.resolve_stage_file(self.root, rel)
+            hot_fai = self.root / f"{rel}.fai"
+            hot_gzi = self.root / f"{rel}.gzi"
+            self._shards[rel] = BgzfFasta(
+                shard_path,
+                cache_blocks=self._cache_blocks,
+                fai_path=hot_fai if hot_fai.is_file() else None,
+                gzi_path=hot_gzi if hot_gzi.is_file() else None,
+            )
         return self._shards[rel]
 
     def shard_of(self, rd: bytes) -> str:

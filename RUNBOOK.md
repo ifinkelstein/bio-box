@@ -1760,7 +1760,7 @@ Never delete:
   (`*.publishing.json`) and no run record (section 4);
 - the pending record or work directory of a search whose `bio-box search status` says `running`,
   and a pack while any search runs;
-- any file of a data root by hand: a root is append-only (except retiring an older release's large `release=` files through `bio-box release retire`, DEC-66 `S-4`, below). If a root is wrong, tell the PI.
+- any file of a data root by hand: a root is append-only (except retiring an older release's large `release=` files through `bio-box release retire`, DEC-66 `S-4`, or cold-tiering a completed stage's `>= 64 MiB` heavy files through `bio-box stage tier`, DEC-98 (2), below). Never delete `archived/release=<R>.json` or `archived/stage=<S>.json` by hand. If a root is wrong, tell the PI.
 
 ### Retiring an old release
 
@@ -1792,6 +1792,21 @@ To restore a retired release, extract its files from the recorded tar(s) and rem
 tar -C "$ROOT" -xf "$TAR_PATH"
 rm "$ROOT/archived/release=rM.2.json"
 bio-box release verify --root "$ROOT" --release rM.2
+```
+
+### Cold-tiering completed stages
+
+Under DEC-98 (2) (card A-35), once a stage `S` is complete at depth `called` or `annotated` (no `.publishing.json` intent file in `runs/stage=<S>/` and `stage.stage_incomplete` empty) and its durable backup tar(s) on `/stor/work` and off-pod copies on `tower` are sha256-verified, `bio-box stage tier` moves only `>= 64 MiB` (`67108864` bytes, `small_file_floor_bytes`; `AGENTS.md` section 7.3) files of eligible heavy stage tables (`protein_seq`, `igr`, `feature`, `feature_protein`, `protein_occurrence`, `l1_domains`, `l1_crispr`, `l1_ncrna`, `contig_tapes`) and `seq_shards` `.fa.gz` shards (never `.fa.gz.fai` or `.fa.gz.gzi`) from `/tmp` onto `cold_stages` (`/stor/work/Wilke/if2453/all-the-data/cold_stages`):
+
+- Small metadata and hot point-lookup indexes (`contig_index`, `seq_locator`, `contig_occurrence`, `contig_label`, `genome_input`, `l0_manifest`, `.fa.gz.fai`, `.fa.gz.gzi`, `domain_scan`, `ingest_plan`, `genecall_plan`, `ledger`, `runs`, `manifests`, `release_def`, `archived`) and any file `< 67108864` bytes stay hot on `/tmp`. Passing `--min-file-bytes` below `67108864` is refused (`exit 2`) whenever `cold_dir` lies under `/stor`.
+- Repeatable `--tar <PATH>=<SHA256>` and repeatable `--copy <HOST:PATH>=<SHA256>` follow `R-04` multi-tar verification: every eligible file must be verified in the union of `--tar`s (regular file, exact size and sha256) and every `--tar` sha256 must have an independent off-pod `HOST:PATH` `--copy` statement before anything is copied or unlinked.
+- Each eligible file is copied to `<cold_dir>/<rel_path>` via dot-temp + `fsync` and read back to verify exact size and sha256; `<root>/archived/stage=<S>.json` is written atomically; only then are `/tmp` originals unlinked and empty leaf directories pruned. Readers, builders, `release verify`, `stage_driver.sh`, `release_train.sh`, and `examples/_shared/launch.sh` resolve cold-tiered paths transparently (`pod_run.sh` binds `cold_stages` read-only `:ro` automatically unless explicitly bound read-write for `stage tier`), keeping canonical root-relative ordering and `manifest_hash` unchanged.
+- `bio-box stage restore` copies a cold-tiered stage's files back to `<root>/<rel_path>` with sha256 verification (from `cold_stages`, falling back to `--tar`), leaves `<cold_dir>` untouched (`AGENTS.md` section 7.5), and removes `<root>/archived/stage=<S>.json`.
+
+```bash
+bash "$TREE/scripts/pod_run.sh" --profile "$PROFILE" --image "$IMAGE" --digest "$DIGEST" --mem 16G --threads 2 --bind /tmp/if2453 --bind /stor/work/Wilke/if2453/all-the-data:/stor/work/Wilke/if2453/all-the-data --env PYTHONPATH="$PYTHONPATH_POD" a35-tier-v2 stage tier --root "$ROOT" --stage V2 --profile "$PROFILE" --tar "$TAR_PATH=$TAR_SHA" --copy "tower:/mnt/user/research-bulk/bio-box/root_backups/$TAR_NAME=$TOWER_SHA"
+bio-box release verify --root "$ROOT" --release r26.11.4
+bio-box stage restore --root "$ROOT" --stage V2 --profile "$PROFILE"
 ```
 
 Before you remove anything, check that none of the units you launched is still running, and look
@@ -1852,6 +1867,7 @@ a profile value is missing from this table.
 | Search runs and work directories | `<tmp>/search/<user>/runs` and `<tmp>/search/<user>/work`, one per user, outside the data root; with `--profile`, else `--runs` and `--work` | profile `tmp`; `default_runs_dir`, `default_work_base` in `src/biobox/search/runner.py`; card W-03 |
 | `search run` in a `pod_run.sh` unit | only with `--wait`; without it, refused (exit 2) | `BIOBOX_POD_UNIT` in `scripts/pod_run.sh` and `src/biobox/cli.py`; card W-13 |
 | Durable directory (`durable`) | `/stor/work/Wilke/if2453/all-the-data`: never existed on the pod (2026-11-12); `results` does not read it (DEC-42) | profile `durable` |
+| Cold-tiered stages (`cold_stages`) | `/stor/work/Wilke/if2453/all-the-data/cold_stages`: `>= 64 MiB` (`67108864` bytes) heavy files of completed stages moved off `/tmp` by `bio-box stage tier` after `--tar` and off-pod `tower` `--copy` sha256 verification, recorded in `archived/stage=<S>.json` and bound `:ro` by `scripts/pod_run.sh` (section 9) | profile `cold_stages`; DEC-98 (2); `tier_stage`, `restore_stage`, `resolve_stage_file` in `src/biobox/catalog.py`; card A-35 |
 | Results area | `<bulk>/results` (`/stor/scratch/Wilke/if2453/all-the-data/results`), or `--results` inside `bulk` (decided on the resolved path and the file system's device, never the spelling); only bundles of at least `small_file_floor_bytes`, never overwritten or deleted; a run archived again with other outputs is a second archive; `--below-floor` only with the PI's agreement | profile `bulk`, `small_file_floor_bytes`; DEC-33, DEC-42; `biobox.search.results`; cards W-28, W-33 |
 | Results spool | `<tmp>/results/spool` (`/tmp/if2453/bio-box/results/spool`), local disk: archived runs wait there until a flush reaches the floor | profile `tmp`; card W-28 |
 | Bulk results | `/stor/scratch/Wilke/if2453/all-the-data` | profile `bulk` |

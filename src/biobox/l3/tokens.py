@@ -164,7 +164,7 @@ def _tape_files(root: Path, tv: str, stages: list[str]) -> list[Path]:
     part order (card B-25). A listed stage without tapes of `tv` raises FileNotFoundError."""
     files = []
     for s in catalog.check_stages(stages):
-        found = io.part_files(Path(root) / f"l3/tapes/tape_version={tv}/stage={s}")
+        found = catalog.stage_part_files(Path(root), f"l3/tapes/tape_version={tv}/stage={s}")
         if not found:
             raise FileNotFoundError(f"stage {s}: no tapes of tape version {tv} under {root}")
         files += found
@@ -213,17 +213,26 @@ def _domain_files(root: Path, library: str, stages: list[str]) -> list[Path]:
     """The domain files of `library` for `stages`, in the order of `stages`. A library need not be
     scanned on every stage (a stage without its files adds none). Never reads round files (DEC-54 Q5)."""
     return _assert_stage_domain_files(
-        [f for s in stages for f in io.part_files(Path(root) / f"l1/domains/library={library}/stage={s}")]
+        [f for s in stages for f in catalog.stage_part_files(Path(root), f"l1/domains/library={library}/stage={s}")]
     )
 
 
 def libraries_in(root: Path, stages: list[str]) -> list[str]:
     """The libraries with domain files in at least one of `stages`, by name (card B-25: a library that
     only an unlisted stage has does not enter the release, so it cannot renumber the family sources)."""
+    checked = catalog.check_stages(stages)
     base = Path(root) / "l1/domains"
-    names = sorted(p.name.removeprefix("library=") for p in base.iterdir() if p.name.startswith("library=")) \
-        if base.exists() else []
-    return [n for n in names if _domain_files(root, n, catalog.check_stages(stages))]
+    lib_set = {p.name.removeprefix("library=") for p in base.iterdir() if p.name.startswith("library=")} \
+        if base.exists() else set()
+    for s in checked:
+        rec = catalog.read_stage_archived(Path(root), s)
+        if isinstance(rec, dict):
+            for item in rec.get("tiered_files") or ():
+                if isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"].startswith("l1/domains/library="):
+                    seg = item["path"].split("/", 3)[2]
+                    if seg.startswith("library="):
+                        lib_set.add(seg.removeprefix("library="))
+    return [n for n in sorted(lib_set) if _domain_files(root, n, checked)]
 
 
 def _sql_str(s: str) -> str:
@@ -846,7 +855,7 @@ def release_slots(root: Path, stages: list[str], tv: str) -> int:
 def _inputs_problem(root: Path, plan: dict) -> str | None:
     for kind, items in sorted(plan["inputs"].items()):
         for x in items:
-            p = root / x["path"]
+            p = catalog.resolve_stage_file(root, x["path"])
             if not p.is_file() or p.stat().st_size != x["bytes"]:
                 return f"{x['path']} ({kind}) is missing or changed since the plan"
     return None
@@ -920,7 +929,7 @@ def _domain_sql(root: Path, plan: dict, where: str = "true") -> str:
     precedence order (a library listed twice at each of its ranks, as `run` reads it), filtered by `where`."""
     groups: dict[int, tuple[str, list[Path]]] = {}
     for x in plan["inputs"]["domains"]:
-        groups.setdefault(int(x["rank"]), (x["lib"], []))[1].append(root / x["path"])
+        groups.setdefault(int(x["rank"]), (x["lib"], []))[1].append(catalog.resolve_stage_file(root, x["path"]))
     parts = [f"SELECT * FROM {_scan(fs, f'{rank} AS rank, {_sql_str(lib)} AS lib, protein_uid, model_acc, '
                                          'dom_bitscore, env_start', '')} WHERE {where}"
              for rank, (lib, fs) in sorted(groups.items())]
@@ -1039,14 +1048,14 @@ def plan(root: Path, release: str, stages: list[str], gene_call_version: str = G
                     for w, (a, b) in enumerate(cuts)]
 
     def listed(files) -> list[dict]:
-        return [{"path": Path(f).relative_to(root).as_posix(), "bytes": Path(f).stat().st_size} for f in files]
+        return [{"path": catalog.root_rel_path(root, Path(f)), "bytes": Path(f).stat().st_size} for f in files]
 
     doms = [{**listed([f])[0], "lib": lib, "rank": rank}
             for rank, lib in enumerate(libraries) for f in _domain_files(root, lib, stages)]
     # `run`'s protein ranges (`:475`); each part splits its 1/parts of the proteins into ceil(k / parts) ranges, so no
     # range is larger than `run`'s
     k_run = n_ranges(max(n_slots, sum(pq.ParquetFile(f).metadata.num_rows for f in cfiles),
-                         sum(pq.ParquetFile(root / x["path"]).metadata.num_rows for x in doms)), memory_limit)
+                         sum(pq.ParquetFile(catalog.resolve_stage_file(root, x["path"])).metadata.num_rows for x in doms)), memory_limit)
     est = part_estimates(n_slots, parts, [r["slots"] for r in route], [wr["tapes"] for wr in write_ranges])
     doc = {"version": 1, "release": release, "tape_version": tv, "stages": stages, "libraries": libraries,
            "without_clusters": without_clusters, "parts": parts, "max_file_bytes": max_file_bytes,
@@ -1072,7 +1081,7 @@ def route(root: Path, release: str, part: int, gene_call_version: str = GENE_CAL
     bounds = [wr["lo"] for wr in p["write_ranges"][1:]]
     n_w = len(p["write_ranges"])
     try:
-        tape_src = _scan([root / x["path"] for x in p["inputs"]["tapes"]], "contig_uid, protein_uids",
+        tape_src = _scan([catalog.resolve_stage_file(root, x["path"]) for x in p["inputs"]["tapes"]], "contig_uid, protein_uids",
                          "NULL::BIGINT AS fidx, NULL::BIGINT AS rn, NULL::BLOB AS contig_uid, "
                          "NULL::BLOB[] AS protein_uids", numbered=True)
         con.execute(f"CREATE VIEW tapes AS SELECT * FROM {tape_src} WHERE {_in_range_sql('contig_uid', n_p, part)}")

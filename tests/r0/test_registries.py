@@ -118,17 +118,46 @@ def test_small_ok_tables_match_ly04_list():
 
 
 def test_locations_are_unambiguous():
-    # the manifest builder classifies files by location (O-CATALOG, LY-10)
+    # the manifest builder classifies files by location (O-CATALOG, LY-10);
+    # co-located non-manifest artifacts (e.g. archived/release=<R>.json and archived/stage=<S>.json, cards C-54, A-35)
+    # are permitted only when both are non-manifest, non-single-file ARTIFACTS with identical partition_keys and
+    # mutually disjoint filename patterns.
+    from biobox.catalog import classify_artifact
+
     placed = {n: s.location for n, s in TABLES.items() if s.location}
     placed |= {n: a.location for n, a in ARTIFACTS.items()}
     assert not set(TABLES) & set(ARTIFACTS)
+
+    sample_fnames = {
+        "release_archived": ("release=rS0.1.json", "release=r26.12.1.json"),
+        "stage_archived": ("stage=S1.json", "stage=V0.json"),
+    }
     for name, loc in placed.items():
         assert not loc.startswith("/") and ".." not in loc, f"{name}: location must be root-relative"
         if loc.endswith(".parquet"):
             assert not TABLES[name].partition_keys, f"{name}: a single-file location cannot have partitions"
         for other, oloc in placed.items():
-            if other != name:
-                assert not (oloc + "/").startswith(loc.removesuffix(".parquet") + "/"), f"{name} and {other} overlap"
+            if other == name:
+                continue
+            if loc == oloc and name in ARTIFACTS and other in ARTIFACTS:
+                a, b = ARTIFACTS[name], ARTIFACTS[other]
+                assert not a.in_manifest and not b.in_manifest, f"{name} and {other}: co-located manifest artifacts"
+                assert not a.single_file and not b.single_file, f"{name} and {other}: co-located single_file artifacts"
+                assert a.partition_keys == b.partition_keys, f"{name} and {other}: co-located partition_keys differ"
+                assert a.pattern != b.pattern, f"{name} and {other}: co-located patterns are identical"
+                a_full = [re.compile(a.pattern + re.escape(s)) for s in ("",) + a.companions]
+                b_full = [re.compile(b.pattern + re.escape(s)) for s in ("",) + b.companions]
+                assert name in sample_fnames and other in sample_fnames, (
+                    f"{name} and {other}: add representative filenames to prove pattern disjointness"
+                )
+                for fn in sample_fnames[name]:
+                    assert any(rx.fullmatch(fn) for rx in a_full), f"{name} pattern did not match {fn}"
+                    assert not any(rx.fullmatch(fn) for rx in b_full), f"{name} sample {fn} also matched {other}"
+                continue
+            assert not (oloc + "/").startswith(loc.removesuffix(".parquet") + "/"), f"{name} and {other} overlap"
+
+    assert classify_artifact("archived/release=rS0.1.json") == (ARTIFACTS["release_archived"], {}, "")
+    assert classify_artifact("archived/stage=S1.json") == (ARTIFACTS["stage_archived"], {}, "")
 
 
 def test_no_primary_key_holds_an_ordinal_outside_the_legacy_set():

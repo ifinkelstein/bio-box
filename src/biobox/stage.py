@@ -754,7 +754,7 @@ def stage_incomplete(root: Path, stage: str, depth: str, *, prof: Profile | None
             problems.append(f"{s.name}: exit_code {rec.get('exit_code')}")
             continue
         for o in rec.get("outputs", ()):
-            out_p = root / o["path"]
+            out_p = catalog.resolve_stage_file(root, o["path"])
             if not out_p.is_file() or out_p.stat().st_size != o["bytes"]:
                 problems.append(f"{s.name}: missing or size-mismatched output {o['path']}")
     return problems
@@ -967,7 +967,7 @@ def stage_residues(root: Path, stage: str, gene_call_version: str) -> int:
     for o in rec["outputs"]:
         if not o["path"].startswith(prefix):
             continue
-        pf = pq.ParquetFile(Path(root) / o["path"])
+        pf = pq.ParquetFile(catalog.resolve_stage_file(Path(root), o["path"]))
         for i in range(pf.num_row_groups):
             total += pc.sum(pf.read_row_group(i, columns=["length"]).column("length")).as_py() or 0
     return total
@@ -992,7 +992,7 @@ def release_proteins(root: Path, stages: Sequence[str], gene_call_version: str) 
         if not path.exists():
             return None, s
         prefix = f"l0seq/protein_seq/gene_call_version={gene_call_version}/stage={s}/"
-        total += sum(pq.read_metadata(Path(root) / o["path"]).num_rows
+        total += sum(pq.read_metadata(catalog.resolve_stage_file(Path(root), o["path"])).num_rows
                      for o in json.loads(path.read_text())["outputs"] if o["path"].startswith(prefix))
     return total, None
 
@@ -1706,7 +1706,7 @@ def stage_bases(root: Path, stage: str) -> int:
     for o in rec["outputs"]:
         if not o["path"].startswith(prefix):
             continue
-        pf = pq.ParquetFile(Path(root) / o["path"])
+        pf = pq.ParquetFile(catalog.resolve_stage_file(Path(root), o["path"]))
         for i in range(pf.num_row_groups):
             t = pf.read_row_group(i, columns=["contig_len", "is_default_variant"])
             total += pc.sum(pc.filter(t.column("contig_len"), t.column("is_default_variant"))).as_py() or 0
@@ -1723,7 +1723,7 @@ def stage_contigs(root: Path, stage: str) -> int:
     for o in rec["outputs"]:
         if not o["path"].startswith(prefix):
             continue
-        pf = pq.ParquetFile(Path(root) / o["path"])
+        pf = pq.ParquetFile(catalog.resolve_stage_file(Path(root), o["path"]))
         for i in range(pf.num_row_groups):
             t = pf.read_row_group(i, columns=["is_default_variant"])
             total += pc.sum(t.column("is_default_variant")).as_py() or 0

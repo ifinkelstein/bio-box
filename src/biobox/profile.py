@@ -33,6 +33,9 @@ class Profile:
     # it (or with null) gives none, and such a call is refused. (Until card B-42 it also capped a release
     # clustered in one process, DEC-25: that exemption has ended; a release over the budget clusters in parts.)
     cluster_cpu_min_max: int | None = None
+    # DEC-98 (2), card A-35: optional cold-tier directory for completed stages' >= small_file_floor_bytes heavy
+    # files (`bio-box stage tier`); unset (`None`) on hosts that keep all stage files hot on local NVMe.
+    cold_stages: str | None = None
 
     def threads_at(self, hour: int, weekday: int = 0) -> int:
         """Thread cap at a local hour (0-23) and weekday (Monday = 0): the day cap on Monday to

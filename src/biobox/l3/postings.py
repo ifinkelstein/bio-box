@@ -883,7 +883,7 @@ def part_problem(root: Path, release: str, tv: str, name: str, tmp: Path | str) 
 def _inputs_problem(root: Path, plan: dict) -> str | None:
     for kind, items in sorted(plan["inputs"].items()):
         for x in items:
-            p = root / x["path"]
+            p = catalog.resolve_stage_file(root, x["path"])
             if not p.is_file() or p.stat().st_size != x["bytes"]:
                 return f"{x['path']} ({kind}) is missing or changed since the plan"
     return None
@@ -1096,7 +1096,7 @@ def plan(root: Path, release: str, stages: list[str], gene_call_version: str = G
     doms = [(lib, f) for lib in libs for f in _assert_stage_domain_files(_domain_files(root, lib, stages))]
 
     def listed(files) -> list[dict]:
-        return [{"path": Path(f).relative_to(root).as_posix(), "bytes": Path(f).stat().st_size} for f in files]
+        return [{"path": catalog.root_rel_path(root, Path(f)), "bytes": Path(f).stat().st_size} for f in files]
 
     weights = []  # (file index, row group, slots) in contig_uid order
     for fi, f in enumerate(tok_files):
@@ -1146,7 +1146,7 @@ def explode(root: Path, release: str, part: int, gene_call_version: str = GENE_C
     if not 0 <= part < len(cps):
         raise ValueError(f"explode part {part}: the plan has {len(cps)}")
     lo, hi = _key(cps[part]["lo"]), _key(cps[part + 1]["lo"]) if part + 1 < len(cps) else None
-    tape_files = [root / x["path"] for x in p["inputs"]["tapes"]]
+    tape_files = [catalog.resolve_stage_file(root, x["path"]) for x in p["inputs"]["tapes"]]
     tok_files = [root / x["path"] for x in p["inputs"]["tape_tokens"]]
     n_ranges_p = p["parts"]
     name = f"explode-{part:05d}"
@@ -1215,7 +1215,7 @@ def family(root: Path, release: str, part: int, gene_call_version: str = GENE_CA
         dict_files = [root / x["path"] for x in p["inputs"]["token_dict"]]
         by_lib: dict[str, list[Path]] = {}
         for x in p["inputs"]["domains"]:
-            by_lib.setdefault(x["lib"], []).append(root / x["path"])
+            by_lib.setdefault(x["lib"], []).append(catalog.resolve_stage_file(root, x["path"]))
         n_slots = sum(pq.ParquetFile(f).metadata.num_rows for f in ins["slots"])
         if dict_files and by_lib and n_slots:
             rng = _range_sql("protein_uid", _bound_key(n_p, part), _bound_key(n_p, part + 1))
