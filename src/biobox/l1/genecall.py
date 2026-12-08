@@ -191,6 +191,19 @@ BATCH_BASES = 1_000_000
 # and the Python part barely does, so at 10 kb the Python part is about 5% (derived: 0.93 ms x 16
 # against about 0.75 ms) and threads scale, while a process costs seconds of imports to start
 THREAD_MIN_BASES = 10_000
+# a long genome of more contigs than this is called in a worker process, which reads its own sequences, not in a
+# thread (card B-83; planning/measurements/2026-12-08_b83_genecall_processes.md). In a thread the caller reads the
+# genome's sequences itself, one contig at a time, holding the GIL, and the reads slow as the threads it feeds grow:
+# 0.45 ms a contig alone, 0.75 beside 4 busy threads, 1.19 beside 16 (*measured*, wilkcomp02, 2026-12-08, a MAG-like
+# genome of 158 contigs), so on MAGs the caller bounds the step (64 MAG-like genomes, 18,036 contigs, 123.8 Mbp, at 16
+# workers: threads 20.6 s and 6.7 cores, processes 14.8 s and 11.7 cores; GRARE1 on OCI, 347 contigs a genome: 3.2
+# cores of 72, about 1.6 ms a contig, *derived* from 0.55 s a genome). A complete genome costs the caller one read, and
+# there threads win: no process start, 2.3 to 2.7 CPU-s each (32 one-contig genomes, 100.8 Mbp, at 16 workers: threads
+# 10.5 s and 1.74 CPU-min, processes 13.3 s and 2.48; 3 such genomes at 4 workers: 0.8 to 1.0 s against 2.8 to 3.0;
+# *measured*, same day). The bound, *derived*: threads keep W workers busy while the caller's reads of a genome, n
+# contigs at about 1.6 ms each at 72 threads, take at most 1/W of its calling, 0.92 us a base in single mode (*measured*:
+# 113.8 CPU-s for 123.8 Mbp in one thread); for a genome of 1 Mbp at W = 72 that is n <= 0.92 s / (72 x 1.6 ms) = 8.
+THREAD_MAX_CONTIGS = 8
 DUCK_MEMORY_LIMIT = "2GB"  # the sorting connection's cap; larger sorts spill into the scratch directory
 SKIP_REASON = OWNED_BY  # ledger reason of a contig another stage owns (DEC-26), followed by that stage
 # Estimated zstd bytes per row; they only cut parts at `max_file_bytes` (card B-19). Measured values
@@ -628,11 +641,13 @@ def _called(store: SeqStore, root: Path, batches: Iterable[tuple[bool, list[Geno
     """(batch, `_rows` result); at most `workers` batches are called at once, and batches are read
     from `batches` lazily, one for each that finishes.
 
-    Card B-32: a long genome (`long`) is called in a worker thread, its sequences read here in the
-    calling thread so that the store is never shared between threads: pyrodigal releases the GIL in
-    `find_genes`, which dominates a long genome's cost. Batches of short genomes go to worker
-    processes (`_Workers`), each with its own `SeqStore`: in threads, sequence reads and per-gene
-    Python work held the GIL and the workers starved. With workers, results come in the order they
+    Card B-32: a long genome (`long`) of at most `THREAD_MAX_CONTIGS` contigs (card B-83) is called in a
+    worker thread, its sequences read here in the calling thread so that the store is never shared
+    between threads: pyrodigal releases the GIL in `train` and `find_genes`, which dominate a long
+    genome's cost. Batches of short genomes, and a long genome of more contigs (a MAG) as a batch alone,
+    go to worker processes (`_Workers`), each with its own `SeqStore`: in threads, sequence reads held
+    the GIL and the workers starved, the reads of a MAG's many contigs in the one calling thread above
+    all (card B-83). With workers, results come in the order they
     finish, so that a long genome does not hold back the batches behind it; the output does not
     depend on that order, because `_publish` sorts every table on a key that is unique when each
     contig's rows come from one genome (`_drop` keeps only its owner's; MR-01). A worker's exception is raised
@@ -666,7 +681,7 @@ def _called(store: SeqStore, root: Path, batches: Iterable[tuple[bool, list[Geno
                     more = False
                     break
                 long, b = nxt
-                if long:
+                if long and len(b[0].contig_uids) <= THREAD_MAX_CONTIGS:
                     if threads is None:
                         threads = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="genecall")
                     args = (b[0], _sequences(store, b[0])) if genecall_mode == DEFAULT_GENECALL_MODE else (
