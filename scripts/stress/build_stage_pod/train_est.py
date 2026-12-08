@@ -50,6 +50,10 @@ GENE_SCALED_STEPS = ("tokens", "postings", "dim", "manifest", "catalog")
 CLUSTERING_MODES = ("cascade", "hybrid-a", "hybrid-b1", "linclust")  # card B-71 / A-27 (DEC-77)
 DEFAULT_TRAIN_CLUSTER_METHOD = "hybrid-b1"
 FINISH_LEVEL_STEPS = ("cluster.finish.nr90", "cluster.finish.nr50")  # card B-72 (DEC-77)
+_FINISH_STEP_RE = re.compile(  # card B-78b / A-43 (biobox.l2.cluster._FINISH_NAME)
+    r"cluster\.finish\.(?P<level>nr90|nr50)"
+    r"(?:\.(?P<pre>tsv|aln)|\.(?P<phase>reps|tables)\.part-(?P<k>\d{5}))?"
+)
 # Card B-79a: postings in parts. The plan and each part publish a record of `postings_plan` holding its own CPU
 # estimate (`cpu_min_estimate`; the plan's also the merge's, under `merge`); `rates` judges `postings.<part>` and the
 # merge `postings` against those, not against the earlier release's record.
@@ -477,10 +481,13 @@ def before(a) -> int:
                 "peak_rss_gb_projected": round((c["max_peak_rss_gb"] or 0) * r, 1),
             })
         earlier_other_steps = {o["step"] for o in calib["others"]}
-        earlier_has_level_finish = any(fs in earlier_other_steps for fs in FINISH_LEVEL_STEPS)
+        earlier_has_level_finish = any(_FINISH_STEP_RE.fullmatch(s) is not None for s in earlier_other_steps)
         # Card B-79a: postings built in parts are one step for the projection: their records (`postings.<part>`
         # and the merge `postings`) summed under `postings`; `rates` judges each part against its own record.
         # Card B-79b: tokens built in parts likewise, under `tokens`.
+        # Card A-43 (B-78b): a level's finish built in buckets (`cluster.finish.<level>.{tsv,aln,reps.part-*,
+        # tables.part-*}` and the gather `cluster.finish.<level>`) likewise, under `cluster.finish.<level>` (scaled
+        # by `r`).
         parted = set()
         for umbrella, (prefix, _) in PARTED_STEPS.items():
             got = [o for o in calib["others"] if o["step"].startswith(prefix)]
@@ -489,9 +496,19 @@ def before(a) -> int:
                 merge = next((o for o in calib["others"] if o["step"] == umbrella), None)
                 steps[umbrella] = round((sum(o["cpu_min"] for o in got) + (merge["cpu_min"] if merge else 0.0)) * rg,
                                         3)
+        for fs in FINISH_LEVEL_STEPS:
+            got = [o for o in calib["others"] if _is_finish_substep(o["step"], fs)]
+            if got:
+                parted.add(fs)
+                gather = next((o for o in calib["others"] if o["step"] == fs), None)
+                steps[fs] = round((sum(o["cpu_min"] for o in got) + (gather["cpu_min"] if gather else 0.0)) * r, 3)
         for o in calib["others"]:
             step = o["step"]
-            if any(step.startswith(PARTED_STEPS[u][0]) for u in PARTED_STEPS) or step in parted:
+            if (
+                any(step.startswith(PARTED_STEPS[u][0]) for u in PARTED_STEPS)
+                or any(_is_finish_substep(step, fs) for fs in FINISH_LEVEL_STEPS)
+                or step in parted
+            ):
                 continue
             if step.startswith("cluster"):
                 if step == "cluster":
@@ -608,6 +625,48 @@ def _postings_estimate(root: Path, release: str, step: str) -> tuple[float | Non
     return _parted_estimate(root, release, step, "postings")
 
 
+def _is_finish_substep(step: str, umbrella: str) -> bool:
+    m = _FINISH_STEP_RE.fullmatch(step)
+    return m is not None and f"cluster.finish.{m['level']}" == umbrella and step != umbrella
+
+
+def _finish_estimate(plans: Path, step: str, cache: dict[str, dict]) -> tuple[float | None, str | None]:
+    """Card A-43 (B-78b): the estimate of a parted `cluster.finish.<level>` step (`.tsv`, `.aln`,
+    `.reps.part-<k>`, `.tables.part-<k>`, or the gather `cluster.finish.<level>`) from
+    `l2/cluster_plan/release=<release>/cluster.finish.<level>.tsv.json` when `buckets > 1`.
+    Returns `(None, None)` when the level ran in one process (`K == 1`, no `.tsv.json`)."""
+    m = _FINISH_STEP_RE.fullmatch(step)
+    if m is None:
+        return None, None
+    level = m["level"]
+    if level not in cache:
+        doc = _load_json(plans / f"cluster.finish.{level}.tsv.json")
+        cache[level] = doc if isinstance(doc, dict) else {}
+    tsv = cache[level]
+    buckets = tsv.get("buckets")
+    cpu_map = tsv.get("cpu_min")
+    if (
+        isinstance(buckets, bool)
+        or not isinstance(buckets, int)
+        or buckets <= 1
+        or not isinstance(cpu_map, dict)
+    ):
+        return None, None
+    if m["pre"]:
+        key, kind = step, m["pre"]
+    elif m["phase"]:
+        k = int(m["k"])
+        if k < 0 or k >= buckets:
+            return None, None
+        key, kind = f"cluster.finish.{level}.{m['phase']}", m["phase"]
+    else:
+        key, kind = step, "gather"
+    val = cpu_map.get(key)
+    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
+        return None, None
+    return float(val), f"finish plan estimate ({kind}, {buckets} buckets)"
+
+
 def check_rates(root: Path, release: str, est_path: Path, *, out_path: Path | None = None) -> dict:
     """Judge published run records of `release` under DEC-43 (>= 24 CPU-min), DEC-53 (outside 20%: over 1.20 or
     under 0.80) and DEC-64 (over 1.50 stops; over 1.20 and at or under 1.50 is recorded), less the records `ACCEPTED`
@@ -623,9 +682,10 @@ def check_rates(root: Path, release: str, est_path: Path, *, out_path: Path | No
 
     rows, over_bad, under_bad, bad, unknown, accepted, recorded = [], [], [], [], [], [], []
     cuts: dict[str, dict] = {}
+    finish_tsvs: dict[str, dict] = {}
     run_files = sorted(runs.glob("*.json")) if runs.is_dir() else []
     run_names = {f.name[:-len(".json")] for f in run_files if not f.name.endswith(".publishing.json")}
-    has_level_finish_runs = any(fs in run_names for fs in FINISH_LEVEL_STEPS)
+    has_level_finish_runs = any(_FINISH_STEP_RE.fullmatch(rn) is not None for rn in run_names)
     legacy_unsplit_finish_est = (
         has_level_finish_runs
         and "cluster" in steps
@@ -667,6 +727,8 @@ def check_rates(root: Path, release: str, est_path: Path, *, out_path: Path | No
         for umbrella, (prefix, _) in PARTED_STEPS.items():
             if e is None and (name == umbrella or name.startswith(prefix)):
                 e, basis = _parted_estimate(root, release, name, umbrella)
+        if e is None:
+            e, basis = _finish_estimate(plans, name, finish_tsvs)
         if e is None:
             if legacy_unsplit_finish_est and name in FINISH_LEVEL_STEPS:
                 e, basis = 0.5 * steps["cluster"], "unsplit earlier cluster x 0.5"
