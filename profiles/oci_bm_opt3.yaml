@@ -31,6 +31,14 @@ cpu_min_per_process: 300
 # for a single uncuttable MMseqs2 clustering step.
 cluster_cpu_min_max: 30000
 
+# Card B-82: ingest runs as card B-30's batch processes above 10 CPU-minutes estimated in one process (not only above
+# 240), its pass-1 shards cut to about one per thread (72). Derived: the batched path's serial part is the plan and
+# the merge (13.3 s + 46.7 s wall, measured on SPX1, planning/measurements/2026-11-23_stage_SPX1/steps.tsv) plus one
+# batch of up to 2^30 new bases (5.2 CPU-min mean and 11.0 at most over SPX1's 40 batches, measured there), about
+# 6 min; at 10 CPU-min (about 2.3 Gbp of gzip FASTA at 4.37 CPU-min per 1e9 B, derived) a stage holds about two
+# batches, below it the batched wall is not much under the one-process one. planning/measurements/2026-12-08_b82_split_objects.md.
+ingest_batch_above_cpu_min: 10
+
 # planning/data_layer_and_tests.md §4.11, LY-04 (64 MiB small-file floor, preserved across hosts so stage_check/tar match pod).
 small_file_floor_bytes: 67108864
 
