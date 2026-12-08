@@ -1,4 +1,4 @@
-"""Card B-82 (part 1, steps 3-4): the same stage from one FASTA object and from the objects `b82_split_objects.py`
+"""Card B-82 (part 1, steps 3-4; part 2 amended: a genome's contigs in several objects): the same stage from one FASTA object and from the objects `b82_split_objects.py`
 cuts it into, and the profile field `ingest_batch_above_cpu_min` that sends ingest down card B-30's batched path on a
 wide host, with pass-1 shards cut to about the host's threads.
 
@@ -247,10 +247,23 @@ def test_b82_the_stage_from_split_objects_holds_the_same_contigs_sequences_and_f
     print("B82-DIFFER " + json.dumps(differ))
     assert differ and all(k.startswith(OBJECT_KEYED) for k in differ), differ
     ra, rc = built["A"]["root"], built["C"]["root"]
+    # the fixture as part 2 amended cuts it: a genome's contigs in several objects, a shared contig (DEC-27) and a
+    # case variant (two records of one contig_uid, other raw bytes) in the split stage
+    split = built["base"] / "split"
+    holder = {ids.contig_uid(r.seq): p.name for p in r1.objects(split) for r in r1.fasta.iter_records(p)}
+    genomes = json.loads((split / "genomes.json").read_text())
+    multi = next(g for g in genomes if len(g["contig_uids"]) == 3)
+    assert len({holder[bytes.fromhex(h)] for h in multi["contig_uids"]}) >= 2
+    # genome_input: the same rows (genomes, their contigs, kinds and codes)
+    gi = "l0seq/genome_input/stage=B82"
+    gcols = ["contig_uid", "genome_uid", "is_circular", "kind", "genetic_code", "assembly_quality"]
+    assert len(_rows(ra, gi, gcols)) == sum(len(g["contig_uids"]) for g in genomes)
+    assert _rows(ra, gi, gcols) == _rows(rc, gi, gcols)
     # contigs: the same index rows, defaults included (the file itself is among the equal ones above)
     idx = "l0seq/contig_index/stage=B82"
     cols = ["contig_uid", "raw_digest", "contig_len", "is_default_variant"]
     assert _rows(ra, idx, cols) == _rows(rc, idx, cols)
+    assert len({r[0] for r in _rows(ra, idx, cols)}) < len(_rows(ra, idx, cols))  # the case variant is in it
     # sequences: every stored sequence read back through each store is the same bytes, under its contig_uid
     sa, sc = SeqStore(ra, [STAGE]), SeqStore(rc, [STAGE])
     try:
