@@ -2265,7 +2265,7 @@ def _batched(prof: Profile, b: Build, root: Path) -> bool:
                     if b.min_contig_len is not None else ""])
     said = (f"{b.stage}.ingest: {n:,} bytes of FASTA, {held:,} bases of them in contigs another stage holds{more}, "
             f"are estimated at {est:,.1f} CPU-minutes in one process ({_ingest_rate()})")
-    above = prof.ingest_batch_above_cpu_min
+    above = getattr(prof, "ingest_batch_above_cpu_min", None)
     within = f"within {SHARD_MARGIN:.0%} of the profile's cpu_min_per_process of {prof.cpu_min_per_process}"
     steps = "it runs as pass-1 shards of at most {} bytes of file, a plan, one step per batch and a merge"
     if est > SHARD_MARGIN * prof.cpu_min_per_process:
@@ -2312,16 +2312,15 @@ def _pass1_bytes(prof: Profile, on_disk: int, fasta: int, gz: int = 0, below: in
     adds. Without the field the cut is as before, byte for byte."""
     ratio = max(1.0, fasta / on_disk) if on_disk else 1.0
     per_shard = SHARD_MARGIN * prof.cpu_min_per_process - INGEST_FIXED_CPU_MIN
+    wide_host = getattr(prof, "ingest_batch_above_cpu_min", None) is not None  # callers may pass the budget alone
     if not gz and not below:
         cut = max(1, int(per_shard * INGEST_BP / INGEST_CPU_MIN / ratio))
-        if prof.ingest_batch_above_cpu_min is None:
-            return cut
         per_byte = INGEST_CPU_MIN / INGEST_BP  # CPU-min per byte of FASTA
     else:
         per_byte = (ingest_cpu_min(fasta, gz_bytes=gz, below_bytes=below) - INGEST_FIXED_CPU_MIN) / fasta  # CPU-min
         cut = max(1, int(per_shard / per_byte / ratio))
-        if prof.ingest_batch_above_cpu_min is None:
-            return cut
+    if not wide_host:
+        return cut
     plan_merge = 0.254 + 0.876  # card B-82: SPX1's ingest.plan and ingest (merge) records, CPU-minutes (measured)
     floor = math.ceil(plan_merge / per_byte / ratio)
     wide = math.ceil(on_disk / min(prof.max_threads_day, prof.max_threads_night))
