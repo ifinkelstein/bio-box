@@ -33,6 +33,10 @@ class Profile:
     # it (or with null) gives none, and such a call is refused. (Until card B-42 it also capped a release
     # clustered in one process, DEC-25: that exemption has ended; a release over the budget clusters in parts.)
     cluster_cpu_min_max: int | None = None
+    # Card B-84: the MinCED processes at once of the CRISPR steps (`biobox.stage.crispr_cpus`), at most `--threads`;
+    # set, the default CRISPR step also runs beside gene calling (`biobox.stage`, "CRISPR arrays"). Optional: a profile
+    # without it (or with null) gives the CRISPR steps `--scan-cpus` and runs them in their slots, as before the card.
+    crispr_cpus: int | None = None
 
     def threads_at(self, hour: int, weekday: int = 0) -> int:
         """Thread cap at a local hour (0-23) and weekday (Monday = 0): the day cap on Monday to

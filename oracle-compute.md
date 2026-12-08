@@ -184,6 +184,7 @@ Every key of [`profiles/oci_bm_opt3.yaml`](profiles/oci_bm_opt3.yaml) (`biobox.p
 | `cluster_cpu_min_max` | `30000` | Single-process MMseqs2 prefilter ceiling (*estimate*, `1.5x` `wilkcomp02`'s `20000` for `500M+` proteins, `DEC-29`) |
 | `small_file_floor_bytes` | `67108864` | `64 MiB` `LY-04` small-file floor (kept identical to `wilkcomp02` so `stage_check` / `tar` rules match) |
 | `require_mem_cap` | `true` | Enforces `MemoryMax=460G` systemd cgroup scope via `scripts/pod_run.sh` (`C-07`) |
+| `crispr_cpus` | `16` | MinCED processes (and feeding workers) of the CRISPR steps in place of the wave's `--scan-cpus 4`; the default CRISPR step runs beside gene calling, which keeps the other `56` threads (`B-84`). `16`: the largest count measured (`15.1` cores, `6.2x` faster than before on an `0.8 Gbp` MAG-like fixture, *measured*, `wilkcomp02`, `2026-12-08`), about the CRISPR share of `GRARE1`'s gene calling and CRISPR estimates (`45.6 / (188.6 + 45.6)` of `72` = `14`, *derived*); its CPU-min cost is in `planning/measurements/2026-12-08_b84_crispr_parallel.md` |
 
 In addition, exporting **`BIOBOX_IO_CLASS=best-effort`** switches `scripts/pod_run.sh`, `scripts/stress/build_stage_pod/stage_driver.sh`, `scripts/stress/build_stage_pod/release_train.sh`, and `examples/_shared/launch.sh` from shared-pod `IOSchedulingClass=idle` / `ionice -c 3` (`A-37` default) to **`IOSchedulingClass=best-effort` + `ionice -c 2 -n 0`** (highest normal best-effort disk dispatch priority).
 
