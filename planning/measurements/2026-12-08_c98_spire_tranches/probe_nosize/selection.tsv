@@ -1,0 +1,101 @@
+probe_rank	sample_id	study	habitat	habitat2	habitat_rank
+1	SAMN02044682	Minot_2013_gut_phage	unlabelled	unlabelled	1
+2	SAMN03945098	Kim_2016_marine_virus	unlabelled	unlabelled	1
+3	SAMN04461303	FijiCOMP	unlabelled	unlabelled	1
+4	SAMN11381122	Dzunkova_2019_phages	unlabelled	unlabelled	1
+5	SAMN09715279	Tirosh_2018_skin	unlabelled	unlabelled	1
+6	SAMN07280339	Smits_2017_Hadza	unlabelled	unlabelled	1
+7	SAMEA4525047	studies-20_PRJEB9584	unlabelled	unlabelled	1
+8	SAMN23963418	Xiao_2021_China_infants	unlabelled	unlabelled	1
+9	SAMEA5243699	Costeira_2019_groundwater	unlabelled	unlabelled	1
+10	SAMN04330554	Wylie_2018_vagina_virome	unlabelled	unlabelled	1
+11	SAMN08805425	Draper_2018_FMT_phage	unlabelled	unlabelled	1
+12	SAMN03159653	Hannigan_2015_skin_virome	unlabelled	unlabelled	1
+13	SAMN07839245	Clinton_2020_wastewater	unlabelled	unlabelled	1
+14	SAMN06112000	PRJNA356102_rheumatoid_arthritis	unlabelled	unlabelled	1
+15	SAMN21987705	Busi_2022_glacier_streams	unlabelled	unlabelled	1
+16	SAMN10953149	Jahn_2019_sponge_virome	unlabelled	unlabelled	1
+17	SAMN10080902	Yinda_2019_Cameroon	unlabelled	unlabelled	1
+18	SAMN02044684	Minot_2013_gut_phage	unlabelled	unlabelled	1
+19	SAMN03945029	Kim_2016_marine_virus	unlabelled	unlabelled	1
+20	SAMN04461339	FijiCOMP	unlabelled	unlabelled	1
+21	SAMN11381052	Dzunkova_2019_phages	unlabelled	unlabelled	1
+22	SAMN09715405	Tirosh_2018_skin	unlabelled	unlabelled	1
+23	SAMN07280291	Smits_2017_Hadza	unlabelled	unlabelled	1
+24	SAMEA4525100	studies-20_PRJEB9584	unlabelled	unlabelled	1
+25	SAMN23963224	Xiao_2021_China_infants	unlabelled	unlabelled	1
+26	SAMEA5243702	Costeira_2019_groundwater	unlabelled	unlabelled	1
+27	SAMN04330510	Wylie_2018_vagina_virome	unlabelled	unlabelled	1
+28	SAMN08805306	Draper_2018_FMT_phage	unlabelled	unlabelled	1
+29	SAMN03159621	Hannigan_2015_skin_virome	unlabelled	unlabelled	1
+30	SAMN07839271	Clinton_2020_wastewater	unlabelled	unlabelled	1
+31	SAMN06111952	PRJNA356102_rheumatoid_arthritis	unlabelled	unlabelled	1
+32	SAMN21987830	Busi_2022_glacier_streams	unlabelled	unlabelled	1
+33	SAMN10953133	Jahn_2019_sponge_virome	unlabelled	unlabelled	1
+34	SAMN10080912	Yinda_2019_Cameroon	unlabelled	unlabelled	1
+35	SAMN02044683	Minot_2013_gut_phage	unlabelled	unlabelled	1
+36	SAMN03945072	Kim_2016_marine_virus	unlabelled	unlabelled	1
+37	SAMN04461286	FijiCOMP	unlabelled	unlabelled	1
+38	SAMN10174435	Dzunkova_2019_phages	unlabelled	unlabelled	1
+39	SAMN10173428	Tirosh_2018_skin	unlabelled	unlabelled	1
+40	SAMN07280324	Smits_2017_Hadza	unlabelled	unlabelled	1
+41	SAMEA4525170	studies-20_PRJEB9584	unlabelled	unlabelled	1
+42	SAMN23963396	Xiao_2021_China_infants	unlabelled	unlabelled	1
+43	SAMEA5243701	Costeira_2019_groundwater	unlabelled	unlabelled	1
+44	SAMN04330537	Wylie_2018_vagina_virome	unlabelled	unlabelled	1
+45	SAMEA3712804	Rowe_2017_hospital_wastewater	aquatic	aquatic:fresh water	2
+46	mgs92548	Mason_2014_oilspill	aquatic	aquatic:benthic	2
+47	SAMEA4544666	PRJEB14421_lake_sediment	aquatic	aquatic:fresh water	2
+48	SAMN07461114	Kitzinger_2019	aquatic	aquatic:marine	2
+49	SAMEA7723483	Shaffer_2021_EMP500	aquatic	aquatic:benthic	2
+50	SAMN10340206	Cagle_2019_river	aquatic	aquatic:fresh water	2
+51	SAMEA5816941	Gaffney_2019_marine_Doggerland	aquatic	aquatic:benthic	2
+52	SAMEA7724224	Shaffer_2021_EMP500	anthropogenic	anthropogenic:agriculture	3
+53	SAMEA4059242	PRJEB13832_sewage	anthropogenic	anthropogenic:wastewater	3
+54	SAMEA5982169	Brinch_2020_sewage_copenhagen	anthropogenic	anthropogenic:built environment	3
+55	mgs635507	Choi_2018_soil_grassland	anthropogenic	anthropogenic:agriculture	3
+56	mgs761403	Ciesielski_2019_wastewater	anthropogenic	anthropogenic:wastewater	3
+57	mgs635549	Choi_2018_soil_grassland	anthropogenic	anthropogenic:agriculture	3
+58	SAMEA7724359	Shaffer_2021_EMP500	anthropogenic	anthropogenic:built environment	3
+59	mgs537711	Ogwu_2019_soil_radiation	terrestrial	terrestrial:soil	4
+60	SAMEA9531885	Wang_2021_Arctic	terrestrial	terrestrial:permafrost	4
+61	SAMEA9531859	Wang_2021_Arctic	terrestrial	terrestrial:soil	4
+62	Metagenome_Phyllosphere_OF31_PERFECT	Finkel_2016_tamarix	terrestrial	terrestrial:arid	4
+63	mgp86013_23	Epihov_2019_soil_tropical	terrestrial	terrestrial:soil	4
+64	SAMN02440304	PAHSoil	terrestrial	terrestrial:soil	4
+65	Metagenome_Phyllosphere_OF32_PERFECT	Finkel_2016_tamarix	terrestrial	terrestrial	4
+66	SAMEA9532026	Wang_2021_Arctic	terrestrial	terrestrial:permafrost	4
+67	mgs486855	Choi_2017_soil	terrestrial	terrestrial:soil	4
+68	SAMEA7727182	Shaffer_2021_EMP500	terrestrial	terrestrial:arid	4
+69	mgs537744	Ogwu_2019_soil_radiation	terrestrial	terrestrial:soil	4
+70	SAMN10340781	PRJNA498955_oysters	host-associated	host-associated:animal host	5
+71	SAMN09382547	Yassour_2018_mothers_infants	host-associated	host-associated:animal host	5
+72	SAMEA6244360	Hagan_2019_paleofeces	host-associated	host-associated:animal host	5
+73	SAMN17617488	Larson_2022_elderly	host-associated	host-associated:animal host	5
+74	SAMN04585523	PRJNA316570_geese	host-associated	host-associated:animal host	5
+75	SAMN11954359	PRJNA546227_long-term_acute_care	host-associated	host-associated:animal host	5
+76	SRR6257468	Sadka_2016_premature_infants	host-associated	host-associated:animal host	5
+77	SAMEA104393686	Smillie_2018_FMT_CDI	host-associated	host-associated:animal host	5
+78	SAMEA7723720	Shaffer_2021_EMP500	host-associated	host-associated:animal host	5
+79	SAMEA104565373	RLBUHT_Cdiff	host-associated	host-associated:animal host	5
+80	SAMN07521880	Lloyd-Price_2019_HMP2IBD	host-associated	host-associated:animal host	5
+81	MMWV83040269ST	Schmidt_2022_FMT_metabolic_syndrome	host-associated	host-associated:animal host	5
+82	mgs118714	Sanders_2015_marine_mammals	host-associated	host-associated:animal host	5
+83	SAMN15295178	Kenny_2020_cholesterol	host-associated	host-associated:animal host	5
+84	SAMN07736287	Worby_2022_rUTI	host-associated	host-associated:animal host	5
+85	Karasov_2018_arabidopsis_NextMet194	Karasov_2018_arabidopsis	host-associated	host-associated:plant host	5
+86	MMPC53642802ST	Kartal_2021_pancreatic_cancer_Spain	host-associated	host-associated:animal host	5
+87	SAMN13091310	Liu_2019_exercise_prediabetes	host-associated	host-associated:animal host	5
+88	SAMEA104389595	Betiku_2018_trout	host-associated	host-associated:animal host	5
+89	SAMEA2582041	Qin_2014_liver_cirrhosis	host-associated	host-associated:animal host	5
+90	SAMN12418333	Bittinger_2020_infants	host-associated	host-associated:animal host	5
+91	MMAU96514280ST	Schmidt_2022_FMT_UC_CDI	host-associated	host-associated:animal host	5
+92	SAMN09092973	Burcham_2019_corpse	host-associated	host-associated:animal host	5
+93	SAMN11258446	Ravi_2019_ICU	host-associated	host-associated:animal host	5
+94	MMTN67442159ST	Schmidt_2022_FMT_UC	host-associated	host-associated:animal host	5
+95	SAMN08604427	Wang_2018_coral	host-associated	host-associated:animal host	5
+96	SAMN05194726	Gomez_2016_probiotics	host-associated	host-associated:animal host	5
+97	SAMN09948729	Pascelli_2020_sponge_virus	host-associated	host-associated:animal host	5
+98	SAMN12727814	Worsley-Tonks_2020_dog	host-associated	host-associated:animal host	5
+99	SAMN01780010	Morrow_2016_preterm_infants	host-associated	host-associated:animal host	5
+100	MBJT87587928ST	Kartal_2021_pancreatic_cancer_Germany	host-associated	host-associated:animal host	5
