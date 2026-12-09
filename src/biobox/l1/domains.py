@@ -70,6 +70,17 @@ those of card B-24.
 Inferred rows (card B-47c) are measured nowhere and are never copied. The two places that card must narrow are
 `_measured_uids` (the proteins a source measured: today every protein of its plan's files) and `_measured_rows`
 (the rows taken from a source's domain files: today all of them; there, `inferred_from IS NULL`).
+
+The backfill root (card B-86c, DEC-109, planning/design/B-86_idle_backfill.md §3.2). `plan`, `scan_shard`, `merge`,
+`rescan_shard`, `read_plan`, `shard_record`, `run_problem` and `sources` take `side`, a root laid out as the data root
+into which the backfill's run-steps publish. The stage's `protein_seq` (and `owned`) files are read from `root`, the
+data root, as always; the plan and shard records are also looked up in `side`; every refusal of a written step also
+looks there; and a named stage that is no copy source in the data root is one when its scan is complete in `side`
+(after the data root, so a stage of both is taken from the data root). Such a source is recorded with `"root":
+"side"` and its domain files are read from `side` (`_src_base`); a source in the data root is recorded as without
+`side`, so a build's plan and a backfill's are the same bytes when they copy from the same data-root stages. Nothing
+is written under the data root (`check_side`). The domain files and ledger are those of the build's scan, byte for
+byte: rows copied from either root are the rows a scan would write (above).
 """
 
 from __future__ import annotations
@@ -276,8 +287,9 @@ def _json_bytes(doc: dict) -> bytes:
     return json.dumps(doc, sort_keys=True, indent=1).encode() + b"\n"
 
 
-def _write_once(root: Path, out: Path, rel: str, data: bytes, what: str) -> None:
-    for base in dict.fromkeys([Path(root).resolve(), Path(out).resolve()]):
+def _write_once(root: Path, out: Path, rel: str, data: bytes, what: str, side: Path | None = None) -> None:
+    for base in dict.fromkeys([Path(root).resolve(), Path(out).resolve()]
+                              + ([] if side is None else [Path(side).resolve()])):
         if (base / rel).exists():
             raise FileExistsError(f"{base / rel}: {what} is written once; refusing to overwrite")
     path = Path(out) / rel
@@ -287,32 +299,54 @@ def _write_once(root: Path, out: Path, rel: str, data: bytes, what: str) -> None
     os.replace(tmp, path)
 
 
-def _find(root: Path, out: Path | None, rel: str) -> Path | None:
-    """`rel` in the root, else in `out` (written earlier by a direct call into another output root)."""
-    for base in [Path(root)] + ([] if out is None else [Path(out)]):
+def _find(root: Path, out: Path | None, rel: str, side: Path | None = None) -> Path | None:
+    """`rel` in the root, else in `out` (written earlier by a direct call into another output root), else in the
+    backfill root `side` (card B-86c)."""
+    for base in [Path(root)] + ([] if out is None else [Path(out)]) + ([] if side is None else [Path(side)]):
         if (base / rel).is_file():
             return base / rel
     return None
 
 
-def _plan_bytes(root: Path, stage: str, library: str, library_version: str, out: Path | None = None) -> bytes:
-    p = _find(root, out, _plan_rel(stage, library, library_version))
+def check_side(root: Path, out: Path | None, side: Path | None) -> None:
+    """Card B-86c (design §3.2): a scan into the backfill root `side` reads the data root `root` and writes nothing
+    there. ValueError when `side` is the data root, lies in it or holds it, or when the output root `out` lies in
+    the data root. Nothing to check without `side`."""
+    if side is None:
+        return
+    r, s = Path(root).resolve(), Path(side).resolve()
+    if s == r or s.is_relative_to(r) or r.is_relative_to(s):
+        raise ValueError(f"{side}: the backfill root may not be the data root {root}, lie in it or hold it")
+    if out is not None and Path(out).resolve().is_relative_to(r):
+        raise ValueError(f"{out}: a scan into the backfill root {side} writes nothing under the data root {root}")
+
+
+def _refuse_written(root: Path, out: Path, dirs: list[str], what: str, side: Path | None) -> None:
+    ledger.refuse_written(root, out, dirs, what)
+    if side is not None:
+        ledger.refuse_written(side, None, dirs, what)
+
+
+def _plan_bytes(root: Path, stage: str, library: str, library_version: str, out: Path | None = None,
+                side: Path | None = None) -> bytes:
+    p = _find(root, out, _plan_rel(stage, library, library_version), side)
     if p is None:
         raise FileNotFoundError(f"{Path(root) / _plan_rel(stage, library, library_version)}: no shard plan for "
                                 f"domains-{library}-{library_version} of stage {stage}; write it with domains.plan")
     return p.read_bytes()
 
 
-def read_plan(root: Path, stage: str, library: str, library_version: str, out: Path | None = None) -> dict:
-    """The stage's shard plan for one library (from the root, else from `out`)."""
-    return json.loads(_plan_bytes(root, stage, library, library_version, out))
+def read_plan(root: Path, stage: str, library: str, library_version: str, out: Path | None = None,
+              side: Path | None = None) -> dict:
+    """The stage's shard plan for one library (from the root, else from `out`, else from the backfill root `side`)."""
+    return json.loads(_plan_bytes(root, stage, library, library_version, out, side))
 
 
 def run_path(tmp: Path | None, root: Path, stage: str, library: str, library_version: str, k: int,
-             out: Path | None = None) -> Path:
+             out: Path | None = None, side: Path | None = None) -> Path:
     """Where `scan_shard` writes shard k's sorted run: under the scratch directory (`tmp`, else the
     system's), in a directory named by the plan's sha256, so runs of another plan never mix in."""
-    digest = hashlib.sha256(_plan_bytes(root, stage, library, library_version, out)).hexdigest()[:16]
+    digest = hashlib.sha256(_plan_bytes(root, stage, library, library_version, out, side)).hexdigest()[:16]
     return Path(tmp if tmp is not None else tempfile.gettempdir()) / SCAN_DIR / digest / f"shard-{k:05d}.parquet"
 
 
@@ -348,7 +382,8 @@ def _cut(rows: Iterator[tuple[bytes, int]], shard_residues: int) -> Iterator[dic
 
 
 def plan(root: Path, stage: str, gene_call_version: str, library: str, library_version: str, hmm_path: Path,
-         cutoff: str, shard_residues: int, out: Path | None = None, seq_stages: list[str] | None = None) -> dict:
+         cutoff: str, shard_residues: int, out: Path | None = None, seq_stages: list[str] | None = None,
+         side: Path | None = None) -> dict:
     """Write the stage's shard plan for one library under `out` (default `root`): its proteins sorted by
     protein_uid, cut into shards of at most `shard_residues` residues. Refuses when the stage's domains of
     this library are written already, or a plan exists, in `root` or `out`. Returns the shard count and
@@ -357,15 +392,19 @@ def plan(root: Path, stage: str, gene_call_version: str, library: str, library_v
     `seq_stages` (card B-47b): when it names a stage other than `stage`, the proteins that the first source among
     them measured with this scan (`sources`) are left out of the shards and recorded for the merge to copy (module
     docstring); the plan's `proteins` and `residues` stay the stage's, and the result adds the copied and scanned
-    counts. Without another stage named the plan is card B-24's, byte for byte."""
+    counts. Without another stage named the plan is card B-24's, byte for byte.
+
+    `side` (card B-86c): the backfill root. The stage's files are read from `root` as before, the refusals also look
+    in `side`, and a named stage is also a source when its scan is complete in `side` (`sources`); `check_side`."""
     root = Path(root)
     out = root if out is None else Path(out)
+    check_side(root, out, side)
     if not isinstance(shard_residues, int) or shard_residues < 1:
         raise ValueError(f"shard_residues {shard_residues!r}: must be a positive integer")
     lib_dir, step = _names(stage, library, library_version)
-    ledger.refuse_written(root, out, [lib_dir, f"ledger/stage={stage}/step={step}"], f"{step} of stage {stage}")
+    _refuse_written(root, out, [lib_dir, f"ledger/stage={stage}/step={step}"], f"{step} of stage {stage}", side)
     rel = _plan_rel(stage, library, library_version)
-    for base in dict.fromkeys([root.resolve(), out.resolve()]):
+    for base in dict.fromkeys([root.resolve(), out.resolve()] + ([] if side is None else [Path(side).resolve()])):
         if (base / rel).exists():
             raise FileExistsError(f"{base / rel}: the shard plan is written once; refusing to overwrite")
     files = _protein_files(root, gene_call_version, stage)
@@ -383,14 +422,14 @@ def plan(root: Path, stage: str, gene_call_version: str, library: str, library_v
         shards = list(_cut(_uid_lengths(files), shard_residues))
         doc = {**head, "proteins": sum(s["proteins"] for s in shards), "residues": sum(s["residues"] for s in shards),
                "shards": shards}
-        _write_once(root, out, rel, _json_bytes(doc), "the shard plan")
+        _write_once(root, out, rel, _json_bytes(doc), "the shard plan", side)
         return {"shards": len(shards), "proteins": doc["proteins"], "residues": doc["residues"]}
-    srcs, passed = sources(root, stage, library, library_version, hmm_sha256, cutoff, named)
+    srcs, passed = sources(root, stage, library, library_version, hmm_sha256, cutoff, named, side=side)
     total = {"proteins": 0, "residues": 0}
     counts = [{"proteins": 0, "residues": 0, "rows": 0, "proteins_with_hit": 0} for _ in srcs]
 
     def scanned() -> Iterator[tuple[bytes, int]]:
-        for u, n, k, rows in _walk(root, files, srcs, ["protein_uid"], owned=owned):
+        for u, n, k, rows in _walk(root, files, srcs, ["protein_uid"], owned=owned, side=side):
             total["proteins"] += 1
             total["residues"] += n
             if k < 0:
@@ -412,7 +451,7 @@ def plan(root: Path, stage: str, gene_call_version: str, library: str, library_v
            "z": Z_PROT, "dom_z": DOM_Z, "tools": _tools(), "copy": copy}
     if owned is not None:
         doc["owned"] = owned
-    _write_once(root, out, rel, _json_bytes(doc), "the shard plan")
+    _write_once(root, out, rel, _json_bytes(doc), "the shard plan", side)
     scanned_p, scanned_r = sum(s["proteins"] for s in shards), sum(s["residues"] for s in shards)
     return {"shards": len(shards), "proteins": doc["proteins"], "residues": doc["residues"],
             "scanned_proteins": scanned_p, "scanned_residues": scanned_r, "copied_proteins": copy["proteins"],
@@ -602,21 +641,25 @@ def _checked(root: Path, files: list[dict], what: str) -> list[Path]:
     return out
 
 
-def _source(root: Path, s: str, library: str, library_version: str, want: dict) -> tuple[dict | None, str | None]:
-    """(stage `s` as a source of copies, None), or (None, why it is not one): module docstring."""
+def _source(root: Path, s: str, library: str, library_version: str, want: dict,
+            base: Path | None = None) -> tuple[dict | None, str | None]:
+    """(stage `s` as a source of copies, None), or (None, why it is not one): module docstring. `base` (card B-86c):
+    the root that holds the scan's records, plan, domain files and ledger (default `root`, the data root, which
+    always holds the stage's `protein_seq` and `owned` files)."""
+    base = Path(root) if base is None else Path(base)
     lib_dir, step = _names(s, library, library_version)
     rec_rel = _record_rel(s, step)
-    rec_path = Path(root) / rec_rel
+    rec_path = base / rec_rel
     if not rec_path.is_file():
         return None, (f"no run record {rec_rel}: its {step} step is not complete (or did not run under run-step), so "
                       f"what it measured is not recorded")
-    if (Path(root) / f"runs/stage={s}/{step}.publishing.json").exists():
+    if (base / f"runs/stage={s}/{step}.publishing.json").exists():
         return None, f"its {step} step is being published (runs/stage={s}/{step}.publishing.json)"
     plan_rel = _plan_rel(s, library, library_version)
-    if not (Path(root) / plan_rel).is_file():
+    if not (base / plan_rel).is_file():
         return None, (f"no shard plan {plan_rel}: scanned in one process, which records no sha256 of its HMM file "
                       f"and no list of the proteins it measured")
-    raw_plan, raw_rec = (Path(root) / plan_rel).read_bytes(), rec_path.read_bytes()
+    raw_plan, raw_rec = (base / plan_rel).read_bytes(), rec_path.read_bytes()
     p, rec = json.loads(raw_plan), json.loads(raw_rec)
     if (p.get("stage"), p.get("library"), p.get("library_version")) != (s, library, library_version):
         return None, f"its plan {plan_rel} is of another stage or library"
@@ -631,11 +674,11 @@ def _source(root: Path, s: str, library: str, library_version: str, want: dict) 
     if not files or not led:
         return None, f"its run record {rec_rel} lists no domain files or no ledger of {step}"
     try:
-        _checked(root, [{k: o[k] for k in ("path", "bytes")} for o in files], f"its run record {rec_rel}")
+        _checked(base, [{k: o[k] for k in ("path", "bytes")} for o in files], f"its run record {rec_rel}")
         _checked(root, p["files"], f"its plan {plan_rel}")
         if "owned" in p:
             _check_owned(root, p["owned"], f"its plan {plan_rel}")
-        led_paths = _checked(root, led, f"its run record {rec_rel}")
+        led_paths = _checked(base, led, f"its run record {rec_rel}")
     except ValueError as e:
         return None, str(e)
     tools = {r for f in led_paths for r in pq.read_table(f, columns=["tool_versions_json"], partitioning=None)
@@ -722,15 +765,27 @@ def _round_source(root: Path, rid: str, library: str, library_version: str, want
 
 def sources(root: Path, stage: str, library: str, library_version: str, hmm_sha256: str, cutoff: str,
             seq_stages: list[str] | None, *, include_rounds: bool = True,
-            exclude_round: str | None = None) -> tuple[list[dict], list[dict]]:
+            exclude_round: str | None = None, side: Path | None = None) -> tuple[list[dict], list[dict]]:
     """(the sources of copies among `seq_stages` and completed rounds on disk, in order, each named once and never
     `stage` or `exclude_round` itself; the sources passed over, each with why), for a scan of `library`-`library_version`
     with the HMM file of sha256 `hmm_sha256` and `cutoff` in this process (cards B-47b, C-38f §3.6). Reads only small
-    records: run records, plans and the sources' ledgers."""
+    records: run records, plans and the sources' ledgers.
+
+    `side` (card B-86c, design §3.2): the backfill root, searched after the data root. A named stage that is no source
+    in the data root is one when its scan is complete in `side` (its record, plan, domain files and ledger there; its
+    proteins in the data root); such a source says `"root": "side"`, and its domain files are read from `side`
+    (`_src_base`). A source in the data root is described as without `side`, so a build's plan and a backfill's name
+    it alike."""
     want = {"hmm_sha256": hmm_sha256, "cutoff": cutoff, "z": Z_PROT, "dom_z": DOM_Z, "tools": _tools()}
     srcs, passed = [], []
     for s in dict.fromkeys(x for x in (seq_stages or ()) if x != stage):
         src, why = _source(Path(root), s, library, library_version, want)
+        if src is None and side is not None:
+            in_side, why_side = _source(Path(root), s, library, library_version, want, base=Path(side))
+            if in_side is not None:
+                src = {**in_side, "root": "side"}
+            else:
+                why = f"{why}; in the backfill root: {why_side}"
         if src is None:
             passed.append({"stage": s, "why": why})
         else:
@@ -946,13 +1001,24 @@ class _Rows:
         return out
 
 
+def _src_base(root: Path, side: Path | None, src: dict) -> Path:
+    """The root that holds source `src`'s domain files (card B-86c): the backfill root `side` for a source found
+    there (`"root": "side"`, `sources`), else the data root. ValueError for a backfill source without `side`."""
+    if src.get("root") != "side":
+        return Path(root)
+    if side is None:
+        raise ValueError(f"source {_src_id(src)} of the shard plan lies in the backfill root; give it (--side)")
+    return Path(side)
+
+
 def _walk(root: Path, files: list[Path], srcs: list[dict], columns: list[str] | None,
-          owned: dict | None = None) -> Iterator[tuple[bytes, int, int, list[pa.Table]]]:
+          owned: dict | None = None, side: Path | None = None) -> Iterator[tuple[bytes, int, int, list[pa.Table]]]:
     """(uid, length, k, rows) for every protein of the stage's protein_seq `files` (and shared-contig proteins of
     `owned` when given, card C-38h), in uid order: k the index of its source in `srcs` (the first that measured it)
-    or -1, and for k >= 0 that source's measured rows of the protein (`columns` of its domain files; empty when it
-    had no hit)."""
-    cursors = [_Rows([catalog.resolve_stage_file(Path(root), f["path"]) for f in s["files"]], columns, measured_only=True) for s in srcs]
+    or -1, and for k >= 0 that source's measured rows of the protein (`columns` of its domain files, from the
+    source's own root, `_src_base`; empty when it had no hit)."""
+    cursors = [_Rows([catalog.resolve_stage_file(_src_base(root, side, s), f["path"]) for f in s["files"]], columns,
+                     measured_only=True) for s in srcs]
     measured = [_measured_uids(root, s) for s in srcs]
     for u, n, k in _assign(_stage_uid_lengths(root, files, owned), measured):
         yield u, n, k, (cursors[k].take(u) if k >= 0 else [])
@@ -1012,10 +1078,10 @@ def _shard_proteins(root: Path, p: dict, s: dict) -> dict[bytes, str]:
 
 
 def _shard_inputs(root: Path, stage: str, library: str, library_version: str, hmm_path: Path, k: int,
-                  out: Path | None = None) -> tuple[bytes, dict, dict, dict[bytes, str]]:
+                  out: Path | None = None, side: Path | None = None) -> tuple[bytes, dict, dict, dict[bytes, str]]:
     """(the plan's bytes, the plan, its shard k, the shard's proteins), checked: k is one of the plan's shards,
     `hmm_path` is the plan's HMM file, and the proteins read are the plan's counts."""
-    raw = _plan_bytes(root, stage, library, library_version, out)
+    raw = _plan_bytes(root, stage, library, library_version, out, side)
     p = json.loads(raw)
     if not 0 <= k < len(p["shards"]):
         step = _names(stage, library, library_version)[1]
@@ -1032,25 +1098,28 @@ def _shard_inputs(root: Path, stage: str, library: str, library_version: str, hm
 
 
 def scan_shard(root: Path, stage: str, library: str, library_version: str, hmm_path: Path, k: int, cpus: int,
-               tmp: Path | None = None, out: Path | None = None) -> dict:
+               tmp: Path | None = None, out: Path | None = None, side: Path | None = None) -> dict:
     """Scan shard `k` of the stage's plan with `cpus` threads: write its sorted run under scratch
     (`run_path`) and its record (the run's sha256 and counts) under `out` (default `root`). Refuses a
     shard whose record exists in `root` or `out`, an HMM file other than the plan's, and proteins that
-    do not match the plan's counts."""
+    do not match the plan's counts. `side` (card B-86c): the backfill root, where the plan is also looked up and
+    the refusals also look (`check_side`)."""
     root = Path(root)
     out = root if out is None else Path(out)
+    check_side(root, out, side)
     ledger.check_scratch(tmp, root, out)
+    ledger.check_scratch(tmp, root, side)
     if not isinstance(cpus, int) or cpus < 1:
         raise ValueError(f"cpus {cpus!r}: give the thread count explicitly (at least 1)")
     lib_dir, step = _names(stage, library, library_version)
-    ledger.refuse_written(root, out, [lib_dir, f"ledger/stage={stage}/step={step}"], f"{step} of stage {stage}")
+    _refuse_written(root, out, [lib_dir, f"ledger/stage={stage}/step={step}"], f"{step} of stage {stage}", side)
     rel = _shard_rel(stage, library, library_version, k)
-    for base in dict.fromkeys([root.resolve(), out.resolve()]):
+    for base in dict.fromkeys([root.resolve(), out.resolve()] + ([] if side is None else [Path(side).resolve()])):
         if (base / rel).exists():
             raise FileExistsError(f"{base / rel}: shard {k} is scanned once; refusing to overwrite")
-    raw, p, s, proteins = _shard_inputs(root, stage, library, library_version, hmm_path, k, out)
+    raw, p, s, proteins = _shard_inputs(root, stage, library, library_version, hmm_path, k, out, side)
     rows = scan(proteins, hmm_path, p["cutoff"], cpus=cpus)
-    path = run_path(tmp, root, stage, library, library_version, k, out)
+    path = run_path(tmp, root, stage, library, library_version, k, out, side)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.unlink(missing_ok=True)  # a run left by an attempt that died before its record: scanned again
     spec = table("l1_domains")
@@ -1059,7 +1128,7 @@ def scan_shard(root: Path, stage: str, library: str, library_version: str, hmm_p
            "last": s["last"], "proteins": s["proteins"], "residues": s["residues"], "domains": len(rows),
            "proteins_with_hit": len({r["protein_uid"] for r in rows}), "run_sha256": ids.sha256_file(path).hex(),
            "run_bytes": path.stat().st_size}
-    _write_once(root, out, rel, _json_bytes(rec), f"the record of shard {k}")
+    _write_once(root, out, rel, _json_bytes(rec), f"the record of shard {k}", side)
     return {"shard": k, "proteins": s["proteins"], "residues": s["residues"], "domains": len(rows),
             "proteins_with_hit": rec["proteins_with_hit"]}
 
@@ -1067,20 +1136,24 @@ def scan_shard(root: Path, stage: str, library: str, library_version: str, hmm_p
 # --- a shard whose scratch run was lost (card C-12) --------------------------------------------------------
 
 
-def shard_record(root: Path, stage: str, library: str, library_version: str, k: int) -> dict | None:
-    """The published record of shard k (in the root), or None when there is none."""
-    p = _find(root, None, _shard_rel(stage, library, library_version, k))
+def shard_record(root: Path, stage: str, library: str, library_version: str, k: int,
+                 side: Path | None = None) -> dict | None:
+    """The published record of shard k (in the root, else in the backfill root `side`), or None when there is
+    none."""
+    p = _find(root, None, _shard_rel(stage, library, library_version, k), side)
     return None if p is None else json.loads(p.read_bytes())
 
 
-def run_problem(root: Path, stage: str, library: str, library_version: str, k: int, tmp: Path | None) -> str | None:
+def run_problem(root: Path, stage: str, library: str, library_version: str, k: int, tmp: Path | None,
+                side: Path | None = None) -> str | None:
     """Why the scratch run of shard k, whose record is published, cannot be merged as it is (`merge` would refuse
     it, or could not check it), or None: "is missing", "differs from the sha256 its record holds", or "cannot be
-    checked: its record holds no run sha256" (a record written without one)."""
-    rec = shard_record(root, stage, library, library_version, k)
+    checked: its record holds no run sha256" (a record written without one). `side`: the backfill root (card
+    B-86c), where the plan and record are also looked up."""
+    rec = shard_record(root, stage, library, library_version, k, side)
     if rec is None:
         raise FileNotFoundError(f"shard {k} of domains-{library}-{library_version}, stage {stage}: no record")
-    path = run_path(tmp, root, stage, library, library_version, k)
+    path = run_path(tmp, root, stage, library, library_version, k, side=side)
     if not path.is_file():
         return "is missing"
     if "run_sha256" not in rec:
@@ -1091,29 +1164,30 @@ def run_problem(root: Path, stage: str, library: str, library_version: str, k: i
 
 
 def rescan_shard(root: Path, stage: str, library: str, library_version: str, hmm_path: Path, k: int, cpus: int,
-                 tmp: Path | None = None) -> dict:
+                 tmp: Path | None = None, side: Path | None = None) -> dict:
     """Scan shard k again into scratch (`run_path`) for a shard whose record is published in `root` but whose run
     is gone or damaged, e.g. after a reboot cleared /tmp (card C-12). The record is not written again: the new run
     must reproduce it. Its sha256 must equal the record's `run_sha256`; a record that holds none (written without
     one) is checked by its domain and hit counts instead, and the result says `"verified": "counts"`. On a mismatch
     the new run is deleted, the run in scratch is left as it was, and a ValueError names the shard. Refuses, like
     `scan_shard`, when the stage's domains are written, the HMM file is not the plan's, or the proteins do not
-    match the plan."""
+    match the plan. `side` (card B-86c): the backfill root, where the plan and the record are also looked up."""
     root = Path(root)
-    ledger.check_scratch(tmp, root)
+    check_side(root, None, side)
+    ledger.check_scratch(tmp, root, side)
     if not isinstance(cpus, int) or cpus < 1:
         raise ValueError(f"cpus {cpus!r}: give the thread count explicitly (at least 1)")
     lib_dir, step = _names(stage, library, library_version)
-    ledger.refuse_written(root, root, [lib_dir, f"ledger/stage={stage}/step={step}"], f"{step} of stage {stage}")
-    rec = shard_record(root, stage, library, library_version, k)
+    _refuse_written(root, root, [lib_dir, f"ledger/stage={stage}/step={step}"], f"{step} of stage {stage}", side)
+    rec = shard_record(root, stage, library, library_version, k, side)
     if rec is None:
         raise FileNotFoundError(f"shard {k} of {step}, stage {stage}: no published record to scan it again for; "
                                 "scan it with domains.scan_shard")
-    raw, p, s, proteins = _shard_inputs(root, stage, library, library_version, hmm_path, k)
+    raw, p, s, proteins = _shard_inputs(root, stage, library, library_version, hmm_path, k, side=side)
     if rec["plan_sha256"] != hashlib.sha256(raw).hexdigest() or rec["shard"] != k:
         raise ValueError(f"shard {k} of {step}, stage {stage}: its record is of another plan or shard")
     rows = scan(proteins, hmm_path, p["cutoff"], cpus=cpus)
-    path = run_path(tmp, root, stage, library, library_version, k)
+    path = run_path(tmp, root, stage, library, library_version, k, side=side)
     path.parent.mkdir(parents=True, exist_ok=True)
     new = path.with_name(f".rescan-{os.getpid()}-{path.name}")
     spec = table("l1_domains")
@@ -1136,28 +1210,33 @@ def rescan_shard(root: Path, stage: str, library: str, library_version: str, hmm
 
 
 def merge(root: Path, stage: str, library: str, library_version: str, tmp: Path | None = None,
-          max_file_bytes: int = layout.MAX_FILE_BYTES, out: Path | None = None) -> dict:
+          max_file_bytes: int = layout.MAX_FILE_BYTES, out: Path | None = None, side: Path | None = None) -> dict:
     """Write the shards' runs, in shard order, as the stage's domain files and ledger under `out`
     (default `root`): the files `run` writes. Every shard needs its record (in `root` or `out`) and a run
     whose sha256 is the record's (for a record that holds no run sha256, whose row count is the record's
-    domains; build-stage scans such a shard again first, `rescan_shard`); otherwise nothing is written."""
+    domains; build-stage scans such a shard again first, `rescan_shard`); otherwise nothing is written.
+    `side` (card B-86c): the backfill root, where the plan and the shard records are also looked up, the refusals
+    also look, and the domain files of a copy source found there are read (`_src_base`)."""
     root = Path(root)
     out_root = root if out is None else Path(out)
+    check_side(root, out_root, side)
     ledger.check_scratch(tmp, root, out_root)
+    ledger.check_scratch(tmp, root, side)
     lib_dir, step = _names(stage, library, library_version)
-    ledger.refuse_written(root, out_root, [lib_dir, f"ledger/stage={stage}/step={step}"], f"{step} of stage {stage}")
-    raw = _plan_bytes(root, stage, library, library_version, out)
+    _refuse_written(root, out_root, [lib_dir, f"ledger/stage={stage}/step={step}"], f"{step} of stage {stage}", side)
+    raw = _plan_bytes(root, stage, library, library_version, out, side)
     p, digest = json.loads(raw), hashlib.sha256(raw).hexdigest()
-    missing = [k for k in range(len(p["shards"])) if _find(root, out, _shard_rel(stage, library, library_version, k)) is None]
+    missing = [k for k in range(len(p["shards"]))
+               if _find(root, out, _shard_rel(stage, library, library_version, k), side) is None]
     if missing:
         raise FileNotFoundError(f"{step} of stage {stage}: no record of shard {', '.join(map(str, missing))} "
                                 f"of {len(p['shards'])}; scan it with domains.scan_shard")
     recs, runs = [], []
     for k in range(len(p["shards"])):
-        rec = json.loads(_find(root, out, _shard_rel(stage, library, library_version, k)).read_bytes())
+        rec = json.loads(_find(root, out, _shard_rel(stage, library, library_version, k), side).read_bytes())
         if rec["plan_sha256"] != digest or rec["shard"] != k:
             raise ValueError(f"shard {k}: its record is of another plan or shard")
-        path = run_path(tmp, root, stage, library, library_version, k, out)
+        path = run_path(tmp, root, stage, library, library_version, k, out, side)
         if not path.is_file():
             raise FileNotFoundError(f"{path}: the run of shard {k} is not in the scratch directory; its record "
                                     "is published, so scan the shard again into this scratch directory")
@@ -1170,7 +1249,7 @@ def merge(root: Path, stage: str, library: str, library_version: str, tmp: Path 
         runs.append(path)
     models: set[str] = set()
     if "copy" in p:  # card B-47b
-        return _merge_copies(root, out_root, stage, lib_dir, step, p, recs, runs, max_file_bytes)
+        return _merge_copies(root, out_root, stage, lib_dir, step, p, recs, runs, max_file_bytes, side)
 
     def batches() -> Iterator[pa.RecordBatch]:
         for path in runs:
@@ -1185,7 +1264,7 @@ def merge(root: Path, stage: str, library: str, library_version: str, tmp: Path 
 
 
 def _merge_copies(root: Path, out_root: Path, stage: str, lib_dir: str, step: str, p: dict, recs: list[dict],
-                  runs: list[Path], max_file_bytes: int) -> dict:
+                  runs: list[Path], max_file_bytes: int, side: Path | None = None) -> dict:
     """`merge` of a plan that copies (card B-47b): the shards' rows and the copied rows in uid order, as one sorted
     stream, written as `run` writes a full scan. Before anything is written: this process's tool versions are the
     plan's, every file of the stage and of its sources has the bytes the plan lists, and every domain file copied from
@@ -1202,7 +1281,7 @@ def _merge_copies(root: Path, out_root: Path, stage: str, lib_dir: str, step: st
         _check_owned(root, p["owned"], "the shard plan")
     srcs = copy["sources"]
     for s in srcs:
-        _checked(root, s["files"], f"the shard plan (domain files of {_src_id(s)})")
+        _checked(_src_base(root, side, s), s["files"], f"the shard plan (domain files of {_src_id(s)})")
         if "coverage_files" in s:
             _checked(root, s["coverage_files"], f"the shard plan (round_coverage of {_src_id(s)})")
         else:
@@ -1231,7 +1310,7 @@ def _merge_copies(root: Path, out_root: Path, stage: str, lib_dir: str, step: st
         # wilkcomp02, 2026-11-15, tests/r2/test_b47b_copy_memory.py before this rule)
         pend: list[pa.Table] = []
         held = 0
-        for u, n, k, rows in _walk(root, files, srcs, None, owned=p.get("owned")):
+        for u, n, k, rows in _walk(root, files, srcs, None, owned=p.get("owned"), side=side):
             if k < 0:
                 continue
             c = counts[k]
@@ -2080,9 +2159,10 @@ def merge_round(root: Path, rid: str, library: str, library_version: str, *, tmp
 
 def main(argv: list[str] | None = None) -> int:
     """`python -m biobox.l1.domains rescan --root R (--stage S | --round RID) --library L --library-version V
-    --hmm F --shard K --cpus N --tmp D`: `rescan_shard` (or `rescan_round_shard`) in its own process, as
-    build-stage / run_round runs it (cards C-12, C-38f). It writes nothing into the root, so it is not a
-    run-step. Prints one JSON line; exit 2 with the reason on a refusal."""
+    --hmm F --shard K --cpus N --tmp D [--side B]`: `rescan_shard` (or `rescan_round_shard`) in its own process, as
+    build-stage / run_round runs it (cards C-12, C-38f), or the backfill (`--side`, the backfill root, card B-86c; a
+    stage only). It writes nothing into the root, so it is not a run-step. Prints one JSON line; exit 2 with the
+    reason on a refusal."""
     ap = argparse.ArgumentParser(prog="python -m biobox.l1.domains")
     ap.add_argument("action", choices=["rescan"])
     for name in ("--root", "--library", "--library-version", "--hmm", "--tmp"):
@@ -2092,15 +2172,18 @@ def main(argv: list[str] | None = None) -> int:
     who.add_argument("--round", dest="round_id")
     ap.add_argument("--shard", type=int, required=True)
     ap.add_argument("--cpus", type=int, required=True)
+    ap.add_argument("--side", help="the backfill root (card B-86c): the plan and the shard's record are there")
     a = ap.parse_args(argv)
     try:
         if a.round_id is not None:
+            if a.side is not None:
+                raise ValueError("--side is taken with --stage only (a round is never scanned into the backfill root)")
             res = rescan_round_shard(Path(a.root), a.round_id, a.library, a.library_version, Path(a.hmm),
                                      a.shard, a.cpus, tmp=Path(a.tmp))
             tag = {"round": a.round_id}
         else:
             res = rescan_shard(Path(a.root), a.stage, a.library, a.library_version, Path(a.hmm),
-                               a.shard, a.cpus, tmp=Path(a.tmp))
+                               a.shard, a.cpus, tmp=Path(a.tmp), side=None if a.side is None else Path(a.side))
             tag = {"stage": a.stage}
     except (ValueError, FileNotFoundError, FileExistsError) as e:
         print(f"domains rescan: {e}", file=sys.stderr)
