@@ -12,7 +12,9 @@ files and their run records (byte for byte), and the data root's listing before 
   a copy source for a later scan; a second call admits nothing. A file whose bytes are not its record's, a plan whose
   HMM is not the library's `refdb.yaml` entry (or a library not in it), and a stage whose `protein_seq` files are not
   the plan's are refused and nothing is written. A plan that copies from a stage in the backfill root is admitted
-  after that stage, and refused when that stage is not admitted.
+  after that stage, and refused when that stage is not admitted. DEC-109 (3): a new version of the library is admitted
+  nowhere (and the call succeeds) while an annotated stage of the plan holds another version without a complete scan
+  of the new one, and admitted when every annotated stage has one.
 - `bio-box backfill admit` writes `admitted.tsv` (one row per admitted stage-library) and keeps the rows of the same
   release on a second call.
 - `stage_check.py` item 5 accepts a domain record published by admission on a stage built at depth `called`, and
@@ -253,6 +255,42 @@ def test_b86d_a_plan_copying_from_the_backfill_root_is_admitted_after_its_source
     assert calls == [("A", SCAN), ("B", SCAN)]
     for s in ("A", "B"):
         assert _scan_files(data, s) == _scan_files(side, s) != {}
+
+
+def _other_version(data: Path, stage: str) -> None:
+    """The stage annotated in the data root with another version of the library (`test-0`), as a build leaves it."""
+    p = data / f"l1/domains/library={LIB}-0/stage={stage}/part-0.parquet"
+    p.parent.mkdir(parents=True)
+    p.write_bytes(b"x")
+    (data / f"runs/stage={stage}/domains-{LIB}-0.json").write_text(json.dumps({"stage": stage, "outputs": []}))
+
+
+def test_b86d_a_new_version_is_held_unless_every_annotated_stage_has_it(world, tmp_path):
+    """DEC-109 (3): no release holds two Pfam versions. A holds test-0; B's complete test-1 scan is not admitted while
+    A (annotated, in the plan) has no complete test-1 scan: nothing is written and the call succeeds."""
+    w = world
+    data, side = _roots(w, tmp_path)
+    _other_version(data, "A")
+    before = _listing(data)
+    calls: list = []
+    code, rows = _admit(w, data, side, ["A", "B", "C", "D"], calls=calls)
+    assert code == 0, rows  # not a failure: the train goes on at the old version
+    assert calls == [] and _listing(data) == before
+    r = _by(rows)[f"B/{LIBV}"]
+    assert r["state"] == "held" and f"{LIB}-0" in r["why"] and "A" in r["why"], r
+    # A out of the plan: no stage of the release holds another version, and B is admitted
+    code, rows = _admit(w, data, side, ["B", "C", "D"], calls=calls)
+    assert code == 0 and _by(rows)[f"B/{LIBV}"]["state"] == "admitted" and calls == [("B", SCAN)]
+
+
+def test_b86d_a_new_version_is_admitted_when_every_annotated_stage_has_it(world, tmp_path):
+    w = world
+    data, side = _roots(w, tmp_path)
+    _other_version(data, "B")  # B holds test-0 and has a complete test-1 scan: the only annotated stage
+    calls: list = []
+    code, rows = _admit(w, data, side, ["A", "B", "C", "D"], calls=calls)
+    assert code == 0 and _by(rows)[f"B/{LIBV}"]["state"] == "admitted" and calls == [("B", SCAN)], rows
+    assert _scan_files(data, "B") == _scan_files(side, "B")
 
 
 def test_b86d_cli_writes_admitted_tsv_and_keeps_the_rows_of_the_release(world, tmp_path):

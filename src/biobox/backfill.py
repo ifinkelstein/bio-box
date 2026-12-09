@@ -74,6 +74,10 @@ that stage is not admitted (not among `--stages`, incomplete or refused): its ro
 be in the data root for the record to hold. run-step publishes the lot at once, so `domains.sources` and
 `stage.build_stage` read the stage as scanned with the library, as after a build. Anything refused is reported with
 why and nothing of it is written; the call goes on with the rest and exits 1 (0 when nothing was refused, 75 on STOP).
+DEC-109 (3), no release holds two versions of a library: a version that differs from one the stages of `--stages`
+hold (or would hold after this call) is admitted only when every annotated stage among them (holding any version of
+the library, or about to) would hold it after this call; otherwise it is admitted nowhere (`held`, one line says
+why), which is no failure: the train goes on at the version the stages hold.
 `--tsv` writes the admitted stage-libraries (release, stage, library, files, bytes, the backfill's CPU-minutes from
 `B`'s run records), keeping the rows of the same `--release` from an earlier call (a first launch run again).
 The release train runs it on a first launch only (`release_train.sh`, step 1c); `admitted_by_backfill` tells such a
@@ -563,6 +567,49 @@ def _backfill_cpu(side: Path, stage: str, step: str) -> float:
                if p.is_file() and not p.name.endswith(".publishing.json"))
 
 
+def _root_versions(root: Path, stage: str, name: str) -> set[str]:
+    """The versions of library `name` the data root holds for `stage`: a domain or scan directory with files, or the
+    run record of a scan step."""
+    pre, out = f"library={name}-", set()
+    for rel in ("l1/domains", ARTIFACTS["domain_scan"].location):
+        base = Path(root) / rel
+        for d in base.glob(f"{pre}*/stage={stage}") if base.is_dir() else ():
+            if _has_files(d):
+                out.add(d.parent.name[len(pre):])
+    runs = Path(root) / "runs" / f"stage={stage}"
+    for p in runs.glob(f"domains-{name}-*.json") if runs.is_dir() else ():
+        if not (p.name.endswith((".publishing.json", ".plan.json")) or ".shard-" in p.name):
+            out.add(p.name[len(f"domains-{name}-"):-len(".json")])
+    return out
+
+
+def _mixed_versions(root: Path, stages: list[str], pending: list[tuple[str, str, str]]) -> dict[tuple[str, str], str]:
+    """DEC-109 (3), no release holds two versions of a library: {(name, version): why} for each version to admit that
+    differs from a version the plan's stages hold (or would hold after this admission) and that some annotated stage
+    of the plan (one holding any version of the library, or about to) would not hold after it. Such a version is
+    admitted nowhere; the train goes on at the version the stages hold."""
+    held = {}
+    for name in sorted({n for _, n, _ in pending}):
+        have = {s: _root_versions(root, s, name) for s in stages}
+        new: dict[str, set[str]] = {}
+        for s, n, v in pending:
+            if n == name:
+                new.setdefault(v, set()).add(s)
+        versions = set().union(*have.values(), new)
+        if len(versions) <= 1:
+            continue
+        annotated = {s for s in stages if have[s]}.union(*new.values())
+        for v, ss in sorted(new.items()):
+            lacking = sorted(s for s in annotated if v not in have[s] and s not in ss)
+            if lacking:
+                others = ", ".join(f"{name}-{o}" for o in sorted(versions - {v}))
+                held[(name, v)] = (
+                    f"{name}-{v} is admitted nowhere (DEC-109 (3): no release holds two {name} versions): the plan's "
+                    f"stages hold {others}, and {', '.join(lacking)} {'has' if len(lacking) == 1 else 'have'} no "
+                    f"complete scan of {name}-{v} in the backfill root; the train goes on at the version they hold")
+    return held
+
+
 def _staging_of(prof: Profile, stage: str, step: str) -> Path:
     return Path(prof.tmp) / "staging" / f"{stage}.{step}"  # as runstep.run_step names it
 
@@ -573,7 +620,7 @@ def admit(prof: Profile, root: Path, side: Path, stages: list[str], *, refdb: Pa
           load: Callable[[], float] | None = None) -> tuple[int, list[dict]]:
     """`bio-box backfill admit` (module docstring, "Admission"): (0, or 1 when anything was refused, or 75 on STOP;
     one row per stage-library of `stages` scanned in the backfill root, with its state: admitted, in_root,
-    incomplete or refused, and why). `run` (tests only) stands in for `runstep.run_step` (its signature); `clock`,
+    incomplete, held (DEC-109 (3), `_mixed_versions`) or refused, and why). `run` (tests only) stands in for `runstep.run_step` (its signature); `clock`,
     `cpu` and `load` are passed to it. ValueError when the roots overlap or the data root is missing."""
     root, side = Path(root).resolve(), Path(side).resolve()
     refdb = Path(refdb) if refdb is not None else default_refdb()
@@ -608,6 +655,12 @@ def admit(prof: Profile, root: Path, side: Path, stages: list[str], *, refdb: Pa
                 say({**row, "state": "incomplete"})
             else:
                 pending.append((st, name, ver))
+    held = _mixed_versions(root, list(dict.fromkeys(stages)), pending)
+    for why in held.values():
+        _say(why)  # one line per version held back; not a refusal
+    for c in [c for c in pending if (c[1], c[2]) in held]:
+        pending.remove(c)
+        rows.append({"stage": c[0], "library": f"{c[1]}-{c[2]}", "state": "held", "why": held[(c[1], c[2])]})
     while pending:
         progressed = False
         for c in list(pending):
