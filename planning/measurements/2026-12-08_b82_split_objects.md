@@ -351,3 +351,9 @@ more than `1,000` apart (widest `2,740,947` records, the contigs of IMG genome `
 (`Methanomassiliicoccaceae Th196P4bin34`) near record `103,344` and again near `2,844,291`). The other ten cut as §3
 assumed. Cutting these two further would need case variants in different objects, whose default variant could then
 move (`store._write_tables`): not done (DEC-110 keeps them together).
+
+**Tower** (*measured*, 2026-12-09 `06:01` CST): all `23` split sets in `tower:sources/<STAGE>.split/`, each
+`sha256sum -c` of its own `SHA256SUMS` exit `0` with no other file: the eleven sets of §6.1 as mirrored then, and the
+`12` of this section mirrored anew after their earlier `.split` directories were removed (relayed single-stream from
+the laptop by `scripts/orchestrator/relay_to_tower.sh --streams 1`; the pod cannot reach tower). The whole suite on this
+branch (`--shards 8`, wilkcomp02, 2026-12-09): every shard passed.
