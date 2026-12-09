@@ -137,7 +137,8 @@ A scan in shards (cards B-24, C-11). Residues are known only after gene calling,
 estimate is made when the build reaches it and its record does not exist. When it exceeds
 `SHARD_MARGIN` of the budget (or a shard plan for it is already published), the scan runs as steps
 of its own: `domains-<lib>-<ver>.plan` (`bio-box stage domains plan`, shards of at most
-`shard_residues(profile)` residues: what fits `SHARD_MARGIN` of the budget at `SCAN_CPU_MIN_PER_M`),
+`shard_residues(profile, lib, ver)` residues: what fits `SHARD_MARGIN` of the budget at `SCAN_CPU_MIN_PER_M` times
+the library version's `SCAN_RATE_FACTOR`, card R-29; the estimate of the scan is at the same rate),
 then `domains-<lib>-<ver>.shard-<k>` for each shard (`... shard --shard K --cpus C`), then the merge
 (`... merge`) under the scan step's own name, so its run record is the scan's. The plan depends on
 the inputs, the budget and the margin only, never on J or C, and the merged files are those of the
@@ -371,6 +372,14 @@ INGEST_FIXED_CPU_MIN = 0.07
 # 2026-11-10_import_ladder/README.md); the larger rate is used (card C-13). Applied to every library. It is
 # an estimate for libraries other than Pfam.
 SCAN_CPU_MIN_PER_M = 7.96
+# A library version's scan cost per residue against the rate above, which is Pfam 38.2's (card R-29, DEC-108, DEC-109).
+# Pfam 39.0: 1.574, measured (card R-28, wilkcomp02, 2026-12-08, `r28_scan.py`, planning/measurements/
+# 2026-12-08_r28_pfam_39.md §5): the CPU time that grows with the residues (a full scan less a one-protein scan, both
+# libraries interleaved, three repetitions) of the micro-S0 fixture's 854 proteins, 244.71 CPU-s with 39.0 against
+# 155.47 with 38.2 (derived: 244.71 / 155.47 = 1.574; per repetition 1.594, 1.526, 1.605). So 39.0 scans at 12.53
+# CPU-minutes per million residues (derived: 7.96 x 1.574), shards are cut to that rate and a 39.0 scan is estimated
+# at it. A library version not listed scans at the rate above (factor 1), as before this card.
+SCAN_RATE_FACTOR: dict[tuple[str, str], float] = {("pfam", "38.2"): 1.0, ("pfam", "39.0"): 1.574}
 # Clustering (cards B-36, B-42). Measured, wilkcomp02, 2026-11-10, the clustering run records of the 10 Gbp
 # rebuild, 16 threads each (branch build/r10, planning/measurements/2026-11-10_rebuild_10gbp.md, "Per-step numbers,
 # phase 1"): `rN.1b` 284.10 CPU-minutes for 2,053,075 proteins and `rN.1` 2,195.91 for 10,620,684. The estimate is
@@ -989,8 +998,21 @@ def stage_residues(root: Path, stage: str, gene_call_version: str) -> int:
     return total
 
 
-def scan_cpu_min(residues: int) -> float:
-    return residues * SCAN_CPU_MIN_PER_M / 1e6
+def scan_rate_factor(library: str | None = None, version: str | None = None) -> float:
+    """The scan cost per residue of `library` at `version` against `SCAN_CPU_MIN_PER_M` (`SCAN_RATE_FACTOR`, card
+    R-29); 1 for a library version without a measured rate, or none given."""
+    return SCAN_RATE_FACTOR.get((library, version), 1.0)
+
+
+def scan_cpu_min_per_m(library: str | None = None, version: str | None = None) -> float:
+    """CPU-minutes per million residues of a scan with `library` at `version` (Pfam 38.2's rate without them)."""
+    f = scan_rate_factor(library, version)
+    return SCAN_CPU_MIN_PER_M if f == 1.0 else SCAN_CPU_MIN_PER_M * f
+
+
+def scan_cpu_min(residues: int, library: str | None = None, version: str | None = None) -> float:
+    """CPU-minutes of a scan of `residues` residues with `library` at `version` (card R-29: at its own rate)."""
+    return residues * scan_cpu_min_per_m(library, version) / 1e6
 
 
 def cluster_cpu_min(proteins: int) -> float:
@@ -1170,10 +1192,11 @@ def _cluster_gate(prof: Profile, b: Build, root: Path) -> str | None:
     return cluster_refusal(prof, b.release, n, _one_process(prof, b, root))
 
 
-def shard_residues(prof: Profile) -> int:
+def shard_residues(prof: Profile, library: str | None = None, version: str | None = None) -> int:
     """Residues per scan shard: what fits in `SHARD_MARGIN` of the profile's `cpu_min_per_process` at the
-    measured rate (`SCAN_CPU_MIN_PER_M`), at least one. Nothing else: not the jobs, not the threads."""
-    return max(1, int(prof.cpu_min_per_process * SHARD_MARGIN * 1e6 / SCAN_CPU_MIN_PER_M))
+    measured rate of `library` at `version` (`scan_cpu_min_per_m`: `SCAN_CPU_MIN_PER_M` without them, card R-29),
+    at least one. Nothing else: not the jobs, not the threads."""
+    return max(1, int(prof.cpu_min_per_process * SHARD_MARGIN * 1e6 / scan_cpu_min_per_m(library, version)))
 
 
 def _domain_seq_stages(root: Path, stage: str, lib: Library) -> list[str]:
@@ -1204,13 +1227,16 @@ def _sharded(prof: Profile, b: Build, root: Path, step: Step) -> bool:
              f"then its shards over the residues left, then the merge")
         return True
     residues = stage_residues(root, b.stage, b.gene_call_version)
-    est = scan_cpu_min(residues)
+    est = scan_cpu_min(residues, lib.name, lib.version)  # card R-29: at the library version's rate
     if est <= SHARD_MARGIN * prof.cpu_min_per_process:
         return False
+    f = scan_rate_factor(lib.name, lib.version)
+    rate = (f"{SCAN_CPU_MIN_PER_M} CPU-min per million residues, measured for Pfam on wilkcomp02, 2026-11-10"
+            + ("" if f == 1.0 else f", x {f} for {lib.name} {lib.version} (card R-29)"))
     _say(f"{b.stage}.{step.name}: the scan of {residues:,} residues is estimated at {est:,.1f} CPU-minutes in one "
-         f"process ({SCAN_CPU_MIN_PER_M} CPU-min per million residues, measured for Pfam on wilkcomp02, "
-         f"2026-11-10), over {SHARD_MARGIN:.0%} of the profile's cpu_min_per_process of {prof.cpu_min_per_process} "
-         f"(AGENTS §7.2); it runs in shards of at most {shard_residues(prof):,} residues, one step each")
+         f"process ({rate}), over {SHARD_MARGIN:.0%} of the profile's cpu_min_per_process of "
+         f"{prof.cpu_min_per_process} (AGENTS §7.2); it runs in shards of at most {shard_residues(prof, lib.name, lib.version):,} residues, "
+         f"one step each")
     return True
 
 
@@ -1231,7 +1257,8 @@ def scan_steps(prof: Profile, b: Build, step: Step, n_shards: int | None, cpus: 
 
     hmm = str(Path(lib.hmm).resolve())
     plan = Step(b.stage, f"{step.name}.plan", dm("plan", "--hmm", hmm, "--cutoff", lib.cutoff,
-                                                 "--shard-residues", str(shard_residues(prof))))
+                                                 "--shard-residues",
+                                                 str(shard_residues(prof, lib.name, lib.version))))
     if n_shards is None:
         return [plan]
     return [plan,
@@ -1548,7 +1575,8 @@ def _scan_in_shards(prof: Profile, b: Build, root: Path, step: Step, one: Callab
         c, res = p["copy"], sum(s["residues"] for s in p["shards"])
         _say(f"{b.stage}.{step.name}: the plan copies the rows of {c['proteins']:,} proteins ({c['residues']:,} "
              f"residues) measured in {', '.join(domains._src_id(s) for s in c['sources']) or 'no stage'} and scans "
-             f"{res:,} residues in {shards} shards, estimated at {scan_cpu_min(res):,.1f} CPU-minutes")
+             f"{res:,} residues in {shards} shards, estimated at "
+             f"{scan_cpu_min(res, lib.name, lib.version):,.1f} CPU-minutes")
     subs = scan_steps(prof, b, step, shards, cpus)
     if run is None:
         run = _process_runner(_profile_file(prof, scratch_of(prof, b)))
@@ -1622,7 +1650,7 @@ def run_round(
     if jobs < 1 or cpus < 1 or jobs * cpus > allowance:
         _say(f"refused: --scan-jobs {jobs} x --scan-cpus {cpus} does not fit allowance {allowance}")
         return runstep.EXIT_REFUSED, prep
-    limit = shard_residues(prof) if shard_residues_limit is None else shard_residues_limit
+    limit = shard_residues(prof, lib.name, lib.version) if shard_residues_limit is None else shard_residues_limit
     if limit < 1:
         _say(f"refused: --shard-residues {limit}: must be at least 1")
         return runstep.EXIT_REFUSED, prep
@@ -1670,7 +1698,8 @@ def run_round(
     c, res = p["copy"], sum(s["residues"] for s in p["shards"])
     _say(f"{rid}.{step_name}: copies {c['proteins']:,} proteins ({c['residues']:,} residues) from "
          f"{', '.join(domains._src_id(s) for s in c['sources']) or 'no source'} and scans "
-         f"{res:,} residues in {n_shards} shards, estimated at {scan_cpu_min(res):,.1f} CPU-minutes")
+         f"{res:,} residues in {n_shards} shards, estimated at {scan_cpu_min(res, lib.name, lib.version):,.1f} "
+         f"CPU-minutes")
 
     shard_steps = [
         Step(rid, f"{step_name}.shard-{k:05d}",
