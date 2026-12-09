@@ -14,7 +14,7 @@
 #   wait         r26.12.1's RELAYED ($P1/RELAYED) and tower's verified sums of r26.12.1 ($P/tower/SHA256SUMS.r26_12_1,
 #                pushed by `tower_relay.sh attest`), looked for every POLL_S, at most WAIT_PREV_S.
 #   tree         TREE_SRC copied to $P/tree; the promoted confs are written there, never into TREE_SRC.
-#   metrics      oci_metrics.py in its own unit until $P/RELAYED (or 120 h).
+#   metrics      oci_metrics.py in its own unit until $P/RELAYED (or 336 h).
 #   gates        every gate of card A-44 into $P/GATES.json (value, threshold, pass); one failed gate writes FAILED.
 #   ownership    card A-29's exact contig ownership (a29_r26_11_5_chain.compute) over r26.12.1's root and the chain, in
 #                the image, into $P/promote/ownership.json (read only on the root and the inputs).
@@ -671,7 +671,7 @@ if ! is_done metrics; then
     run metrics systemd-run --user --unit="$METRICS_UNIT" --collect \
       -p StandardOutput=append:"$P/metrics.log" -p StandardError=append:"$P/metrics.log" \
       nice -n 10 python3 -I "$TREE/scripts/oci/oci_metrics.py" --pipeline "$P" --stages-home "$STAGES_HOME" \
-      --c46 "$BASE/c46" --train-dir "$WORK" --train-dir "$RHWORK" --max-hours 120 \
+      --c46 "$BASE/c46" --train-dir "$WORK" --train-dir "$RHWORK" --max-hours 336 \
       || die metrics "could not launch unit $METRICS_UNIT"
   fi
   done_step metrics
@@ -681,6 +681,7 @@ fi
 stop_check gates
 if ! is_done gates; then
   log "gates: checking (thresholds approved: $GATES_APPROVED)"
+  rm -f "$P/GATES.json"  # this chain's own record of an earlier check; never read in place of a new one
   python3 -I "$HELPER" gates --out "$P/GATES.json" --tree "$TREE" --root "$ROOT" --p1 "$P1" --work1 "$WORK1" \
     --stages-home "$STAGES_HOME" --prev "$PREV_REL" --prev-stages "$STAGES_R26121" --chain "$CHAIN" \
     --tower-sums "$P/tower/SHA256SUMS.$PREV_US" --release "$REL" --approval "$GATES_APPROVED" \
