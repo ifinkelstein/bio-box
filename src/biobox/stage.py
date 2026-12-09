@@ -1199,6 +1199,14 @@ def shard_residues(prof: Profile, library: str | None = None, version: str | Non
     return max(1, int(prof.cpu_min_per_process * SHARD_MARGIN * 1e6 / scan_cpu_min_per_m(library, version)))
 
 
+def _lib_shard_residues(prof: Profile, lib: Library) -> int:
+    """`shard_residues` at the rate of `lib` (card R-29); a library at Pfam 38.2's rate (factor 1) is cut by
+    `shard_residues(prof)` itself, the call as before this card."""
+    if scan_rate_factor(lib.name, lib.version) == 1.0:
+        return shard_residues(prof)
+    return shard_residues(prof, lib.name, lib.version)
+
+
 def _domain_seq_stages(root: Path, stage: str, lib: Library) -> list[str]:
     """Other stages on disk that may own contigs of `stage` (`store.stages_on_disk`) or hold a domain plan for `lib`
     (`domains.plan_stages`, including stages owning 0 contigs of their own; card C-38h), sorted by stage name."""
@@ -1235,7 +1243,8 @@ def _sharded(prof: Profile, b: Build, root: Path, step: Step) -> bool:
             + ("" if f == 1.0 else f", x {f} for {lib.name} {lib.version} (card R-29)"))
     _say(f"{b.stage}.{step.name}: the scan of {residues:,} residues is estimated at {est:,.1f} CPU-minutes in one "
          f"process ({rate}), over {SHARD_MARGIN:.0%} of the profile's cpu_min_per_process of "
-         f"{prof.cpu_min_per_process} (AGENTS §7.2); it runs in shards of at most {shard_residues(prof, lib.name, lib.version):,} residues, "
+         f"{prof.cpu_min_per_process} (AGENTS §7.2); it runs in shards of at most "
+         f"{_lib_shard_residues(prof, lib):,} residues, "
          f"one step each")
     return True
 
@@ -1258,7 +1267,7 @@ def scan_steps(prof: Profile, b: Build, step: Step, n_shards: int | None, cpus: 
     hmm = str(Path(lib.hmm).resolve())
     plan = Step(b.stage, f"{step.name}.plan", dm("plan", "--hmm", hmm, "--cutoff", lib.cutoff,
                                                  "--shard-residues",
-                                                 str(shard_residues(prof, lib.name, lib.version))))
+                                                 str(_lib_shard_residues(prof, lib))))
     if n_shards is None:
         return [plan]
     return [plan,
@@ -1650,7 +1659,7 @@ def run_round(
     if jobs < 1 or cpus < 1 or jobs * cpus > allowance:
         _say(f"refused: --scan-jobs {jobs} x --scan-cpus {cpus} does not fit allowance {allowance}")
         return runstep.EXIT_REFUSED, prep
-    limit = shard_residues(prof, lib.name, lib.version) if shard_residues_limit is None else shard_residues_limit
+    limit = _lib_shard_residues(prof, lib) if shard_residues_limit is None else shard_residues_limit
     if limit < 1:
         _say(f"refused: --shard-residues {limit}: must be at least 1")
         return runstep.EXIT_REFUSED, prep
