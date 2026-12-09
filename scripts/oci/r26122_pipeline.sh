@@ -58,9 +58,9 @@
 # ---- None is approved by the PI yet; the chain does not start without GATES_APPROVED. ------------------------------
 GATE_EXAMPLES_MIN=${GATE_EXAMPLES_MIN:-2}             # both worked examples, 0 FAIL, 0 missing; proposed, not approved by the PI
 GATE_NR50_PEAK_MAX_GB=${GATE_NR50_PEAK_MAX_GB:-430}   # projected nr50 prefilter peak RSS, GB (MEM=460G); proposed, not approved by the PI
-GATE_DISK_MAX_TB=${GATE_DISK_MAX_TB:-3.0}             # projected root + scratch + inputs, TB of /tmp; proposed, not approved by the PI
+GATE_DISK_MAX_TB=${GATE_DISK_MAX_TB:-3.0}             # projected total use of /tmp (used now + additions + their tars + release tar + scratch + inputs not yet on /tmp), TB; proposed, not approved by the PI (DEC-111: applied with the tars, card A-44b)
 GATE_COST_MARGIN=${GATE_COST_MARGIN:-1.3}             # projected cost x this <= the approved spend; proposed, not approved by the PI
-GATE_SPEND_MAX_USD=${GATE_SPEND_MAX_USD:-}            # the spend the PI approves; the card names no number, so unset fails the gate (not approved)
+GATE_SPEND_MAX_USD=${GATE_SPEND_MAX_USD:-}            # USD; unset: the credit left (DEC-111, CREDIT_USD less the instance's cost so far); a value overrides it; not approved as a number
 GATE_PROJECTION_MISS=${GATE_PROJECTION_MISS:-0.20}    # measured new bases against R26122_NEW_GBP (AGENTS §6); not approved by the PI
 GATES_APPROVED=${GATES_APPROVED:-}                    # who approved the thresholds above, and when (recorded in GATES.json)
 # The projections' inputs: the gates scale r26.12.1's measured peaks, sizes and hours by these.
@@ -68,6 +68,14 @@ R26121_TOTAL_GBP=${R26121_TOTAL_GBP:-438.238}  # derived: r26.12.1's bases (card
 R26121_NEW_GBP=${R26121_NEW_GBP:-151.205}      # derived: r26.12.1's new bases (card A-32, r26_11_5_ownership.json)
 R26122_NEW_GBP=${R26122_NEW_GBP:-683.038}      # derived: the 19 staged templates 568.342 + C-92's 114.696 (STATUS A1)
 PRICE_USD_H=${PRICE_USD_H:-2.712}              # published: BM.Optimized3.36 (oracle-compute.md §2)
+# Card A-44b (DEC-111): the cost gate's basis and the spend cap.
+SWAP_AFTER=${SWAP_AFTER:-2026-12-09T00:25:00Z}        # measured: the tree swap's STOP (oracle-compute.md §8.1, 2026-12-09); only stages started after it set the rate
+CREDIT_USD=${CREDIT_USD:-299.50}                      # measured: promotional credit, OCI Billing, 2026-12-08 ($300.00 less $0.50)
+INSTANCE_START=${INSTANCE_START:-2026-12-08T15:37:58Z} # measured: the instance's start (DEC-111)
+R26121_REHEARSE_MIN=${R26121_REHEARSE_MIN:-25.1}      # measured: GRARE2's full stage rehearsal, driver.log, 2026-12-08 (oracle-compute.md §8.1)
+R26121_BEFORE_MIN=${R26121_BEFORE_MIN:-11.9}          # measured: GRARE1's full before, driver.log, 2026-12-08 (oracle-compute.md §8.1)
+GATE_NOW=${GATE_NOW:-}                                # empty: the clock; a UTC time fixes "now" for the spend cap (tests)
+GATE_TMP_USED_B=${GATE_TMP_USED_B:-}                  # empty: statvfs of the root's filesystem; bytes fix "used now" (tests)
 
 set -uo pipefail
 
@@ -91,6 +99,8 @@ BACKUP_DIR=$BASE/root_backups
 SMALL_BACKUP_DIR=$BASE/root_backups_small
 IMAGE=$BASE/runtime/images/bio-box_faec1f4.sif
 DIGEST=sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
+R26121_WAVE_LOG=${R26121_WAVE_LOG:-$P1/wave.log}   # r26.12.1's stage_wave.sh log (UTC lines "stage S: start")
+R26121_OWNERSHIP=${R26121_OWNERSHIP:-$TREE/planning/measurements/2026-11-27_release_diversity/r26_11_5_ownership.json}  # A-32's record: new Gbp by stage
 STAGES_R26121=${STAGES_R26121:-GRARE1 GRARE2 GRARE3 LR2 SAG1 NX1 GV1 EGV1 ECE2 MIR1 SAG2 DPN1 SYM2 LRP1 MIR2 MV2 MVEUKV KAVHIFI INPH2604 GWV1 SAG3 WET1 RMD1 GBRMGD}
 # r26.12.2's order (oracle-compute.md §8.2 step 3; the prestage's order, check_r26122_inputs.sh): the PI confirms it.
 CHAIN=${CHAIN:-O4 GV2 HROM1 JGIUG1 ARC2 GHM1 SEGC1A SEGC1B PROMGE1 BBSAG1 LR3A LR3B LR4WWA LR4WWB LR4WWC HOLOB1A HOLOB1B SYMPLNT1A SYMPLNT1B EXT2A EXT2B EXT2C PHG2}
@@ -314,6 +324,81 @@ def gate(value, threshold, passed, **info):
     return {"value": value, "threshold": threshold, "pass": bool(passed), **info}
 
 
+WAVE_LINE_RE = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (\S+) stage_wave: (.*)")
+WAVE_START_RE = re.compile(r"stage (\S+): start|stage (\S+) mode \S+: start \(resume\)")
+CONF_INPUTS_RE = re.compile(r"^INPUTS=(\S+)\s*$", re.M)
+
+
+def parse_utc(s):
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def wave_stage_hours(text, swap_after, wave_end):
+    """{stage: seconds} of the stages started at or after swap_after. A stage's time runs from each of its start
+    lines ('stage S: start', or a resumed 'stage S mode M: start (resume)') to the next start or STOPPED line, the
+    last to wave_end; so a stop's gap and the time before the swap are left out. Second value: problems."""
+    ev, problems = [], []
+    for ln in text.splitlines():
+        m = WAVE_LINE_RE.fullmatch(ln.strip())
+        if not m:
+            continue
+        if m.group(2) != "UTC":
+            problems.append(f"wave log time zone {m.group(2)} (UTC expected): {ln[:80]}")
+            continue
+        t = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+        s = WAVE_START_RE.fullmatch(m.group(3))
+        if s:
+            ev.append((t, s.group(1) or s.group(2)))
+        elif m.group(3).startswith("STOPPED at stage "):
+            ev.append((t, None))
+    hours = {}
+    for i, (t, s) in enumerate(ev):
+        if s is None or t < swap_after:
+            continue
+        end = ev[i + 1][0] if i + 1 < len(ev) else wave_end
+        if end is None or end < t:
+            problems.append(f"stage {s}: no end for the interval starting {t.isoformat()} (wave.DONE missing?)")
+            continue
+        hours[s] = hours.get(s, 0) + (end - t).total_seconds()
+    return hours, problems
+
+
+def stage_new_gbp(stages, prev_stages, tree, a):
+    """{stage: new Gbp} of r26.12.1's stages: the ownership record's own new_bases when it has them, else the
+    record's new_contigs / total_contigs fraction of each stage's INPUTS bytes, scaled to the release's new Gbp
+    (derived). Returns (values, basis, problems)."""
+    try:
+        rec = json.loads(_read(a.prev_ownership) or "null")
+        recs = rec["stages"]
+    except (ValueError, KeyError, TypeError):
+        return {}, None, [f"no ownership record with stages at {a.prev_ownership}"]
+    out, problems = {}, []
+    if all(isinstance(recs.get(s, {}).get("new_bases"), int) for s in stages):
+        return {s: recs[s]["new_bases"] / 1e9 for s in stages}, f"new_bases of {a.prev_ownership}", []
+    nob = [s for s in stages if not isinstance(recs.get(s, {}).get("new_bases"), int)]
+    problems.append(f"no new_bases in {a.prev_ownership} for stage(s) {' '.join(nob)}; trying the conf INPUTS basis")
+    w = {}
+    for s in prev_stages:
+        e = recs.get(s) or {}
+        c = tree.joinpath(*BSP, "stages", f"{s}.conf")
+        m = CONF_INPUTS_RE.search(_read(c) or "")
+        if not (m and e.get("total_contigs") and isinstance(e.get("new_contigs"), int) and os.path.isdir(m.group(1))):
+            problems.append(f"{s}: no INPUTS in {c}, or no such directory, or no contigs in the ownership record")
+            continue
+        w[s] = du(m.group(1)) * e["new_contigs"] / e["total_contigs"]
+    total_gbp = rec["new_bases_r26_11_5"] / 1e9 if isinstance(rec.get("new_bases_r26_11_5"), int) else a.r26121_new_gbp
+    tw = sum(w.values())
+    if len(problems) > 1 or not tw:
+        return {}, None, problems
+    missing = [s for s in stages if s not in w]
+    if missing:
+        return {}, None, [f"stage {s} is not one of r26.12.1's {len(prev_stages)} stages" for s in missing]
+    problems = []
+    return ({s: total_gbp * w[s] / tw for s in stages},
+            f"{a.prev_ownership}: new_contigs/total_contigs x INPUTS bytes of each stage's conf, scaled to "
+            f"{total_gbp:.3f} Gbp new (derived)", [])
+
+
 def gates_cmd(a):
     _bsp(a.tree)
     import stage_est
@@ -405,35 +490,69 @@ def gates_cmd(a):
                 scratch.append(v)
     if not scratch:
         problems.append("no scratch_peak_gb in r26.12.1's train guard records")
-    inputs_b = 0
+    root_dev = os.stat(root).st_dev
+    inputs_off, inputs_on = 0, 0  # split inputs not yet on the root's filesystem (/tmp), and those already there
+    kinds = {}
     for s in chain:
+        tp = tree.joinpath(*BSP, "stages", "templates", f"{s}.conf")
         try:
-            inputs_b += du(stage_est.read_conf(tree.joinpath(*BSP, "stages", "templates", f"{s}.conf"), s).inputs)
+            conf = stage_est.read_conf(tp, s)
         except (OSError, ValueError) as e:
             problems.append(f"{s}: {e}")
-    root_b = du(root)
-    add = stage_add * new_ratio + (rel_add or 0) * total_ratio
-    scratch_proj = (max(scratch) if scratch else 0) * 1e9 * total_ratio
-    need = root_b + add + scratch_proj + inputs_b
+            continue
+        kinds.setdefault((conf.depth, conf.min_contig_len, conf.genecall_mode, conf.library, conf.crispr), []).append(s)
+        if not conf.inputs.is_dir():
+            problems.append(f"{s}: INPUTS {conf.inputs} not present (its size is not known)")
+        elif os.stat(conf.inputs).st_dev == root_dev:
+            inputs_on += du(conf.inputs)
+        else:
+            inputs_off += du(conf.inputs)
     st = os.statvfs(root)
-    used, size = (st.f_blocks - st.f_bfree) * st.f_frsize, st.f_blocks * st.f_frsize
-    g["disk"] = gate(round(need / 1e12, 3), a.disk_max_tb, not problems and need <= a.disk_max_tb * 1e12,
-                     unit="TB (1e12 B), projected", problems=problems,
-                     root_tb=round(root_b / 1e12, 3), root_added_tb=round(add / 1e12, 3),
-                     scratch_tb=round(scratch_proj / 1e12, 3), inputs_tb=round(inputs_b / 1e12, 3),
+    used_now = int(a.tmp_used_bytes) if a.tmp_used_bytes not in (None, "") else (st.f_blocks - st.f_bfree) * st.f_frsize
+    size = st.f_blocks * st.f_frsize
+    stage_part = stage_add * new_ratio  # r26.12.2's stage additions to the root; each also tarred into root_backups
+    rel_part = (rel_add or 0) * total_ratio  # the train's additions; the release tar is a copy of them
+    add = stage_part + rel_part
+    scratch_proj = (max(scratch) if scratch else 0) * 1e9 * total_ratio
+    need = used_now + add + stage_part + rel_part + scratch_proj + inputs_off
+    tb = lambda x: round(x / 1e12, 3)  # noqa: E731
+    g["disk"] = gate(tb(need), a.disk_max_tb, not problems and need <= a.disk_max_tb * 1e12,
+                     unit="TB (1e12 B), projected total use of /tmp", problems=problems,
+                     terms_tb={"used_now": tb(used_now), "root_additions": tb(add), "stage_tars": tb(stage_part),
+                               "release_tar": tb(rel_part), "scratch_peak": tb(scratch_proj),
+                               "inputs_not_on_tmp": tb(inputs_off)},
+                     inputs_already_on_tmp_tb=tb(inputs_on), tmp_size_tb=tb(size),
+                     used_now_source="GATE_TMP_USED_B (given)" if a.tmp_used_bytes not in (None, "") else
+                     "statvfs of the root's filesystem (includes the root, the restore's stage_tars/, "
+                     "root_backups/ and the inputs already on /tmp)",
                      measured={"r26121_stage_tars_b": stage_add, "r26121_release_tar_b": rel_add,
                                "r26121_scratch_peak_gb": max(scratch) if scratch else None},
-                     info_not_gated={"tmp_size_tb": round(size / 1e12, 3), "tmp_used_tb": round(used / 1e12, 3),
-                                     "tmp_need_with_tars_tb": round((used + 2 * add + scratch_proj) / 1e12, 3),
-                                     "why": "every added file is also tarred into root_backups; the card's sum is "
-                                            "root + scratch + inputs"})
+                     how="used now + the root's additions (stage tars x new-Gbp ratio + release tar x total ratio) + "
+                         "one more copy of them as tars + the train's scratch peak x total ratio + the split inputs "
+                         "not yet on /tmp")
 
-    t = {k: _ts(p1 / f"{k}.DONE") for k in ("retire", "wave", "train_rh", "train")}
-    cost = proj_h = None
-    if all(t.values()):
-        wave_h = (t["wave"] - t["retire"]).total_seconds() / 3600
+    # ---- cost: the wave's hours per new Gbp from the stages built after the tree swap (card A-44b, DEC-111)
+    t = {k: _ts(p1 / f"{k}.DONE") for k in ("wave", "train_rh", "train")}
+    swap_after = parse_utc(a.swap_after)
+    hours, wave_problems = wave_stage_hours(_read(a.wave_log) or "", swap_after, t["wave"])
+    if _read(a.wave_log) is None:
+        wave_problems.append(f"no wave log {a.wave_log}")
+    gbp, gbp_basis, gbp_problems = stage_new_gbp(sorted(hours), prev_stages, tree, a)
+    cost = proj_h = rate = None
+    terms = {}
+    cprob = wave_problems + gbp_problems + [f"no {k}.DONE in {p1}" for k, v in t.items() if not v]
+    if not hours:
+        cprob.append(f"no stage started after {a.swap_after} in the wave log")
+    if not cprob:
+        wave_h, new_gbp = sum(hours.values()) / 3600, sum(gbp.values())
+        rate = wave_h / new_gbp
         train_h = (t["train"] - max(t["wave"], t["train_rh"])).total_seconds() / 3600
-        proj_h = wave_h * new_ratio + train_h * total_ratio
+        reh_h = len(kinds) * (a.rehearse_min + a.before_min) / 60
+        terms = {"wave_h_per_new_gbp": round(rate, 4), "wave_new_gbp": a.r26122_new_gbp,
+                 "wave_h": round(rate * a.r26122_new_gbp, 2), "train_h_measured": round(train_h, 2),
+                 "train_h": round(train_h * total_ratio, 2), "conf_kinds": len(kinds),
+                 "rehearse_min": a.rehearse_min, "before_min": a.before_min, "rehearsals_h": round(reh_h, 2)}
+        proj_h = rate * a.r26122_new_gbp + train_h * total_ratio + reh_h
         cost = round(proj_h * a.price_usd_h * a.cost_margin, 2)
     cpu_h = None
     samples = []
@@ -447,14 +566,28 @@ def gates_cmd(a):
     if len(samples) > 1:
         cpu_h = round(sum((b[0] - a_[0]).total_seconds() * b[1] * b[2] / 100
                           for a_, b in zip(samples, samples[1:])) / 3600, 1)
-    spend = float(a.spend_max_usd) if a.spend_max_usd not in (None, "") else None
-    g["cost"] = gate(cost, spend, cost is not None and spend is not None and cost <= spend,
+    now = parse_utc(a.now) if a.now else datetime.now(timezone.utc)
+    if a.spend_max_usd not in (None, ""):
+        spend, spend_how = float(a.spend_max_usd), "GATE_SPEND_MAX_USD (given: overrides the credit left)"
+    else:
+        up_h = (now - parse_utc(a.instance_start)).total_seconds() / 3600
+        spend = round(a.credit_usd - up_h * a.price_usd_h, 2)
+        spend_how = (f"credit left (DEC-111): CREDIT_USD {a.credit_usd} less ({now.isoformat(timespec='seconds')} - "
+                     f"INSTANCE_START {a.instance_start} = {up_h:.2f} h) x {a.price_usd_h} USD/h")
+    g["cost"] = gate(cost, spend, cost is not None and spend > 0 and cost <= spend,
                      unit="USD, projected x margin", margin=a.cost_margin, price_usd_h=a.price_usd_h,
-                     projected_wall_h=round(proj_h, 1) if proj_h is not None else None,
+                     spend_cap_usd=spend, spend_cap_how=spend_how,
+                     projected_wall_h=round(proj_h, 1) if proj_h is not None else None, terms=terms,
+                     swap_after=a.swap_after, wave_log=str(a.wave_log),
+                     stages_used=sorted(hours), stage_wall_h={s: round(v / 3600, 3) for s, v in sorted(hours.items())},
+                     stage_new_gbp={s: round(v, 3) for s, v in sorted(gbp.items())}, new_gbp_basis=gbp_basis,
+                     problems=cprob,
                      markers={k: v.isoformat() if v else None for k, v in t.items()},
                      r26121_cpu_h=cpu_h, r26122_cpu_h_projected=round(cpu_h * total_ratio, 1) if cpu_h else None,
-                     how="wave hours (retire.DONE to wave.DONE) x new-Gbp ratio + train hours x total-Gbp ratio",
-                     why_fail=None if spend is not None else "no spend approved (GATE_SPEND_MAX_USD unset)")
+                     how="hours per new Gbp of the stages that started after SWAP_AFTER (each from its start in the "
+                         "wave log to the next start or STOPPED line, the last to wave.DONE) x R26122_NEW_GBP + the "
+                         "train's hours x total-Gbp ratio + one rehearsal and one full before per conf kind of the "
+                         "chain; the sum x price x margin")
 
     tpl = {s: tree.joinpath(*BSP, "stages", "templates", f"{s}.conf") for s in chain}
     r = check_sums(tree, tpl, a.jobs)
@@ -671,12 +804,16 @@ def main(argv=None):
         x.add_argument(f"--{k}", required=True)
     g = sub.add_parser("gates")
     for k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev", "prev-stages", "chain", "tower-sums",
-              "release", "approval", "spend-max-usd"):
-        g.add_argument(f"--{k}", required=k != "spend-max-usd", default="")
+              "release", "approval", "spend-max-usd", "swap-after", "wave-log", "prev-ownership", "instance-start",
+              "now", "tmp-used-bytes"):
+        g.add_argument(f"--{k}", required=k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev",
+                                                 "prev-stages", "chain", "tower-sums", "release", "approval",
+                                                 "swap-after", "wave-log", "prev-ownership", "instance-start"),
+                       default="")
     for k in ("examples-min", "jobs"):
         g.add_argument(f"--{k}", type=int, required=True)
     for k in ("nr50-max-gb", "disk-max-tb", "cost-margin", "price-usd-h", "r26121-total-gbp", "r26121-new-gbp",
-              "r26122-new-gbp"):
+              "r26122-new-gbp", "credit-usd", "rehearse-min", "before-min"):
         g.add_argument(f"--{k}", type=float, required=True)
     s = sub.add_parser("sums")
     for k in ("tree", "confs", "chain", "out"):
@@ -775,6 +912,9 @@ if ! is_done gates; then
     --examples-min "$GATE_EXAMPLES_MIN" --nr50-max-gb "$GATE_NR50_PEAK_MAX_GB" --disk-max-tb "$GATE_DISK_MAX_TB" \
     --cost-margin "$GATE_COST_MARGIN" --spend-max-usd "$GATE_SPEND_MAX_USD" --price-usd-h "$PRICE_USD_H" \
     --r26121-total-gbp "$R26121_TOTAL_GBP" --r26121-new-gbp "$R26121_NEW_GBP" --r26122-new-gbp "$R26122_NEW_GBP" \
+    --swap-after "$SWAP_AFTER" --wave-log "$R26121_WAVE_LOG" --prev-ownership "$R26121_OWNERSHIP" \
+    --credit-usd "$CREDIT_USD" --instance-start "$INSTANCE_START" --now "$GATE_NOW" --tmp-used-bytes "$GATE_TMP_USED_B" \
+    --rehearse-min "$R26121_REHEARSE_MIN" --before-min "$R26121_BEFORE_MIN" \
     --jobs "$SUM_JOBS" > "$P/gates.out" 2>&1
   rc=$?
   cat "$P/gates.out" >> "$P/pipeline.log"

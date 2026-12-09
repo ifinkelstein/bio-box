@@ -53,8 +53,8 @@ stops the chain before the next step, or the wave at its next stage, with `$P/ST
 
 ## Gates
 
-The thresholds are variables at the top of `r26122_pipeline.sh`, with card A-44's proposals; **none is approved by the
-PI yet**, and the chain refuses to start without `GATES_APPROVED` (who approved them, when).
+The thresholds are variables at the top of `r26122_pipeline.sh`, with card A-44's proposals (DEC-111 approves them, the
+spend cap being the credit left; the script's comments still say "proposed", pinned by an A-44 test); and the chain refuses to start without `GATES_APPROVED` (who approved them, when).
 
 | Gate | Value | Threshold (proposed) | From |
 |---|---|---|---|
@@ -64,12 +64,18 @@ PI yet**, and the chain refuses to start without `GATES_APPROVED` (who approved 
 | `no_guard_stop` | guard stop lines in the `24` stages' and the train's `driver.log` | `0` | DEC-64 |
 | `tower_verified` | `relay.sha256` lines in `tower`'s `SHA256SUMS.r26_12_1` | all | `tower_relay.sh attest` |
 | `nr50_peak` | largest `peak_rss_bytes` of `r26.12.1`'s `cluster.nr50.*.prefilter*` records x (`r26.12.1` + `r26.12.2` new Gbp) / `r26.12.1` Gbp | `<= 430 GB` | run records |
-| `disk` | `du` of the root + the stage tars' bytes x new-Gbp ratio + the release tar x total ratio + the train's scratch peak x total ratio + `du` of the inputs | `<= 3.0 TB` | backup records, guard records |
-| `cost` | (wave hours x new-Gbp ratio + train hours x total ratio) x `$2.712/h` x `1.3` | `<= GATE_SPEND_MAX_USD` (unset: fails) | the pipeline's markers |
+| `disk` | the projected total use of `/tmp`: used now (`statvfs`) + the root's additions (stage tars x new-Gbp ratio + release tar x total ratio) + their stage tars (one more copy) + the train's scratch peak x total ratio + the split inputs not yet on `/tmp` | `<= 3.0 TB` | backup records, guard records (card A-44b) |
+| `cost` | (hours per new Gbp of the stages started after `SWAP_AFTER` x `R26122_NEW_GBP` + train hours x total ratio + one rehearsal and one full before per conf kind) x `$2.712/h` x `1.3` | `<=` the spend cap: `GATE_SPEND_MAX_USD` if given, else the credit left (`CREDIT_USD` less (now - `INSTANCE_START`) x price) | `r26.12.1`'s `wave.log` and markers, its ownership record (DEC-111, card A-44b) |
 | `inputs` | `SUM=` files of the `23` templates (with the split sets' lines) matching at `INPUTS` | all | B-82 Part 2's split sets |
 
-`GATES.json` also records, not gated: `/tmp`'s size and use, and the need with the tars counted (each added file is
-also tarred into `root_backups/`, which the card's sum leaves out), and `r26.12.1`'s CPU-hours from the metrics.
+`GATES.json` records every term of the `disk` sum and of the `cost` projection (the stages used and their wall hours
+and new Gbp, which source the new Gbp came from, the rule), how the spend cap was got, and `r26.12.1`'s CPU-hours from the
+metrics. Cost basis: each stage's time runs from its start line in the wave log to the next start or `STOPPED` line (the
+last to `wave.DONE`), so the tree-swap idle, the `SAG1` stop and the stages built before B-83 and B-84 are left out; a
+stage's new Gbp is the ownership record's `new_bases` when it has them, else its `new_contigs / total_contigs` share of
+the conf's `INPUTS` bytes scaled to the release's new Gbp (*derived*). Parameters (defaults labelled in the script):
+`SWAP_AFTER`, `CREDIT_USD`, `INSTANCE_START`, `R26121_WAVE_LOG`, `R26121_OWNERSHIP`, `R26121_REHEARSE_MIN`,
+`R26121_BEFORE_MIN`; `GATE_NOW` and `GATE_TMP_USED_B` fix "now" and "used now" for tests.
 
 ## Launch
 
@@ -77,7 +83,8 @@ On the instance (`ubuntu@<OCI_IP>`), any time before `r26.12.1`'s `RELAYED`, onc
 and `/tmp/if2453/tree` holds the tree for `r26.12.2` (B-82 Part 2's templates, B-85, this card):
 
     systemd-run --user --unit=oci-r26122-chain --collect \
-      -E GATES_APPROVED='PI <date>' -E GATE_SPEND_MAX_USD=<USD> \
+      -E GATES_APPROVED='PI <date>' \
+      `# GATE_SPEND_MAX_USD unset: the credit left (DEC-111)` \
       -p StandardOutput=append:/tmp/if2453/c46/r26122_chain.log -p StandardError=append:/tmp/if2453/c46/r26122_chain.log \
       bash /tmp/if2453/tree/scripts/oci/r26122_pipeline.sh
 
