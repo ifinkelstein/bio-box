@@ -101,6 +101,7 @@ import argparse
 import contextlib
 import dataclasses
 import fcntl
+import functools
 import json
 import math
 import os
@@ -192,13 +193,16 @@ class CpuUse:
       own scope, another agent's build in its own unit): subtracted from the cap.
     - `own_here`: the account's processes in this process's cgroup or below it (the `pod_run.sh` unit: build-stage,
       its run-steps and shards), or descended from this process (a scope it opened): the build's own children.
-    - `error`: why there is no reading; then the day cap applies."""
+    - `error`: why there is no reading; then the day cap applies.
+    - `backfill` (card B-86a): the account's processes in the profile's backfill slice (`measure_cpu`'s
+      `backfill_slice`), reported and never subtracted; always 0 when the profile names no slice."""
     others: float = 0.0
     system: float = 0.0
     own_other: float = 0.0
     own_here: float = 0.0
     window_s: float = 0.0
     error: str | None = None
+    backfill: float = 0.0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -243,14 +247,30 @@ def _cgroup_of(proc: Path, pid: int) -> str | None:
     return None
 
 
+def in_backfill_slice(cgroup: str | None, uid: int, backfill_slice: str | None) -> bool:
+    """Card B-86a: whether a cgroup path lies in a unit of the account's backfill slice, exactly
+    `/user.slice/user-<uid>.slice/user@<uid>.service/<backfill_slice>/<unit>[/...]` with `<unit>` not itself a
+    slice. A slice of the same name anywhere else (another manager, `app.slice`, the system), a slice nested in the
+    backfill's, the slice's own cgroup, or a unit merely named like it is not in it. Never true without a slice."""
+    if backfill_slice is None or cgroup is None:
+        return False
+    prefix = f"/user.slice/user-{uid}.slice/user@{uid}.service/{backfill_slice}/"
+    if not cgroup.startswith(prefix):
+        return False
+    unit = cgroup[len(prefix):].split("/", 1)[0]
+    return unit != "" and not unit.endswith(".slice")
+
+
 def measure_cpu(proc_root: str | Path = PROC_ROOT, *, window_s: float = CPU_WINDOW_S, uid: int | None = None,
                 pid: int | None = None, hz: int | None = None, wait: Callable[[float], None] = time.sleep,
-                now: Callable[[], float] = time.monotonic) -> CpuUse:
+                now: Callable[[], float] = time.monotonic, backfill_slice: str | None = None) -> CpuUse:
     """CPUs used by owner over `window_s` seconds (module constants; card C-28): two reads of every process's
     `stat` under `proc_root`, `wait(window_s)` apart. A process seen at both reads counts its ticks between them, one
     seen only at the second (or whose pid now holds another process: another starttime) all its ticks, one seen
     only at the first nothing. `uid` and `pid` are the account and the process that asks (default: this one); `hz`
-    the clock ticks per second. Never raises: a failure is a reading with `error`."""
+    the clock ticks per second. `backfill_slice` (card B-86a, the profile's): the account's processes outside this
+    unit and tree that lie in that slice (`in_backfill_slice`) go to `backfill` instead of `own_other`; None (the
+    default) gives the reading before the card. Never raises: a failure is a reading with `error`."""
     proc = Path(proc_root)
     uid = os.getuid() if uid is None else uid
     pid = os.getpid() if pid is None else pid
@@ -283,20 +303,34 @@ def measure_cpu(proc_root: str | Path = PROC_ROOT, *, window_s: float = CPU_WIND
         cg = _cgroup_of(proc, p)
         return mine is not None and cg is not None and (cg == mine or cg.startswith(mine.rstrip("/") + "/"))
 
-    sums = {"others": 0, "system": 0, "own_other": 0, "own_here": 0}
+    sums = {"others": 0, "system": 0, "own_other": 0, "own_here": 0, "backfill": 0}
     for p, (u, _, start, ticks) in second.items():
         before = first.get(p)
         used = ticks - before[3] if before is not None and before[2] == start else ticks
         if u == uid:
-            sums["own_here" if p in tree or in_my_cgroup(p) else "own_other"] += used
+            if p in tree or in_my_cgroup(p):
+                sums["own_here"] += used
+            elif in_backfill_slice(_cgroup_of(proc, p), uid, backfill_slice):
+                sums["backfill"] += used
+            else:
+                sums["own_other"] += used
         else:
             sums["system" if u <= SYSTEM_UID_MAX else "others"] += used
     return CpuUse(**{k: v / hz / dt for k, v in sums.items()}, window_s=dt)
 
 
-def read_cpu() -> CpuUse:
-    """The reading `run-step` and `build-stage` take by default: this host, this process (`measure_cpu`)."""
-    return measure_cpu()
+def read_cpu(backfill_slice: str | None = None) -> CpuUse:
+    """The reading `run-step` and `build-stage` take by default: this host, this process (`measure_cpu`), with the
+    profile's backfill slice left out of `own_other` when it names one (card B-86a; `reader`)."""
+    return measure_cpu(backfill_slice=backfill_slice)
+
+
+def reader(prof: Profile) -> Callable[[], CpuUse]:
+    """The default CPU reading for `prof` (card B-86a): `read_cpu` as called before the card when the profile names
+    no backfill slice, else `read_cpu` with the slice."""
+    if prof.backfill_slice is None:
+        return read_cpu
+    return functools.partial(read_cpu, backfill_slice=prof.backfill_slice)
 
 
 def _span(now: datetime, minutes: float) -> list[datetime]:
@@ -346,17 +380,20 @@ def allowance(prof: Profile, now: datetime, use: CpuUse, *, want: int | None = N
     """What may be started at `now` (card C-28): the cap (`launch_cap`, for a launch of `threads`) less what the
     account's processes outside this unit use (`use.own_other`, to the nearest CPU, so an idle shell of ours costs
     nothing), at least 0 and at most `want` when given. The cap is a total over everything the account runs; the
-    build's own processes (`use.own_here`) are not subtracted, since the caller counts them itself. `load1` is only
+    build's own processes (`use.own_here`) are not subtracted, since the caller counts them itself. Nor is the
+    backfill (`use.backfill`, card B-86a): the line names it and its slice when the profile has one. `load1` is only
     reported."""
     cap, why = launch_cap(prof, now, use, threads)
     ours = math.floor(use.own_other + 0.5)
     n = max(0, cap - ours) if want is None else min(want, max(0, cap - ours))
     asked = "" if want is None else f" of {want} asked"
     load = "" if load1 is None else f"; load average {load1:.2f} (not used)"
+    backfill = ("" if prof.backfill_slice is None
+                else f", backfill {use.backfill:.2f} CPUs (not counted, slice {prof.backfill_slice})")
     line = (f"allowance {n} thread{'' if n == 1 else 's'}{asked}: cap {cap} ({why}) less {ours} for ours elsewhere; "
             f"over {use.window_s:.1f} s, other users {use.others:.2f} CPUs (compute above {OTHERS_BUSY_CPUS:g}), "
             f"system accounts {use.system:.2f} (not counted), ours elsewhere {use.own_other:.2f}, ours in this unit "
-            f"{use.own_here:.2f}{load}")
+            f"{use.own_here:.2f}{backfill}{load}")
     return Allowance(threads=n, cap=cap, line=line)
 
 
@@ -997,7 +1034,7 @@ def _execute(argv: list[str], env: dict[str, str]) -> tuple[int, float, float, i
 def _threads(prof: Profile, stage: str, step: str, threads: int | None, clock: Callable[[], datetime],
              load: Callable[[], float] | None, cpu: Callable[[], CpuUse] | None) -> int | None:
     """The step's thread count (`run_step`, card C-28), with its one line on stderr; None when refused."""
-    now, use = clock(), (read_cpu if cpu is None else cpu)()
+    now, use = clock(), (reader(prof) if cpu is None else cpu)()
     load1 = (_load1 if load is None else load)()
     if threads is None:  # the lead of the launch depends on its threads: take the allowance at the cap's, then at its own
         first = allowance(prof, now, use, threads=choose_threads(prof, now, use))
@@ -1028,7 +1065,7 @@ def run_step(prof: Profile, root: str | Path, stage: str, step: str, cmd: Sequen
     `budget_reason`, when given, is written to the run record as `cpu_budget_reason` (card B-36:
     `build-stage` gives `exempt: DEC-29` for a clustering call that no number of parts fits, card B-45); `over_cpu_budget` is kept as it is.
     The threads (card C-28), decided after the STOP, recovery and resume checks, so a step passed over takes no
-    reading: `cpu()` (default `read_cpu`) gives the CPU in use by owner and `clock()` the local time; `--threads`
+    reading: `cpu()` (default `reader(prof)`) gives the CPU in use by owner and `clock()` the local time; `--threads`
     above the cap for a launch of that many (`choose_threads`) is refused; without it the step gets the allowance
     (`allowance`: the cap less the account's processes elsewhere), at least 1. A `--threads` above the allowance
     runs: a fixed-size job of ours is not refused for the account's other work (the launcher that can wait,
@@ -1156,7 +1193,7 @@ def main(argv: Sequence[str] | None = None, *, clock: Callable[[], datetime] = d
     ap.add_argument("--want", type=int, default=None, help="at most this many")
     a = ap.parse_args(argv)
     prof = profile_mod.load(a.profile)
-    now, use = clock(), (read_cpu if cpu is None else cpu)()
+    now, use = clock(), (reader(prof) if cpu is None else cpu)()
     got = allowance(prof, now, use, want=a.want, threads=a.threads or choose_threads(prof, now, use),
                     load1=(_load1 if load is None else load)())
     _err(got.line)
