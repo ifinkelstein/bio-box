@@ -271,9 +271,10 @@ caps() {  # the thread counts against the profile: nothing here is above the pro
   [ -n "$MEM" ] || refuse "profile $REALPROF: no mem_scope"
 }
 
-profile_copy() {  # the profile with this driver's own tmp
+profile_copy() {  # the profile with this driver's own tmp, and the backfill root under it (card B-86c)
   [ -f "$REALPROF" ] || refuse "no profile $REALPROF"
-  sed "s#^tmp:.*#tmp: $C/tmp#" "$REALPROF" > "$PROF" || fail "could not write $PROF"
+  sed -e "s#^tmp:.*#tmp: $C/tmp#" -e "s#^backfill_root:.*#backfill_root: $C/tmp/backfill/root#" "$REALPROF" > "$PROF" \
+    || fail "could not write $PROF"
 }
 
 bb() {  # a short command in the image, in a capped scope (2 CPUs: HELPER_THREADS), the root bound read-only
@@ -1030,6 +1031,7 @@ rehearse() {  # the fixture, in scratch: E and a release over it, then the stage
   rm -rf "$rh"  # this driver's own scratch of an earlier rehearsal (its logs kept above)
   mkdir -p "$rh/tmp" "$rh/durable" "$rh/bulk" "$rh/root" "$rh/backups" || fail "could not make $rh"
   sed -e "s#^tmp:.*#tmp: $rh/tmp#" -e "s#^durable:.*#durable: $rh/durable#" -e "s#^bulk:.*#bulk: $rh/bulk#" \
+    -e "s#^backfill_root:.*#backfill_root: $rh/tmp/backfill/root#" \
     -e "s#^small_file_floor_bytes:.*#small_file_floor_bytes: 1000#" "$REALPROF" > "$rh/profile.yaml" \
     || fail "could not write $rh/profile.yaml"
   # stage E is built with a budget of 1 CPU-minute, so that its steps run in pieces and its scan in shards with a plan:

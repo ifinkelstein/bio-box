@@ -2549,11 +2549,12 @@ def _usage_line(rec: dict, est: float) -> str:
 
 def _allowance(prof) -> Callable[[int], int]:
     """The threads work in flight may total now, for a launch of `threads` (`runstep.allowance`, read again at each
-    call, as `build-stage` reads it before each shard): said once and again when it changes."""
+    call, as `build-stage` reads it before each shard, with the profile's backfill slice left out, card B-86c): said
+    once and again when it changes."""
     last: list = [None]
 
     def allow(threads: int) -> int:
-        a = runstep.allowance(prof, datetime.now(), runstep.read_cpu(), threads=threads)
+        a = runstep.allowance(prof, datetime.now(), runstep.reader(prof)(), threads=threads)
         if a.threads != last[0]:
             _log(a.line)
             last[0] = a.threads
