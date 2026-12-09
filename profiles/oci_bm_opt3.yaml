@@ -51,3 +51,15 @@ require_mem_cap: true
 # 1.20), and at about 4 cores GRARE1's CRISPR (29.2 CPU-min on OCI) takes about 7 min, inside gene calling's projected
 # 7-10 min after card B-83. planning/measurements/2026-12-08_b84_crispr_parallel.md.
 crispr_cpus: 4
+
+# Card B-86a (DEC-109 (4), planning/design/B-86_idle_backfill.md §2.1-§2.3): the idle-capacity backfill's slice under the
+# account's user manager. run-step leaves the account's processes in exactly
+# /user.slice/user-<uid>.slice/user@<uid>.service/biobox_backfill.slice/<unit>/... out of what it subtracts from the cap,
+# and reports them. No dash in the name: systemd would nest a dashed slice (biobox-backfill.slice) inside biobox.slice.
+# The pod's profile leaves it unset (DEC-109 (5)).
+backfill_slice: biobox_backfill.slice
+# The slice's MemoryMax (B-86b sets it): 32G (*estimate*, design §2.1: 18 Pfam shards of 4 threads at up to 1.09 GiB each,
+# measured on wilkcomp02, need about 20 GiB, derived; 460G build scope + 32G leaves about 11 GiB of 503 GiB, derived).
+backfill_mem_max: 32G
+# Where backfill scans publish (design §3.2, B-86c): the design's default, <tmp>/backfill/root, set explicitly.
+backfill_root: /tmp/if2453/bio-box/backfill/root

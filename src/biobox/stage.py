@@ -1264,7 +1264,7 @@ def build_stage(prof: Profile, b: Build, *, run: Runner | None = None,
     while a launch is held. `mem_cap` (tests only) gives the memory cap the ncRNA shards share (card E-07).
     `batch_run` (tests only) stands in for the runner of a gene-call batch (card B-48, `_batch_process`), with
     `run`'s signature."""
-    reading = runstep.read_cpu if cpu is None else cpu
+    reading = runstep.reader(prof) if cpu is None else cpu  # card B-86a: with the profile's backfill slice
     load_avg = runstep._load1 if load is None else load
     shard_run = run
     run = runstep.run_step if run is None else run
@@ -1610,7 +1610,7 @@ def run_round(
 
     rid = prep["round_id"]
     step_name = scan_name(lib)
-    reading = runstep.read_cpu if cpu is None else cpu
+    reading = runstep.reader(prof) if cpu is None else cpu  # card B-86a: with the profile's backfill slice
     load_avg = runstep._load1 if load is None else load
     shard_run = run
     step_runner = runstep.run_step if run is None else run
