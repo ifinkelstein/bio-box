@@ -3092,6 +3092,14 @@ The design note answers, with measurements where they decide:
 6. **Where it runs.** OCI during waves and trains; the pod only if the PI wants it there (its cap is a total over everything the account runs, AGENTS §7.2).
 Accept (design phase): the note with the measured yielding test, reviewed by the PI, and a decision row; then code cards.
 Release boundary: decided at the `r26.12.1` closeout together with R-28 (STATUS A2b), so that, if approved, it can run during `r26.12.2`.
+**Design done and decided (2026-12-09, DEC-109).** The note `planning/design/B-86_idle_backfill.md` (merged) measured that a weight alone does not protect the build (`CPUWeight=1` on shared cores `1.378x`; other cores `1.028x`) and proposes a gate; the PI approved it. Code cards follow, each test first, as the note's table lists them (Files and Do there, row by row):
+- **B-86a** (M): `Profile.backfill_slice`, `backfill_mem_max`, `backfill_root`; `run-step` leaves exactly that slice out of `own_other`. Depends: none.
+- **B-86b** (M): the controller (`src/biobox/backfill.py`): whole idle cores, freeze and thaw, prefilter and memory holds; acceptance re-measured on OCI. Depends: B-86a.
+- **B-86c** (M): `--side` scans into the backfill root; byte-identical to a build's scan. Depends: B-86a.
+- **B-86d** (M): admission at the start of the next train. Depends: B-86c.
+- **B-86e**: decided by DEC-109 (one Pfam version per release); no card.
+- **B-86f** (L): OCI runbook. Depends: B-86b, B-86d.
+First use (DEC-109 (2)): the `39.0` rescan of every annotated stage, after `r26.12.2`, so `r26.12.3` is all-`39.0`.
 
 ### A-44 Headless `r26.12.2` on the same OCI instance, chained after `r26.12.1`, with its gates checked by script (OCI acceleration)
 **M** · Pod: no (OCI and `tower`, scripts only; tests on the pod) · Depends: B-82 Part 2 (split inputs, merged), B-83, B-84 (merged); the PI's approval of the gate thresholds below · DEC-64, DEC-82 (7), DEC-98, DEC-106, DEC-108, AGENTS §3.9, §4.3, §7, `oracle-compute.md` §6–§8 · PI 2026-12-09 ("1, 4, 5, then 2") · written by the orchestrating session, 2026-12-09
