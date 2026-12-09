@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = pytest.mark.covers("A-44")
+pytestmark = pytest.mark.covers("A-44", "A-44b")
 
 REPO = Path(__file__).resolve().parents[2]
 OCI = REPO / "scripts" / "oci"
@@ -78,6 +78,7 @@ class State:
         self.work = b / "c46" / "train_r26_12_2"
         self.rhwork = b / "c46" / "train_rh_r26_12_2"
         self.inputs = b / "s2" / "inputs"
+        self.prev_ownership = b / "r26121_ownership.json"
         self._tree(rehearse_kinds)
         self._inputs()
         self._previous_release()
@@ -140,6 +141,8 @@ class State:
                          ("train_rh", "2026-12-09T21:00:00Z"), ("train", "2026-12-10T05:00:00Z")):
             _w(p1 / f"{name}.DONE", ts + "\n")
         _w(p1 / "RELAYED", "2026-12-10T08:00:00Z\n")
+        self.wave_log()
+        self.prev_new_bases({"LR2": 40_000_000_000, "SAG1": 20_000_000_000, "NX1": 60_000_000_000})
         samples = [{"t": f"2026-12-09T00:00:{s:02d}Z", "ncpu": 72, "cpu_pct": {"idle": 50.0, "iowait": 0.0}}
                    for s in (0, 30)]
         _w(p1 / "metrics" / "samples.jsonl", "".join(json.dumps(r) + "\n" for r in samples))
@@ -163,6 +166,27 @@ class State:
         self.nr50_peak(150_000_000_000)
         _w(self.root / "manifests" / "release=r26.12.1.json", json.dumps({"stages": list(PREV_STAGES)}))
         _w(self.root / "l0" / "stage=GRARE1" / "part-0.parquet", b"x" * 100)
+
+    def wave_log(self, lines: list[str] | None = None) -> None:
+        """r26.12.1's wave log (stage_wave.sh's lines, UTC): three stages before the tree swap (00:25), a resume after
+        it, and a stop at SAG1 (the SAG1 inputs); the last stage runs to wave.DONE (2026-12-09T20:00:50Z)."""
+        def say(t: str, body: str) -> str:
+            return f"2026-12-{t} UTC stage_wave: {body}"
+        default = [
+            say("08 17:30:50", "stage GRARE1: start"), say("08 20:25:33", "stage GRARE2: start"),
+            say("08 22:00:00", "stage GRARE3: start"),
+            say("09 00:36:06", "stage LR2 mode estimate: start (resume)"),
+            say("09 03:28:00", "stage SAG1: start"),
+            say("09 03:28:28", "STOPPED at stage SAG1 mode estimate: exit 1; read the driver.log"),
+            say("09 03:31:45", "stage SAG1 mode estimate: start (resume)"),
+            say("09 10:00:00", "stage NX1: start"),
+            say("09 20:00:50", "done: every stage of the wave passed (LR2 SAG1 NX1)"),
+        ]
+        _w(self.p1 / "wave.log", "\n".join(lines or default) + "\n")
+
+    def prev_new_bases(self, by_stage: dict[str, int]) -> None:
+        _w(self.prev_ownership, json.dumps({"stages": {k: {"new_bases": v} for k, v in by_stage.items()},
+                                            "new_bases_r26_11_5": sum(by_stage.values())}))
 
     def examples(self, rows: list[tuple[str, str]]) -> None:
         text = "example\tcheck\tkind\texpected\tobserved\tverdict\n"
@@ -212,6 +236,7 @@ class State:
             "STAGES_R26121": " ".join(PREV_STAGES), "POLL_S": "0", "WAIT_PREV_S": "0", "SUM_JOBS": "1",
             "GATES_APPROVED": "fixture (not the PI)", "GATE_SPEND_MAX_USD": "1000",
             "R26121_TOTAL_GBP": "438.238", "R26121_NEW_GBP": "151.205", "R26122_NEW_GBP": "683.038",
+            "R26121_OWNERSHIP": str(self.prev_ownership), "GATE_TMP_USED_B": "1000000000",
         })
         env.update(extra)
         return env
@@ -736,3 +761,129 @@ def test_a44_relay_dry_run_refuses_tower_s_own_destination(tmp_path: Path) -> No
     tw = Tower(tmp_path)
     r = tw.run("watch", "192.0.2.1", "r26.12.2", tw.P, tw.W, "AA1", DST="/mnt/user/research-bulk/bio-box")
     assert r.returncode == 2, _out(r)
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# card A-44b: the cost basis after the tree swap, the spend cap from the credit left, the disk sum with the tars
+
+HOURS = 3600.0
+# LR2 00:36:06 -> SAG1's start 03:28:00; SAG1 03:28:00 -> its STOPPED 03:28:28, then 03:31:45 -> NX1 10:00:00;
+# NX1 10:00:00 -> wave.DONE 20:00:50.
+LR2_S = 2 * HOURS + 51 * 60 + 54
+SAG1_S = 28 + (6 * HOURS + 28 * 60 + 15)
+NX1_S = 10 * HOURS + 50
+NEW_GBP = 40 + 20 + 60
+TOTAL_RATIO = (438.238 + 683.038) / 438.238
+TRAIN_H = 8.0  # train_rh.DONE 12-09 21:00 -> train.DONE 12-10 05:00
+
+
+def test_a44b_cost_rate_comes_from_stages_after_the_swap_without_the_stop_gap(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    r = st.run()
+    assert r.returncode == 0, _out(r)
+    c = st.gates()["gates"]["cost"]
+    assert c["stages_used"] == ["LR2", "NX1", "SAG1"], c
+    h = c["stage_wall_h"]
+    assert h["LR2"] == pytest.approx(LR2_S / HOURS, abs=1e-3)
+    assert h["SAG1"] == pytest.approx(SAG1_S / HOURS, abs=1e-3)  # the 3 min 17 s stop gap is not in it
+    assert h["NX1"] == pytest.approx(NX1_S / HOURS, abs=1e-3)
+    rate = (LR2_S + SAG1_S + NX1_S) / HOURS / NEW_GBP
+    t = c["terms"]
+    assert t["wave_h_per_new_gbp"] == pytest.approx(rate, abs=1e-3)
+    assert t["wave_h"] == pytest.approx(rate * 683.038, abs=0.01)
+    assert t["train_h"] == pytest.approx(TRAIN_H * TOTAL_RATIO, abs=0.01)
+    assert t["conf_kinds"] == 1  # AA1 and AA2 share depth, mode, library and CRISPR
+    assert t["rehearsals_h"] == pytest.approx((25.1 + 11.9) / 60, abs=0.01)
+    proj_h = rate * 683.038 + TRAIN_H * TOTAL_RATIO + (25.1 + 11.9) / 60
+    assert c["projected_wall_h"] == pytest.approx(proj_h, abs=0.05)
+    assert c["value"] == pytest.approx(proj_h * 2.712 * 1.3, abs=0.05)
+    assert "new_bases" in c["new_gbp_basis"]
+    assert c["swap_after"] == "2026-12-09T00:25:00Z" and "SWAP_AFTER" in c["how"]
+
+
+def test_a44b_stages_before_the_swap_do_not_set_the_rate(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    r = st.run(SWAP_AFTER="2026-12-09T03:30:00Z")  # only the resume of SAG1 and NX1 count
+    assert r.returncode == 0, _out(r)
+    assert st.gates()["gates"]["cost"]["stages_used"] == ["NX1", "SAG1"]
+
+
+def test_a44b_cost_gate_fails_when_a_stage_has_no_new_gbp(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    st.prev_new_bases({"LR2": 40_000_000_000, "NX1": 60_000_000_000})
+    v = _gate_fails(st, "cost")
+    assert any("SAG1" in p for p in v["problems"]), v
+
+
+def test_a44b_new_gbp_from_the_conf_inputs_when_the_record_has_only_contigs(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    sizes = {"LR2": 400, "SAG1": 100, "NX1": 500}
+    contigs = {"LR2": (10, 5), "SAG1": (10, 10), "NX1": (20, 5)}  # total, new
+    for s, n in sizes.items():
+        d = st.base / "s2" / "prev_inputs" / s
+        _w(d / "x.fna.gz", b"z" * n)
+        _w(st.tree_src / "scripts" / "stress" / "build_stage_pod" / "stages" / f"{s}.conf",
+           f"STAGE={s}\nINPUTS={d}\n")
+    _w(st.prev_ownership, json.dumps({
+        "stages": {s: {"total_contigs": t, "new_contigs": n} for s, (t, n) in contigs.items()},
+        "new_bases_r26_11_5": 120_000_000_000}))
+    r = st.run(STAGES_R26121="LR2 SAG1 NX1")
+    c = st.gates()["gates"]["cost"]
+    assert c["problems"] == [], (c, _out(r))
+    w = {s: sizes[s] * n / t for s, (t, n) in contigs.items()}
+    for s in w:
+        assert c["stage_new_gbp"][s] == pytest.approx(120 * w[s] / sum(w.values()), abs=1e-3)
+    assert "INPUTS" in c["new_gbp_basis"] and "derived" in c["new_gbp_basis"]
+
+
+def test_a44b_spend_cap_is_the_credit_left_at_a_fixed_now(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    st.run(GATE_SPEND_MAX_USD="", GATE_NOW="2026-12-09T13:37:58Z")  # 22 h after INSTANCE_START
+    c = st.gates()["gates"]["cost"]
+    assert c["spend_cap_usd"] == pytest.approx(299.50 - 22 * 2.712, abs=0.01)
+    assert c["threshold"] == c["spend_cap_usd"]
+    assert "CREDIT_USD 299.5" in c["spend_cap_how"] and "2026-12-08T15:37:58Z" in c["spend_cap_how"]
+    assert c["pass"] is False  # the fixture's projection (about $460) is above $239.84
+    assert "\tgates\t" in st.failed() and "cost" in st.failed()
+
+
+def test_a44b_spend_cap_passes_a_projection_within_the_credit_left(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    st.ownership(new_bases=200_000_000_000)
+    r = st.run(GATE_SPEND_MAX_USD="", GATE_NOW="2026-12-09T13:37:58Z", R26122_NEW_GBP="200")
+    c = st.gates()["gates"]["cost"]
+    assert c["pass"] is True and c["value"] <= c["threshold"], (c, _out(r))
+    assert r.returncode == 0, _out(r)
+
+
+def test_a44b_a_given_spend_overrides_the_credit_left(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    st.run(GATE_SPEND_MAX_USD="1000", GATE_NOW="2030-01-01T00:00:00Z")
+    c = st.gates()["gates"]["cost"]
+    assert c["spend_cap_usd"] == 1000.0 and "given" in c["spend_cap_how"] and c["pass"] is True
+
+
+def test_a44b_disk_sum_counts_the_tars_and_the_used_space(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    used = 1_500_000_000_000
+    r = st.run(GATE_TMP_USED_B=str(used))
+    assert r.returncode == 0, _out(r)
+    d = st.gates()["gates"]["disk"]
+    stage_part = sum((st.backups / f"added_{s.lower()}.tar").stat().st_size for s in PREV_STAGES) * (683.038 / 151.205)
+    rel_part = (st.backups / "added_r26_12_1.tar").stat().st_size * TOTAL_RATIO
+    scratch = 391.65e9 * TOTAL_RATIO
+    t = d["terms_tb"]
+    assert t["used_now"] == pytest.approx(used / 1e12, abs=1e-3)
+    assert t["stage_tars"] == pytest.approx(stage_part / 1e12, abs=1e-3)
+    assert t["release_tar"] == pytest.approx(rel_part / 1e12, abs=1e-3)
+    assert t["root_additions"] == pytest.approx((stage_part + rel_part) / 1e12, abs=1e-3)
+    assert t["scratch_peak"] == pytest.approx(scratch / 1e12, abs=1e-3)
+    assert t["inputs_not_on_tmp"] == 0
+    assert d["value"] == pytest.approx((used + 2 * (stage_part + rel_part) + scratch) / 1e12, abs=2e-3)
+    assert "info_not_gated" not in d
+
+
+def test_a44b_disk_gate_fails_on_used_space_plus_tars(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    v = _gate_fails(st, "disk", GATE_TMP_USED_B=str(2_950_000_000_000))  # 2.95 TB used + scratch 1.0 TB
+    assert v["value"] > 3.0 and v["terms_tb"]["used_now"] == pytest.approx(2.95)
