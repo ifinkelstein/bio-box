@@ -3103,7 +3103,7 @@ Release boundary: decided at the `r26.12.1` closeout together with R-28 (STATUS 
 - **B-86a** (M): `Profile.backfill_slice`, `backfill_mem_max`, `backfill_root`; `run-step` leaves exactly that slice out of `own_other`. Depends: none.
 - **B-86b** (M): the controller (`src/biobox/backfill.py`): whole idle cores, freeze and thaw, prefilter and memory holds; acceptance re-measured on OCI. Depends: B-86a.
 - **B-86c** (M): `--side` scans into the backfill root; byte-identical to a build's scan. Depends: B-86a. Also, from B-86a's report: `src/biobox/search/pack.py` `_allowance` reads `runstep.read_cpu()` without the slice (one line: `runstep.reader(prof)()`, with a test); a run-step in a backfill unit that opens a `systemd-run --user --scope` passes `--slice`; `release_train.sh` and `stage_driver.sh` rewrite `backfill_root` in profile copies as they do `tmp:`.
-- **B-86d** (M): admission at the start of the next train. Depends: B-86c.
+- **B-86d** (M): admission at the start of the next train. Depends: B-86c. From B-86c's report: take the backfill root from `$REALPROF` (or `--side`), never from the train's `$PROF_COPY` (which now points under `$WORK/tmp`); a backfill plan may name a copy source with `"root": "side"` (its merge already happened in the backfill root; a later merge without `--side` refuses).
 - **B-86e**: decided by DEC-109 (one Pfam version per release); no card.
 - **B-86f** (L): OCI runbook. Depends: B-86b, B-86d.
 First use (DEC-109 (2)): the `39.0` rescan of every annotated stage, after `r26.12.2`, so `r26.12.3` is all-`39.0`.
