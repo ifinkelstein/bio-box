@@ -36,7 +36,15 @@
 #             (a SIGKILL of the driver leaves the unit running unguarded: RUNBOOK "Building a stage"). At the end,
 #             the unit's exit 0 and the stage complete at its depth (`stage.stage_incomplete`).
 #   after     The listing and sha256 again, the same releases verified with the same manifest hashes, `bio-box
-#             releases`.
+#             releases`. A live release is verified in full (`release verify`); a retired one (with an
+#             archived/release=<R>.json, cards C-54, R-04) is checked against its archive record (card B-85):
+#             `catalog.verify_manifest` runs on it as `release verify` runs it (the record valid against the manifest,
+#             the files it removed absent, every other listed file present with the manifest's size and sha256, no
+#             stray in its scope), and the sha256 of a file this mode's snapshot hashed moments before (its size and
+#             mtime unchanged since) is taken from earlier.sha256 instead of being read again. Each retired release's
+#             verify-<R>.log and the log say so, with the record's sha256 and the manifest hash; a check that gives a
+#             release no verdict leaves it to the full `release verify`. A tar that retire read is not read again
+#             (as `release verify` never reads one).
 #   check     `stage_check.py` on the two snapshots, its report in check/<n>/: root_added.tsv (every added file with
 #             size and sha256).
 #   backup    One tar of exactly the added files, written to $BACKUP_DIR (or, when under $TAR_FLOOR_BYTES and
@@ -73,7 +81,8 @@
 #             earlier.sha256 (the sha256 of every other stage's file) in this mode's; no file of the root newer than
 #             the record; the same releases, each manifest with the sha256 recorded. Each verify-<R>.log then says the
 #             verification was taken, and from where, and carries the manifest hash that `after` compares.
-#   after     always verifies every release in full, and records it for the next stage.
+#   after     always verifies every live release in full and checks every retired one against its archive record (as
+#             above, card B-85), and records it for the next stage with the same facts.
 # Nothing else is shared: the inputs' sums, estimate, every guard of run, check, backup, and FAILED, REFUSED, STOPPED
 # and STOP are as without a wave. A rehearsal's own modes never share.
 set -u
@@ -437,6 +446,128 @@ verify() {
   return $rc
 }
 
+# Card B-85: `after`'s check of retired releases, run in the image by `bb py -c "$RETIRED_PY" ROOT D R...` over D's
+# snapshot (listing.all.tsv, earlier.sha256). For each R it prints "R<TAB><line>": the problems `catalog.verify_manifest`
+# finds, then one line, "release R: checked against its archive record ..." or "release R: <n> problems against its
+# archive record ...", each with the manifest hash; or "no verdict: ..." when it could not check R. verify_manifest runs
+# unchanged; only `ids.sha256_file` is replaced, in this process alone, by one that answers from the snapshot for a file
+# under the root whose size and mtime (nanoseconds) are still those the listing recorded, and reads every other file.
+# Exit 0: every R checked, none with a problem; 3: one has a problem; anything else: no verdict was given.
+IFS= read -r -d '' RETIRED_PY << 'PY' || :
+# stage_driver.sh after: retired releases against their archive records (card B-85)
+import hashlib
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from biobox import catalog, ids
+
+root, d, rels = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
+
+
+def ns(t):  # find's %T@ (seconds, a point, a fraction) in nanoseconds
+    s, _, f = t.partition(".")
+    return int(s) * 10**9 + int((f + "000000000")[:9])
+
+
+listing = {}
+with open(d / "listing.all.tsv", encoding="utf-8", errors="surrogateescape") as fh:
+    for ln in fh:
+        p = ln.rstrip("\n").split("\t")
+        if len(p) == 3 and p[1].isdigit() and re.fullmatch(r"[0-9]+(\.[0-9]*)?", p[2]):
+            listing[p[0]] = (int(p[1]), ns(p[2]))
+snap = {}
+with open(d / "earlier.sha256", encoding="utf-8", errors="surrogateescape") as fh:
+    for ln in fh:  # "<sha256>  <path>"; a name sha256sum escaped (its line starts with a backslash) is not taken
+        h, sep, rel = ln.rstrip("\n").partition("  ")
+        if sep and re.fullmatch(r"[0-9a-f]{64}", h) and rel in listing:
+            snap[str(root / rel)] = (bytes.fromhex(h),) + listing[rel]
+read = ids.sha256_file
+n = {"snapshot": 0, "read": 0}
+
+
+def sha256_file(path):
+    hit = snap.get(str(path))
+    if hit is not None:
+        st = os.stat(path)
+        if (st.st_size, st.st_mtime_ns) == hit[1:]:
+            n["snapshot"] += 1
+            return hit[0]
+    n["read"] += 1
+    return read(path)
+
+
+ids.sha256_file = sha256_file
+bad = False
+for r in rels:
+    def say(s, r=r):
+        print(f"{r}\t" + str(s).replace("\n", " "))
+    try:
+        if not catalog.is_archived(root, r):
+            raise ValueError("it has no archive record")
+        raw = catalog.archived_path(root, r).read_bytes()
+        man = catalog.read_manifest(catalog.manifest_path(root, r))
+        h = catalog.manifest_hash(man)
+        n.update(snapshot=0, read=0)
+        problems = catalog.verify_manifest(man, root)
+    except Exception as e:
+        say(f"no verdict: {type(e).__name__}: {e}")
+        continue
+    try:
+        removed = len(json.loads(raw)["removed_files"])
+    except Exception:
+        removed = None
+    for p in problems:
+        say(p)
+    where = f"its archive record archived/release={r}.json (sha256 {hashlib.sha256(raw).hexdigest()})"
+    tail = f"(stages {','.join(man['stages'])}, manifest hash {h})"
+    if problems or removed is None:
+        bad = True
+        say(f"release {r}: {len(problems)} problems against {where} {tail}")
+        continue
+    listed = len(man["files"]) + len(man.get("artifacts", []))
+    say(f"release {r}: checked against {where}, not verified in full (card B-85): the record valid, its {removed} "
+        f"removed files absent, the other {listed - removed} listed files present with the manifest's size and sha256 "
+        f"({n['snapshot']} sha256 from this mode's snapshot, {n['read']} read here), no file outside the manifest in "
+        f"its scope {tail}")
+sys.exit(3 if bad else 0)
+PY
+
+retired_check() {  # D R...: the retired releases R (of D/releases.list) against their archive records (card B-85),
+  # each verify-<R>.log from the check's lines; a release the check gives no verdict is verified in full. 1 on a problem
+  local d=$1 rc r line v bad=0 hit=0
+  shift
+  bb py -c "$RETIRED_PY" "$ROOT" "$d" "$@" > "$d/retired.out" 2> "$d/retired.err"
+  rc=$?
+  for r in "$@"; do
+    awk -F '\t' -v r="$r" '$1 == r {print substr($0, length(r) + 2)}' "$d/retired.out" > "$d/verify-$r.log"
+    line=$(tail -n 1 "$d/verify-$r.log")
+    v=""
+    if [ "$rc" = 0 ] || [ "$rc" = 3 ]; then
+      case "$line" in
+        "release $r: checked against its archive record "*) v=ok ;;
+        "release $r: "[0-9]*" problems against its archive record "*) v=bad ;;
+      esac
+    fi
+    case "$v" in
+      ok) log "verify $r: checked against its archive record, not verified in full: $line" ;;
+      bad)
+        hit=1
+        log "verify $r: FAILED against its archive record: $line" ;;
+      *)
+        log "verify $r: the record check gave no verdict (exit $rc; '$(echo "$line" | cut -c1-300)'; $(tail -n 1 "$d/retired.err" | cut -c1-300)): verified in full"
+        verify "$r" "$d" || bad=1 ;;
+    esac
+  done
+  if [ "$rc" = 3 ] && [ "$hit" = 0 ]; then
+    log "after: the record check exited 3 and named no release's problem (read $d/retired.out)"
+    bad=1
+  fi
+  [ "$hit" = 0 ] && [ "$bad" = 0 ]
+}
+
 snapshot() {  # DIR before|after: the listing (before: without the stage's own files) and every other stage's sha256
   local d=$1 n_all n_left
   mkdir -p "$d"
@@ -541,8 +672,9 @@ rh_share() {  # 0 when another stage's full rehearsal of this wave rests on the 
 nos() { log "before: not shared${REC:+ ($REC)}: $*; every release is verified in full"; }
 fld() { sed -n "s/^$1=//p" "$REC" | head -n 1; }
 
-verify_record() {  # D MODE: after a full verification in a wave, the facts a later stage's before compares; never fails
-  local d=$1 r s h l e tmp=$1/verified.share.tmp
+verify_record() {  # D MODE [HOW]: after a full verification in a wave (HOW: how its releases were verified, default
+  # "in full"; card B-85), the facts a later stage's before compares; never fails
+  local d=$1 r s h l e tmp=$1/verified.share.tmp how=${3:-in full}
   rm -f "$d/verified.share" "$tmp"
   if ! code_sha; then
     log "$2: no record for wave $WAVE: the code's sha256 could not be taken"
@@ -567,7 +699,7 @@ verify_record() {  # D MODE: after a full verification in a wave, the facts a la
     echo "release=$r $s $h" >> "$tmp" || { rm -f "$tmp"; return 0; }
   done < "$d/releases.list"
   mv -f "$tmp" "$d/verified.share" || { rm -f "$tmp"; log "$2: no record for wave $WAVE: could not write it"; return 0; }
-  log "$2: recorded for wave $WAVE in $d/verified.share: $(wc -l < "$d/releases.list") releases verified in full, listing sha256 $l, earlier.sha256 sha256 $e, code sha256 $CODE_SHA"
+  log "$2: recorded for wave $WAVE in $d/verified.share: $(wc -l < "$d/releases.list") releases verified $how, listing sha256 $l, earlier.sha256 sha256 $e, code sha256 $CODE_SHA"
 }
 
 verify_share() {  # D: 0 when the newest record of this wave proves every release of D/releases.list verified on the root as
@@ -822,8 +954,9 @@ run() {
   mark_done run
 }
 
-after() {  # always verifies in full; in a wave it records that verification for the next stage's before (card A-30)
-  local d=$C/after r ok=1 rc h0 h1 act sh=0
+after() {  # every live release verified in full, every retired one against its archive record (card B-85); in a wave
+  # it records that verification for the next stage's before (card A-30)
+  local d=$C/after r ok=1 rc h0 h1 act sh=0 ret=() how
   withdraw after
   read_conf
   rm -f "$d/verified.share"
@@ -842,7 +975,17 @@ after() {  # always verifies in full; in a wave it records that verification for
   fi
   while IFS= read -r r; do
     [ "$sh" = 1 ] && echo "$(man_sha "$r") $r" >> "$d/manifests.sha256"
+    if [ -f "$ROOT/archived/release=$r.json" ]; then  # retired (catalog.archived_path): checked below, all at once
+      rm -f "$d/verify-$r.log"
+      ret+=("$r")
+      continue
+    fi
     verify "$r" "$d" || ok=0
+  done < "$d/releases.list"
+  if [ "${#ret[@]}" -gt 0 ]; then
+    retired_check "$d" "${ret[@]}" || ok=0
+  fi
+  while IFS= read -r r; do
     h0=$(hash_of "$C/before/verify-$r.log")
     h1=$(hash_of "$d/verify-$r.log")
     if [ -z "$h1" ] || [ "$h0" != "$h1" ]; then
@@ -850,12 +993,14 @@ after() {  # always verifies in full; in a wave it records that verification for
       ok=0
     fi
   done < "$d/releases.list"
+  how="$(( $(wc -l < "$d/releases.list") - ${#ret[@]} )) verified in full and ${#ret[@]} retired against its archive record"
+  log "after: of $(wc -l < "$d/releases.list") releases, $how (card B-85)"
   [ "$ok" = 1 ] || fail "a published release failed verify after the build or its manifest hash changed"
   bb cli releases --root "$ROOT" > "$d/releases.txt" 2>&1
   rc=$?
   log "after: bio-box releases exit $rc"
   [ "$rc" = 0 ] || fail "bio-box releases exited $rc (read $d/releases.txt)"
-  [ "$sh" = 1 ] && verify_record "$d" after
+  [ "$sh" = 1 ] && verify_record "$d" after "($how)"
   mark_done after
 }
 

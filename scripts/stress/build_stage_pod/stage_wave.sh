@@ -2,7 +2,7 @@
 # Card R-07: a wave of stage builds, in the tree. The one place that says which stages a wave builds and in what order,
 # so that a stopped wave can be read afterwards and resumed by a command that is in the tree.
 #
-#   bash stage_wave.sh [--resume-at STAGE --from-mode MODE] LOG STAGE...
+#   bash stage_wave.sh [--rehearse-kinds] [--resume-at STAGE --from-mode MODE] LOG STAGE...
 #
 # 1. Before anything runs, the arguments are checked: every STAGE is a stage name, none is listed twice, the list is not
 #    empty; with --resume-at, the stage is the first of the list and --from-mode names one of estimate, rehearse,
@@ -21,6 +21,14 @@
 #    only they, may share their rehearsal and the verification before a build (stage_driver.sh says on what). The name
 #    and whether sharing is on are in the start line. STAGE_SHARE=0 in the wave's environment turns every share off;
 #    without a name (urandom unreadable) nothing is shared.
+# 5. Card B-85: --rehearse-kinds (off by default; refused with --resume-at) rehearses before the first stage, in the
+#    wave: `stage_driver.sh STAGE rehearse` for every stage of the list in order, with the STOP file looked for before
+#    each, each needing its rehearse/DONE after an exit 0 (exit 6 without), a failure ending the wave before any stage
+#    is queued. By the driver's own rule (card A-30) the first stage of each conf kind (the facts stage_driver.sh
+#    compares: depth, least contig length, gene-call mode, library, CRISPR, with the code, image, profile, tree, wave and
+#    limits) rehearses in full and records it as the wave's, and every later stage of the kind takes it; each stage's
+#    rehearse in the queue then finds its marker. A stage whose rehearse/DONE for its conf was made outside this wave
+#    (an S0 gate made before the wave) keeps it and is no source: make the gate this pre-pass to share it.
 #
 # It launches nothing through systemd; the operator's line is in RUNBOOK.md, "A wave of stages". Variables, as in
 # stage_queue.sh and stage_driver.sh: STAGE_BIN (the directory of the two scripts; default: this script's), STAGES_HOME
@@ -35,7 +43,7 @@ MODES="estimate rehearse before run after check backup"
 LOG=""
 
 usage() {
-  echo "usage: stage_wave.sh [--resume-at STAGE --from-mode MODE] LOG STAGE..." >&2
+  echo "usage: stage_wave.sh [--rehearse-kinds] [--resume-at STAGE --from-mode MODE] LOG STAGE..." >&2
   exit 2
 }
 refuse() {
@@ -51,8 +59,10 @@ lower() { echo "$1" | tr 'A-Z' 'a-z'; }
 
 RESUME=""
 FROM=""
+KINDS=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --rehearse-kinds) KINDS=1; shift ;;
     --resume-at) [ $# -ge 2 ] || usage; RESUME=$2; shift 2 ;;
     --from-mode) [ $# -ge 2 ] || usage; FROM=$2; shift 2 ;;
     --) shift; break ;;
@@ -66,6 +76,7 @@ shift
 [ $# -ge 1 ] || refuse "no stage listed"
 [ -n "$RESUME" ] && [ -z "$FROM" ] && refuse "--resume-at needs --from-mode"
 [ -z "$RESUME" ] && [ -n "$FROM" ] && refuse "--from-mode needs --resume-at"
+[ "$KINDS" = 1 ] && [ -n "$RESUME" ] && refuse "--rehearse-kinds is for a wave from its first stage, not with --resume-at"
 
 seen=" "
 for s in "$@"; do
@@ -96,8 +107,29 @@ case "${STAGE_SHARE-1}" in
   *) SHARING="sharing off (STAGE_SHARE=${STAGE_SHARE-})" ;;
 esac
 [ -n "$WAVE_ID" ] || SHARING="sharing off (no wave name could be made from /dev/urandom)"
+REHEARSE_KINDS="rehearse-kinds off"
+[ "$KINDS" = 1 ] && REHEARSE_KINDS="rehearse-kinds on"
 
-say "start (pid $$): stages $*; resume ${RESUME:-none}${FROM:+ from mode $FROM}; scripts $BIN; stages in $STAGES_HOME; STOP at $DATAROOT/STOP; wave ${WAVE_ID:-none}; $SHARING"
+say "start (pid $$): stages $*; resume ${RESUME:-none}${FROM:+ from mode $FROM}; scripts $BIN; stages in $STAGES_HOME; STOP at $DATAROOT/STOP; wave ${WAVE_ID:-none}; $SHARING; $REHEARSE_KINDS"
+
+if [ "$KINDS" = 1 ]; then  # 5. (card B-85): every stage's rehearse, in order, before the first stage is queued
+  for s in "$@"; do
+    c=$STAGES_HOME/$(lower "$s")
+    stopped_at "$s" rehearse
+    say "rehearse-kinds: stage $s: start"
+    bash "$BIN/stage_driver.sh" "$s" rehearse
+    rc=$?
+    if [ "$rc" != 0 ]; then
+      say "STOPPED at stage $s mode rehearse (rehearse-kinds, before the first stage): exit $rc; read $c/driver.log and $c/rehearse/"
+      exit "$rc"
+    fi
+    if [ ! -e "$c/rehearse/DONE" ]; then
+      say "STOPPED at stage $s mode rehearse (rehearse-kinds, before the first stage): exit 0 but no $c/rehearse/DONE; read $c/driver.log (exit 6)"
+      exit 6
+    fi
+    say "rehearse-kinds: stage $s: end, exit 0, marker present ($(sed -n 2p "$c/rehearse/DONE" | cut -c1-200))"
+  done
+fi
 
 first=1
 for s in "$@"; do
