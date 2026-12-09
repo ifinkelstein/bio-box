@@ -9,6 +9,9 @@ databases:
     released: 2026-01
     models: 30134
     url: https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam38.2/Pfam-A.hmm.gz
+    # the provider's release index, read (never downloaded from) to see whether a newer release exists; listed at the
+    # PI's word, 2026-12-09 ("Yes, head to refdb.yaml and check what's current"). The pinned version above still rules.
+    releases_index: https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/
     file: Pfam-A.hmm.gz
     upstream_md5: 7ab3c4e215d0daaea3004e37c4e24f8a   # matched on download, 2026-10-30
     sha256: 2d82087b6c5c60d762cc767f98e8260b273134c215ab7efccf7440614a4e5dab
