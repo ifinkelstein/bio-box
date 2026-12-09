@@ -153,9 +153,19 @@ bb_ro() {
     --bind /tmp/if2453 "${ro_binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$img" "$@"
 }
 
+profile_copy_text() {  # $REALPROF with this train's tmp, and the backfill root under it (card B-86c): a train never
+  # reads or writes the profile's backfill root through its copy (admission, card B-86d, names it from $REALPROF)
+  sed -e "s#^tmp:.*#tmp: $WORK/tmp#" -e "s#^backfill_root:.*#backfill_root: $WORK/tmp/backfill/root#" "$REALPROF"
+}
+
+profile_copy_same() {  # whether $PROF_COPY is the copy made now, or one made before card B-86c (tmp: only)
+  profile_copy_text | cmp -s - "$PROF_COPY" && return 0
+  sed "s#^tmp:.*#tmp: $WORK/tmp#" "$REALPROF" | cmp -s - "$PROF_COPY"
+}
+
 make_profile() {
   mkdir -p "$WORK/tmp" "$LOGS"
-  sed "s#^tmp:.*#tmp: $WORK/tmp#" "$REALPROF" > "$PROF_COPY"
+  profile_copy_text > "$PROF_COPY"
 }
 
 real_profile_tmp() {  # card A-20: parse `tmp:` from $REALPROF (stripped), or empty if absent
@@ -705,7 +715,7 @@ resume_checks() {  # REL: what a resume keeps from the first launch, and that it
   done
   if [ ! -s "$PROF_COPY" ]; then
     RS_PROBLEMS+="; the first launch's profile copy $PROF_COPY is missing"
-  elif ! sed "s#^tmp:.*#tmp: $WORK/tmp#" "$REALPROF" | cmp -s - "$PROF_COPY"; then
+  elif ! profile_copy_same; then
     RS_PROBLEMS+="; the profile copy made from $REALPROF would differ from the first launch's $PROF_COPY (its cut and scratch must not change)"
   fi
   first=$(first_launch_cmd "$rel")
