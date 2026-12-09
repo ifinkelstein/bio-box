@@ -3102,7 +3102,7 @@ Release boundary: decided at the `r26.12.1` closeout together with R-28 (STATUS 
 **Design done and decided (2026-12-09, DEC-109).** The note `planning/design/B-86_idle_backfill.md` (merged) measured that a weight alone does not protect the build (`CPUWeight=1` on shared cores `1.378x`; other cores `1.028x`) and proposes a gate; the PI approved it. Code cards follow, each test first, as the note's table lists them (Files and Do there, row by row):
 - **B-86a** (M): `Profile.backfill_slice`, `backfill_mem_max`, `backfill_root`; `run-step` leaves exactly that slice out of `own_other`. Depends: none.
 - **B-86b** (M): the controller (`src/biobox/backfill.py`): whole idle cores, freeze and thaw, prefilter and memory holds; acceptance re-measured on OCI. Depends: B-86a.
-- **B-86c** (M): `--side` scans into the backfill root; byte-identical to a build's scan. Depends: B-86a.
+- **B-86c** (M): `--side` scans into the backfill root; byte-identical to a build's scan. Depends: B-86a. Also, from B-86a's report: `src/biobox/search/pack.py` `_allowance` reads `runstep.read_cpu()` without the slice (one line: `runstep.reader(prof)()`, with a test); a run-step in a backfill unit that opens a `systemd-run --user --scope` passes `--slice`; `release_train.sh` and `stage_driver.sh` rewrite `backfill_root` in profile copies as they do `tmp:`.
 - **B-86d** (M): admission at the start of the next train. Depends: B-86c.
 - **B-86e**: decided by DEC-109 (one Pfam version per release); no card.
 - **B-86f** (L): OCI runbook. Depends: B-86b, B-86d.
