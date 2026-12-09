@@ -7,12 +7,15 @@ most staged sets hold one or a few `.fna.gz` objects. This writes a copy of SRC_
 its FASTA objects and any other file) into DST_DIR in which every FASTA object of more than N decompressed bytes is
 written as `<name>.part-<k>.fna.gz` objects (`<name>` is its file name less `.gz` and a FASTA suffix; k from 00000):
 
-- cut only between records, and only where no contig_uid has records on both sides (all records of one contig_uid,
-  case variants included, stay in one object and in order, with whatever records lie between them, so a contig's
-  default case variant cannot move between objects). A genome's contigs may sit in several objects: card B-82 part 2
-  (amended, PI 2026-12-08) dropped the first rule, which kept genomes and genomes sharing a contig (DEC-27) whole and
-  left most `r26.12.2` sets in one object (planning/measurements/2026-12-08_b82_split_objects.md §6). Blocks that
-  cannot be cut are packed in order into objects of at most N bytes; a block larger than N is an object of its own;
+- cut only between records, and only where no contig with records of differing raw bytes (case variants) has
+  records on both sides: such a contig's records stay in one object and in order, with whatever records lie between
+  them, so its default case variant cannot move between objects. Identical copies of a contig (the same raw bytes)
+  may be cut apart (DEC-110; ingest deduplicates by contig_uid across a stage's objects; which copy labels the contig
+  in `contig_label` then follows the objects' sha256s), and a genome's contigs may sit in several objects: card B-82
+  part 2 (amended, PI 2026-12-08) dropped the first rule, which kept genomes and genomes sharing a contig (DEC-27)
+  whole, and DEC-110 the second, which kept every record of a contig_uid together; each left most `r26.12.2` sets in
+  one object (planning/measurements/2026-12-08_b82_split_objects.md §6). Blocks that cannot be cut are packed in
+  order into objects of at most N bytes; a block larger than N is an object of its own;
 - the records in their original order: the new objects, decompressed and concatenated in `objects.json`'s order, are
   the original's bytes exactly (blank lines before the first header go with the first part);
 - an object of at most N bytes, or one whose records form one block, is copied as it is (so a directory already
@@ -20,7 +23,8 @@ written as `<name>.part-<k>.fna.gz` objects (`<name>` is its file name less `.gz
 
 Records are found as ingest's reader finds them (`biobox.fasta.iter_records`: a record starts at each line that
 begins with `>`; blank lines are dropped; CR before LF is folded) and keyed by `biobox.ids.contig_uid`. Each object is
-read twice (to cut, then to write); one record is held at a time, plus two integers per record and one per contig_uid.
+read twice (to cut, then to write); one record is held at a time, plus two integers per record and, per contig_uid, a
+number and a 16-byte digest.
 
 `objects.json` names each new object where the original was named (the same directory part of `path`, absolute or
 relative; every other field unchanged), in part order at the original's place; it is copied as it is when no object
@@ -104,19 +108,30 @@ def record_seq(rec: bytes) -> bytes:
 
 
 def scan(path: Path) -> tuple[int, array, array]:
-    """Pass 1: the bytes before the first header, and per record its bytes and its key (a number per contig_uid)."""
-    sizes, keys = array("q"), array("q")
-    own: dict[bytes, int] = {}
+    """Pass 1: the bytes before the first header, and per record its bytes and its key: a number per contig_uid when
+    that contig has records of differing raw bytes in the object (case variants stay together, DEC-110), else a number
+    of the record's own (identical copies of a contig may be cut apart)."""
+    sizes, uidx = array("q"), array("q")
+    first: dict[bytes, list] = {}  # contig_uid -> [its number, digest of its first record's raw bytes, variants?]
     with _open(path) as fh:
         it = raw_records(fh)
         prefix = next(it)
         if prefix.strip():
             raise Refused(f"{path}: sequence before the first header (ingest refuses the file)")
         for rec in it:
-            u = ids.contig_uid(record_seq(rec))
-            k = own.setdefault(u, len(own))
+            seq = record_seq(rec)
+            u = ids.contig_uid(seq)
+            d = hashlib.blake2b(seq, digest_size=16).digest()
+            e = first.get(u)
+            if e is None:
+                e = first[u] = [len(first), d, False]
+            elif e[1] != d:
+                e[2] = True
             sizes.append(len(rec))
-            keys.append(k)
+            uidx.append(e[0])
+    variant = {e[0] for e in first.values() if e[2]}
+    n = len(first)
+    keys = array("q", (k if k in variant else n + i for i, k in enumerate(uidx)))
     return len(prefix), sizes, keys
 
 
