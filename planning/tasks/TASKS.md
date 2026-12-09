@@ -3108,6 +3108,17 @@ Release boundary: decided at the `r26.12.1` closeout together with R-28 (STATUS 
 - **B-86f** (L): OCI runbook. Depends: B-86b, B-86d.
 First use (DEC-109 (2)): the `39.0` rescan of every annotated stage, after `r26.12.2`, so `r26.12.3` is all-`39.0`.
 
+### R-30 The callers R-29 left at Pfam `38.2`'s rate, and the micro preset's label (before the `39.0` rescan)
+**L** · Pod: no · Depends: R-29 (merged) · DEC-108, DEC-109, DEC-64, AGENTS §6 · written by the orchestrating session, 2026-12-09, from R-29's report
+Files: `scripts/stress/build_stage_pod/stage_est.py`, `src/biobox/cli.py`, `scripts/stress/build_stage_pod/release_train.sh`, `src/biobox/synthworld/sequences.py`, `src/biobox/synthworld/presets/micro.yaml` (only if item 4 needs it), new `tests/r1/test_r30_pfam_rate_callers.py`.
+Why: R-29 put each library version's scan rate in `stage.scan_cpu_min(residues, lib, ver)` (`39.0` = `1.574` x `38.2`, *measured*, R-28) but four callers outside its Files still use `38.2`'s rate. The worst is `stage_est.py` `rates` (lines `414-423`): a `39.0` stage built by the drivers would run at about `1.57x` its estimate and DEC-64's guard (`> 1.50`) would stop it.
+Do, test first:
+1. `stage_est.py` `rates`: pass the stage's `lib, ver` to `bs.scan_cpu_min` at both calls.
+2. `cli.py`: the one-process pack estimate passes `models=tuple(paths)` to `pack.release_counts` (today `libraries=len(paths)`); `release_train.sh`'s parts check builds `Counts` the same way.
+3. `cli._backfill`: `--rate-factor` defaults to `stage.scan_rate_factor(lib, ver)` of the backfill's library (today `run` refuses without it); a given value overrides; the rate is never applied twice (the backfill does not pass the library to `scan_cpu_min`; a test shows one factor).
+4. `synthworld/sequences.py` lines `893-894`: the Pfam release label follows the library file (its sha256 looked up among `refdb.yaml`'s `pfam` entries), not the preset's `pfam_release` value; a file not listed is refused.
+Accept: each item's test fails first and passes on the pod; at `38.2` every estimate and label is unchanged (the existing tests pass untouched); whole suite.
+
 ### A-44 Headless `r26.12.2` on the same OCI instance, chained after `r26.12.1`, with its gates checked by script (OCI acceleration)
 **M** · Pod: no (OCI and `tower`, scripts only; tests on the pod) · Depends: B-82 Part 2 (split inputs, merged), B-83, B-84 (merged); the PI's approval of the gate thresholds below · DEC-64, DEC-82 (7), DEC-98, DEC-106, DEC-108, AGENTS §3.9, §4.3, §7, `oracle-compute.md` §6–§8 · PI 2026-12-09 ("1, 4, 5, then 2") · written by the orchestrating session, 2026-12-09
 Files: `scripts/oci/r26122_pipeline.sh` (new), `scripts/oci/tower_relay.sh` (new: the stage-by-stage relay of `tower_relay_r26121_v2.sh`, generalised to a release name), `scripts/oci/README.md` (new), `tests/r1/test_a44_oci_pipeline_scripts.py` (new: `bash -n`, a dry run against a fixture state directory for every gate and every stop), `oracle-compute.md` (§8: the chain).
