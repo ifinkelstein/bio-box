@@ -1471,6 +1471,8 @@ def _load_annotation_models(
     *,
     root: Path,
     refdb_dirs: Iterable[Path],
+    release_versions: dict[str, list[str]] | None = None,
+    release: str | None = None,
 ) -> list[panel.ModelSpec]:
     p = Path(spec)
     if p.is_file():
@@ -1478,7 +1480,8 @@ def _load_annotation_models(
             hmm_specs=[str(p)], library_specs=[], decoy_hmm_specs=[], decoy_library_specs=[],
             cutoff="gathering", fallback_bits=25.0, root=root, refdb_dirs=refdb_dirs,
         )
-    lib_path = panel._resolve_library_path(spec, None, root, refdb_dirs)
+    # card R-29 (DEC-109): a plain name resolves to the searched release's version, never the newest on disk
+    lib_path = panel._resolve_library_path(spec, None, root, refdb_dirs, release_versions, release)
     return panel.load_panel_specs(
         hmm_specs=[str(lib_path)], library_specs=[], decoy_hmm_specs=[], decoy_library_specs=[],
         cutoff="gathering", fallback_bits=25.0, root=root, refdb_dirs=refdb_dirs,
@@ -1580,6 +1583,8 @@ def run_logan(
         raise LoganError(f"--genecall-mode must be one of {genecall.GENECALL_MODES}, got {genecall_mode!r}")
 
     has_hmm_inputs = bool(hmm_specs or library_specs or decoy_hmm_specs or decoy_library_specs)
+    # card R-29 (DEC-109): the versions of the release's domain libraries, which a plain library name resolves to
+    release_versions = panel.release_library_versions(catalog.ReleaseFiles.of(root, release, manifest))
     models: list[panel.ModelSpec] = []
     if has_hmm_inputs:
         try:
@@ -1596,6 +1601,8 @@ def run_logan(
                 pack_dir=None,
                 root=root,
                 refdb_dirs=refdb_dirs,
+                release_versions=release_versions,
+                release=release,
             )
         except panel.PanelError as exc:
             raise LoganError(str(exc)) from exc
@@ -1621,7 +1628,8 @@ def run_logan(
     annot_models: list[panel.ModelSpec] = []
     if annotate_library:
         try:
-            annot_models = _load_annotation_models(annotate_library, root=root, refdb_dirs=refdb_dirs)
+            annot_models = _load_annotation_models(annotate_library, root=root, refdb_dirs=refdb_dirs,
+                                                   release_versions=release_versions, release=release)
         except panel.PanelError as exc:
             raise LoganError(str(exc)) from exc
 

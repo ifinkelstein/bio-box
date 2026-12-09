@@ -139,6 +139,7 @@ def test_a_39_0_shard_is_cut_to_fit_the_margin_at_its_own_rate():
 
 
 def _build(tmp_path: Path, version: str) -> tuple[bs.Build, bs.Step]:
+    tmp_path.mkdir(parents=True)
     hmm = tmp_path / "Pfam-A.hmm"
     hmm.write_text("x")
     lib = bs.Library("pfam", version, hmm, "gathering")
@@ -193,9 +194,9 @@ def test_the_packs_model_steps_take_each_librarys_rate():
     cut = [{"lo": None, "hi": None, "empty": False, "contigs": 0, "bases": 0}]
     start, m = pack.PART_START_CPU_MIN, pack.MODELS_CPU_MIN_PER_LIBRARY
     c = pack.Counts(0, 0, 0, 2, ("pfam-38.2", "pfam-39.0"))
-    one = pack._plan_layout(c, cut, 300, 1)["model_steps"]
-    assert [s["name"] for s in one] == ["models"]
-    assert one[0]["estimate_cpu_min"] == pytest.approx(start + m + m * R28_RATIO)
+    # within the budget, W-35's plan: one `assemble` process, which writes the models too
+    lay = pack._plan_layout(c, cut, 300, 1)
+    assert lay["assemble"]["estimate_cpu_min"] == pytest.approx(start + m + m * R28_RATIO)
     # a budget the two together pass: one step per library, in the sorted order `_run_models` indexes
     split = pack._plan_layout(c, cut, 5, 1)["model_steps"]
     assert [s["name"] for s in split] == ["models-0-of-2", "models-1-of-2"]
