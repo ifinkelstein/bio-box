@@ -178,8 +178,9 @@ def test_b83_timing_wall_time_falls_with_workers_in_processes_not_in_threads(tmp
     """Timing (seeded fixture; generous bounds; run where 16 workers fit): 48 MAG-like genomes of 1 to 2 Mbp. Today's
     route (every long genome in a thread of the caller, `THREAD_MAX_CONTIGS` raised so that no MAG leaves it) is bound
     by the caller's sequence reads; in worker processes the wall time falls with the workers: at 16 workers it is at
-    most 0.65 of its value at 4, and at most 0.9 of today's route at 16 (measured on the pod, card B-83's note: 0.43
-    and 0.72 on 64 genomes). The bytes are the same on every route."""
+    most 0.65 of its value at 4, and no slower than today's route at 16 (measured on the pod, card B-83's note: 0.43
+    and 0.72 on 64 genomes; the second bound was 0.9 until a run under the load of eight test shards measured 0.917,
+    and the PI loosened it to 1.0 on 2026-12-09, DEC-110). The bytes are the same on every route."""
     w = mag_world(tmp_path / "t", 48, 20261214, lo=1_000_000, hi=2_000_000)
     walls, trees = {}, {}
     for name, workers, thread_max in (("threads16", 16, 10**9), ("processes4", 4, None), ("processes16", 16, None)):
@@ -192,4 +193,4 @@ def test_b83_timing_wall_time_falls_with_workers_in_processes_not_in_threads(tmp
         trees[name] = tree(tmp_path / name)
     assert trees["threads16"] == trees["processes4"] == trees["processes16"]
     assert walls["processes16"] <= 0.65 * walls["processes4"], walls
-    assert walls["processes16"] <= 0.9 * walls["threads16"], walls
+    assert walls["processes16"] <= 1.0 * walls["threads16"], walls
