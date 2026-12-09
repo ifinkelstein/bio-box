@@ -42,6 +42,16 @@
 #                hour, divided by 2, at least 1, at most the number of releases)
 #   CPU_MAX (280), TMP_MIN_GB (100), START_MIN_GB (250)
 #   SCRATCH_MAX_GB  the scratch guard (default: free /tmp at launch plus the scratch present, less TMP_MIN_GB)
+#   REFDB       the refdb.yaml admission checks each backfilled plan's HMM against (default: $TREE/refdb.yaml)
+#
+# Card B-86d (DEC-109; planning/design/B-86_idle_backfill.md §3.3): on a first launch, after the pack plan check (1b)
+# and before the earlier releases' verify and the before listing (2), the complete stage-libraries that the backfill
+# root holds for the plan's stages are admitted into the root, one run-step each (`bio-box backfill admit`, in a unit
+# <prefix>-admit-<n>), and $WORK/admitted.tsv lists them (`train_check.py` reports them apart from the build). The
+# backfill root is `--side B`, else $REALPROF's `backfill_root`, else <its tmp>/backfill/root: never the profile copy's
+# (card B-86c points it under $WORK/tmp). Without one, nothing is admitted. A resume admits nothing: it keeps the first
+# launch's listing. Nothing is admitted mid-train, and no release is cut for admissions alone (a train with nothing
+# new stops before step 1b unless --same-stages).
 set -u
 
 BIN=$(cd "$(dirname "$0")" && pwd)
@@ -77,6 +87,8 @@ SCRATCH_MAX_GB=${SCRATCH_MAX_GB:-}  # card A-42 (DEC-103): unset, set at launch 
 START_MIN_GB=${START_MIN_GB:-250}
 ALLOW_EXAMPLES_FAIL=${ALLOW_EXAMPLES_FAIL:-0}
 UNIT_PREFIX=${UNIT_PREFIX:-c46-train}
+REFDB=${REFDB:-$TREE/refdb.yaml}
+SIDE_ARG=""
 
 MODE=""
 DRY_RUN=0
@@ -97,6 +109,7 @@ while [ $# -gt 0 ]; do
     --parts) PARTS=$2; shift 2 ;;
     --cluster-method) CLUSTER_METHOD=$2; shift 2 ;;
     --same-stages) SAME_STAGES=1; shift ;;
+    --side) SIDE_ARG=$2; shift 2 ;;
     --no-live-cpu) NO_LIVE_CPU=1; shift ;;
     -h|--help)
       sed -n '2,25p' "$0"
@@ -183,6 +196,79 @@ try:
 except OSError:
     pass
 PY
+}
+
+real_backfill_root() {  # card B-86d: the backfill root admission reads: --side, else $REALPROF's backfill_root, else
+  # <$REALPROF's tmp>/backfill/root (biobox.backfill.side_root); never $PROF_COPY's, which card B-86c points under
+  # $WORK/tmp. Empty when none can be named
+  if [ -n "$SIDE_ARG" ]; then
+    echo "$SIDE_ARG"
+    return 0
+  fi
+  python3 -I - "$REALPROF" <<'PY' 2> /dev/null
+import sys
+from pathlib import Path
+kv = {}
+try:
+    for line in Path(sys.argv[1]).read_text().splitlines():
+        s = line.split("#", 1)[0].strip()
+        if ":" in s and not line[:1].isspace():
+            k, v = s.split(":", 1)
+            kv.setdefault(k.strip(), v.strip().strip("'\""))
+except OSError:
+    pass
+none = ("", "null", "None", "~")
+side = kv.get("backfill_root", "")
+if side in none:
+    tmp = kv.get("tmp", "")
+    side = "" if tmp in none else tmp.rstrip("/") + "/backfill/root"
+if side:
+    print(side)
+PY
+}
+
+ADMIT_HEAD=$'release\tstage\tlibrary\tfiles\tbytes\tbackfill_cpu_min'
+
+admit_backfill() {  # REL STAGES: card B-86d (DEC-109; design §3.3): the complete stage-libraries of the backfill root
+  # for STAGES into the root, one run-step each (`bio-box backfill admit`, in a unit of its own, waited for here), and
+  # $WORK/admitted.tsv (the rows of REL an earlier first launch of it wrote are kept). A first launch's step only.
+  local rel=$1 stages=$2 side unit rc
+  side=$(real_backfill_root)
+  if [ -z "$side" ] || [ ! -d "$side" ]; then
+    if [ -f "$WORK/admitted.tsv" ]; then
+      awk -F '\t' -v r="$rel" 'NR == 1 || $1 == r' "$WORK/admitted.tsv" > "$WORK/admitted.tsv.tmp" \
+        || fail "admission: could not rewrite $WORK/admitted.tsv"
+      mv -f "$WORK/admitted.tsv.tmp" "$WORK/admitted.tsv" || fail "admission: mv $WORK/admitted.tsv.tmp"
+    else
+      printf '%s\n' "$ADMIT_HEAD" > "$WORK/admitted.tsv" || fail "admission: could not write $WORK/admitted.tsv"
+    fi
+    log "admission: no backfill root (${side:-none named}); nothing admitted"
+    return 0
+  fi
+  [ -f "$REFDB" ] || fail "admission: REFDB=$REFDB is not a file (the refdb.yaml each backfilled plan's HMM is checked against)"
+  unit="${UNIT_PREFIX}-admit-$RS_UNIT"
+  [ -e "$LOGS/$unit.log" ] && fail "$LOGS/$unit.log exists: another unit's exit line could be read as $unit's"
+  log "admission: launch $unit: backfill admit --root $ROOT --side $side --stages $stages --refdb $REFDB (card B-86d)"
+  RUNNING_UNIT=$unit
+  RUNNING_LOGS=$LOGS
+  bash "$TREE/scripts/pod_run.sh" --profile "$PROF_COPY" --image "$IMAGE" --digest "$DIGEST" --mem 16G --threads 2 \
+    --bind /tmp/if2453 --bind "$side:$side:ro" --env "PYTHONPATH=$PYPATH" --log "$LOGS/$unit.log" "$unit" \
+    backfill admit --profile "$PROF_COPY" --root "$ROOT" --side "$side" --stages "$stages" --refdb "$REFDB" \
+    --tsv "$WORK/admitted.tsv" --release "$rel" >> "$LOG" 2>&1 \
+    || { RUNNING_UNIT=""; fail "admission: pod_run.sh refused $unit"; }
+  sleep 2
+  NOANSWER_SINCE=""
+  while :; do  # the watch's rule (A-14): its own exit line or a real inactive answer ends the wait
+    unit_ended "$unit" "$LOGS"
+    rc=$?
+    [ "$rc" = 0 ] && break
+    watch_answer "$rc" "$unit"
+    sleep 5
+  done
+  RUNNING_UNIT=""
+  rc=$(exit_of "$unit")
+  [ "$rc" = 0 ] || fail "admission: $unit exited '$rc' (see $LOGS/$unit.log; 1: a backfilled stage-library was refused, it says why; what was admitted stays in the root and in $WORK/admitted.tsv)"
+  log "admission: $(( $(wc -l < "$WORK/admitted.tsv") - 1 )) stage-libraries of $rel admitted from $side ($WORK/admitted.tsv)"
 }
 
 profile_budget() {  # PROFILE DEFAULT_MEM [LIVE_ALLOWANCE]: print "<threads>\t<mem>" (cards A-25, A-42; DEC-75, DEC-103)
@@ -978,6 +1064,15 @@ do_run() {
     [[ "$VERIFY_ALLOW" =~ ^[0-9]+$ ]] || VERIFY_ALLOW=2
   fi
 
+  # 1c. Card B-86d (DEC-109): admission of the backfill root's complete stage-libraries of the plan's stages, before
+  # the before listing, the estimate and the build, so that the listing, release_def's stages' files, the tokens and the
+  # manifest see them alike. A first launch only: a resume keeps the first launch's listing.
+  if [ "$resume" = 1 ]; then
+    log "resume: admits nothing (card B-86d: the first launch's listing and $WORK/admitted.tsv are kept)"
+  else
+    admit_backfill "$rel" "$stages"
+  fi
+
   # 2. Before: verify every earlier manifest release & snapshot listing. A resume keeps the first launch's listing and
   # verify logs (taken before anything of the release was written) and verifies again into its own directory: each
   # manifest hash must equal the first launch's. A resume whose manifest is published (card A-20) skips this verify
@@ -1232,6 +1327,7 @@ do_run() {
   [ -n "$pack_id" ] && chk_args+=(--pack-id "$pack_id")
   [ -s "$WORK/examples/summary.tsv" ] && chk_args+=(--examples-summary "$WORK/examples/summary.tsv")
   [ -s "$WORK/saturation/saturation.json" ] && chk_args+=(--saturation-summary "$WORK/saturation/saturation.json")
+  [ -f "$WORK/admitted.tsv" ] && chk_args+=(--admitted "$WORK/admitted.tsv")  # card B-86d
   python3 -I "$BIN/train_check.py" "${chk_args[@]}" > "$WORK/check/check.out"
   rc=$?
   cat "$WORK/check/check.out"

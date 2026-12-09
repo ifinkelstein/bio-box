@@ -4,7 +4,14 @@ Host or image, standard library only; read-only on the data root:
 
     python3 -I train_check.py --root ROOT --before BEFORE.tsv --after AFTER.tsv \
         --release R --stages S0,S1 [--earlier PREV] [--manifest-hash HASH] \
-        [--pack-id ID] [--examples-summary FILE] [--saturation-summary FILE] --out DIR
+        [--pack-id ID] [--examples-summary FILE] [--saturation-summary FILE] [--admitted ADMITTED.TSV] --out DIR
+
+Card B-86d (DEC-109; planning/design/B-86_idle_backfill.md §3.3, §6): `--admitted` is the train's `admitted.tsv`, the
+stage-libraries `bio-box backfill admit` published into the root at the train's start, before its before listing (so
+they are not new in it). The check reports them under their own heading, apart from the build, with the backfill's
+CPU-minutes; each one's run record must be admission's (its argv runs `biobox.backfill admit`) and list files that are
+in the root with their bytes and sha256, and its domain files and ledger must be in the release's manifest (the
+admitted stages are the train's). Their record and files are added to `root_added.tsv`, for the durable copy.
 """
 
 from __future__ import annotations
@@ -41,6 +48,20 @@ def names_release(path: str, rel: str) -> bool:
         or f"stage={rel}" in parts
         or any(p.startswith(f"release={rel}.") for p in parts)
     )
+
+
+def read_admitted(path: Path, release: str) -> list[dict]:
+    """The rows of `release` in the train's `admitted.tsv` (card B-86d), as dicts by its header."""
+    lines = Path(path).read_text().splitlines()
+    head = lines[0].split("\t") if lines else []
+    rows = [dict(zip(head, ln.split("\t"))) for ln in lines[1:] if ln.strip()]
+    return [r for r in rows if r.get("release") == release]
+
+
+def admitted_by_backfill(rec: dict) -> bool:
+    """`biobox.backfill.admitted_by_backfill`, with the standard library only: the argv runs `biobox.backfill admit`."""
+    argv = [str(x) for x in (rec.get("argv") or [])]
+    return any(argv[i:i + 2] == ["biobox.backfill", "admit"] for i in range(len(argv) - 1))
 
 
 def summarize_saturation(sat: dict) -> str:
@@ -83,6 +104,7 @@ def format_announcement(
     pack_id: str | None = None,
     examples_verdict: str | None = None,
     saturation_line: str | None = None,
+    admitted_line: str | None = None,
 ) -> str:
     lines = [
         f"# Release `{release}` announcement draft",
@@ -99,6 +121,8 @@ def format_announcement(
         lines.append(f"- **Worked examples (`scripts/release_examples.sh`):** {examples_verdict}")
     if saturation_line:
         lines.append(f"- **Saturation (`release_saturation.py`):** {saturation_line}")
+    if admitted_line:
+        lines.append(f"- **Admitted from the backfill (card B-86d, apart from the build):** {admitted_line}")
     lines.extend([
         "",
         "## Suggested summary line",
@@ -123,6 +147,7 @@ def run_check(
     pack_id: str | None = None,
     examples_summary: Path | None = None,
     saturation_summary: Path | None = None,
+    admitted: Path | None = None,
     out: Path,
 ) -> int:
     root = Path(root)
@@ -151,6 +176,32 @@ def run_check(
     if gone or changed or stray:
         failed.append("listing")
 
+    adm_rows = read_admitted(Path(admitted), release) if admitted and Path(admitted).is_file() else []
+    adm_paths: list[str] = []  # card B-86d: each admitted record and the files it lists, for root_added.tsv
+    adm_problems: list[str] = []
+    adm_owned: list[tuple[str, list[str]]] = []  # (stage, domain and ledger files) to find in the manifest
+    for r in adm_rows:
+        rel = f"runs/stage={r.get('stage')}/domains-{r.get('library')}.json"
+        try:
+            rec = json.loads((root / rel).read_text())
+        except (OSError, ValueError) as e:
+            adm_problems.append(f"{rel}: cannot be read ({e})")
+            continue
+        if not admitted_by_backfill(rec):
+            adm_problems.append(f"{rel}: not a record of `bio-box backfill admit` (its argv)")
+        outs = rec.get("outputs") or []
+        if str(len(outs)) != r.get("files"):
+            adm_problems.append(f"{rel}: lists {len(outs)} files, admitted.tsv {r.get('files')}")
+        adm_paths.append(rel)
+        for o in outs:
+            fp = root / o["path"]
+            if not fp.is_file() or fp.stat().st_size != o["bytes"] or sha256_file(fp) != o.get("sha256"):
+                adm_problems.append(f"{o['path']}: missing, or its bytes or sha256 differ from {rel}")
+                continue
+            adm_paths.append(o["path"])
+        adm_owned.append((str(r.get("stage")), [o["path"] for o in outs if o["path"].startswith(("l1/domains/",
+                                                                                               "ledger/"))]))
+
     total_bytes = 0
     tsv_path = out / "root_added.tsv"
     with open(tsv_path, "w") as fh:
@@ -160,7 +211,11 @@ def run_check(
             sz = fp.stat().st_size
             total_bytes += sz
             fh.write(f"{p}\t{sz}\t{sha256_file(fp)}\n")
-    say(f"2. root_added.tsv: {len(new)} files, {total_bytes:,} bytes")
+        for p in sorted(set(adm_paths) - set(new)):
+            fp = root / p
+            fh.write(f"{p}\t{fp.stat().st_size}\t{sha256_file(fp)}\n")
+    say(f"2. root_added.tsv: {len(new)} files, {total_bytes:,} bytes"
+        + (f"; and the {len(set(adm_paths) - set(new))} files admitted from the backfill" if adm_paths else ""))
 
     man_path = root / "manifests" / f"release={release}.json"
     man_info: dict = {}
@@ -178,6 +233,30 @@ def run_check(
         if man.get("stages") != stages:
             say(f"   PROBLEM: manifest stages {man.get('stages')} != expected {stages}")
             failed.append("manifest_stages")
+
+    admitted_line = None
+    if adm_rows:
+        in_man = {f.get("path") for f in man.get("files", ())} if man_info else set()
+        for st, paths in adm_owned:
+            if st not in stages:
+                adm_problems.append(f"stage {st} was admitted but is not a stage of {release}")
+            for q in paths:
+                if man_info and q not in in_man:
+                    adm_problems.append(f"{q}: admitted, not in the manifest of {release}")
+        cpu = sum(float(r.get("backfill_cpu_min") or 0) for r in adm_rows)
+        n_files = sum(int(r.get("files") or 0) for r in adm_rows)
+        n_bytes = sum(int(r.get("bytes") or 0) for r in adm_rows)
+        say(f"4. admitted from the backfill (card B-86d, apart from the build): {len(adm_rows)} stage-libraries, "
+            f"{n_files} files, {n_bytes:,} bytes, {cpu:,.2f} CPU-minutes of the backfill")
+        for r in adm_rows:
+            say(f"   {r.get('stage')} {r.get('library')}: {r.get('files')} files, {int(r.get('bytes') or 0):,} bytes, "
+                f"{float(r.get('backfill_cpu_min') or 0):,.2f} CPU-minutes")
+        for q in adm_problems[:20]:
+            say(f"   PROBLEM: {q}")
+        if adm_problems:
+            failed.append("admitted")
+        admitted_line = (", ".join(f"`{r.get('stage')}` `{r.get('library')}`" for r in adm_rows)
+                         + f" ({n_files} files, {n_bytes:,} bytes, {cpu:,.2f} CPU-minutes of the backfill)")
 
     examples_verdict = None
     if examples_summary and Path(examples_summary).is_file():
@@ -202,6 +281,7 @@ def run_check(
         pack_id=pack_id,
         examples_verdict=examples_verdict,
         saturation_line=saturation_line,
+        admitted_line=admitted_line,
     )
     (out / "announcement.md").write_text(ann_text)
 
@@ -216,6 +296,8 @@ def run_check(
         "changed": len(changed),
         "stray": len(stray),
         "manifest": man_info,
+        "admitted": adm_rows or None,
+        "admitted_problems": adm_problems,
         "failed": failed,
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=1, sort_keys=True))
@@ -236,6 +318,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pack-id", default=None)
     ap.add_argument("--examples-summary", type=Path, default=None)
     ap.add_argument("--saturation-summary", type=Path, default=None)
+    ap.add_argument("--admitted", type=Path, default=None, help="the train's admitted.tsv (card B-86d)")
     ap.add_argument("--out", required=True, type=Path)
     a = ap.parse_args(argv)
     stages = [s for s in a.stages.split(",") if s]
@@ -250,6 +333,7 @@ def main(argv: list[str] | None = None) -> int:
         pack_id=a.pack_id,
         examples_summary=a.examples_summary,
         saturation_summary=a.saturation_summary,
+        admitted=a.admitted,
         out=a.out,
     )
 

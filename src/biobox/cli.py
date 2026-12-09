@@ -67,6 +67,8 @@
     bio-box backfill run --profile P --root R [--side B] --library NAME VERSION HMM CUTOFF --rate-factor F
                 [--stages S1,S2] [--first S3] [--jobs J] [--cpus C] [--shard-residues N]   (card B-86c)
     bio-box backfill status --profile P --root R [--side B] --library NAME VERSION [--rate-factor F]
+    bio-box backfill admit --profile P --root R [--side B] --stages S1,S2 [--refdb F] [--tsv T --release REL]
+                (card B-86d: complete stage-libraries of the backfill root into the data root, at a train's start)
     bio-box stage tier --root R --stage S [--profile P] [--cold-dir DIR] [--min-file-bytes N]
                 --tar PATH=SHA256 [--tar ...] --copy HOST:PATH=SHA256 [--copy ...]
     bio-box stage restore --root R --stage S [--profile P] [--cold-dir DIR] [--tar PATH=SHA256 ...]
@@ -2959,12 +2961,14 @@ def _annotate(a) -> int:
 
 
 def _backfill(a) -> int:
-    """`bio-box backfill run|status` (card B-86c, `biobox.backfill`)."""
+    """`bio-box backfill run|status` (card B-86c, `biobox.backfill`) and `admit` (card B-86d)."""
     from biobox import backfill, profile, stage
 
     prof = profile.load(a.profile)
+    if a.action == "admit":
+        return _backfill_admit(a, prof)
     want = 4 if a.action == "run" else 2
-    if len(a.library) != want:
+    if len(a.library or ()) != want:
         print(f"refused: backfill {a.action} --library takes {'NAME VERSION HMM CUTOFF' if want == 4 else 'NAME VERSION'}",
               file=sys.stderr)
         return 2
@@ -2984,6 +2988,35 @@ def _backfill(a) -> int:
         print(json.dumps(backfill.status(prof, s), sort_keys=True, indent=1))
         return 0
     return backfill.run(prof, s)
+
+
+def _backfill_admit(a, prof) -> int:
+    """`bio-box backfill admit` (card B-86d, `biobox.backfill.admit`): one JSON line per stage-library, the
+    admitted ones into `--tsv`."""
+    from biobox import backfill
+
+    why, stages = None, [x for x in (_csv(a.stages) or []) if x]
+    if a.library:
+        why = "backfill admit takes no --library: every complete scan of the stages in the backfill root is admitted"
+    elif not stages:
+        why = "backfill admit needs --stages (the release train's plan)"
+    elif bool(a.tsv) != bool(a.release):
+        why = "backfill admit takes --tsv and --release together"
+    if why is not None:
+        print(f"refused: {why}", file=sys.stderr)
+        return 2
+    side = Path(a.side) if a.side else backfill.side_root(prof)
+    try:
+        code, rows = backfill.admit(prof, Path(a.root), side, stages,
+                                    refdb=Path(a.refdb) if a.refdb else None)
+    except ValueError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+    for r in rows:
+        print(json.dumps(r, sort_keys=True))
+    if a.tsv:
+        backfill.write_tsv(Path(a.tsv), a.release, rows)
+    return code
 
 
 def _build_stage(a) -> int:
@@ -3481,17 +3514,22 @@ def _main(argv: list[str] | None = None) -> int:
     an.add_argument("--max-file-bytes", type=int, help="merge: cut parts at this many estimated bytes")
     bf = sub.add_parser("backfill", parents=[common], help="scan built stages with a domain library into the backfill "
                                                            "root, each part a run-step (card B-86c, DEC-109)")
-    bf.add_argument("action", choices=["run", "status"])
+    bf.add_argument("action", choices=["run", "status", "admit"])
     bf.add_argument("--profile", required=True, help="host profile YAML (its backfill_root, backfill_slice and caps)")
     bf.add_argument("--side", help="the backfill root (default: the profile's backfill_root, else "
                                    "<profile tmp>/backfill/root)")
-    bf.add_argument("--library", nargs="+", required=True, metavar="NAME VERSION [HMM CUTOFF]",
-                    help="run: NAME VERSION HMM CUTOFF; status: NAME VERSION")
+    bf.add_argument("--library", nargs="+", metavar="NAME VERSION [HMM CUTOFF]",
+                    help="run: NAME VERSION HMM CUTOFF; status: NAME VERSION (required by both)")
     bf.add_argument("--rate-factor", type=float, help="the library's cost per residue against the Pfam 38.2 rate "
                                                       "(stage.SCAN_CPU_MIN_PER_M), measured (card R-28): cuts the "
                                                       "shards and sets the rate guard's estimate; run: required; "
                                                       "status: default 1")
-    bf.add_argument("--stages", help="S1,S2: only these stages of the data root")
+    bf.add_argument("--stages", help="S1,S2: only these stages of the data root (admit: required, the train's plan)")
+    bf.add_argument("--refdb", help="admit: the refdb.yaml whose sha256 each plan's HMM must have (default: the "
+                                    "tree's)")
+    bf.add_argument("--tsv", help="admit: write the admitted stage-libraries here (card B-86d's admitted.tsv), keeping "
+                                  "the rows of --release an earlier call wrote")
+    bf.add_argument("--release", help="admit: the release the train cuts (the first column of --tsv)")
     bf.add_argument("--first", help="S3,S4: these stages first after the annotated ones (the worked examples' stages)")
     bf.add_argument("--jobs", type=int, help="run: shards at once (default: the allowance now // --cpus)")
     bf.add_argument("--cpus", type=int, default=4, help="run: threads per shard (default 4)")
