@@ -34,6 +34,13 @@ producer's fields and `gene_call_version` (checked as a gene-call version), `dom
 `cas_filter` and `overlap_producer`: each must be recorded and equal what the name encodes (the library, the frozen
 list whose tag it names, the filter, and the default producer of the same MinCED version and parameters at
 `DEFAULT_MIN_REPEATS`).
+
+The lock of a release (card R-29, DEC-108, DEC-109). `refdb.yaml` may list two versions of one library (`pfam` `38.2`
+and `39.0`); `locked_versions` keeps the first, the repository's current one. One Pfam version per release (DEC-109):
+`check_provenance` checks a release against `release_lock`, the lock with each refdb.yaml library at the version the
+release's files name in their `library=` partitions, so a `39.0` release's near-Cas producer (`...-pfam-39.0`) passes
+and a `38.2` release's fails against it; a release naming two versions of one library, or a version refdb.yaml does
+not list, is a problem.
 """
 
 from __future__ import annotations
@@ -153,6 +160,48 @@ def refdb_libraries(repo: Path = REPO) -> list[dict]:
     return [{**db, "version": str(db["version"])} for db in doc.get("databases", [])]
 
 
+def library_of(value: str) -> tuple[str, str] | None:
+    """(name, version) of a `library=` partition value `<name>-<version>` (`pfam-38.2`), split at the first hyphen (a
+    name has none; a version may: `lab_art_rt-2026-10-25`); None for a value without a name and a version."""
+    name, _, version = str(value).partition("-")
+    return (name, version) if name and version else None
+
+
+def release_libraries(manifest: dict) -> dict[str, list[str]]:
+    """name -> the sorted versions of each library a file of the release `manifest` names in its `library=` partition
+    (`l1_domains`, and the annotation rounds' tables; card R-29)."""
+    out: dict[str, set[str]] = {}
+    for f in manifest["files"]:
+        lib = library_of(f["partitions"].get("library") or "")
+        if lib is not None:
+            out.setdefault(lib[0], set()).add(lib[1])
+    return {name: sorted(vs) for name, vs in sorted(out.items())}
+
+
+def release_lock(manifest: dict, lock: dict[str, str] | None = None, repo: Path = REPO) -> dict[str, str]:
+    """The lock of one release (card R-29, DEC-109): `lock` (default `locked_versions`, whose libraries are at their
+    first `refdb.yaml` entry) with each library of `refdb.yaml` that the release's files name (`release_libraries`)
+    at the version they name, so a producer that names a library (the near-Cas producer's `-pfam-<version>`) is checked
+    against its own release's version. A library `refdb.yaml` does not list (a test library) is left as it is.
+    ValueError when the release names two versions of one library (DEC-109: one Pfam version per release) or a version
+    `refdb.yaml` does not list."""
+    out = dict(locked_versions(repo) if lock is None else lock)
+    listed: dict[str, list[str]] = {}
+    for db in refdb_libraries(repo):
+        listed.setdefault(db["name"], []).append(db["version"])
+    for name, versions in release_libraries(manifest).items():
+        if name not in listed:
+            continue
+        if len(versions) > 1:
+            raise ValueError(f"release {manifest.get('release_id')} names {name} at {', '.join(versions)}: one version "
+                             f"of a library per release (DEC-109)")
+        if versions[0] not in listed[name]:
+            raise ValueError(f"release {manifest.get('release_id')} names {name} {versions[0]}, which refdb.yaml does "
+                             f"not list ({', '.join(listed[name])})")
+        out[name] = versions[0]
+    return out
+
+
 def _near_cas(producer: str) -> bool:
     """Whether a `minced-` producer name has the filtered producer's tail (card E-15)."""
     m = MINCED_RE.match(producer)
@@ -172,12 +221,17 @@ def _step_tools(step: str) -> tuple[str, ...] | None:
 
 
 def check_provenance(manifest: dict, lock: dict[str, str] | None = None) -> list[str]:
-    """C-08 over a release manifest."""
+    """C-08 over a release manifest, against the release's own lock (`release_lock`, card R-29): `lock` (default
+    `locked_versions`) with each refdb.yaml library at the version the release's files name."""
     import pyarrow.parquet as pq
 
     lock = locked_versions() if lock is None else lock
     root = Path(manifest["root"])
     problems = []
+    try:
+        lock = release_lock(manifest, lock)
+    except ValueError as e:
+        problems.append(f"{manifest.get('release_id')}: {e}")
     for f in manifest["files"]:
         key = VERSION_PARTITION.get(f["table"])
         if key and not f["partitions"].get(key):
