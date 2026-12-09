@@ -23,6 +23,23 @@ databases:
     cutoff: gathering        # Pfam GA lines
     license: CC0
     used_by: [O-SCAN]
+  # Pfam 39.0 (DEC-108 as amended by DEC-109, card R-28): one Pfam version per release. r26.12.1 and r26.12.2 are
+  # 38.2; 39.0 is first used for the rescan of every annotated stage after r26.12.2, and r26.12.3 is the first
+  # all-39.0 release (the switch of builds, confs and the lock happens with it). Listed after 38.2 on purpose: the lock
+  # (provenance.locked_versions) keeps a library's first entry, so it still names 38.2.
+  - name: pfam
+    version: "39.0"
+    released: 2026-11
+    models: 53275
+    url: https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam39.0/Pfam-A.hmm.gz
+    url_md5: https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam39.0/md5_checksums
+    file: Pfam-A.hmm.gz
+    upstream_md5: 743b20dde4c846dfd67ef30913a4c7b3   # from the release's md5_checksums; matched on download, 2026-12-08
+    sha256: 277356d1ceeba7ed3fc554bfe0ad58fdd87e52c26c1cf490cc90610dbc098f0e
+    bytes: 658389433   # sha256 and bytes verified on the pod (l0/refdb/pfam/39.0/) and on tower (runtime/pfam_39_0/)
+    cutoff: gathering        # Pfam GA lines
+    license: CC0
+    used_by: [O-SCAN]
   - name: ncbifam
     version: "20.0"
     released: 2026-06-23
