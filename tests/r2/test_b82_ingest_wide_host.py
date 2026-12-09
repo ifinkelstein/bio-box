@@ -284,6 +284,23 @@ def test_b82_the_stage_from_split_objects_holds_the_same_contigs_sequences_and_f
     assert _rows(ra, occ, ocols, pat) == _rows(rc, occ, ocols, pat)
     loc = "l0seq/seq_locator/stage=B82"
     assert _rows(ra, loc, ["raw_digest", "contig_len"]) == _rows(rc, loc, ["raw_digest", "contig_len"])
+    # DEC-110: s1 has an identical copy at the far end, which the split puts in another object. Its contig_label is the
+    # record of the least (object sha256, record ordinal) (`store._label_batches`): in A the first record of the one
+    # object; in C the first copy in the object of least sha256 among those holding it (oracle: hashlib over the files)
+    lab = "l0seq/contig_label/stage=B82"
+    lcols = ["contig_uid", "original_header", "l0_object_sha256", "n_records"]
+    s1 = bytes.fromhex(next(g for g in genomes if len(g["contig_uids"]) == 2)["contig_uids"][0])
+    la = {r[0]: r[1:] for r in _rows(ra, lab, lcols)}
+    lc = {r[0]: r[1:] for r in _rows(rc, lab, lcols)}
+    assert la.keys() == lc.keys() and all(la[u][2] == lc[u][2] for u in la)  # the same contigs and record counts
+    src_obj = built["base"] / "src" / "stage.fna.gz"
+    assert la[s1] == ("s1 b82 fixture", hashlib.sha256(src_obj.read_bytes()).digest(), 2)
+    holders = sorted((hashlib.sha256(p.read_bytes()).digest(), p) for p in r1.objects(split)
+                     if any(ids.contig_uid(r.seq) == s1 for r in r1.fasta.iter_records(p)))
+    assert len(holders) == 2
+    first = next(r.header for r in r1.fasta.iter_records(holders[0][1]) if ids.contig_uid(r.seq) == s1)
+    assert lc[s1] == (first, holders[0][0], 2)
+    print("B82-LABEL " + json.dumps({"A": la[s1][0], "C": lc[s1][0], "C_object": holders[0][1].name}))
     man = "l0/l0_manifest/stage=B82"
     assert len(_rows(ra, man, ["object_sha256"])) == 1 < len(_rows(rc, man, ["object_sha256"]))
 
