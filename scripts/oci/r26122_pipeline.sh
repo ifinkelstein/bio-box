@@ -14,6 +14,8 @@
 #   wait         r26.12.1's RELAYED ($P1/RELAYED) and tower's verified sums of r26.12.1 ($P/tower/SHA256SUMS.r26_12_1,
 #                pushed by `tower_relay.sh attest`), looked for every POLL_S, at most WAIT_PREV_S.
 #   tree         TREE_SRC copied to $P/tree; the promoted confs are written there, never into TREE_SRC.
+#   split_sums   in that copy, each chain template's SUM= lines replaced by its split set's (B-82 Part 2's sidecar,
+#                SPLIT_SUMS, read by stage), so the gates, the ownership, the confs and the inputs check all use them.
 #   metrics      oci_metrics.py in its own unit until $P/RELAYED (or 336 h).
 #   gates        every gate of card A-44 into $P/GATES.json (value, threshold, pass); one failed gate writes FAILED.
 #   ownership    card A-29's exact contig ownership (a29_r26_11_5_chain.compute) over r26.12.1's root and the chain, in
@@ -93,6 +95,9 @@ STAGES_R26121=${STAGES_R26121:-GRARE1 GRARE2 GRARE3 LR2 SAG1 NX1 GV1 EGV1 ECE2 M
 # r26.12.2's order (oracle-compute.md §8.2 step 3; the prestage's order, check_r26122_inputs.sh): the PI confirms it.
 CHAIN=${CHAIN:-O4 GV2 HROM1 JGIUG1 ARC2 GHM1 SEGC1A SEGC1B PROMGE1 BBSAG1 LR3A LR3B LR4WWA LR4WWB LR4WWC HOLOB1A HOLOB1B SYMPLNT1A SYMPLNT1B EXT2A EXT2B EXT2C PHG2}
 PREV_LAST=${STAGES_R26121##* }
+# B-82 Part 2's split sets: their SUM= lines, by stage (the templates keep the unsplit sets' lines), a path in the tree.
+# The split set of each stage is at the template's INPUTS path (its objects.json names the parts there). Empty: none.
+SPLIT_SUMS=${SPLIT_SUMS-planning/measurements/2026-12-08_b82_split_sums.tsv}
 # ---- Settings (oracle-compute.md §6 and §8.2 3a) ---------------------------------------------------------------------
 WAVE_ENV=(T=72 CPUS=8 SCAN_JOBS=9 Q=72 MEM=460G SCRATCH_MAX_GB=1500)
 TRAIN_ENV=(CAP=72 MEM=460G PACK_PARTS=48 PACK_MEM=256G EX_MEM=128G START_MIN_GB=250 TMP_MIN_GB=100)
@@ -507,7 +512,8 @@ def _retitle(text, stage, rel, note):
             "# every other line is the template's, but for corrected comments.\n")
     new = (f"# Promoted by card A-44 (card A-29's promote, run by scripts/oci/r26122_pipeline.sh) from\n"
            f"# stages/templates/{stage}.conf: the AFTER= of the {rel} chain, the chain's EXPECT lines and the\n"
-           f"# promotion's note ({note}) added; every other line is the template's.\n")
+           f"# promotion's note ({note}) added; every other line is the template's in the chain's tree copy (its\n"
+           "# SUM= lines are those the comment above them names).\n")
     if not text.startswith(head):
         raise SystemExit(f"{stage}: card A-29's promote did not write its header as expected")
     text = new + text[len(head):]
@@ -595,9 +601,74 @@ def promote_cmd(a):
     return 0
 
 
+SPLIT_MARK = "# SUM= lines of the B-82 Part 2 split set, from "
+
+
+def split_sums_cmd(a):
+    """In this chain's tree copy, each chain template's SUM= lines replaced by the split set's (the sidecar's lines of
+    that stage, in its order; no part count assumed), where the template's first SUM= line was, under one comment line
+    naming the sidecar. Idempotent; the template's other lines are kept; each result read by stage_est.py; the
+    originals copied to --orig-dir first."""
+    _bsp(a.tree)
+    import stage_est
+
+    tree, chain = Path(a.tree), a.chain.split()
+    side = tree / a.sidecar
+    by: dict[str, list[tuple[str, str]]] = {}
+    lines = (_read(side) or "").splitlines()
+    if not lines or lines[0].split("\t") != ["stage", "sha256", "file"]:
+        print(f"split-sums: {side} is missing or not 'stage<TAB>sha256<TAB>file'")
+        return 1
+    for n, ln in enumerate(lines[1:], 2):
+        f = ln.split("\t")
+        if len(f) != 3 or not re.fullmatch(r"[0-9a-f]{64}", f[1]):
+            print(f"split-sums: {side}:{n}: not 'stage<TAB>sha256<TAB>file'")
+            return 1
+        by.setdefault(f[0], []).append((f[1], f[2]))
+    bad = [s for s in chain if s not in by]
+    if bad:
+        print(f"split-sums: no lines in {a.sidecar} for stage(s) {' '.join(bad)}")
+        return 1
+    tdir = tree.joinpath(*BSP, "stages", "templates")
+    for s in chain:
+        tpl = tdir / f"{s}.conf"
+        text = tpl.read_text(encoding="utf-8")
+        orig = Path(a.orig_dir) / f"{s}.conf"
+        if not orig.exists():
+            _write_new(orig, text)
+        out, placed = [], False
+        for ln in text.splitlines():
+            if ln.startswith("SUM=") or ln.startswith(SPLIT_MARK):
+                if not placed:
+                    out.append(f"{SPLIT_MARK}{a.sidecar} (card A-44; the template's own lines are"
+                               " those of the set before the split).")
+                    out += [f"SUM={h} {name}" for h, name in by[s]]
+                    placed = True
+                continue
+            out.append(ln)
+        if not placed:
+            print(f"split-sums: {s}: the template has no SUM= line")
+            return 1
+        new = "\n".join(out) + "\n"
+        if new != text:
+            tmp = tpl.with_name(f".{tpl.name}.tmp.{os.getpid()}")
+            tmp.write_text(new, encoding="utf-8")
+            os.replace(tmp, tpl)  # this chain's own tree copy
+        try:
+            stage_est.read_conf(tpl, s, tree=tree)
+        except (OSError, ValueError) as e:
+            print(f"split-sums: {s}: {e}")
+            return 1
+        print(f"split-sums: {s}: {len(by[s])} SUM= lines from {a.sidecar}")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
+    x = sub.add_parser("split-sums")
+    for k in ("tree", "sidecar", "chain", "orig-dir"):
+        x.add_argument(f"--{k}", required=True)
     g = sub.add_parser("gates")
     for k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev", "prev-stages", "chain", "tower-sums",
               "release", "approval", "spend-max-usd"):
@@ -621,7 +692,8 @@ def main(argv=None):
     p.add_argument("--projected-new-gbp", type=float, required=True)
     p.add_argument("--miss-max", type=float, required=True)
     a = ap.parse_args(argv)
-    return {"gates": gates_cmd, "sums": sums_cmd, "ownership": ownership_cmd, "promote": promote_cmd}[a.cmd](a)
+    return {"gates": gates_cmd, "sums": sums_cmd, "ownership": ownership_cmd, "promote": promote_cmd,
+            "split-sums": split_sums_cmd}[a.cmd](a)
 
 
 if __name__ == "__main__":
@@ -663,6 +735,21 @@ if ! is_done tree; then
   cmp -s "$TREE_SRC/TREE_COMMIT" "$TREE/TREE_COMMIT" || die tree "the copy's TREE_COMMIT differs from $TREE_SRC's"
   log "tree: $TREE from $TREE_SRC (commit $(cat "$TREE/TREE_COMMIT"))"
   done_step tree
+fi
+
+# ---- 2b. The split sets' SUM= lines (B-82 Part 2's sidecar) in the tree copy's templates -------------------------
+stop_check split_sums
+if ! is_done split_sums; then
+  if [ -n "$SPLIT_SUMS" ]; then
+    python3 -I "$HELPER" split-sums --tree "$TREE" --sidecar "$SPLIT_SUMS" --chain "$CHAIN" \
+      --orig-dir "$P/templates_orig" > "$P/split_sums.out" 2>&1
+    rc=$?
+    cat "$P/split_sums.out" >> "$P/pipeline.log"
+    [ "$rc" = 0 ] || die split_sums "$(grep -v '^split-sums: [A-Z0-9]*: [0-9]* SUM= lines' "$P/split_sums.out" | tail -n 3 | cut -c1-400 | paste -sd ' ' -) (read $P/split_sums.out)"
+  else
+    log "split_sums: SPLIT_SUMS is empty: the templates' own SUM= lines are used"
+  fi
+  done_step split_sums
 fi
 
 # ---- 3. Metrics for the rest of the chain ---------------------------------------------------------------------------

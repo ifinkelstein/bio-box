@@ -107,22 +107,31 @@ class State:
         return "\n".join(lines) + "\n"
 
     def _inputs(self) -> None:
+        """Each stage's split set at INPUTS (B-82 Part 2: objects.json names the parts there); the template keeps the
+        unsplit set's SUM= lines, the sidecar in the tree has the split set's, a different number of parts a stage."""
         self.input_files: dict[str, dict[str, bytes]] = {}
-        for s in CHAIN:
-            d = self.inputs / s
-            obj = f"{s.lower()}.fna.gz"
-            files = {"genomes.json": json.dumps([{"genome": s}]).encode(),
-                     "objects.json": json.dumps([{"path": str(d / obj)}]).encode(),
-                     obj: f">{s}\nACGT\n".encode()}
-            for n, data in files.items():
-                _w(d / n, data)
-            _w(d / "SHA256SUMS", "staging record, not in the conf\n")
-            self.input_files[s] = files
+        side = ["stage\tsha256\tfile"]
         tpl = self.tree_src / "scripts" / "stress" / "build_stage_pod" / "stages" / "templates"
         exp = {"AA1": [("GRARE1", 3)], "AA2": [("AA1", 2)]}
-        for s in CHAIN:
-            sums = [(_sha(v), n) for n, v in self.input_files[s].items()]
-            _w(tpl / f"{s}.conf", self.template(s, sums, exp[s], after="GBRMGD"))
+        for k, s in enumerate(CHAIN):
+            d = self.inputs / s
+            low = s.lower()
+            parts = {f"{low}.part-{i:05d}.fna.gz": f">{s}_{i}\nACGT\n".encode() for i in range(k + 2)}
+            files = {"genomes.json": json.dumps([{"genome": s}]).encode(),
+                     "objects.json": json.dumps([{"path": str(d / n)} for n in parts]).encode(), **parts}
+            unsplit = {"genomes.json": files["genomes.json"],
+                       "objects.json": json.dumps([{"path": str(d / f"{low}.fna.gz")}]).encode(),
+                       f"{low}.fna.gz": b"".join(parts.values())}
+            for n, data in files.items():
+                _w(d / n, data)
+            _w(d / f"{low}.fna.gz", unsplit[f"{low}.fna.gz"])  # the unsplit object, still there beside the parts
+            _w(d / "SHA256SUMS", "staging record, not in the conf\n")
+            self.input_files[s] = files
+            side += [f"{s}\t{_sha(v)}\t{n}" for n, v in files.items()]
+            _w(tpl / f"{s}.conf", self.template(s, [(_sha(v), n) for n, v in unsplit.items()], exp[s],
+                                                after="GBRMGD"))
+        self.sidecar = _w(self.tree_src / "planning" / "measurements" / "2026-12-08_b82_split_sums.tsv",
+                          "\n".join(side) + "\n")
 
     # -- r26.12.1 as relayed: its pipeline's markers and relay list, its train's records, two stages, the root
     def _previous_release(self) -> None:
@@ -290,6 +299,13 @@ def test_a44_dry_run_passes_every_gate_and_reaches_relay_ready(tmp_path: Path) -
     assert "AFTER=GRARE2\n" in aa1 and "AFTER=AA1\n" in aa2
     assert "Promoted by card A-44" in aa1 and "card A-29" in aa1 and "r26.12.1 chain" not in aa1
     assert "EXPECT=held_by GRARE1 3" in aa1 and "EXPECT=held_by AA1 2" in aa2
+    for s, text in (("AA1", aa1), ("AA2", aa2)):  # the split set's SUM= lines, from the sidecar, and no other
+        sums = sorted(ln for ln in text.splitlines() if ln.startswith("SUM="))
+        assert sums == sorted(f"SUM={_sha(v)} {n}" for n, v in st.input_files[s].items()), text
+        assert f"{s.lower()}.fna.gz" not in "".join(sums)
+        assert "2026-12-08_b82_split_sums.tsv" in text
+    tpl_src = st.tree_src / "scripts" / "stress" / "build_stage_pod" / "stages" / "templates" / "AA2.conf"
+    assert (st.p / "templates_orig" / "AA2.conf").read_text() == tpl_src.read_text()
     note = next((st.p / "tree" / "planning" / "measurements").glob("*_a44_r26_12_2_confs.md"))
     assert f"NOTE=planning/measurements/{note.name}" in aa1
     assert (st.p / "promoted" / "AA1.conf").read_text() == aa1
@@ -395,20 +411,30 @@ def test_a44_gate_cost_fails_over_or_without_an_approved_spend(tmp_path: Path, e
 
 def test_a44_gate_inputs_fails_and_names_the_stage(tmp_path: Path) -> None:
     st = State(tmp_path)
-    (st.inputs / "AA2" / "aa2.fna.gz").write_bytes(b">AA2\nTTTT\n")
+    (st.inputs / "AA2" / "aa2.part-00002.fna.gz").write_bytes(b">AA2\nTTTT\n")
     v = _gate_fails(st, "inputs")
     assert v["failed_stages"] == ["AA2"]
-    assert "AA2" in st.failed()
+    assert "AA2" in st.failed() and "aa2.part-00002.fna.gz" in st.failed()
 
 
 def test_a44_gate_inputs_says_where_a_misplaced_file_matches(tmp_path: Path) -> None:
     st = State(tmp_path)
-    obj = st.inputs / "AA1" / "aa1.fna.gz"
+    obj = st.inputs / "AA1" / "aa1.part-00000.fna.gz"
     good = obj.read_bytes()
-    _w(st.inputs / "AA1" / "stage_inputs_full" / "aa1.fna.gz", good)
+    _w(st.inputs / "AA1" / "stage_inputs_full" / "aa1.part-00000.fna.gz", good)
     obj.write_bytes(b">AA1 variant\nACGA\n")
     v = _gate_fails(st, "inputs")
     assert "stage_inputs_full:ok" in json.dumps(v["problems"]["AA1"])
+
+
+def test_a44_stop_the_sidecar_has_no_lines_for_a_stage(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    st.sidecar.write_text("".join(ln + "\n" for ln in st.sidecar.read_text().splitlines()
+                                  if not ln.startswith("AA2\t")))
+    r = st.run()
+    assert r.returncode == 1, _out(r)
+    assert "\tsplit_sums\t" in st.failed() and "AA2" in st.failed()
+    assert not (st.p / "GATES.json").exists()
 
 
 # --------------------------------------------------------------------------------------------------------------------

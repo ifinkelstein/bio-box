@@ -20,6 +20,12 @@ Each step writes `<step>.DONE` in `/tmp/if2453/c46/pipeline_r26_12_2/` (`$P`); a
    `$P/tower/SHA256SUMS.r26_12_1`, pushed by `tower_relay.sh attest` (below).
 2. `tree`: `/tmp/if2453/tree` copied to `$P/tree`. Everything after runs from the copy, and the promoted confs are
    written there; the source tree is never changed.
+   `split_sums`: in that copy, each chain template's `SUM=` lines are replaced by its B-82 Part 2 split set's, read by
+   stage from the sidecar `planning/measurements/2026-12-08_b82_split_sums.tsv` (`SPLIT_SUMS`; no part count is
+   assumed, so a re-split only changes the sidecar), under a comment naming it; the originals are kept in
+   `$P/templates_orig/`. The templates in the repository keep the unsplit sets' lines (their staging cards' tests pin
+   them). Each split set must be at its template's `INPUTS` path (`/tmp/if2453/s2/inputs/<STAGE>/`): its
+   `objects.json` names the parts there. Every later step (gates, ownership, confs, inputs check) uses these lines.
 3. `metrics`: `oci_metrics.py` in unit `oci-r26122-metrics` until `$P/RELAYED`.
 4. `gates`: `$P/GATES.json`, each gate's value, threshold and pass (table below). One failed gate writes `FAILED`.
 5. `ownership`: card A-29's `compute` (`a29_r26_11_5_chain.py`) in the image, with every stage of `r26.12.1`'s manifest
@@ -60,7 +66,7 @@ PI yet**, and the chain refuses to start without `GATES_APPROVED` (who approved 
 | `nr50_peak` | largest `peak_rss_bytes` of `r26.12.1`'s `cluster.nr50.*.prefilter*` records x (`r26.12.1` + `r26.12.2` new Gbp) / `r26.12.1` Gbp | `<= 430 GB` | run records |
 | `disk` | `du` of the root + the stage tars' bytes x new-Gbp ratio + the release tar x total ratio + the train's scratch peak x total ratio + `du` of the inputs | `<= 3.0 TB` | backup records, guard records |
 | `cost` | (wave hours x new-Gbp ratio + train hours x total ratio) x `$2.712/h` x `1.3` | `<= GATE_SPEND_MAX_USD` (unset: fails) | the pipeline's markers |
-| `inputs` | `SUM=` files of the `23` templates matching at `INPUTS` | all | B-82 Part 2's split sets |
+| `inputs` | `SUM=` files of the `23` templates (with the split sets' lines) matching at `INPUTS` | all | B-82 Part 2's split sets |
 
 `GATES.json` also records, not gated: `/tmp`'s size and use, and the need with the tars counted (each added file is
 also tarred into `root_backups/`, which the card's sum leaves out), and `r26.12.1`'s CPU-hours from the metrics.
