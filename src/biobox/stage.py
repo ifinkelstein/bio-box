@@ -200,6 +200,20 @@ parts are removed once it is published, the work directory once the tables are. 
 plan published first makes again every published step whose outputs are not in scratch, in order
 (`_redo_lost_cluster`, `bio-box release cluster redo`), each of which must reproduce its record.
 
+The threads of clustering in parts (card B-91). Parts run several at once: a call's `<call>.part-<p>` at C threads
+each, and a level's finish in buckets (card B-78b: its tsv and aln steps and its phase parts) at one thread each, as
+before. Every other step runs alone: each module call run whole or as the join of its parts (the linclust steps,
+`rescorediagonal`, `align`, `clust`, `createsubdb`, `filterdb`, `mergeclusters`, `cluster.rep90`, `cluster.merge`,
+the member alignments), a call run as one process under DEC-29, each per-query call's `<call>.cut` (the shared
+index's `createindex`), each level's finish (`cluster.finish.<level>`, whole or the gather of its buckets) and the final
+`cluster`. Without the profile's `cluster_serial_threads` (the pod's profile) such a step gets `--threads`, as before
+the card. With it, a step not yet published gets `cluster_serial_threads` threads (`kmermatcher` at most
+`KMERMATCHER_THREAD_KNEE`, where its estimate is flat), at most the allowance read as it starts, never fewer than
+`--threads` (`cluster_serial_threads`); the count is its `--threads` (MMseqs2's) and its run-step's, so its run record
+says it. The plan step, a redo of a lost step and a release clustered in one process keep `--threads`. Nothing of
+this is on build-stage's command line, every estimate and cut is made without it, and MMseqs2 runs with explicit
+`--threads` and `--shuffle 0`: the files and the `cluster_plan` records are the same at any count (tested).
+
 Postings in parts (card B-79a, `biobox.l3.postings`). When the postings step has no run record and its one-process
 estimate over the release's tape slots (`postings.cpu_min`) is above `postings.PART_TARGET_CPU_MIN`, or `Build`'s
 `postings_parts` forces it, or its plan is already published, the step runs as steps of its own (`postings_steps`,
@@ -532,6 +546,24 @@ class Step:
 
 def threads_of(prof: Profile, b: Build) -> int:
     return b.threads if b.threads is not None else min(prof.max_threads_day, prof.max_threads_night)
+
+
+def cluster_serial_want(prof: Profile, name: str) -> int | None:
+    """The threads clustering step `name`, run alone, asks for (card B-91): the profile's `cluster_serial_threads`,
+    `kmermatcher` at most `KMERMATCHER_THREAD_KNEE` (its estimate is flat up to there); None without the key."""
+    want = prof.cluster_serial_threads
+    if want is None:
+        return None
+    return min(want, l2cluster.KMERMATCHER_THREAD_KNEE) if name.endswith(".kmermatcher") else want
+
+
+def cluster_serial_threads(prof: Profile, b: Build, name: str, allowance: int) -> int:
+    """The threads of clustering step `name` that runs alone, given the allowance now (card B-91): `--threads`
+    without the profile's `cluster_serial_threads`; with it, what the step asks for (`cluster_serial_want`) up to the
+    allowance, never below `--threads` (below it the step is held at `--threads`, as before the card)."""
+    n = threads_of(prof, b)
+    want = cluster_serial_want(prof, name)
+    return n if want is None else max(n, min(want, allowance))
 
 
 def scan_allowance(prof: Profile, now: datetime, use: runstep.CpuUse) -> int:
@@ -2704,7 +2736,7 @@ def reuse_step(prof: Profile, b: Build, step: Step, source: str) -> Step:
 
 def cluster_steps(prof: Profile, b: Build) -> Callable[..., Step]:
     """A maker of the steps of clustering in parts: `make("plan")`, `make("step", name, threads)`,
-    `make("finish")` and `make("redo", name)`, each `bio-box release cluster <action>` with the scratch directory
+    `make("finish", threads=threads)` and `make("redo", name)` (threads None: `--threads`), each `bio-box release cluster <action>` with the scratch directory
     (`--tmp`: the work directory is under it, the same for every step) and the plan's cut: `--cluster-parts`, else
     `SHARD_MARGIN` of the budget per part, and the profile's `cluster_cpu_min_max` as the one-process cap when it
     sets one (card B-45, DEC-29)."""
@@ -2721,7 +2753,8 @@ def cluster_steps(prof: Profile, b: Build) -> Callable[..., Step]:
         if action == "plan":
             return Step(b.release, l2cluster.PLAN_STEP, cl("plan", *stages, *cut, *cm))
         if action == "finish":
-            return Step(b.release, l2cluster.FINAL_STEP, cl("finish", "--threads", str(n)))
+            return Step(b.release, l2cluster.FINAL_STEP,
+                        cl("finish", "--threads", str(n if threads is None else threads)))
         if action == "redo":
             return Step(b.release, f"{name}.redo", cl("redo", "--name", name, "--threads", str(n)))
         return Step(b.release, name, cl("step", "--name", name, "--threads", str(n if threads is None else threads)))
@@ -2736,12 +2769,24 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
     each within the allowance of the hour, as scan shards run: up to `jobs` at once when `--scan-jobs` is given, else
     as many as the allowance admits at each launch, card A-42) and its join, each other
     call as one step; then `cluster` (the tables) under the cluster step's own name, so its run record is the
-    clustering's. Every step is a `run-step` of `--threads` threads (the parts of `cpus`), so a call after a kill
-    skips each step already published. A call that finds the plan published first makes again, in order, every
-    published step whose outputs are not in scratch (`_redo_lost_cluster`). A join's parts are removed once it is
-    published; the work directory once the tables are. `run` stands in for the parts' run-step processes (tests)."""
+    clustering's. Every step is a `run-step` of `--threads` threads (the parts of `cpus`; card B-91: a step that runs
+    alone, of `alone(name)`), so a call after a kill skips each step already published. A call that finds the plan
+    published first makes again, in order, every published step whose outputs are not in scratch
+    (`_redo_lost_cluster`). A join's parts are removed once it is published; the work directory once the tables are.
+    `run` stands in for the parts' run-step processes (tests)."""
     make = cluster_steps(prof, b)
     scratch = scratch_of(prof, b)
+
+    def alone(name: str) -> int | None:
+        """Card B-91: the threads of step `name`, which runs alone, both its `--threads` and its run-step's: None
+        (`--threads`) without the profile's `cluster_serial_threads` or when the step is published (it is passed over
+        and takes no reading), else `cluster_serial_threads` at the allowance read now."""
+        want = cluster_serial_want(prof, name)
+        probe = Step(b.release, name, None)
+        if want is None or (_record(root, probe).exists() and not _intent(root, probe).exists()):
+            return None
+        return cluster_serial_threads(prof, b, name, allow(want))
+
     first = make("plan")
     if _record(root, first).exists() and not _intent(root, first).exists():
         code = _redo_lost_cluster(prof, b, root, hook, allow)
@@ -2769,7 +2814,9 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
                         _say(f"refused before {b.release}.{cut.name}: {why}")
                         return runstep.EXIT_REFUSED
                     cut_kw = {"budget_reason": DEC77_EXEMPT}
-            code = one(cut, **cut_kw)
+            t = alone(cut.name)
+            cut = make("step", cut.name, t)
+            code = one(cut, threads=t, **cut_kw)
             if code is not None:
                 return code
             if hook is not None:
@@ -2789,8 +2836,9 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
                     _say(f"refused before {b.release}.{c.name}: {why}")
                     return runstep.EXIT_REFUSED
                 kw = {"budget_reason": DEC29_EXEMPT}
-        s = make("step", c.name)
-        code = one(s, **kw)
+        t = alone(c.name)
+        s = make("step", c.name, t)
+        code = one(s, threads=t, **kw)
         if code is not None:
             return code
         if parts > 1:
@@ -2821,13 +2869,16 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
                 code = _run_shards(prof, root, tsv, subs, max(1, min(buckets, jobs * cpus)), 1, run, hook, allow)
                 if code is not None:
                     return code
-        code = one(s)
+        t = alone(fs)
+        s = make("step", fs, t)
+        code = one(s, threads=t)
         if code is not None:
             return code
         l2cluster.clean_consumed(root, b.release, fs, scratch)
         if hook is not None:
             hook(f"after:{s.name}")
-    code = one(make("finish"))  # its hook is the cluster step's, after this returns
+    t = alone(l2cluster.FINAL_STEP)
+    code = one(make("finish", threads=t), threads=t)  # its hook is the cluster step's, after this returns
     if code is not None:
         return code
     shutil.rmtree(l2cluster.work_dir(scratch, root, b.release), ignore_errors=True)
