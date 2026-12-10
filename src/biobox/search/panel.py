@@ -261,13 +261,18 @@ _VERSION_TAIL = re.compile(r"-(\d+(?:\.\d+)*)$")
 _DOTTED = re.compile(r"\d+(?:\.\d+)*$")
 
 
+def _stem(path: Path) -> str:
+    stem = path.name
+    for ext in (".gz", ".tgz", ".tar", ".hmm"):
+        stem = stem.removesuffix(ext)
+    return stem
+
+
 def _version_key(path: Path, stop: Path | None = None) -> tuple:
     """Sort key of a library file: the trailing `-<dotted version>` of its name as integers (38.10 is newer than
     38.2), else the nearest ancestor directory below `stop` whose whole name is a dotted version (the refdb layout
     `pfam/38.2/Pfam-A.hmm.gz`). A file with neither sorts before every versioned one, so it never wins over one."""
-    stem = path.name
-    for ext in (".gz", ".tgz", ".tar", ".hmm"):
-        stem = stem.removesuffix(ext)
+    stem = _stem(path)
     m = _VERSION_TAIL.search(stem)
     if m is not None:
         return (1, tuple(int(x) for x in m.group(1).split(".")))
@@ -285,8 +290,54 @@ def _newest(paths: list[Path], stop: Path | None = None) -> Path:
     return sorted(sorted(paths), key=lambda p: _version_key(p, stop))[-1]
 
 
-def _resolve_library_path(lib: str, pack_dir: Path | None, root: Path | None, refdb_dirs: Iterable[Path]) -> Path:
-    """Resolve a library name (e.g. 'pfam', 'pfam-38.2', 'ncbifam') to an HMM archive path."""
+def _of_version(path: Path, version: str, stop: Path | None = None) -> bool:
+    """Whether the library file `path` is of `version` (card R-29): read as `_version_key` reads a version, the
+    `-<version>` tail of its name (a dotted tail decides), else the nearest ancestor directory below `stop` named
+    `version` or a dotted version."""
+    stem = _stem(path)
+    m = _VERSION_TAIL.search(stem)
+    if m is not None:
+        return m.group(1) == version
+    if stem.endswith(f"-{version}"):
+        return True
+    if stop is not None:
+        for anc in path.parents:
+            if anc == stop or stop not in anc.parents:
+                break
+            if anc.name == version:
+                return True
+            if _DOTTED.fullmatch(anc.name):
+                return False
+    return False
+
+
+def release_library_versions(files: catalog.ReleaseFiles) -> dict[str, list[str]]:
+    """name -> the sorted versions of each domain library the release's files name in their `library=` partition
+    (`l1_domains`, `round_domains`; card R-29): the versions a search of the release resolves a plain name to."""
+    out: dict[str, set[str]] = {}
+    for table in ("l1_domains", "round_domains"):
+        for _, parts in files.entries(table):
+            lib = provenance.library_of(parts.get("library") or "")
+            if lib is not None:
+                out.setdefault(lib[0], set()).add(lib[1])
+    return {name: sorted(vs) for name, vs in sorted(out.items())}
+
+
+def _resolve_library_path(lib: str, pack_dir: Path | None, root: Path | None, refdb_dirs: Iterable[Path],
+                          release_versions: dict[str, list[str]] | None = None, release: str | None = None) -> Path:
+    """Resolve a library name (e.g. 'pfam', 'pfam-38.2', 'ncbifam') to an HMM archive path: the newest version found
+    (card R-06). Card R-29 (DEC-109): a plain name the searched release's domain files name (`release_versions`,
+    `release_library_versions`) resolves to that release's version only, never to a newer one on disk; refused when
+    no file of that version is found or the release names two versions. A versioned name, a name the release does not
+    name, and a call without `release_versions` resolve as before."""
+    pinned = None
+    if release_versions and lib in release_versions:
+        vs = list(release_versions[lib])
+        rel = f"release {release}" if release else "the release"
+        if len(vs) > 1:
+            raise PanelError(f"library {lib!r}: {rel} names {lib} at {', '.join(vs)}; one version of a library per "
+                             f"release (DEC-109): name the version ({lib}-<version>) or the file")
+        pinned = vs[0]
     candidates: list[Path] = []
     if pack_dir is not None:
         mdir = Path(pack_dir) / "models"
@@ -295,6 +346,8 @@ def _resolve_library_path(lib: str, pack_dir: Path | None, root: Path | None, re
                 stem = p.name.removesuffix(".hmm.gz").removesuffix(".hmm")
                 if stem == lib or stem.startswith(f"{lib}-"):
                     candidates.append(p)
+    if pinned is not None:
+        candidates = [p for p in candidates if _of_version(p, pinned)]
     if candidates:
         return _newest(candidates)
     search_bases = list(refdb_dirs)
@@ -305,8 +358,15 @@ def _resolve_library_path(lib: str, pack_dir: Path | None, root: Path | None, re
         if d.is_dir():
             for ext in ("*.hmm", "*.hmm.gz", "*.tgz", "*.tar.gz"):
                 found = sorted(d.rglob(ext))
+                if pinned is not None:
+                    found = [p for p in found if _of_version(p, pinned, d)]
                 if found:
                     return _newest(found, d)
+    if pinned is not None:
+        rel = f"release {release}" if release else "the release searched"
+        raise PanelError(f"library {lib!r}: {rel} is built with {lib} {pinned} (DEC-109), and no {lib} {pinned} file "
+                         f"is in the pack's models or the refdb directories; a plain name never resolves to another "
+                         f"version (card R-29): name the file or the version ({lib}-<version>)")
     raise PanelError(f"library {lib!r} not found in pack models or refdb directories")
 
 
@@ -371,8 +431,12 @@ def load_panel_specs(
     pack_dir: Path | None = None,
     root: Path | None = None,
     refdb_dirs: Iterable[Path] = (),
+    release_versions: dict[str, list[str]] | None = None,
+    release: str | None = None,
 ) -> list[ModelSpec]:
-    """Load target and decoy HMMs, assign deterministic `model_key`s, and resolve heterogeneous cutoffs."""
+    """Load target and decoy HMMs, assign deterministic `model_key`s, and resolve heterogeneous cutoffs. A library
+    spec's plain name resolves to the version `release_versions` gives for it (the searched release's, card R-29;
+    `_resolve_library_path`)."""
     if not hmm_specs and not library_specs:
         raise PanelError("panel needs at least one target --hmm or --library")
     tsv_cuts = parse_cutoffs_tsv(cutoffs_tsv) if cutoffs_tsv is not None else {}
@@ -393,7 +457,7 @@ def load_panel_specs(
 
     def _add_lib(spec: str, is_decoy: bool) -> None:
         ns, lib, want_accs = _split_lib_spec(spec)
-        path = _resolve_library_path(lib, pack_dir, root, refdb_dirs)
+        path = _resolve_library_path(lib, pack_dir, root, refdb_dirs, release_versions, release)
         want_set = set(want_accs) if want_accs is not None else None
         matched_want: set[str] = set()
         for h in iter_hmms(path):
@@ -1744,6 +1808,7 @@ def run_panel(
         hmm_specs, library_specs, decoy_hmm_specs, decoy_library_specs,
         cutoff=cutoff, fallback_bits=fallback_bits, bits=bits, dom_bits=dom_bits,
         cutoffs_tsv=cutoffs_tsv, pack_dir=pdir, root=root, refdb_dirs=refdb_dirs,
+        release_versions=release_library_versions(files), release=release,  # card R-29: the release's version
     )
     target_models = [m for m in models if not m.is_decoy]
     target_keys = {m.model_key for m in target_models}

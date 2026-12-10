@@ -935,7 +935,7 @@ def _publish(out: Path, stage: str, prod: str, hit_files: list[Path], contig_fil
     a row, reason `owned_by:<stage>/<genome_uid>`, after its `ok` row and with its counts. The one writer of `run`
     and `merge`, so their files are the same. Returns the clan losers."""
     feat_dir, hit_dir, _ = _paths(stage, prod)
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
     try:
         con.execute(f"CREATE VIEW hits AS SELECT DISTINCT * FROM read_parquet({_sql_files(hit_files)})")
@@ -1094,7 +1094,7 @@ def _cut(rows: Iterator[tuple[bytes, int]], scan_bases: int) -> Iterator[dict]:
 def _contig_bases(root: Path, gi: list[Path], idx: list[Path], scratch: Path) -> Iterator[tuple[bytes, int]]:
     """(contig_uid, bases to search) of the stage's `genome_input` contigs in contig_uid order: the contig's length
     in the stage's `contig_index` (default variant), 0 for a contig another stage stored (DEC-26)."""
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb")})
     try:
         sql = (f"SELECT g.contig_uid, coalesce(c.contig_len, 0) AS n FROM (SELECT DISTINCT contig_uid FROM "
@@ -1213,7 +1213,7 @@ def _distinct(rows: Iterator[tuple[bytes, bool, bytes]]) -> Iterator[tuple[bytes
 def _sorted_runs(sc: _Scan, scratch: Path, hits_path: Path, contigs_path: Path) -> None:
     """The scan's scratch files as two sorted runs, so their bytes depend on the rows only (not on the batches or
     the threads): the distinct hits by the table's key, the contig counts summed per contig."""
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
     try:
         cols = ", ".join(f'"{c}"' for c in _HIT_SCRATCH.names)

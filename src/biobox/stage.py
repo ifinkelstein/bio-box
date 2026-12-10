@@ -137,7 +137,8 @@ A scan in shards (cards B-24, C-11). Residues are known only after gene calling,
 estimate is made when the build reaches it and its record does not exist. When it exceeds
 `SHARD_MARGIN` of the budget (or a shard plan for it is already published), the scan runs as steps
 of its own: `domains-<lib>-<ver>.plan` (`bio-box stage domains plan`, shards of at most
-`shard_residues(profile)` residues: what fits `SHARD_MARGIN` of the budget at `SCAN_CPU_MIN_PER_M`),
+`shard_residues(profile, lib, ver)` residues: what fits `SHARD_MARGIN` of the budget at `SCAN_CPU_MIN_PER_M` times
+the library version's `SCAN_RATE_FACTOR`, card R-29; the estimate of the scan is at the same rate),
 then `domains-<lib>-<ver>.shard-<k>` for each shard (`... shard --shard K --cpus C`), then the merge
 (`... merge`) under the scan step's own name, so its run record is the scan's. The plan depends on
 the inputs, the budget and the margin only, never on J or C, and the merged files are those of the
@@ -164,7 +165,8 @@ genome's contigs from `genome_input` and `contig_index`, the mode the code calls
 the measured rates there; a genome all of whose contigs another stage or genome owns is not called) and the estimate is
 said in one line. Within `SHARD_MARGIN` of the budget the step runs in one process exactly as before (the same argv,
 the same record). Above it the genomes, in genome_uid order, are cut into the fewest batches of equal estimated cost
-that each fit the margin (never by J, C or the hour), the plan is written into its work directory under the scratch
+that each fit the margin, or (card B-88) into `--scan-jobs` J batches when that is more and each still fits, never
+below 5 CPU-minutes a batch on average (`genecall_fill`; never by C or the hour), the plan is written into its work directory under the scratch
 directory (`<scratch>/genecall/<stage>.<root key>/<plan key>/`). Card B-50: every piece is then a run-step of the
 stage with its run record in `runs/stage=<S>/`, as ingest's batches are. First `genecall.plan` (`bio-box stage genecall
 plan --plan P`) publishes that plan file as the record `l1/genecall_plan/stage=<S>/plan.json` (after checking it against
@@ -197,6 +199,20 @@ a build's own, never in a manifest. The MMseqs2 databases live in `<scratch>/bio
 parts are removed once it is published, the work directory once the tables are. A call that finds the
 plan published first makes again every published step whose outputs are not in scratch, in order
 (`_redo_lost_cluster`, `bio-box release cluster redo`), each of which must reproduce its record.
+
+The threads of clustering in parts (card B-91). Parts run several at once: a call's `<call>.part-<p>` at C threads
+each, and a level's finish in buckets (card B-78b: its tsv and aln steps and its phase parts) at one thread each, as
+before. Every other step runs alone: each module call run whole or as the join of its parts (the linclust steps,
+`rescorediagonal`, `align`, `clust`, `createsubdb`, `filterdb`, `mergeclusters`, `cluster.rep90`, `cluster.merge`,
+the member alignments), a call run as one process under DEC-29, each per-query call's `<call>.cut` (the shared
+index's `createindex`), each level's finish (`cluster.finish.<level>`, whole or the gather of its buckets) and the final
+`cluster`. Without the profile's `cluster_serial_threads` (the pod's profile) such a step gets `--threads`, as before
+the card. With it, a step not yet published gets `cluster_serial_threads` threads (`kmermatcher` at most
+`KMERMATCHER_THREAD_KNEE`, where its estimate is flat), at most the allowance read as it starts, never fewer than
+`--threads` (`cluster_serial_threads`); the count is its `--threads` (MMseqs2's) and its run-step's, so its run record
+says it. The plan step, a redo of a lost step and a release clustered in one process keep `--threads`. Nothing of
+this is on build-stage's command line, every estimate and cut is made without it, and MMseqs2 runs with explicit
+`--threads` and `--shuffle 0`: the files and the `cluster_plan` records are the same at any count (tested).
 
 Postings in parts (card B-79a, `biobox.l3.postings`). When the postings step has no run record and its one-process
 estimate over the release's tape slots (`postings.cpu_min`) is above `postings.PART_TARGET_CPU_MIN`, or `Build`'s
@@ -371,6 +387,14 @@ INGEST_FIXED_CPU_MIN = 0.07
 # 2026-11-10_import_ladder/README.md); the larger rate is used (card C-13). Applied to every library. It is
 # an estimate for libraries other than Pfam.
 SCAN_CPU_MIN_PER_M = 7.96
+# A library version's scan cost per residue against the rate above, which is Pfam 38.2's (card R-29, DEC-108, DEC-109).
+# Pfam 39.0: 1.574, measured (card R-28, wilkcomp02, 2026-12-08, `r28_scan.py`, planning/measurements/
+# 2026-12-08_r28_pfam_39.md §5): the CPU time that grows with the residues (a full scan less a one-protein scan, both
+# libraries interleaved, three repetitions) of the micro-S0 fixture's 854 proteins, 244.71 CPU-s with 39.0 against
+# 155.47 with 38.2 (derived: 244.71 / 155.47 = 1.574; per repetition 1.594, 1.526, 1.605). So 39.0 scans at 12.53
+# CPU-minutes per million residues (derived: 7.96 x 1.574), shards are cut to that rate and a 39.0 scan is estimated
+# at it. A library version not listed scans at the rate above (factor 1), as before this card.
+SCAN_RATE_FACTOR: dict[tuple[str, str], float] = {("pfam", "38.2"): 1.0, ("pfam", "39.0"): 1.574}
 # Clustering (cards B-36, B-42). Measured, wilkcomp02, 2026-11-10, the clustering run records of the 10 Gbp
 # rebuild, 16 threads each (branch build/r10, planning/measurements/2026-11-10_rebuild_10gbp.md, "Per-step numbers,
 # phase 1"): `rN.1b` 284.10 CPU-minutes for 2,053,075 proteins and `rN.1` 2,195.91 for 10,620,684. The estimate is
@@ -522,6 +546,24 @@ class Step:
 
 def threads_of(prof: Profile, b: Build) -> int:
     return b.threads if b.threads is not None else min(prof.max_threads_day, prof.max_threads_night)
+
+
+def cluster_serial_want(prof: Profile, name: str) -> int | None:
+    """The threads clustering step `name`, run alone, asks for (card B-91): the profile's `cluster_serial_threads`,
+    `kmermatcher` at most `KMERMATCHER_THREAD_KNEE` (its estimate is flat up to there); None without the key."""
+    want = prof.cluster_serial_threads
+    if want is None:
+        return None
+    return min(want, l2cluster.KMERMATCHER_THREAD_KNEE) if name.endswith(".kmermatcher") else want
+
+
+def cluster_serial_threads(prof: Profile, b: Build, name: str, allowance: int) -> int:
+    """The threads of clustering step `name` that runs alone, given the allowance now (card B-91): `--threads`
+    without the profile's `cluster_serial_threads`; with it, what the step asks for (`cluster_serial_want`) up to the
+    allowance, never below `--threads` (below it the step is held at `--threads`, as before the card)."""
+    n = threads_of(prof, b)
+    want = cluster_serial_want(prof, name)
+    return n if want is None else max(n, min(want, allowance))
 
 
 def scan_allowance(prof: Profile, now: datetime, use: runstep.CpuUse) -> int:
@@ -956,7 +998,8 @@ def held_bases(root: Path, stage: str, tmp: Path | None = None) -> int:
            f"ci AS (SELECT contig_uid, max(contig_len) AS n FROM read_parquet({genecall._sql_files(ci)}, "
            "hive_partitioning = false) WHERE is_default_variant GROUP BY contig_uid) "
            "SELECT coalesce(sum(n), 0)::BIGINT FROM gi JOIN ci USING (contig_uid)")
-    con = duckdb.connect(config={"threads": 1, "memory_limit": genecall.DUCK_MEMORY_LIMIT, "temp_directory": str(d)})
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(genecall.DUCK_MEMORY_LIMIT),
+                                 "temp_directory": str(d)})
     try:
         (held,), = con.execute(sql).fetchall()
         return int(held)
@@ -989,8 +1032,21 @@ def stage_residues(root: Path, stage: str, gene_call_version: str) -> int:
     return total
 
 
-def scan_cpu_min(residues: int) -> float:
-    return residues * SCAN_CPU_MIN_PER_M / 1e6
+def scan_rate_factor(library: str | None = None, version: str | None = None) -> float:
+    """The scan cost per residue of `library` at `version` against `SCAN_CPU_MIN_PER_M` (`SCAN_RATE_FACTOR`, card
+    R-29); 1 for a library version without a measured rate, or none given."""
+    return SCAN_RATE_FACTOR.get((library, version), 1.0)
+
+
+def scan_cpu_min_per_m(library: str | None = None, version: str | None = None) -> float:
+    """CPU-minutes per million residues of a scan with `library` at `version` (Pfam 38.2's rate without them)."""
+    f = scan_rate_factor(library, version)
+    return SCAN_CPU_MIN_PER_M if f == 1.0 else SCAN_CPU_MIN_PER_M * f
+
+
+def scan_cpu_min(residues: int, library: str | None = None, version: str | None = None) -> float:
+    """CPU-minutes of a scan of `residues` residues with `library` at `version` (card R-29: at its own rate)."""
+    return residues * scan_cpu_min_per_m(library, version) / 1e6
 
 
 def cluster_cpu_min(proteins: int) -> float:
@@ -1170,10 +1226,19 @@ def _cluster_gate(prof: Profile, b: Build, root: Path) -> str | None:
     return cluster_refusal(prof, b.release, n, _one_process(prof, b, root))
 
 
-def shard_residues(prof: Profile) -> int:
+def shard_residues(prof: Profile, library: str | None = None, version: str | None = None) -> int:
     """Residues per scan shard: what fits in `SHARD_MARGIN` of the profile's `cpu_min_per_process` at the
-    measured rate (`SCAN_CPU_MIN_PER_M`), at least one. Nothing else: not the jobs, not the threads."""
-    return max(1, int(prof.cpu_min_per_process * SHARD_MARGIN * 1e6 / SCAN_CPU_MIN_PER_M))
+    measured rate of `library` at `version` (`scan_cpu_min_per_m`: `SCAN_CPU_MIN_PER_M` without them, card R-29),
+    at least one. Nothing else: not the jobs, not the threads."""
+    return max(1, int(prof.cpu_min_per_process * SHARD_MARGIN * 1e6 / scan_cpu_min_per_m(library, version)))
+
+
+def _lib_shard_residues(prof: Profile, lib: Library) -> int:
+    """`shard_residues` at the rate of `lib` (card R-29); a library at Pfam 38.2's rate (factor 1) is cut by
+    `shard_residues(prof)` itself, the call as before this card."""
+    if scan_rate_factor(lib.name, lib.version) == 1.0:
+        return shard_residues(prof)
+    return shard_residues(prof, lib.name, lib.version)
 
 
 def _domain_seq_stages(root: Path, stage: str, lib: Library) -> list[str]:
@@ -1204,13 +1269,17 @@ def _sharded(prof: Profile, b: Build, root: Path, step: Step) -> bool:
              f"then its shards over the residues left, then the merge")
         return True
     residues = stage_residues(root, b.stage, b.gene_call_version)
-    est = scan_cpu_min(residues)
+    est = scan_cpu_min(residues, lib.name, lib.version)  # card R-29: at the library version's rate
     if est <= SHARD_MARGIN * prof.cpu_min_per_process:
         return False
+    f = scan_rate_factor(lib.name, lib.version)
+    rate = (f"{SCAN_CPU_MIN_PER_M} CPU-min per million residues, measured for Pfam on wilkcomp02, 2026-11-10"
+            + ("" if f == 1.0 else f", x {f} for {lib.name} {lib.version} (card R-29)"))
     _say(f"{b.stage}.{step.name}: the scan of {residues:,} residues is estimated at {est:,.1f} CPU-minutes in one "
-         f"process ({SCAN_CPU_MIN_PER_M} CPU-min per million residues, measured for Pfam on wilkcomp02, "
-         f"2026-11-10), over {SHARD_MARGIN:.0%} of the profile's cpu_min_per_process of {prof.cpu_min_per_process} "
-         f"(AGENTS §7.2); it runs in shards of at most {shard_residues(prof):,} residues, one step each")
+         f"process ({rate}), over {SHARD_MARGIN:.0%} of the profile's cpu_min_per_process of "
+         f"{prof.cpu_min_per_process} (AGENTS §7.2); it runs in shards of at most "
+         f"{_lib_shard_residues(prof, lib):,} residues, "
+         f"one step each")
     return True
 
 
@@ -1231,7 +1300,8 @@ def scan_steps(prof: Profile, b: Build, step: Step, n_shards: int | None, cpus: 
 
     hmm = str(Path(lib.hmm).resolve())
     plan = Step(b.stage, f"{step.name}.plan", dm("plan", "--hmm", hmm, "--cutoff", lib.cutoff,
-                                                 "--shard-residues", str(shard_residues(prof))))
+                                                 "--shard-residues",
+                                                 str(_lib_shard_residues(prof, lib))))
     if n_shards is None:
         return [plan]
     return [plan,
@@ -1548,7 +1618,8 @@ def _scan_in_shards(prof: Profile, b: Build, root: Path, step: Step, one: Callab
         c, res = p["copy"], sum(s["residues"] for s in p["shards"])
         _say(f"{b.stage}.{step.name}: the plan copies the rows of {c['proteins']:,} proteins ({c['residues']:,} "
              f"residues) measured in {', '.join(domains._src_id(s) for s in c['sources']) or 'no stage'} and scans "
-             f"{res:,} residues in {shards} shards, estimated at {scan_cpu_min(res):,.1f} CPU-minutes")
+             f"{res:,} residues in {shards} shards, estimated at "
+             f"{scan_cpu_min(res, lib.name, lib.version):,.1f} CPU-minutes")
     subs = scan_steps(prof, b, step, shards, cpus)
     if run is None:
         run = _process_runner(_profile_file(prof, scratch_of(prof, b)))
@@ -1622,7 +1693,7 @@ def run_round(
     if jobs < 1 or cpus < 1 or jobs * cpus > allowance:
         _say(f"refused: --scan-jobs {jobs} x --scan-cpus {cpus} does not fit allowance {allowance}")
         return runstep.EXIT_REFUSED, prep
-    limit = shard_residues(prof) if shard_residues_limit is None else shard_residues_limit
+    limit = _lib_shard_residues(prof, lib) if shard_residues_limit is None else shard_residues_limit
     if limit < 1:
         _say(f"refused: --shard-residues {limit}: must be at least 1")
         return runstep.EXIT_REFUSED, prep
@@ -1670,7 +1741,8 @@ def run_round(
     c, res = p["copy"], sum(s["residues"] for s in p["shards"])
     _say(f"{rid}.{step_name}: copies {c['proteins']:,} proteins ({c['residues']:,} residues) from "
          f"{', '.join(domains._src_id(s) for s in c['sources']) or 'no source'} and scans "
-         f"{res:,} residues in {n_shards} shards, estimated at {scan_cpu_min(res):,.1f} CPU-minutes")
+         f"{res:,} residues in {n_shards} shards, estimated at {scan_cpu_min(res, lib.name, lib.version):,.1f} "
+         f"CPU-minutes")
 
     shard_steps = [
         Step(rid, f"{step_name}.shard-{k:05d}",
@@ -2172,12 +2244,53 @@ def _genecall(prof: Profile, b: Build, root: Path, step: Step, one: Callable[[St
     if why is not None:
         _say(f"{head}; refused before {b.stage}.genecall: {why}")
         return runstep.EXIT_REFUSED
+    fill = genecall_jobs(b)
+    n = genecall_fill(plan["estimate_cpu_min"], fill, plan["genomes"] - plan["genomes_not_called"])
+    if n > len(plan["batches"]):  # card B-88: cut into the J batches that run at once, each still within the margin
+        try:
+            filled = genecall.plan(root, b.stage, version=b.gene_call_version, seq_stages=seq, batch_cpu_min=margin,
+                                   batches=n, tmp=scratch_of(prof, b), genecall_mode=b.genecall_mode)
+        except (FileNotFoundError, KeyError, ValueError) as e:
+            _say(f"refused before {b.stage}.genecall: its estimate cannot be made: {e}")
+            return runstep.EXIT_REFUSED
+        if max(x["estimate_cpu_min"] for x in filled["batches"]) <= margin:
+            _say(f"{b.stage}.genecall: cut into {n} batches, not the {len(plan['batches'])} the margin needs, so that "
+                 f"the --scan-jobs {fill} batches that run at once fill the host (card B-88; never below "
+                 f"{genecall_batch_floor_cpu_min():,.1f} CPU-minutes a batch on average)")
+            plan = filled
     _say(f"{head}, over {SHARD_MARGIN:.0%} of the profile's cpu_min_per_process of {budget} (AGENTS §7.2); it runs in "
          f"{len(plan['batches'])} batches of whole genomes in genome_uid order: "
          + "; ".join(f"batch {x['batch']} {x['genomes']:,} genomes, {x['estimate_cpu_min']:,.1f} CPU-minutes"
                      for x in plan["batches"])
          + f"; then the merge, {plan['merge_estimate_cpu_min']:,.1f} CPU-minutes (estimates)")
     return _genecall_in_batches(prof, b, root, plan, one, hook, jobs, cpus, batch_run, allow)
+
+
+# Card B-88: the share of a gene-call batch its own process's cost (`genecall.PROCESS_S`, 15 s, an *estimate*) may be
+# at most when a plan is cut to fill J: the floor of a batch is PROCESS_S / 0.05 = 300 CPU-s = 5.0 CPU-minutes
+# (*derived*).
+GENECALL_FIXED_SHARE = 0.05
+
+
+def genecall_batch_floor_cpu_min() -> float:
+    """The least average batch a plan is cut to when it fills J (card B-88): `genecall.PROCESS_S` at most
+    `GENECALL_FIXED_SHARE` of it, in CPU-minutes."""
+    return genecall.PROCESS_S / GENECALL_FIXED_SHARE / 60
+
+
+def genecall_jobs(b: Build) -> int:
+    """J, the gene-call batches a plan over the margin is cut to fill (card B-88): the configured `--scan-jobs`, else 1
+    (card B-48's plan, unchanged). Never the allowance of the hour, which the load of the host moves: the plan, which is
+    published and resumed (card B-50), depends only on the inputs and the stated parameters."""
+    return max(1, b.scan_jobs) if b.scan_jobs is not None else 1
+
+
+def genecall_fill(estimate_cpu_min: float, jobs: int, called: int) -> int:
+    """The batches a plan of `estimate_cpu_min` (one process) is cut into to fill `jobs` (card B-88): the batch size
+    estimate / J, never below `genecall_batch_floor_cpu_min()`, so min(J, estimate // floor); at most the `called`
+    genomes; at least 1. `_genecall` takes it only when it is more batches than the margin needs and every batch of
+    that cut fits the margin."""
+    return max(1, min(jobs, int(estimate_cpu_min // genecall_batch_floor_cpu_min()), called))
 
 
 def genecall_refusal(prof: Profile, plan: dict) -> str | None:
@@ -2623,7 +2736,7 @@ def reuse_step(prof: Profile, b: Build, step: Step, source: str) -> Step:
 
 def cluster_steps(prof: Profile, b: Build) -> Callable[..., Step]:
     """A maker of the steps of clustering in parts: `make("plan")`, `make("step", name, threads)`,
-    `make("finish")` and `make("redo", name)`, each `bio-box release cluster <action>` with the scratch directory
+    `make("finish", threads=threads)` and `make("redo", name)` (threads None: `--threads`), each `bio-box release cluster <action>` with the scratch directory
     (`--tmp`: the work directory is under it, the same for every step) and the plan's cut: `--cluster-parts`, else
     `SHARD_MARGIN` of the budget per part, and the profile's `cluster_cpu_min_max` as the one-process cap when it
     sets one (card B-45, DEC-29)."""
@@ -2640,7 +2753,8 @@ def cluster_steps(prof: Profile, b: Build) -> Callable[..., Step]:
         if action == "plan":
             return Step(b.release, l2cluster.PLAN_STEP, cl("plan", *stages, *cut, *cm))
         if action == "finish":
-            return Step(b.release, l2cluster.FINAL_STEP, cl("finish", "--threads", str(n)))
+            return Step(b.release, l2cluster.FINAL_STEP,
+                        cl("finish", "--threads", str(n if threads is None else threads)))
         if action == "redo":
             return Step(b.release, f"{name}.redo", cl("redo", "--name", name, "--threads", str(n)))
         return Step(b.release, name, cl("step", "--name", name, "--threads", str(n if threads is None else threads)))
@@ -2655,12 +2769,24 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
     each within the allowance of the hour, as scan shards run: up to `jobs` at once when `--scan-jobs` is given, else
     as many as the allowance admits at each launch, card A-42) and its join, each other
     call as one step; then `cluster` (the tables) under the cluster step's own name, so its run record is the
-    clustering's. Every step is a `run-step` of `--threads` threads (the parts of `cpus`), so a call after a kill
-    skips each step already published. A call that finds the plan published first makes again, in order, every
-    published step whose outputs are not in scratch (`_redo_lost_cluster`). A join's parts are removed once it is
-    published; the work directory once the tables are. `run` stands in for the parts' run-step processes (tests)."""
+    clustering's. Every step is a `run-step` of `--threads` threads (the parts of `cpus`; card B-91: a step that runs
+    alone, of `alone(name)`), so a call after a kill skips each step already published. A call that finds the plan
+    published first makes again, in order, every published step whose outputs are not in scratch
+    (`_redo_lost_cluster`). A join's parts are removed once it is published; the work directory once the tables are.
+    `run` stands in for the parts' run-step processes (tests)."""
     make = cluster_steps(prof, b)
     scratch = scratch_of(prof, b)
+
+    def alone(name: str) -> int | None:
+        """Card B-91: the threads of step `name`, which runs alone, both its `--threads` and its run-step's: None
+        (`--threads`) without the profile's `cluster_serial_threads` or when the step is published (it is passed over
+        and takes no reading), else `cluster_serial_threads` at the allowance read now."""
+        want = cluster_serial_want(prof, name)
+        probe = Step(b.release, name, None)
+        if want is None or (_record(root, probe).exists() and not _intent(root, probe).exists()):
+            return None
+        return cluster_serial_threads(prof, b, name, allow(want))
+
     first = make("plan")
     if _record(root, first).exists() and not _intent(root, first).exists():
         code = _redo_lost_cluster(prof, b, root, hook, allow)
@@ -2688,7 +2814,9 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
                         _say(f"refused before {b.release}.{cut.name}: {why}")
                         return runstep.EXIT_REFUSED
                     cut_kw = {"budget_reason": DEC77_EXEMPT}
-            code = one(cut, **cut_kw)
+            t = alone(cut.name)
+            cut = make("step", cut.name, t)
+            code = one(cut, threads=t, **cut_kw)
             if code is not None:
                 return code
             if hook is not None:
@@ -2708,8 +2836,9 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
                     _say(f"refused before {b.release}.{c.name}: {why}")
                     return runstep.EXIT_REFUSED
                 kw = {"budget_reason": DEC29_EXEMPT}
-        s = make("step", c.name)
-        code = one(s, **kw)
+        t = alone(c.name)
+        s = make("step", c.name, t)
+        code = one(s, threads=t, **kw)
         if code is not None:
             return code
         if parts > 1:
@@ -2740,13 +2869,16 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
                 code = _run_shards(prof, root, tsv, subs, max(1, min(buckets, jobs * cpus)), 1, run, hook, allow)
                 if code is not None:
                     return code
-        code = one(s)
+        t = alone(fs)
+        s = make("step", fs, t)
+        code = one(s, threads=t)
         if code is not None:
             return code
         l2cluster.clean_consumed(root, b.release, fs, scratch)
         if hook is not None:
             hook(f"after:{s.name}")
-    code = one(make("finish"))  # its hook is the cluster step's, after this returns
+    t = alone(l2cluster.FINAL_STEP)
+    code = one(make("finish", threads=t), threads=t)  # its hook is the cluster step's, after this returns
     if code is not None:
         return code
     shutil.rmtree(l2cluster.work_dir(scratch, root, b.release), ignore_errors=True)

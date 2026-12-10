@@ -92,17 +92,45 @@ hardware thread of its cores at `1.36x`, both *measured* on wilkcomp02, 2026-12-
   where `systemctl --user` reaches the account's manager: the image holds no `systemctl`, so inside it only
   `--dry-run` can run.
 The numbers `POLL_S`, `MARGIN_CORES`, `HOLD_S` and `MEM_HEADROOM_BYTES` are the design's *estimates* (§9 item 6).
+
+Admission (card B-86d, design §3.3):
+
+    bio-box backfill admit --profile P --root D --side B --stages S1,S2 [--refdb F] [--tsv T --release R]
+
+For each stage of `--stages` (the release train's plan) and each library whose scan of it lies in `B` (its plan
+`l1/domain_scan/library=<L>/stage=<S>/plan.json`): `incomplete` when its merge record `runs/stage=<S>/domains-<L>.json`
+is missing in `B` or an intent file lies beside it; `in_root` when `D` holds a record or any file of that step (a
+build scanned it, or it was admitted before); else it is admitted by one `run-step` on `D`, stage `<S>`, step
+`domains-<L>`, whose command (`python -m biobox.backfill admit ...`, `admit_one`) copies into `$BIOBOX_STAGING` the
+plan, the shard records, the domain files and the ledger, after checking: every file's bytes and sha256 against its
+run record in `B` (plan, every shard, merge; each shard record of this plan), that the merge published only domain
+files and ledger, that the `protein_seq` files (and the shared-contig files) the plan names are in `D` with the plan's
+sizes, that the plan's `hmm_sha256` is the library's `refdb.yaml` entry (`--refdb`, default the tree's), and that
+every copy source's files are in `D` with the plan's bytes and sha256. A plan that copies from a stage in the backfill
+root (`"root": "side"`, card B-86c) is admitted after that stage (whatever the order of `--stages`), and refused when
+that stage is not admitted (not among `--stages`, incomplete or refused): its rows were copied from files that must
+be in the data root for the record to hold. run-step publishes the lot at once, so `domains.sources` and
+`stage.build_stage` read the stage as scanned with the library, as after a build. Anything refused is reported with
+why and nothing of it is written; the call goes on with the rest and exits 1 (0 when nothing was refused, 75 on STOP).
+DEC-109 (3), no release holds two versions of a library: a version that differs from one the stages of `--stages`
+hold (or would hold after this call) is admitted only when every annotated stage among them (holding any version of
+the library, or about to) would hold it after this call; otherwise it is admitted nowhere (`held`, one line says
+why), which is no failure: the train goes on at the version the stages hold.
+`--tsv` writes the admitted stage-libraries (release, stage, library, files, bytes, the backfill's CPU-minutes from
+`B`'s run records), keeping the rows of the same `--release` from an earlier call (a first launch run again).
+The release train runs it on a first launch only (`release_train.sh`, step 1c); `admitted_by_backfill` tells such a
+record (`stage_check.py` item 5).
 """
 
 from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import math
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -112,13 +140,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from biobox import runstep
+import yaml
+
+from biobox import ids, runstep
 from biobox import stage as bs
 from biobox.l0seq import store
 from biobox.l1 import domains
 from biobox.l1.genecall import GENE_CALL_VERSION
 from biobox.profile import Profile
-from biobox.profile import load as load_profile
+from biobox.registry.schemas import ARTIFACTS
 
 EXIT_GUARD = 3  # a shard over STOP_ABOVE of its estimate stopped the backfill
 JUDGE_MIN_CPU_MIN = 24.0  # DEC-43: a step estimated under this is not judged
@@ -861,34 +891,353 @@ def control(prof: Profile, root: Path, side: Path, *, dry_run: bool = False, cor
     return ctl.run(sleep=sleep, max_polls=max_polls)
 
 
-def _exit_on(signum: int, frame) -> None:
-    raise SystemExit(128 + signum)
+# --- admission (card B-86d; module docstring, "Admission") -----------------------------------------------------------
+
+ADMIT_ARGV = ("biobox.backfill", "admit")  # an admitted record's argv holds these two, in this order
+TSV_HEAD = ("release", "stage", "library", "files", "bytes", "backfill_cpu_min")
+REFUSED_NOTE = "refused.txt"  # written into its staging by a refused `admit_one`, read back by `admit` for its row
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m biobox.backfill", description="the backfill controller (B-86b)")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("control", help="gate the profile's backfill slice to whole idle cores (module docstring)")
-    c.add_argument("--profile", required=True, help="host profile YAML (its backfill_slice and backfill_mem_max)")
-    c.add_argument("--root", required=True, help="the data root (its STOP is obeyed)")
-    c.add_argument("--side", help="the backfill root (default: the profile's backfill_root, else "
-                                  "<profile tmp>/backfill/root; its STOP is obeyed)")
-    c.add_argument("--dry-run", action="store_true", help="decide and log only; run no systemctl")
-    c.add_argument("--cores", type=int, help="physical cores (default: the sysfs topology)")
-    c.add_argument("--shard-threads", type=int, default=bs.DEFAULT_SCAN_CPUS, help="one shard's threads")
-    c.add_argument("--margin", type=int, default=MARGIN_CORES)
-    c.add_argument("--poll-s", type=float, default=POLL_S)
-    c.add_argument("--hold-s", type=float, default=HOLD_S)
-    c.add_argument("--placement", action="store_true", help="count build threads on backfill cores each poll")
-    c.add_argument("--jsonl", type=Path, help="one line per poll")
-    c.add_argument("--max-polls", type=int, help="exit (0) after this many polls")
+def admitted_by_backfill(rec: dict) -> bool:
+    """Whether a run record was published by `bio-box backfill admit` (its argv runs `python -m biobox.backfill
+    admit`, under whatever limits run-step put around it)."""
+    argv = [str(x) for x in (rec.get("argv") or [])]
+    return any(tuple(argv[i:i + 2]) == ADMIT_ARGV for i in range(len(argv) - 1))
+
+
+def default_refdb() -> Path:
+    """The tree's `refdb.yaml` (DEC-12)."""
+    from biobox import provenance
+
+    return provenance.REPO / "refdb.yaml"
+
+
+def _refdb_sha(refdb: Path, name: str, version: str) -> str:
+    """The sha256 that `refdb` (a refdb.yaml file) gives the library `name` at `version`; ValueError when it gives none
+    or more than one."""
+    try:
+        doc = yaml.safe_load(Path(refdb).read_text()) or {}
+    except OSError as e:
+        raise ValueError(f"{refdb}: cannot read the refdb.yaml file ({e})") from e
+    hits = [db for db in doc.get("databases") or [] if isinstance(db, dict) and str(db.get("name")) == name
+            and str(db.get("version")) == version]
+    if len(hits) != 1 or not hits[0].get("sha256"):
+        raise ValueError(f"library {name} {version} is not one entry with a sha256 of {refdb} (refdb.yaml): it has "
+                         f"{len(hits)}")
+    return str(hits[0]["sha256"])
+
+
+def _side_libraries(side: Path, stage: str) -> list[tuple[str, str, str | None]]:
+    """(name, version, why it cannot be admitted or None) of every library with a scan plan of `stage` in the backfill
+    root, by name and version."""
+    base = Path(side) / ARTIFACTS["domain_scan"].location
+    out = []
+    for p in sorted(base.glob(f"library=*/stage={stage}/plan.json")) if base.is_dir() else ():
+        lib = p.parent.parent.name.removeprefix("library=")
+        try:
+            doc = json.loads(p.read_text())
+            name, ver = str(doc["library"]), str(doc["library_version"])
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            out.append((lib, "", f"its plan {p} cannot be read ({e})"))
+            continue
+        if f"{name}-{ver}" != lib or doc.get("stage") != stage:
+            out.append((name, ver, f"its plan {p} is of stage {doc.get('stage')} library {name}-{ver}"))
+            continue
+        out.append((name, ver, None))
+    return sorted(out)
+
+
+def _in_root(root: Path, stage: str, name: str, version: str) -> bool:
+    """Whether the data root holds anything of the stage's scan with this library: a run record (or intent) of its
+    step, plan or shards, or a file of its domains, ledger or scan directory."""
+    lib_dir, step = domains._names(stage, name, version)
+    runs = Path(root) / "runs" / f"stage={stage}"
+    if runs.is_dir() and (any(runs.glob(f"{step}.json")) or any(runs.glob(f"{step}.publishing.json"))
+                          or any(runs.glob(f"{step}.plan*.json")) or any(runs.glob(f"{step}.shard-*.json"))):
+        return True
+    return any(_has_files(Path(root) / rel) for rel in (lib_dir, f"ledger/stage={stage}/step={step}",
+                                                         domains.scan_dir(stage, name, version)))
+
+
+def _side_deps(side: Path, stage: str, name: str, version: str) -> list[str]:
+    """The stages whose rows the stage's plan in the backfill root copies from the backfill root (`"root": "side"`)."""
+    p = json.loads((Path(side) / domains.scan_dir(stage, name, version) / "plan.json").read_text())
+    return [s["stage"] for s in (p.get("copy") or {}).get("sources", []) if s.get("root") == "side" and "stage" in s]
+
+
+def _backfill_cpu(side: Path, stage: str, step: str) -> float:
+    """The CPU-minutes the backfill's run records of the stage's scan hold: plan, shards and merge."""
+    runs = Path(side) / "runs" / f"stage={stage}"
+    recs = [runs / f"{step}.json", runs / f"{step}.plan.json", *sorted(runs.glob(f"{step}.shard-*.json"))]
+    return sum(float(json.loads(p.read_text()).get("cpu_min") or 0.0) for p in recs
+               if p.is_file() and not p.name.endswith(".publishing.json"))
+
+
+def _root_versions(root: Path, stage: str, name: str) -> set[str]:
+    """The versions of library `name` the data root holds for `stage`: a domain or scan directory with files, or the
+    run record of a scan step."""
+    pre, out = f"library={name}-", set()
+    for rel in ("l1/domains", ARTIFACTS["domain_scan"].location):
+        base = Path(root) / rel
+        for d in base.glob(f"{pre}*/stage={stage}") if base.is_dir() else ():
+            if _has_files(d):
+                out.add(d.parent.name[len(pre):])
+    runs = Path(root) / "runs" / f"stage={stage}"
+    for p in runs.glob(f"domains-{name}-*.json") if runs.is_dir() else ():
+        if not (p.name.endswith((".publishing.json", ".plan.json")) or ".shard-" in p.name):
+            out.add(p.name[len(f"domains-{name}-"):-len(".json")])
+    return out
+
+
+def _mixed_versions(root: Path, stages: list[str], pending: list[tuple[str, str, str]]) -> dict[tuple[str, str], str]:
+    """DEC-109 (3), no release holds two versions of a library: {(name, version): why} for each version to admit that
+    differs from a version the plan's stages hold (or would hold after this admission) and that some annotated stage
+    of the plan (one holding any version of the library, or about to) would not hold after it. Such a version is
+    admitted nowhere; the train goes on at the version the stages hold."""
+    held = {}
+    for name in sorted({n for _, n, _ in pending}):
+        have = {s: _root_versions(root, s, name) for s in stages}
+        new: dict[str, set[str]] = {}
+        for s, n, v in pending:
+            if n == name:
+                new.setdefault(v, set()).add(s)
+        versions = set().union(*have.values(), new)
+        if len(versions) <= 1:
+            continue
+        annotated = {s for s in stages if have[s]}.union(*new.values())
+        for v, ss in sorted(new.items()):
+            lacking = sorted(s for s in annotated if v not in have[s] and s not in ss)
+            if lacking:
+                others = ", ".join(f"{name}-{o}" for o in sorted(versions - {v}))
+                held[(name, v)] = (
+                    f"{name}-{v} is admitted nowhere (DEC-109 (3): no release holds two {name} versions): the plan's "
+                    f"stages hold {others}, and {', '.join(lacking)} {'has' if len(lacking) == 1 else 'have'} no "
+                    f"complete scan of {name}-{v} in the backfill root; the train goes on at the version they hold")
+    return held
+
+
+def _staging_of(prof: Profile, stage: str, step: str) -> Path:
+    return Path(prof.tmp) / "staging" / f"{stage}.{step}"  # as runstep.run_step names it
+
+
+def admit(prof: Profile, root: Path, side: Path, stages: list[str], *, refdb: Path | None = None,
+          run: bs.Runner | None = None, clock: Callable[[], datetime] = datetime.now,
+          cpu: Callable[[], runstep.CpuUse] | None = None,
+          load: Callable[[], float] | None = None) -> tuple[int, list[dict]]:
+    """`bio-box backfill admit` (module docstring, "Admission"): (0, or 1 when anything was refused, or 75 on STOP;
+    one row per stage-library of `stages` scanned in the backfill root, with its state: admitted, in_root,
+    incomplete, held (DEC-109 (3), `_mixed_versions`) or refused, and why). `run` (tests only) stands in for `runstep.run_step` (its signature); `clock`,
+    `cpu` and `load` are passed to it. ValueError when the roots overlap or the data root is missing."""
+    root, side = Path(root).resolve(), Path(side).resolve()
+    refdb = Path(refdb) if refdb is not None else default_refdb()
+    domains.check_side(root, None, side)
+    if not root.is_dir():
+        raise ValueError(f"{root}: no data root")
+    rows: list[dict] = []
+    if not side.is_dir():
+        _say(f"no backfill root {side}; nothing to admit")
+        return 0, rows
+    runner = run if run is not None else (
+        lambda p, r, st, sp, cmd, *, threads: runstep.run_step(p, r, st, sp, cmd, threads=threads, clock=clock,
+                                                               load=load, cpu=cpu))
+
+    def say(row: dict) -> None:
+        rows.append(row)
+        extra = {"admitted": f": {row.get('files')} files, {row.get('bytes', 0):,} bytes, "
+                             f"{row.get('backfill_cpu_min', 0.0):,.2f} CPU-minutes of the backfill",
+                 "refused": f": {row.get('why')}"}.get(row["state"], "")
+        _say(f"{row['stage']} {row['library']}: {row['state']}{extra}")
+
+    pending: list[tuple[str, str, str]] = []
+    for st in dict.fromkeys(stages):
+        for name, ver, bad in _side_libraries(side, st):
+            row = {"stage": st, "library": f"{name}-{ver}"}
+            step = f"domains-{name}-{ver}"
+            if bad is not None:
+                say({**row, "state": "refused", "why": bad})
+            elif _in_root(root, st, name, ver):
+                say({**row, "state": "in_root"})
+            elif not _done(side, st, step):
+                say({**row, "state": "incomplete"})
+            else:
+                pending.append((st, name, ver))
+    held = _mixed_versions(root, list(dict.fromkeys(stages)), pending)
+    for why in held.values():
+        _say(why)  # one line per version held back; not a refusal
+    for c in [c for c in pending if (c[1], c[2]) in held]:
+        pending.remove(c)
+        rows.append({"stage": c[0], "library": f"{c[1]}-{c[2]}", "state": "held", "why": held[(c[1], c[2])]})
+    while pending:
+        progressed = False
+        for c in list(pending):
+            st, name, ver = c
+            step = f"domains-{name}-{ver}"
+            row = {"stage": st, "library": f"{name}-{ver}"}
+            deps = [d for d in dict.fromkeys(_side_deps(side, st, name, ver)) if d != st]
+            if any((d, name, ver) in pending for d in deps):
+                continue  # its source in the backfill root is admitted first
+            pending.remove(c)
+            progressed = True
+            missing = [d for d in deps if not _in_root(root, d, name, ver)]
+            if missing:
+                say({**row, "state": "refused", "why": (
+                    f"its plan copies the rows of stage {', '.join(missing)} from the backfill root, and the data root "
+                    f"holds no scan of {', '.join(missing)} with {name}-{ver} (not among the stages admitted, "
+                    "incomplete or refused)")})
+                continue
+            if (root / "STOP").exists():
+                _say(f"{root / 'STOP'} exists; stopping before {st}.{step}")
+                return runstep.EXIT_STOP, rows
+            cmd = [sys.executable, "-m", *ADMIT_ARGV, "--root", str(root), "--side", str(side), "--stage", st,
+                   "--library", name, "--library-version", ver, "--refdb", str(refdb)]
+            code = runner(prof, root, st, step, cmd, threads=1)
+            if code == runstep.EXIT_STOP:
+                return runstep.EXIT_STOP, rows
+            if code != 0:
+                note = _staging_of(prof, st, step) / REFUSED_NOTE
+                why = note.read_text().strip() if note.is_file() else ""
+                say({**row, "state": "refused", "why": why or f"its run-step exited {code}"})
+                continue
+            rec = json.loads((root / "runs" / f"stage={st}" / f"{step}.json").read_text())
+            say({**row, "state": "admitted", "files": len(rec["outputs"]),
+                 "bytes": sum(int(o["bytes"]) for o in rec["outputs"]),
+                 "backfill_cpu_min": round(_backfill_cpu(side, st, step), 6)})
+        if not progressed:  # sources that wait on each other: no plan can name a later stage's scan, so never
+            for st, name, ver in pending:
+                say({"stage": st, "library": f"{name}-{ver}", "state": "refused",
+                     "why": "its copy sources in the backfill root wait on each other"})
+            pending = []
+    return (1 if any(r["state"] == "refused" for r in rows) else 0), rows
+
+
+def write_tsv(path: Path, release: str, rows: list[dict]) -> None:
+    """`--tsv`: the admitted stage-libraries of `rows` as `TSV_HEAD` rows of `release`, after the rows of the same
+    release an earlier call wrote (a first launch run again admits nothing new, and keeps what it admitted)."""
+    path = Path(path)
+    new = [r for r in rows if r["state"] == "admitted"]
+    mine = {(r["stage"], r["library"]) for r in new}
+    keep: list[list[str]] = []
+    if path.is_file():
+        lines = path.read_text().splitlines()
+        if lines and tuple(lines[0].split("\t")) == TSV_HEAD:
+            keep = [x for x in (ln.split("\t") for ln in lines[1:] if ln.strip())
+                    if x[0] == release and (x[1], x[2]) not in mine]
+    out = [list(TSV_HEAD), *keep, *[[release, r["stage"], r["library"], str(r["files"]), str(r["bytes"]),
+                                     f"{r['backfill_cpu_min']:.6f}"] for r in new]]
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text("".join("\t".join(x) + "\n" for x in out))
+    os.replace(tmp, path)
+
+
+def _listed(rec: dict, rel: str, where: str) -> dict:
+    hit = [o for o in rec.get("outputs", []) if o.get("path") == rel]
+    if len(hit) != 1 or "sha256" not in hit[0]:
+        raise ValueError(f"{where} does not list {rel} once with its sha256")
+    return hit[0]
+
+
+def _small(side: Path, rec: dict, rel: str, where: str) -> bytes:
+    """A small file of the backfill root (a plan or a shard record), checked against its run record's entry."""
+    o = _listed(rec, rel, where)
+    raw = (Path(side) / rel).read_bytes()
+    if len(raw) != int(o["bytes"]) or hashlib.sha256(raw).hexdigest() != o["sha256"]:
+        raise ValueError(f"{Path(side) / rel}: its bytes or sha256 differ from {where}")
+    return raw
+
+
+def admit_one(root: Path, side: Path, stage: str, name: str, version: str, refdb: Path, out: Path) -> dict:
+    """The command of one admission run-step (`python -m biobox.backfill admit`): check the stage's scan with the
+    library in the backfill root and copy its plan, shard records, domain files and ledger into `out` (its
+    `$BIOBOX_STAGING`) at their root-relative paths (module docstring, "Admission"). Writes nothing else; a refusal
+    is a ValueError (or FileNotFoundError, FileExistsError) naming what failed."""
+    root, side, out = Path(root), Path(side), Path(out)
+    domains.check_side(root, out, side)
+    lib_dir, step = domains._names(stage, name, version)
+    led_dir, scan = f"ledger/stage={stage}/step={step}", domains.scan_dir(stage, name, version)
+    if _in_root(root, stage, name, version):
+        raise FileExistsError(f"the data root {root} holds {step} of stage {stage} already (a record or a file)")
+    runs = side / "runs" / f"stage={stage}"
+
+    def record(sub: str) -> tuple[dict, str]:
+        p = runs / f"{sub}.json"
+        if not p.is_file() or (runs / f"{sub}.publishing.json").exists():
+            raise FileNotFoundError(f"{p}: no complete run record in the backfill root")
+        return json.loads(p.read_text()), f"its run record {p}"
+
+    merge_rec, merge_where = record(step)
+    plan_rec, plan_where = record(f"{step}.plan")
+    plan_rel = f"{scan}/plan.json"
+    plan_raw = _small(side, plan_rec, plan_rel, plan_where)
+    p = json.loads(plan_raw)
+    if (p.get("stage"), p.get("library"), p.get("library_version")) != (stage, name, version):
+        raise ValueError(f"{side / plan_rel}: a plan of another stage or library")
+    digest = hashlib.sha256(plan_raw).hexdigest()
+    smalls = [(plan_rel, plan_raw)]
+    for k in range(len(p["shards"])):
+        rec, where = record(f"{step}.shard-{k:05d}")
+        rel = f"{scan}/shard-{k:05d}.json"
+        raw = _small(side, rec, rel, where)
+        doc = json.loads(raw)
+        if doc.get("plan_sha256") != digest or doc.get("shard") != k:
+            raise ValueError(f"{side / rel}: the record of another plan or shard than {side / plan_rel}")
+        smalls.append((rel, raw))
+    big = merge_rec.get("outputs") or []
+    stray = [o["path"] for o in big if not o["path"].startswith((lib_dir + "/", led_dir + "/"))]
+    if stray or not any(o["path"].startswith(lib_dir + "/") for o in big) or \
+            not any(o["path"].startswith(led_dir + "/") for o in big):
+        raise ValueError(f"{merge_where} lists files other than the stage's domain files and ledger of {step}, or "
+                         f"lacks one of them: {stray or [o['path'] for o in big]}")
+    domains._checked(root, p["files"], f"the shard plan {side / plan_rel} (protein_seq of stage {stage})")
+    if "owned" in p:
+        domains._check_owned(root, p["owned"], f"the shard plan {side / plan_rel}")
+    want = _refdb_sha(refdb, name, version)
+    if p.get("hmm_sha256") != want:
+        raise ValueError(f"the plan's hmm_sha256 {p.get('hmm_sha256')} is not the sha256 {want} that {refdb} "
+                         f"(refdb.yaml) gives {name} {version}")
+    for s in (p.get("copy") or {}).get("sources", []):
+        what = f"the shard plan's copy source {domains._src_id(s)}"
+        domains._checked(root, s.get("files", []), f"{what} (its domain files, in the data root)")
+        domains._checked(root, s.get("protein_files", []), f"{what} (its protein_seq)")
+        domains._checked(root, s.get("coverage_files", []), f"{what} (its round_coverage)")
+    for rel, raw in smalls:
+        dst = out / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(raw)
+    for o in big:
+        dst = out / o["path"]
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(side / o["path"], dst)
+        if dst.stat().st_size != int(o["bytes"]) or ids.sha256_file(dst).hex() != o.get("sha256"):
+            raise ValueError(f"{side / o['path']}: its bytes or sha256 differ from {merge_where}")
+    return {"stage": stage, "library": f"{name}-{version}", "files": len(smalls) + len(big),
+            "bytes": sum(len(r) for _, r in smalls) + sum(int(o["bytes"]) for o in big)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`python -m biobox.backfill admit --root D --side B --stage S --library L --library-version V --refdb F`: one
+    admission's command under run-step (`admit_one`, into `$BIOBOX_STAGING`). Prints one JSON line; on a refusal
+    exits 2, with the reason on stderr and in `<staging>/refused.txt` (for `admit`'s row)."""
+    ap = argparse.ArgumentParser(prog="python -m biobox.backfill")
+    ap.add_argument("action", choices=["admit"])
+    for k in ("--root", "--side", "--stage", "--library", "--library-version", "--refdb"):
+        ap.add_argument(k, required=True)
     a = ap.parse_args(argv)
-    prof = load_profile(a.profile)
-    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(s, _exit_on)
-    return control(prof, Path(a.root), Path(a.side) if a.side else side_root(prof), dry_run=a.dry_run,
-                   cores=a.cores, shard_threads=a.shard_threads, margin=a.margin, poll_s=a.poll_s, hold_s=a.hold_s,
-                   placement=a.placement, jsonl=a.jsonl, max_polls=a.max_polls)
+    staging = os.environ.get("BIOBOX_STAGING")
+    if not staging:
+        print("backfill admit: refused: runs under run-step only ($BIOBOX_STAGING is not set)", file=sys.stderr)
+        return runstep.EXIT_REFUSED
+    try:
+        res = admit_one(Path(a.root), Path(a.side), a.stage, a.library, a.library_version, Path(a.refdb),
+                        Path(staging))
+    except (ValueError, FileNotFoundError, FileExistsError, KeyError) as e:
+        print(f"backfill admit: refused: {e}", file=sys.stderr)
+        try:
+            (Path(staging) / REFUSED_NOTE).write_text(f"{e}\n")
+        except OSError:
+            pass
+        return runstep.EXIT_REFUSED
+    print(json.dumps(res, sort_keys=True))
+    return 0
 
 
 if __name__ == "__main__":

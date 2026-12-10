@@ -514,7 +514,7 @@ def run(root: Path, release: str, stages: list[str], gene_call_version: str = GE
                      "NULL::BIGINT AS fidx, NULL::BIGINT AS rn, NULL::BLOB AS member_uid, NULL::VARCHAR AS level, "
                      "NULL::BLOB AS cluster_uid", numbered=True)
     scratch = Path(tempfile.mkdtemp(prefix="biobox-tokens-", dir=tmp))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": memory_limit,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(memory_limit),
                                  "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
 
     def at(name: str, r: int | None = None) -> Path:
@@ -874,7 +874,7 @@ def _fresh(work: Path, name: str) -> tuple[Path, Path]:
 
 
 def _connect(memory_limit: str, scratch: Path):
-    return duckdb.connect(config={"threads": 1, "memory_limit": memory_limit,
+    return duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(memory_limit),
                                   "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
 
 
