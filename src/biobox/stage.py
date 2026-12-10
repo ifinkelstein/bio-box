@@ -165,7 +165,8 @@ genome's contigs from `genome_input` and `contig_index`, the mode the code calls
 the measured rates there; a genome all of whose contigs another stage or genome owns is not called) and the estimate is
 said in one line. Within `SHARD_MARGIN` of the budget the step runs in one process exactly as before (the same argv,
 the same record). Above it the genomes, in genome_uid order, are cut into the fewest batches of equal estimated cost
-that each fit the margin (never by J, C or the hour), the plan is written into its work directory under the scratch
+that each fit the margin, or (card B-88) into `--scan-jobs` J batches when that is more and each still fits, never
+below 5 CPU-minutes a batch on average (`genecall_fill`; never by C or the hour), the plan is written into its work directory under the scratch
 directory (`<scratch>/genecall/<stage>.<root key>/<plan key>/`). Card B-50: every piece is then a run-step of the
 stage with its run record in `runs/stage=<S>/`, as ingest's batches are. First `genecall.plan` (`bio-box stage genecall
 plan --plan P`) publishes that plan file as the record `l1/genecall_plan/stage=<S>/plan.json` (after checking it against
@@ -2210,12 +2211,53 @@ def _genecall(prof: Profile, b: Build, root: Path, step: Step, one: Callable[[St
     if why is not None:
         _say(f"{head}; refused before {b.stage}.genecall: {why}")
         return runstep.EXIT_REFUSED
+    fill = genecall_jobs(b)
+    n = genecall_fill(plan["estimate_cpu_min"], fill, plan["genomes"] - plan["genomes_not_called"])
+    if n > len(plan["batches"]):  # card B-88: cut into the J batches that run at once, each still within the margin
+        try:
+            filled = genecall.plan(root, b.stage, version=b.gene_call_version, seq_stages=seq, batch_cpu_min=margin,
+                                   batches=n, tmp=scratch_of(prof, b), genecall_mode=b.genecall_mode)
+        except (FileNotFoundError, KeyError, ValueError) as e:
+            _say(f"refused before {b.stage}.genecall: its estimate cannot be made: {e}")
+            return runstep.EXIT_REFUSED
+        if max(x["estimate_cpu_min"] for x in filled["batches"]) <= margin:
+            _say(f"{b.stage}.genecall: cut into {n} batches, not the {len(plan['batches'])} the margin needs, so that "
+                 f"the --scan-jobs {fill} batches that run at once fill the host (card B-88; never below "
+                 f"{genecall_batch_floor_cpu_min():,.1f} CPU-minutes a batch on average)")
+            plan = filled
     _say(f"{head}, over {SHARD_MARGIN:.0%} of the profile's cpu_min_per_process of {budget} (AGENTS §7.2); it runs in "
          f"{len(plan['batches'])} batches of whole genomes in genome_uid order: "
          + "; ".join(f"batch {x['batch']} {x['genomes']:,} genomes, {x['estimate_cpu_min']:,.1f} CPU-minutes"
                      for x in plan["batches"])
          + f"; then the merge, {plan['merge_estimate_cpu_min']:,.1f} CPU-minutes (estimates)")
     return _genecall_in_batches(prof, b, root, plan, one, hook, jobs, cpus, batch_run, allow)
+
+
+# Card B-88: the share of a gene-call batch its own process's cost (`genecall.PROCESS_S`, 15 s, an *estimate*) may be
+# at most when a plan is cut to fill J: the floor of a batch is PROCESS_S / 0.05 = 300 CPU-s = 5.0 CPU-minutes
+# (*derived*).
+GENECALL_FIXED_SHARE = 0.05
+
+
+def genecall_batch_floor_cpu_min() -> float:
+    """The least average batch a plan is cut to when it fills J (card B-88): `genecall.PROCESS_S` at most
+    `GENECALL_FIXED_SHARE` of it, in CPU-minutes."""
+    return genecall.PROCESS_S / GENECALL_FIXED_SHARE / 60
+
+
+def genecall_jobs(b: Build) -> int:
+    """J, the gene-call batches a plan over the margin is cut to fill (card B-88): the configured `--scan-jobs`, else 1
+    (card B-48's plan, unchanged). Never the allowance of the hour, which the load of the host moves: the plan, which is
+    published and resumed (card B-50), depends only on the inputs and the stated parameters."""
+    return max(1, b.scan_jobs) if b.scan_jobs is not None else 1
+
+
+def genecall_fill(estimate_cpu_min: float, jobs: int, called: int) -> int:
+    """The batches a plan of `estimate_cpu_min` (one process) is cut into to fill `jobs` (card B-88): the batch size
+    estimate / J, never below `genecall_batch_floor_cpu_min()`, so min(J, estimate // floor); at most the `called`
+    genomes; at least 1. `_genecall` takes it only when it is more batches than the margin needs and every batch of
+    that cut fits the margin."""
+    return max(1, min(jobs, int(estimate_cpu_min // genecall_batch_floor_cpu_min()), called))
 
 
 def genecall_refusal(prof: Profile, plan: dict) -> str | None:
