@@ -83,6 +83,14 @@
 #             verification was taken, and from where, and carries the manifest hash that `after` compares.
 #   after     always verifies every live release in full and checks every retired one against its archive record (as
 #             above, card B-85), and records it for the next stage with the same facts.
+#   snapshot  (card B-87) after's snapshot takes the sha256 of a file from the same stage's before snapshot when the
+#             file's size and mtime are those before listed and its mtime is more than 2 s older than before's start;
+#             before's record (before/snapshot.rec: wave, stage, conf, root, the sha256 of its listing.all.tsv and
+#             earlier.sha256, its start) must hold, else every file is read. before always reads every file: it is the
+#             periodic full check, once per stage. STAGE_HASH_REUSE=0 turns this off alone.
+# The snapshot (before, after) and the inputs' sums (estimate, run) hash with HJ processes at once (card B-87): the
+# profile's smaller thread cap less the helpers' 2, lowered by HASH_JOBS; the files they write are those of one process,
+# byte for byte, whatever HJ is.
 # Nothing else is shared: the inputs' sums, estimate, every guard of run, check, backup, and FAILED, REFUSED, STOPPED
 # and STOP are as without a wave. A rehearsal's own modes never share.
 set -u
@@ -248,13 +256,41 @@ read_conf() {  # the conf, checked by stage_est.py against the tree; its values 
   return 0
 }
 
-check_sums() {  # FILE fail|refuse: the inputs against the conf's sums, the result into FILE
-  (cd "$IN" && sha256sum -c "$C/conf.sums") > "$1" 2>&1 \
-    || "$2" "the inputs in $IN differ from the conf's sums: $(tr '\n' ' ' < "$1" | cut -c1-600)"
-  log "the $(wc -l < "$C/conf.sums") input files match the conf's sums"
+prof_key() { sed -n "s/^$1:[[:space:]]*\([^#[:space:]]*\).*/\1/p" "$REALPROF" | head -n 1; }
+
+hash_jobs() {  # HJ: the processes that hash the snapshot and the inputs (card B-87): the profile's smaller thread cap
+  # (allowed at any hour) less the helpers' 2, at least 1, lowered by HASH_JOBS. Never a live reading: the outputs are
+  # the same files, byte for byte, whatever HJ is.
+  local day night low
+  day=$(prof_key max_threads_day 2> /dev/null)
+  night=$(prof_key max_threads_night 2> /dev/null)
+  HJ=1
+  if [[ "$day" =~ ^[1-9][0-9]*$ ]] && [[ "$night" =~ ^[1-9][0-9]*$ ]]; then
+    low=$(( day < night ? day : night ))
+    [ "$low" -gt 3 ] && HJ=$((low - 2))
+  fi
+  if [[ "${HASH_JOBS:-}" =~ ^[1-9][0-9]*$ ]] && [ "$HASH_JOBS" -lt "$HJ" ]; then HJ=$HASH_JOBS; fi
+  return 0
 }
 
-prof_key() { sed -n "s/^$1:[[:space:]]*\([^#[:space:]]*\).*/\1/p" "$REALPROF" | head -n 1; }
+check_sums() {  # FILE fail|refuse: the inputs against the conf's sums, the result into FILE: one `sha256sum -c` per
+  # input file, HJ at once (card B-87), their outputs joined in the conf's order (what one `sha256sum -c` writes)
+  local p=$C/tmp/sums.parts rc f
+  hash_jobs
+  rm -rf "$p" "$p.list"
+  mkdir -p "$p" || "$2" "could not make $p"
+  split -l 1 -a 6 -d "$C/conf.sums" "$p/s" || "$2" "could not split $C/conf.sums"
+  printf '%s\n' "$p"/s[0-9]* > "$p.list" || "$2" "could not list $p"
+  (cd "$IN" && xargs -r -d '\n' -P "$HJ" -n 1 -a "$p.list" sh -c 'sha256sum -c "$1" > "$1.out" 2>&1' sh)
+  rc=$?
+  : > "$1"
+  while IFS= read -r f; do
+    cat "$f.out" >> "$1" 2> /dev/null || rc=1
+  done < "$p.list"
+  rm -rf "$p" "$p.list"
+  [ "$rc" = 0 ] || "$2" "the inputs in $IN differ from the conf's sums: $(tr '\n' ' ' < "$1" | cut -c1-600)"
+  log "the $(wc -l < "$C/conf.sums") input files match the conf's sums ($HJ processes)"
+}
 
 caps() {  # the thread counts against the profile: nothing here is above the profile's caps
   local v day night
@@ -568,9 +604,147 @@ retired_check() {  # D R...: the retired releases R (of D/releases.list) against
   [ "$hit" = 0 ] && [ "$bad" = 0 ]
 }
 
-snapshot() {  # DIR before|after: the listing (before: without the stage's own files) and every other stage's sha256
-  local d=$1 n_all n_left
+# Card B-87: the snapshot's sha256, by `python3 -I -c "$HASH_PY" plan|join D ...` on the host (standard library only).
+# plan D JOBS SRC STARTED: of D/earlier.files, the files whose line of SRC/earlier.sha256 may be taken (SRC given: the
+#   file's size and mtime in D/listing.all.tsv equal to SRC/listing.all.tsv's, its mtime more than 2 s older than SRC's
+#   snapshot STARTED (ns), its line not escaped) into D/hash.reused; every other file into the part lists D/hash.parts/
+#   (at most 4 x JOBS, each file in one, the largest first into the lightest), named in D/hash.parts.list. Prints
+#   "<taken> <to read> <bytes to read>".
+# join D: D/earlier.sha256 from D/hash.reused and each part's sha256sum output, one line per file of D/earlier.files in
+#   its order (what one sha256sum over D/earlier.files writes); exit 4 when a file has no line, or more than one.
+IFS= read -r -d '' HASH_PY << 'PY' || :
+# stage_driver.sh snapshot: the plan and the join of the other stages' sha256 (card B-87)
+import heapq
+import os
+import re
+import sys
+from pathlib import Path
+
+
+def ns(t):  # find's %T@ in nanoseconds
+    s, _, f = t.partition(b".")
+    return int(s) * 10**9 + int((f + b"000000000")[:9])
+
+
+def names(p):
+    data = Path(p).read_bytes()
+    return data.split(b"\n")[:-1] if data else []
+
+
+def listing(p):
+    out = {}
+    for ln in names(p):
+        q = ln.split(b"\t")
+        if len(q) == 3 and q[1].isdigit() and re.fullmatch(rb"[0-9]+(\.[0-9]*)?", q[2]):
+            out[q[0]] = (q[1], q[2])
+    return out
+
+
+ESC = {b"\\": b"\\", b"n": b"\n", b"r": b"\r"}
+
+
+def parse(ln):  # a line of GNU sha256sum: "<hex>  <name>", or "\<hex>  <name escaped>"
+    if ln[:1] == b"\\":
+        return re.sub(rb"\\(.)", lambda m: ESC.get(m.group(1), b"\\" + m.group(1)), ln[67:]), ln
+    return ln[66:], ln
+
+
+d = Path(sys.argv[2])
+if sys.argv[1] == "plan":
+    jobs, src, started = int(sys.argv[3]), sys.argv[4], sys.argv[5]
+    files, cur, old = names(d / "earlier.files"), listing(d / "listing.all.tsv"), {}
+    if src:
+        before, limit = listing(Path(src) / "listing.all.tsv"), int(started) - 2 * 10**9
+        for ln in names(Path(src) / "earlier.sha256"):
+            if re.fullmatch(rb"[0-9a-f]{64}  .+", ln) and ln[66:] in before and ns(before[ln[66:]][1]) < limit:
+                old[ln[66:]] = (ln, before[ln[66:]])
+    reused, todo = [], []
+    for f in files:
+        hit, now = old.get(f), cur.get(f)
+        if hit is not None and now is not None and hit[1] == now:
+            reused.append(hit[0])
+        else:
+            todo.append((int(now[0]) if now else 0, f))
+    (d / "hash.reused").write_bytes(b"".join(ln + b"\n" for ln in reused))
+    k = min(len(todo), 4 * jobs)
+    parts = [[] for _ in range(k)]
+    heap = [(0, i) for i in range(k)]
+    for size, f in sorted(todo, key=lambda t: (-t[0], t[1])):
+        load, i = heapq.heappop(heap)
+        parts[i].append(f)
+        heapq.heappush(heap, (load + size, i))
+    (d / "hash.parts").mkdir(exist_ok=True)
+    lst = []
+    for i, part in enumerate(parts):
+        p = d / "hash.parts" / f"{i:06d}.list"
+        p.write_bytes(b"".join(f + b"\n" for f in part))
+        lst.append(os.fsencode(p) + b"\n")
+    (d / "hash.parts.list").write_bytes(b"".join(lst))
+    print(len(reused), len(todo), sum(s for s, _ in todo))
+elif sys.argv[1] == "join":
+    got = {}
+    srcs = [d / "hash.reused"] + [Path(os.fsdecode(p) + ".out") for p in names(d / "hash.parts.list")]
+    for p in srcs:
+        for ln in names(p):
+            name, line = parse(ln)
+            if name in got:
+                print(f"two lines for {name!r}")
+                sys.exit(4)
+            got[name] = line
+    out = []
+    for f in names(d / "earlier.files"):
+        if f not in got:
+            print(f"no line for {f!r}")
+            sys.exit(4)
+        out.append(got.pop(f) + b"\n")
+    if got:
+        print(f"{len(got)} lines for files not listed")
+        sys.exit(4)
+    (d / "earlier.sha256.tmp").write_bytes(b"".join(out))
+    os.replace(d / "earlier.sha256.tmp", d / "earlier.sha256")
+else:
+    sys.exit(2)
+PY
+
+reuse_on() {  # 0 when after may take sha256 from before's snapshot: in a wave whose checks may be taken (as share_on,
+  # without its log lines), never in a rehearsal's own modes, unless STAGE_HASH_REUSE is anything but 1
+  [ -n "$WAVE" ] && [ "$REHEARSAL" != 1 ] && [ "$SHARE" = 1 ] && [ "${STAGE_HASH_REUSE:-1}" = 1 ] \
+    && [[ "$WAVE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]
+}
+
+snap_source() {  # 0 when this stage's before/snapshot.rec holds: SRC_STARTED is its start (ns); else 1, its reason logged
+  local r=$C/before/snapshot.rec k v
+  SRC_STARTED=""
+  nosrc() { log "snapshot $C/after: every file is read: $*"; return 1; }
+  [ -f "$r" ] || { nosrc "no record of before's snapshot ($r)"; return 1; }
+  for k in wave stage mode conf root hashed listing earlier started; do
+    [ -n "$(sed -n "s/^$k=//p" "$r" | head -n 1)" ] || { nosrc "the record is incomplete (no $k) ($r)"; return 1; }
+  done
+  rv() { sed -n "s/^$1=//p" "$r" | head -n 1; }
+  v=$(rv wave)
+  [ "$v" = "$WAVE" ] || { nosrc "it was made for wave $v, not $WAVE ($r)"; return 1; }
+  [ "$(rv stage)" = "$STAGE" ] && [ "$(rv mode)" = before ] && [ "$(rv hashed)" = full ] \
+    || { nosrc "it is not a full snapshot of stage $STAGE's before ($r)"; return 1; }
+  [ "$(rv conf)" = "$CONF_SHA" ] && [ -f "$C/before/DONE" ] && [ "$(head -c 64 "$C/before/DONE")" = "$CONF_SHA" ] \
+    || { nosrc "it or before/DONE was made for another conf ($r)"; return 1; }
+  [ "$(rv root)" = "$ROOT" ] || { nosrc "it was made for root $(rv root), not $ROOT"; return 1; }
+  [ "$(sha_of "$C/before/listing.all.tsv")" = "$(rv listing)" ] \
+    || { nosrc "before's listing.all.tsv no longer has the sha256 its record names ($r)"; return 1; }
+  [ "$(sha_of "$C/before/earlier.sha256")" = "$(rv earlier)" ] \
+    || { nosrc "before's earlier.sha256 no longer has the sha256 its record names ($r)"; return 1; }
+  v=$(rv started)
+  [[ "$v" =~ ^[0-9]{10,}$ ]] || { nosrc "the record's start is not a time ($r)"; return 1; }
+  SRC_STARTED=$v
+  return 0
+}
+
+snapshot() {  # DIR before|after: the listing (before: without the stage's own files) and every other stage's sha256,
+  # HJ processes at once (card B-87); in a wave, after takes the sha256 of a file unchanged since before's snapshot
+  local d=$1 n_all n_left started t0 t1 t2 src="" what="no earlier snapshot" plan taken todo bytes
   mkdir -p "$d"
+  rm -rf "$d/snapshot.rec" "$d/hash.parts" "$d/hash.parts.list" "$d/hash.reused" "$d/earlier.sha256.tmp"
+  started=$(date +%s%N)
+  t0=$(date +%s.%N)
   find "$ROOT" ! -type d -printf '%P\t%s\t%T@\n' > "$d/listing.raw" || fail "snapshot $d: find failed"
   LC_ALL=C sort "$d/listing.raw" > "$d/listing.all.tsv" || fail "snapshot $d: sort failed"
   rm -f "$d/listing.raw"
@@ -582,12 +756,35 @@ snapshot() {  # DIR before|after: the listing (before: without the stage's own f
   fi
   awk -F '\t' -v s="/stage=$STAGE/" 'index("/" $1 "/", s) == 0 && ("/" $1) ~ /\/stage=[^\/]+\// {print $1}' \
     "$d/listing.all.tsv" > "$d/earlier.files" || fail "snapshot $d: list of other stages' files failed"
-  (cd "$ROOT" && systemd-run --user --scope --quiet -p MemoryMax=2G -p MemorySwapMax=0 nice -n 19 ionice -c 3 \
-    xargs -r -d '\n' sha256sum < "$d/earlier.files") > "$d/earlier.sha256" || fail "snapshot $d: sha256sum failed"
+  t1=$(date +%s.%N)
+  hash_jobs
+  if [ "$2" = after ] && reuse_on && snap_source; then
+    src=$C/before
+    what="before's snapshot (size and mtime unchanged)"
+  fi
+  plan=$(python3 -I -c "$HASH_PY" plan "$d" "$HJ" "$src" "${SRC_STARTED:-0}") \
+    || fail "snapshot $d: the plan of the sha256 failed"
+  read -r taken todo bytes <<< "$plan"
+  [[ "$taken" =~ ^[0-9]+$ ]] && [[ "$todo" =~ ^[0-9]+$ ]] && [[ "$bytes" =~ ^[0-9]+$ ]] \
+    || fail "snapshot $d: the plan of the sha256 said '$plan'"
+  (cd "$ROOT" && systemd-run --user --scope --quiet -p MemoryMax=2G -p MemorySwapMax=0 -p "CPUQuota=$((HJ * 100))%" \
+    nice -n 19 ionice -c 3 xargs -r -d '\n' -P "$HJ" -n 1 -a "$d/hash.parts.list" \
+    sh -c 'xargs -r -d "\n" -a "$1" sha256sum -- > "$1.out"' sh) || fail "snapshot $d: sha256sum failed"
+  python3 -I -c "$HASH_PY" join "$d" > "$d/hash.join" 2>&1 \
+    || fail "snapshot $d: not every file hashed ($(head -c 300 "$d/hash.join"))"
   [ "$(wc -l < "$d/earlier.sha256")" = "$(wc -l < "$d/earlier.files")" ] || fail "snapshot $d: not every file hashed"
+  rm -rf "$d/hash.parts" "$d/hash.parts.list" "$d/hash.reused" "$d/hash.join"
+  t2=$(date +%s.%N)
   n_all=$(wc -l < "$d/listing.all.tsv")
   n_left=$(wc -l < "$d/listing.tsv")
+  log "snapshot $d: sha256 of $(wc -l < "$d/earlier.files") files of other stages: $taken taken from $what, $todo read ($bytes bytes) with $HJ processes; listing $(awk -v a="$t0" -v b="$t1" 'BEGIN {printf "%.1f", b - a}') s, sha256 $(awk -v a="$t1" -v b="$t2" 'BEGIN {printf "%.1f", b - a}') s"
   log "snapshot $d: $n_all files, $n_left listed ($((n_all - n_left)) of stage=$STAGE left out), $(wc -l < "$d/earlier.sha256") of other stages hashed"
+  if [ "$2" = before ] && reuse_on; then  # the record after's snapshot checks before it takes a sha256 from this one
+    printf '%s\n' "wave=$WAVE" "stage=$STAGE" "mode=before" "conf=$CONF_SHA" "root=$ROOT" "hashed=full" \
+      "listing=$(sha_of "$d/listing.all.tsv")" "earlier=$(sha_of "$d/earlier.sha256")" "started=$started" \
+      > "$d/snapshot.rec.tmp" && mv -f "$d/snapshot.rec.tmp" "$d/snapshot.rec" \
+      || log "snapshot $d: could not write its record; after will read every file"
+  fi
 }
 
 # --------------------------------------------------------------------------------------------------------------
