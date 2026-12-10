@@ -469,7 +469,7 @@ def _sql_files(files: list[Path]) -> str:
 @contextlib.contextmanager
 def _duck() -> Iterator[duckdb.DuckDBPyConnection]:
     scratch = Path(tempfile.mkdtemp(prefix="biobox-domains-"))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": bio.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "preserve_insertion_order": False,
                                  "temp_directory": str(scratch / "duckdb")})
     try:

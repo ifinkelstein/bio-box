@@ -36,6 +36,26 @@ ROW_GROUP_ROWS = 122_880  # AGENTS §4.6
 SMALL_FILE_FLOOR_BYTES = 64 * 2**20  # LY-04 (`contracts.NFS_MIN_BYTES`, the profile's `small_file_floor_bytes`)
 _CAST_ERRORS = (pa.ArrowInvalid, pa.ArrowNotImplementedError, pa.ArrowTypeError)
 _PART_RE = re.compile(r"part-(\d+)\.parquet")
+DUCK_MEMORY_ENV = "BIOBOX_DUCK_MEMORY_LIMIT"  # card B-90: the one override of every builder's DuckDB cap
+_DUCK_SIZE_RE = re.compile(r"[1-9][0-9]*(MB|GB)")
+
+
+def duck_memory_limit(default: str) -> str:
+    """DuckDB's `memory_limit` for a connection whose own cap is `default` (card B-90): the value of
+    `BIOBOX_DUCK_MEMORY_LIMIT` when it is set and not empty, else `default`. A value that is not a DuckDB size
+    (digits, then MB or GB: `32GB`) raises ValueError; it is never ignored.
+
+    Every `duckdb.connect` in `src/biobox` that sets a fixed `memory_limit` passes it through here
+    (`tests/r1/test_b90_duck_memory_override.py` scans for one that does not). Only the connection's cap changes:
+    threads, temporary directory and insertion order do not, and neither does any value derived from the cap (the
+    protein ranges of `tokens.n_ranges`, a plan's recorded `memory_limit`), which read `default`. So no output
+    depends on the override (AGENTS §4.3); it only lets DuckDB keep more in memory before it spills or fails."""
+    v = os.environ.get(DUCK_MEMORY_ENV, "")
+    if not v:
+        return default
+    if not _DUCK_SIZE_RE.fullmatch(v):
+        raise ValueError(f"{DUCK_MEMORY_ENV}={v!r} is not a DuckDB memory size: digits then MB or GB, e.g. 32GB")
+    return v
 
 
 def conform(batch: pa.RecordBatch, spec: TableSpec) -> pa.RecordBatch:

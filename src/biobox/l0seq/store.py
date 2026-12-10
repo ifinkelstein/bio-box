@@ -602,7 +602,7 @@ def ingest(
             if dropped is not None:
                 dropped.close()
         hook("pass1")
-        con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+        con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                      "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
         try:
             report = _decide_and_write(
@@ -1101,7 +1101,7 @@ def _checked_run(path: Path, sha256: str, what: str, stage: str, how: str) -> Pa
 
 
 def _duck(scratch: Path):
-    return duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    return duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                   "temp_directory": str(Path(scratch) / "duckdb"), "preserve_insertion_order": True})
 
 
@@ -1612,7 +1612,7 @@ def write_labels(root: Path, stage: str, *, out: Path | None = None, tmp: Path |
         raise FileNotFoundError(f"{ingested}: stage {stage} has no ingest ledger to check its records against")
     scratch = Path(tempfile.mkdtemp(prefix="biobox-labels-", dir=tmp))
     try:
-        con = duckdb.connect(config={"threads": threads, "memory_limit": DUCK_MEMORY_LIMIT,
+        con = duckdb.connect(config={"threads": threads, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                      "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
         try:
             con.execute(f"CREATE VIEW seen AS SELECT {', '.join(_LABEL_COLUMNS)}, 0::UINTEGER AS obj_idx "

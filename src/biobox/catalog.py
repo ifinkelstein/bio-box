@@ -3939,7 +3939,8 @@ class FamilyPostingsCheck:
         if self.tmp is not None:
             Path(self.tmp).mkdir(parents=True, exist_ok=True)
         scratch = Path(tempfile.mkdtemp(prefix="biobox-family-check-", dir=self.tmp))
-        con = duckdb.connect(config={"threads": 1, "memory_limit": "1GB", "temp_directory": str(scratch / "duckdb")})
+        con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit("1GB"),
+                                     "temp_directory": str(scratch / "duckdb")})
         try:
             src = " UNION ALL ".join(
                 f"SELECT DISTINCT protein_uid, {_sql_str(lib)} AS lib FROM read_parquet({_sql_str(str(p))}, "

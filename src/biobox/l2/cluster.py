@@ -436,7 +436,8 @@ def write_member_cluster(member_files: list[Path], dest: Path, *, tmp: Path | No
     listing = "[" + ", ".join(_sql_path(Path(f)) for f in member_files) + "]"
     with tempfile.TemporaryDirectory(dir=tmp) as d:
         con = duckdb.connect(config={"threads": 1, "temp_directory": str(Path(d) / "duckdb"),
-                                     "memory_limit": DUCK_MEMORY_LIMIT if memory_limit is None else memory_limit})
+                                     "memory_limit": io.duck_memory_limit(
+                                         DUCK_MEMORY_LIMIT if memory_limit is None else memory_limit)})
         try:
             sql = (f"SELECT {', '.join(spec.schema.names)} FROM read_parquet({listing}, hive_partitioning = false) "
                    "ORDER BY level, member_uid")
@@ -576,7 +577,7 @@ def _prepare_level(mm: MMseqs, w: Path, f: Path, level: str, limit: str, member_
                         _ALN_COLUMNS, line_numbers=True)
         (stage_dir / f"aln_{level}.tsv").unlink(missing_ok=True)
 
-        con = duckdb.connect(config={"threads": 1, "memory_limit": limit,
+        con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(limit),
                                      "temp_directory": str(stage_dir / "duckdb"),
                                      "preserve_insertion_order": True})
         try:
@@ -1149,7 +1150,8 @@ def index_rows(base: Path) -> Iterator[tuple[int, int, int]]:
             yield from zip(k.tolist(), o.tolist(), n.tolist())
         return
     with tempfile.TemporaryDirectory(prefix=".sort-", dir=index.parent) as d:
-        con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT, "temp_directory": d})
+        con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
+                                     "temp_directory": d})
         try:
             res = con.execute(f"SELECT k, o, n FROM read_csv({_sql_path(index)}, delim = '\t', header = false, "
                               "columns = {'k': 'UBIGINT', 'o': 'UBIGINT', 'n': 'UBIGINT'}) ORDER BY k")
@@ -2549,7 +2551,8 @@ def _execute_finish_aln(ctx: _Ctx, name: str, level: str, buckets: int) -> dict:
 
 
 def _duck(work: Path, limit: str):
-    return duckdb.connect(config={"threads": 1, "memory_limit": limit, "temp_directory": str(work / "duckdb"),
+    return duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(limit),
+                                  "temp_directory": str(work / "duckdb"),
                                   "preserve_insertion_order": True})
 
 

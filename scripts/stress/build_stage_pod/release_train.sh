@@ -161,6 +161,8 @@ bb_ro() {
   fi
   case "$cold_dir" in ""|null|None|"~") cold_dir="" ;; esac
   [ -n "$cold_dir" ] && [ -d "$cold_dir" ] && [ "$cold_dir" != "$ROOT" ] && ro_binds+=(--bind "$cold_dir:$cold_dir:ro")
+  # card B-90: the DuckDB cap's override reaches the image when set (pod_run.sh passes it to build-stage the same way)
+  [ -n "${BIOBOX_DUCK_MEMORY_LIMIT:-}" ] && ro_binds+=(--env "BIOBOX_DUCK_MEMORY_LIMIT=$BIOBOX_DUCK_MEMORY_LIMIT")
   systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p "CPUQuota=$quota" "${io[@]}" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env "OMP_NUM_THREADS=$omp" --env PYTHONUNBUFFERED=1 \
     --bind /tmp/if2453 "${ro_binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$img" "$@"

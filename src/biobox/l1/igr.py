@@ -125,7 +125,7 @@ def run(root: Path, stage: str, circular: set[bytes] | frozenset | None = None,
     if not idx:
         raise FileNotFoundError(f"no contig_index files at stage {stage}")
     scratch = Path(tempfile.mkdtemp(prefix="biobox-igr-", dir=tmp))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb")})
     try:
         if circular is None:
