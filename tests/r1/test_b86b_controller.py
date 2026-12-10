@@ -19,7 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from biobox import backfill, profile, runstep
+from biobox import backfill_gate as backfill  # B-86g: the controller moved, stdlib-only
+from biobox import profile, runstep
 
 pytestmark = pytest.mark.covers("B-86b")
 
@@ -61,18 +62,18 @@ class Host:
         self.write()
 
     @property
-    def account(self) -> Path:
-        return self.cg / MGR.lstrip("/")
+    def account(self) -> Path:  # B-86g: the whole user-<uid>.slice, not the manager alone
+        return self.cg / f"user.slice/user-{ME}.slice"
 
     @property
     def slice_dir(self) -> Path:
-        return self.account / SLICE
+        return self.cg / MGR.lstrip("/") / SLICE
 
     def write(self) -> None:
         self.account.mkdir(parents=True, exist_ok=True)
         (self.account / "cpu.stat").write_text(f"usage_usec {self.acc_usec}\nuser_usec 1\nsystem_usec 1\n")
         if self.active:
-            self.slice_dir.mkdir(exist_ok=True)
+            self.slice_dir.mkdir(parents=True, exist_ok=True)
             (self.slice_dir / "cpu.stat").write_text(f"usage_usec {self.slice_usec}\nuser_usec 1\n")
             (self.slice_dir / "cgroup.events").write_text(
                 f"populated {int(self.populated)}\nfrozen {int(self.frozen)}\n")
@@ -408,7 +409,8 @@ def oci(**kw) -> profile.Profile:
 def run_control(tmp_path: Path, prof: profile.Profile, host: Host, *, which=lambda x: "/usr/bin/" + x,
                 pid: int = CTL_PID, logs: list[str] | None = None, **kw) -> int:
     logs = [] if logs is None else logs
-    return backfill.control(prof, tmp_path / "root", tmp_path / "side", uid=ME, pid=pid, cg_root=host.cg,
+    return backfill.control(prof.backfill_slice, prof.backfill_mem_max, tmp_path / "root", tmp_path / "side",  # B-86g
+                            uid=ME, pid=pid, cg_root=host.cg,
                             proc_root=host.proc, sys_root=host.sys, clock=host.clock, sleep=host.advance,
                             systemctl=host.systemctl, which=which, say=logs.append, **kw)
 
