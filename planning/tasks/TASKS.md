@@ -3198,6 +3198,18 @@ Do, test first:
 4. The note: the failure, the query before and after, peak memory on the fixture before and after (*measured*), and what bounds it now.
 Accept: the new test fails first with DuckDB's out-of-memory error and passes; every existing ingest test (`tests/*/test_*ingest*`, `test_b82*`, `test_b30*`, the l0seq tests) passes unchanged; the change is one commit that applies to `f2ba9e1` (the instance's tree; `store.py` is identical there) as well as to `plan/task-cards`.
 
+### A-44d The `r26.12.2` chain starts at `RELAY_READY`, and waits for `RELAYED` only before its `tower` gate, the retire and the wave
+**M** · Pod: no (single test files on the pod; the orchestrating session runs the whole suite) · Depends: A-44c (merged) · DEC-111, DEC-113, DEC-115 · PI 2026-12-10 (`"yes, write A-44d and start it"`) · written by the orchestrating session, 2026-12-10 21:00 UTC
+Files: `scripts/oci/r26122_pipeline.sh`, `scripts/oci/README.md`, `tests/r1/test_a44_oci_pipeline_scripts.py` (new tests; existing tests migrated only where the wait's marker changes), `oracle-compute.md` (§8.4 only).
+Why: the chain waits for `r26.12.1`'s `RELAYED` and `tower`'s sums before any step, but only the `tower_verified` gate and the retire of `r26.12.1` need the relay finished; the tree copy, split sums, metrics, the other gates (examples, `train_check`, guard stops, `nr50_peak`, disk, cost), ownership, promotion, the inputs check and the train rehearsal need only `r26.12.1`'s `RELAY_READY` (its train and release tar done). The relay of the release tar takes about `1–2 h` (*estimate*); that much of the chain can run beside it.
+Do, test first:
+1. `wait` waits for `$P1/RELAY_READY` (not `RELAYED`); a `FAILED` of `r26.12.1`'s pipeline is reported as today.
+2. The gates step computes and records every gate but `tower_verified`; a failed gate still writes `FAILED`.
+3. A new step `wait_relayed` after `train_rh` (the train rehearsal) and before the retire: waits for `$P1/RELAYED` and `$P/tower/SHA256SUMS.<prev>` (the `tower` waiter's attest), then checks `tower_verified` (recorded in `GATES.json` beside the others; a failure writes `FAILED`); then the retire (`RETIRE_PREV=1`) and the wave as today. So the order is: wait (`RELAY_READY`), tree, split_sums, metrics, gates, ownership, promote, inputs, train_rh, wait_relayed (+ `tower_verified`), retire, wave, train, release_tar, relay_ready.
+4. A relaunched chain whose `wait.DONE` was written by the old rule still works (the new step runs when `wait_relayed.DONE` is missing).
+5. README and §8.4: the order and why.
+Accept: new tests fail first and pass on the pod (a dry run with `RELAY_READY` and no `RELAYED`: the chain runs through `train_rh` and waits; then `RELAYED` and the sums: it gates, retires and starts the wave; a missing tower line fails `tower_verified` after `train_rh`); all A-44 tests pass (migrated only for the wait's marker); `bash -n`. Needed on the instance before `r26.12.1`'s `RELAY_READY` (about 2026-12-11 07:00 UTC).
+
 ### B-92 The NR50 prefilter at a release of about `1.1 Tbp`: design for its memory (DEC-115)
 **H** (design and a decision row; code cards after) · Pod: no · Depends: none · DEC-29, DEC-115, B-37, B-45 · written by the orchestrating session, 2026-12-10
 Files: `planning/design/B-92_nr50_prefilter_memory.md` (new); a measurement note if the design measures.
