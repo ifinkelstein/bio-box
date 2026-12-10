@@ -14,6 +14,9 @@ synthetic proteins at `--threads 2` (the oracle) and with the serial steps at `8
 
 Item 4 (A-15): the build-stage command line does not change, and a train launched before the card resumes through
 `release_train.sh` with `PROFILE=$WORK/profile.yaml` (its first launch's copy, without the key).
+
+Card B-91b (DEC-29, DEC-115): a `prefilter` call, run whole (one process, DEC-29's included) or as the join of its
+parts, keeps `--threads` whatever the key says (its memory rises with threads); every other step keeps B-91's rule.
 """
 
 from __future__ import annotations
@@ -62,18 +65,21 @@ class World(r02.World):
     what `allow()` returns, `split` a call cut into two parts."""
 
     def __init__(self, tmp_path, mode="hybrid-b1", *, threads=2, key=None, allowance=72, split=None, real=False,
-                 proteins=None, prof=POD):
+                 proteins=None, prof=POD, dec29=None):
         super().__init__(tmp_path, mode, real=real, proteins=proteins)
         base = dataclasses.replace(profile.load(prof), tmp=str(tmp_path / "prof"))
         self.prof = base if key is None else dataclasses.replace(base, cluster_serial_threads=key)
         self.b = dataclasses.replace(self.b, threads=threads)
-        self.allowance, self.split = allowance, split
+        self.allowance, self.split, self.dec29 = allowance, split, dec29
         self.seen: dict[str, tuple[int, int | None]] = {}  # step: (its --threads, the threads given to run-step)
         self.parts: dict[str, int] = {}  # part step: the threads given to its run-step
+        self.reasons: dict[str, str] = {}  # step: the budget_reason given to its run-step
 
     def one(self, step, **kw):
         if step.argv is not None and "--threads" in step.argv and not bs._record(self.root, step).exists():
             self.seen[step.name] = (_threads_of(step.argv), kw.get("threads"))
+            if "budget_reason" in kw:
+                self.reasons[step.name] = kw["budget_reason"]
         kw.pop("threads", None)
         if self.real and not bs._record(self.root, step).exists():
             rec = bs._record(self.root, step)
@@ -99,6 +105,14 @@ class World(r02.World):
                    "parts": [{"first": k, "last": k, "keys": 1, "units": 1, "cpu_min": 0.0} for k in range(2)]}
             cluster._write_record(self.root, self.root, REL, name, doc)
             return
+        if self.dec29 is not None and name == f"{self.dec29}.cut":  # card B-45's cut of a call no parts fit
+            plan_sha = hashlib.sha256(cluster._record_raw(self.root, REL, cluster.PLAN_STEP)).hexdigest()
+            doc = {"format": cluster.PLAN_FORMAT, "release": REL, "step": name, "plan_sha256": plan_sha,
+                   "module": self.by[self.dec29].module,
+                   "parts": [{"first": 0, "last": 0, "keys": 1, "units": 1, "cpu_min": 1000.0}],
+                   "one_process": {"decision": cluster.DEC29, "cpu_min": 1000.0, "cpu_min_max": 20000, "why": "test"}}
+            cluster._write_record(self.root, self.root, REL, name, doc)
+            return
         super().fake_step(name)
 
     def part_run(self, prof, root, stage, step, cmd, *, threads):
@@ -116,6 +130,16 @@ class World(r02.World):
 
 def _serial(world: World) -> dict[str, tuple[int, int | None]]:
     return {k: v for k, v in world.seen.items() if ".part-" not in k}
+
+
+def _prefilters(mode: str) -> set[str]:
+    """The `prefilter` calls of `mode` (card B-91b: run whole or as their join, they keep `--threads`)."""
+    return {c.name for c in cluster.calls(mode) if c.module == "prefilter"}
+
+
+def _keyed(world: World) -> dict[str, tuple[int, int | None]]:
+    """The steps that run alone and take the key (card B-91): all but the prefilter calls (card B-91b)."""
+    return {k: v for k, v in _serial(world).items() if k not in _prefilters(world.mode)}
 
 
 # --- the key ----------------------------------------------------------------------------------------------------------
@@ -156,22 +180,24 @@ def test_b91_steps_that_run_alone_get_the_key_up_to_the_allowance(tmp_path, mode
     want_alone = (names | {f"{c.name}.cut" for c in cluster.calls(mode) if c.split}
                   | set(cluster.FINISH_LEVEL_STEPS) | {cluster.FINAL_STEP})
     assert set(serial) == want_alone
-    for name, (argv_t, given) in serial.items():
+    for name, (argv_t, given) in _keyed(w).items():
         want = 32 if name.endswith(".kmermatcher") else 40
         assert (argv_t, given) == (want, want), name
     assert w.parts and set(w.parts.values()) == {3}  # the split call's parts: C, as before
 
     low = World(tmp_path / "b", mode, threads=2, key=40, allowance=5)
     assert low.go() is None
-    assert set(_serial(low).values()) == {(5, 5)}
+    assert set(_keyed(low).values()) == {(5, 5)}
 
     none = World(tmp_path / "c", mode, threads=2, key=40, allowance=1)  # below --threads: --threads, held as before
     assert none.go() is None
-    assert set(_serial(none).values()) == {(2, 2)}
+    assert set(_keyed(none).values()) == {(2, 2)}
 
     small = World(tmp_path / "d", mode, threads=18, key=8, allowance=72)  # a key below --threads never lowers it
     assert small.go() is None
-    assert set(_serial(small).values()) == {(18, 18)}
+    assert set(_keyed(small).values()) == {(18, 18)}
+    for world, n in ((w, 2), (low, 2), (none, 2), (small, 18)):  # card B-91b: the prefilter calls keep --threads
+        assert {_serial(world)[p] for p in _prefilters(mode)} == {(n, None)}
 
 
 def test_b91_a_published_step_takes_no_reading(tmp_path):
@@ -191,12 +217,14 @@ def test_b91_a_published_step_takes_no_reading(tmp_path):
     with pytest.raises(r02.Killed):
         bs._cluster_in_parts(w.prof, w.b, w.root, w.one, stop, 2, 3, w.part_run, allow)
     first = dict(w.seen)
-    assert "cluster.merge" in first and len(readings) == len(first)  # the plan (no --threads) takes none
+    pre = _prefilters(w.mode)  # card B-91b: a prefilter call keeps --threads and takes no reading
+    # the plan (no --threads) takes none
+    assert "cluster.merge" in first and len(readings) == len(set(first) - pre)
     readings.clear()
     w.seen.clear()
     assert bs._cluster_in_parts(w.prof, w.b, w.root, w.one, None, 2, 3, w.part_run, allow) is None
     assert w.seen and not set(w.seen) & set(first)
-    assert len(readings) == len(w.seen)
+    assert len(readings) == len(set(w.seen) - pre)
 
 
 def test_b91_the_kmermatcher_estimate_is_unchanged_on_oci(tmp_path):
@@ -207,9 +235,60 @@ def test_b91_the_kmermatcher_estimate_is_unchanged_on_oci(tmp_path):
     t = bs.cluster_serial_threads(prof, b, "cluster.nr90.00.kmermatcher", 72)
     assert t == cluster.KMERMATCHER_THREAD_KNEE
     assert cluster.kmermatcher_cpu_min(412_000_000, threads=t) == cluster.kmermatcher_cpu_min(412_000_000, threads=18)
-    assert bs.cluster_serial_threads(prof, b, "cluster.nr50.11.prefilter", 72) == 36
-    assert bs.cluster_serial_threads(prof, b, "cluster.nr50.11.prefilter", 20) == 20
+    assert bs.cluster_serial_threads(prof, b, "cluster.nr50.11.prefilter", 72) == 18  # card B-91b: --threads
+    assert bs.cluster_serial_threads(prof, b, "cluster.nr50.11.prefilter", 20) == 18
     assert bs.cluster_serial_threads(profile.load(POD), b, "cluster.nr50.11.prefilter", 72) == 18
+
+
+# --- card B-91b: the prefilter calls keep --threads ----------------------------------------------------------------------
+
+
+@pytest.mark.covers("B-91b", "DEC-29", "DEC-115")
+def test_b91b_a_prefilter_call_keeps_threads_with_the_key(tmp_path):
+    """On OCI's profile (the key 36): every prefilter call gets `--threads` (18) whatever the allowance, and asks for
+    no other count; its `.cut` (createindex), a kmermatcher and a `clust` keep B-91's rule."""
+    prof = profile.load(OCI)
+    assert prof.cluster_serial_threads == 36
+    b = bs.Build(root=tmp_path, stage="S0", genomes=tmp_path / "g", objects=tmp_path / "o", release=REL, threads=18)
+    names = set().union(*(_prefilters(m) for m in ("hybrid-b1", "cascade")))
+    assert "cluster.nr50.11.prefilter" in names and "cluster.nr90.11.prefilter" in names
+    for name in sorted(names):
+        assert bs.cluster_serial_want(prof, name) is None, name
+        for allowance in (72, 36, 20, 1):
+            assert bs.cluster_serial_threads(prof, b, name, allowance) == 18, (name, allowance)
+    assert bs.cluster_serial_threads(prof, b, "cluster.nr50.11.prefilter.cut", 72) == 36
+    assert bs.cluster_serial_threads(prof, b, "cluster.nr90.00.kmermatcher", 72) == 32
+    clust = sorted(c.name for c in cluster.calls("hybrid-b1") if c.module == "clust")
+    assert clust and all(bs.cluster_serial_threads(prof, b, n, 72) == 36 for n in clust)
+
+
+def _split_prefilter(mode: str) -> str:
+    """The first prefilter call of `mode` that is cut (a per-query call: it may run in parts, or as one DEC-29 part)."""
+    return next(c.name for c in cluster.calls(mode) if c.module == "prefilter" and c.split)
+
+
+@pytest.mark.covers("B-91b", "DEC-29", "DEC-115")
+@pytest.mark.parametrize("mode", ["hybrid-b1", "cascade"])
+@pytest.mark.parametrize("how", ["whole", "join", "dec29"])
+def test_b91b_in_parts_a_prefilter_call_whole_or_its_join_gets_threads(tmp_path, mode, how):
+    """Clustering in parts with the key 36, `--threads 18`, allowance 72: each prefilter call, run whole, as the join
+    of two parts, or as one DEC-29 process, gets `--threads` 18 in its argv and no other count for its run-step (None:
+    `--threads`, as before card B-91); a kmermatcher gets 32 and a `clust` 36; the parts keep C."""
+    p = _split_prefilter(mode)
+    w = World(tmp_path, mode, threads=18, key=36, allowance=72, split=p if how == "join" else None,
+              dec29=p if how == "dec29" else None)
+    assert w.go() is None
+    serial = _serial(w)
+    assert {serial[q] for q in _prefilters(mode)} == {(18, None)}, serial
+    assert serial[f"{p}.cut"] == (36, 36)
+    kmer = [k for k in serial if k.endswith(".kmermatcher")]
+    clust = [k for k in serial if k.endswith(".clust")]
+    assert kmer and {serial[k] for k in kmer} == {(32, 32)}
+    assert clust and {serial[k] for k in clust} == {(36, 36)}
+    if how == "join":
+        assert w.parts and set(w.parts.values()) == {3}
+    if how == "dec29":
+        assert w.reasons.get(p) == bs.DEC29_EXEMPT
 
 
 def test_b91_the_build_stage_steps_do_not_depend_on_the_key(tmp_path):
@@ -297,7 +376,9 @@ def test_b91_mmseqs_serial_steps_at_8_threads_give_the_files_of_2(tmp_path, prot
     assert set(_serial(ref).values()) == {(2, None)}
     got = World(tmp_path / "got", mode, threads=2, key=8, allowance=72, real=True, proteins=proteins)
     assert got.go() is None
-    assert {k for k, v in _serial(got).items() if v == (8, 8)} >= {c.name for c in cluster.calls(mode)}
+    keyed = {c.name for c in cluster.calls(mode)} - _prefilters(mode)
+    assert {k for k, v in _serial(got).items() if v == (8, 8)} >= keyed
+    assert {_serial(got)[p] for p in _prefilters(mode)} == {(2, None)}  # card B-91b: the prefilter calls at --threads
     want = r02._tables(ref.root)
     assert want and r02._tables(got.root) == want
     assert got.records() and got.records() == ref.records()
