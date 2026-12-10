@@ -303,7 +303,7 @@ def test_ci_gives_the_parallel_pass_the_test_directories():
     run = "\n".join(s.get("run", "") for j in yaml.safe_load(WORKFLOW.read_text())["jobs"].values()
                     for s in j.get("steps", []))
     assert re.search(r'PYTHONPATH="\$\(uv run python scripts/test_shards\.py pythonpath --root "\$PWD"\)" '
-                     r'uv run pytest -q -n "\$WORKERS"', run), run
+                     r'uv run pytest -q -n "\$BIOBOX_CI_WORKERS"', run), run
 
 
 # --- pod_pytest.sh --------------------------------------------------------------------------------------------------
@@ -356,12 +356,13 @@ def test_ci_runs_every_part_in_parallel_and_one_final_job_reads_them():
     assert len(matrix_jobs) == 1, matrix_jobs
     mj = matrix_jobs[0]
     spec = jobs[mj]
-    parts = int(wf["env"]["PARTS"])
+    parts = int(wf["env"]["BIOBOX_CI_PARTS"])
     assert spec["strategy"]["matrix"]["part"] == list(range(parts))
     assert spec["strategy"]["fail-fast"] is False
     run = "\n".join(s.get("run", "") for s in spec["steps"])
-    assert "scripts/test_shards.py" in run and '--parts "$PARTS"' in run and '--part "$PART"' in run, run
-    assert re.search(r"pytest .*-n \"\$WORKERS\" --dist loadfile -m \"not serial\"", run), run
+    assert "scripts/test_shards.py" in run and '--parts "$BIOBOX_CI_PARTS"' in run, run
+    assert '--part "$BIOBOX_CI_PART"' in run, run
+    assert re.search(r"pytest .*-n \"\$BIOBOX_CI_WORKERS\" --dist loadfile -m \"not serial\"", run), run
     assert re.search(r"pytest .*-m serial", run), run
     assert "uv sync --python 3.14" in run
     final = [j for j, s in jobs.items() if j != mj and mj in ([s["needs"]] if isinstance(s.get("needs"), str)
@@ -370,6 +371,40 @@ def test_ci_runs_every_part_in_parallel_and_one_final_job_reads_them():
     fj = jobs[final[0]]
     assert "always()" in fj["if"]
     assert f"needs.{mj}.result" in json.dumps(fj)
+
+
+def env_readers(name: str) -> list[str]:
+    """Files of the tree (scripts, src, examples, tests) that read the environment variable `name`: `$NAME` or
+    `${NAME...}` in a shell script, `environ["NAME"]`, `environ.get("NAME"` or `getenv("NAME"` in Python."""
+    shell = re.compile(rf"\$\{{?{re.escape(name)}\b")
+    py = re.compile(rf"""(?:environ\s*\[\s*|environ\.get\(\s*|getenv\(\s*)["']{re.escape(name)}["']""")
+    out = []
+    for top in ("scripts", "src", "examples", "tests"):
+        for p in sorted((ROOT / top).rglob("*")):
+            if p.suffix not in (".sh", ".py") or p.resolve() == Path(__file__).resolve() or not p.is_file():
+                continue
+            text = p.read_text(errors="replace")
+            if (shell if p.suffix == ".sh" else py).search(text) or (p.suffix == ".py" and shell.search(text)):
+                out.append(p.relative_to(ROOT).as_posix())
+    return out
+
+
+def test_no_variable_ci_sets_is_read_by_the_code_its_tests_run():
+    """Every test of a part inherits the workflow's and the job's `env`. Run 48472573335 set `PARTS=8`, which
+    scripts/stress/build_stage_pod/release_train.sh reads (`PARTS=${PARTS:-}`, then `--cluster-parts`): the resume
+    tests of A-27 and A-42 then saw a command that differed from their first launch's."""
+    if not WORKFLOW.is_file():
+        pytest.skip("the workflow is not in the image: this check runs from a checkout")
+    wf = yaml.safe_load(WORKFLOW.read_text())
+    names = set(wf.get("env") or {})
+    for job in wf["jobs"].values():
+        names |= set(job.get("env") or {})
+        for step in job.get("steps", []):
+            names |= set(step.get("env") or {})
+    assert names
+    read = {n: env_readers(n) for n in sorted(names)}
+    assert not {n: files for n, files in read.items() if files}, read
+    assert env_readers("PARTS"), "the reader search finds nothing: release_train.sh reads PARTS"
 
 
 def test_the_timing_tests_are_marked_serial_and_nothing_else_in_their_files():
