@@ -109,7 +109,7 @@ tokens and postings merges, clustering's member and index sorts) are the ones wh
 For `owner_problem`, section 1 puts the smallest cap that runs it at
 `34` to `67` bytes of cap per default contig (*derived*, at 2,000,000 and 8,000,000 contigs). At `67` bytes,
 `2GB` holds about `32 M` contigs (*derived*), consistent with the stop; `32GB` holds about `510 M` (*derived*), about
-five times `r26.12.2`'s default contigs (*estimate*: under `100 M`, `r26.11.5`'s `29,150,919` owned contigs plus the
+five times `r26.12.2`'s default contigs (*estimate*: under `100 M`, A-32's `29,150,919` owned contigs (the release now named `r26.12.1`) plus the
 `~59 M` per-stage distinct contigs staged for `r26.12.2` in `planning/CATALOG_GOAL.md`, plus `r26.12.1`'s own). Each
 of these steps is one process with one connection, so at `32GB` each holds at most `7%` of the `460G` scope (*derived*).
 
