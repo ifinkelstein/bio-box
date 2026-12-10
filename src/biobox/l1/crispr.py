@@ -979,7 +979,7 @@ def _publish(out: Path, stage: str, prod: str, sc: _Scan, scratch: Path, tools: 
     has one row, reason `owned_by:<stage>`, counts 0; one in several genomes of the stage (DEC-27) has a row, reason
     `owned_by:<stage>/<genome_uid>`, after its `ok` row and with its counts. Returns the arrays rejected."""
     feat_dir, el_dir, _ = _paths(stage, prod)
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
     try:
         con.execute(f"CREATE VIEW arrays AS SELECT DISTINCT * FROM read_parquet({_sql_path(sc.paths['arrays'])})")
@@ -1158,7 +1158,7 @@ def _publish_near_cas(out: Path, stage: str, prod: str, sc: _Scan, scratch: Path
     from biobox import catalog  # heavy; only this producer needs it here
 
     feat_dir, el_dir, _ = _paths(stage, prod)
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
     scans: list[dict] = []
     try:

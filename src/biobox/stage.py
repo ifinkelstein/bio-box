@@ -966,7 +966,8 @@ def held_bases(root: Path, stage: str, tmp: Path | None = None) -> int:
            f"ci AS (SELECT contig_uid, max(contig_len) AS n FROM read_parquet({genecall._sql_files(ci)}, "
            "hive_partitioning = false) WHERE is_default_variant GROUP BY contig_uid) "
            "SELECT coalesce(sum(n), 0)::BIGINT FROM gi JOIN ci USING (contig_uid)")
-    con = duckdb.connect(config={"threads": 1, "memory_limit": genecall.DUCK_MEMORY_LIMIT, "temp_directory": str(d)})
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(genecall.DUCK_MEMORY_LIMIT),
+                                 "temp_directory": str(d)})
     try:
         (held,), = con.execute(sql).fetchall()
         return int(held)
