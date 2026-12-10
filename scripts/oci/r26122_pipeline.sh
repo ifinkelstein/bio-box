@@ -7,27 +7,33 @@
 #    the first stage is built, never beside a build;
 #  - SAG1's inputs were an earlier variant and the wave stopped at SAG1: here every stage's SUM= files are read at its
 #    INPUTS path before the wave (as check_r26121_sums.py did), and a failure names the stage;
-#  - the instance billed while people decided between steps: here r26.12.1's RELAYED starts the chain, and the gates of
-#    oracle-compute.md §8.3 are checked from files on the instance and tower's verified sums.
+#  - the instance billed while people decided between steps: here r26.12.1's RELAY_READY starts the chain (card A-44d),
+#    and the gates of oracle-compute.md §8.3 are checked from files on the instance and tower's verified sums;
+#  - only the tower_verified gate and the retire need r26.12.1's relay finished (card A-44d): every step up to the
+#    train rehearsal runs beside the relay of r26.12.1's release tar, and the chain waits for RELAYED only after it.
 #
 # Steps, in order; each writes $P/<step>.DONE and a relaunch skips the finished ones:
-#   wait         r26.12.1's RELAYED ($P1/RELAYED) and tower's verified sums of r26.12.1 ($P/tower/SHA256SUMS.r26_12_1,
-#                pushed by `tower_relay.sh attest`), looked for every POLL_S, at most WAIT_PREV_S.
+#   wait         r26.12.1's RELAY_READY ($P1/RELAY_READY: its train and release tar done), looked for every POLL_S, at
+#                most WAIT_PREV_S; its FAILED, if any, is logged while waiting. A wait.DONE the old rule wrote stands.
 #   tree         TREE_SRC copied to $P/tree; the promoted confs are written there, never into TREE_SRC.
 #   split_sums   in that copy, each chain template's SUM= lines replaced by its split set's (B-82 Part 2's sidecar,
 #                SPLIT_SUMS, read by stage), so the gates, the ownership, the confs and the inputs check all use them.
 #   metrics      oci_metrics.py in its own unit until $P/RELAYED (or 336 h).
-#   gates        every gate of card A-44 into $P/GATES.json (value, threshold, pass); one failed gate writes FAILED.
+#   gates        every gate of card A-44 but tower_verified into $P/GATES.json (value, threshold, pass); one failed gate
+#                writes FAILED.
 #   ownership    card A-29's exact contig ownership (a29_r26_11_5_chain.compute) over r26.12.1's root and the chain, in
 #                the image, into $P/promote/ownership.json (read only on the root and the inputs).
 #   promote      the report checked (no problem, no EXPECT discrepancy, measured new bases within GATE_PROJECTION_MISS
 #                of R26122_NEW_GBP, which the gates projected from), then card A-29's promote writes the chain's confs
 #                and their note into $P/tree; copies in $P/promoted (recorded in the repository afterwards).
 #   inputs       every SUM= file of every promoted conf at its INPUTS path, read only; a failure names the stage.
+#   train_rh     release_train.sh rehearse, alone on the host.
+#   wait_relayed card A-44d: r26.12.1's RELAYED and tower's verified sums of r26.12.1 ($P/tower/SHA256SUMS.r26_12_1,
+#                pushed by `tower_relay.sh attest`), looked for every POLL_S, at most WAIT_PREV_S; then the
+#                tower_verified gate, recorded in GATES.json beside the others; a failure writes FAILED.
 #   retire       only with RETIRE_PREV=1 (card A-44c, DEC-98 (1); default 0): `bio-box release retire --keep-latest 0`
 #                of r26.12.1 as the r26.12.1 pipeline retired r26.11.4, only when the tower_verified gate passed, so
 #                that no stage's `after` verifies r26.12.1 in full (B-85 spares only retired releases).
-#   train_rh     release_train.sh rehearse, alone on the host.
 #   wave         stage_wave.sh --rehearse-kinds over the chain (one full rehearsal per conf kind, all before the first
 #                stage), CPUS=8 SCAN_JOBS=8 (§8.2 3a), the oci_bm_opt3 profile. RESUME_AT and FROM_MODE resume a wave
 #                that stopped (stage_wave.sh --resume-at; the stages keep the rehearsal markers of the first wave).
@@ -124,7 +130,7 @@ TOWER_BACKUPS=tower:/mnt/user/research-bulk/bio-box/root_backups  # the --copy l
 RESUME_AT=${RESUME_AT:-}
 FROM_MODE=${FROM_MODE:-}
 POLL_S=${POLL_S:-300}
-WAIT_PREV_S=${WAIT_PREV_S:-345600}  # 96 h for r26.12.1's train and relay
+WAIT_PREV_S=${WAIT_PREV_S:-345600}  # 96 h for each wait: r26.12.1's RELAY_READY (step wait), its RELAYED (wait_relayed)
 SUM_JOBS=${SUM_JOBS:-16}            # sha256 processes of the inputs check (the host is otherwise idle then)
 OWN_WORKERS=${OWN_WORKERS:-12}      # FASTA readers of the ownership run (card A-32 ran 3 in 12.3 GB, 18 min for 151 Gbp)
 OWN_MEM=${OWN_MEM:-96G}             # estimate: duckdb's 4 GB plus a reader's rows and buffers each
@@ -188,7 +194,8 @@ log "chain start (pid $$; dry run $DRY_RUN; approved: $GATES_APPROVED; tree sour
 cat > "$HELPER.tmp" << 'PY'
 """Card A-44: the checks of scripts/oci/r26122_pipeline.sh, written by it into its directory and run from there.
 
-    gates      every gate of the card into one JSON document; exit 0 when all pass, 1 when one fails
+    gates      every gate of the card but tower_verified into one JSON document; exit 0 when all pass, 1 when one fails
+    tower      card A-44d: the tower_verified gate added to that document (after RELAYED); exit 0 when all pass
     sums       every SUM= file of the confs at its INPUTS path, read only; exit 1 naming each stage that fails
     ownership  card A-29's exact ownership (a29_r26_11_5_chain.compute) over the previous release's root and the chain
                (in the image: duckdb, pyarrow, biobox)
@@ -515,11 +522,8 @@ def gates_cmd(a):
     g["no_guard_stop"] = gate(len(hits), 0, not hits and not absent, hits=hits[:20], logs_missing=absent,
                               logs_read=len(logs) - len(absent))
 
+    # card A-44d: tower_verified is checked at step wait_relayed (tower_cmd), after r26.12.1's RELAYED
     relay = [ln.split() for ln in (_read(p1 / "relay.sha256") or "").splitlines() if ln.strip()]
-    tower = {tuple(ln.split()[:2]) for ln in (_read(a.tower_sums) or "").splitlines() if ln.strip()}
-    missing = [os.path.basename(p) for s, p in relay if (s, os.path.basename(p)) not in tower]
-    g["tower_verified"] = gate(f"{len(relay) - len(missing)} of {len(relay)}", "all", relay and not missing,
-                               missing=missing, relay_list=str(p1 / "relay.sha256"), tower_sums=str(a.tower_sums))
 
     peaks = {}
     rd = root / "runs" / f"stage={prev}"
@@ -719,6 +723,8 @@ def gates_cmd(a):
     ok = all(v["pass"] for v in g.values())
     doc = {"release": a.release, "after": prev, "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "host": socket.gethostname(), "approval": a.approval, "pass": ok, "gates": g,
+           "pending": {"tower_verified": f"checked at step wait_relayed, after {prev}'s RELAYED and tower's sums "
+                                         "(card A-44d); 'pass' covers the gates recorded"},
            "scale": {"total_ratio": round(total_ratio, 4), "new_ratio": round(new_ratio, 4),
                      "r26121_total_gbp": a.r26121_total_gbp, "r26121_new_gbp": a.r26121_new_gbp,
                      "r26122_new_gbp": a.r26122_new_gbp}}
@@ -728,6 +734,38 @@ def gates_cmd(a):
     for s, v in r["problems"].items():
         print(f"inputs: stage {s}: " + "; ".join(v))
     return 0 if ok else 1
+
+
+def tower_gate(p1, tower_sums):
+    """Every tar of the previous release's relay list in tower's verified sums (name and sha256)."""
+    relay = [ln.split() for ln in (_read(Path(p1) / "relay.sha256") or "").splitlines() if ln.strip()]
+    tower = {tuple(ln.split()[:2]) for ln in (_read(tower_sums) or "").splitlines() if ln.strip()}
+    missing = [os.path.basename(p) for s, p in relay if (s, os.path.basename(p)) not in tower]
+    return gate(f"{len(relay) - len(missing)} of {len(relay)}", "all", relay and not missing,
+                missing=missing, relay_list=str(Path(p1) / "relay.sha256"), tower_sums=str(tower_sums))
+
+
+def tower_cmd(a):
+    """Card A-44d: the tower_verified gate, once the previous release's RELAYED and tower's sums are on the instance,
+    recorded in GATES.json beside the gates the gates step wrote; 'pass' over them all. Exit 0 when all pass."""
+    try:
+        doc = json.loads(_read(a.gates) or "null")
+        g = doc["gates"]
+    except (ValueError, KeyError, TypeError):
+        print(f"tower: no gate record at {a.gates}")
+        return 2
+    g["tower_verified"] = tower_gate(a.p1, a.tower_sums)
+    doc.pop("pending", None)
+    doc["pass"] = all(v.get("pass") is True for v in g.values())
+    doc["tower_checked_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    _write_json(doc, a.gates)
+    v = g["tower_verified"]
+    print(f"gate tower_verified: {'pass' if v['pass'] else 'FAIL'}: value {v['value']}, threshold {v['threshold']}"
+          + (f"; not in tower's sums: {' '.join(v['missing'])}" if v["missing"] else ""))
+    if v["pass"] and not doc["pass"]:
+        print(f"tower: the gates of {a.gates} did not all pass: "
+              + " ".join(k for k, x in sorted(g.items()) if x.get("pass") is not True))
+    return 0 if doc["pass"] else 1
 
 
 # ---- card A-29's ownership and promote, for this chain --------------------------------------------------------------
@@ -926,13 +964,16 @@ def main(argv=None):
     for k in ("tree", "sidecar", "chain", "orig-dir"):
         x.add_argument(f"--{k}", required=True)
     g = sub.add_parser("gates")
-    for k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev", "prev-stages", "chain", "tower-sums",
+    for k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev", "prev-stages", "chain",
               "release", "approval", "spend-max-usd", "swap-after", "wave-log", "prev-ownership", "instance-start",
               "now", "tmp-used-bytes", "chain-ownership"):
         g.add_argument(f"--{k}", required=k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev",
-                                                 "prev-stages", "chain", "tower-sums", "release", "approval",
+                                                 "prev-stages", "chain", "release", "approval",
                                                  "swap-after", "wave-log", "prev-ownership", "instance-start"),
                        default="")
+    tw = sub.add_parser("tower")
+    for k in ("gates", "p1", "tower-sums"):
+        tw.add_argument(f"--{k}", required=True)
     for k in ("examples-min", "jobs"):
         g.add_argument(f"--{k}", type=int, required=True)
     for k in ("nr50-max-gb", "disk-max-tb", "cost-margin", "price-usd-h", "r26121-total-gbp", "r26121-new-gbp",
@@ -953,7 +994,7 @@ def main(argv=None):
     p.add_argument("--miss-max", type=float, required=True)
     a = ap.parse_args(argv)
     return {"gates": gates_cmd, "sums": sums_cmd, "ownership": ownership_cmd, "promote": promote_cmd,
-            "split-sums": split_sums_cmd}[a.cmd](a)
+            "split-sums": split_sums_cmd, "tower": tower_cmd}[a.cmd](a)
 
 
 if __name__ == "__main__":
@@ -961,24 +1002,18 @@ if __name__ == "__main__":
 PY
 mv -f "$HELPER.tmp" "$HELPER" || die start "could not write $HELPER"
 
-# ---- 1. Wait for r26.12.1's relay and tower's verified sums ----------------------------------------------------------
+# ---- 1. Wait for r26.12.1's RELAY_READY (its train and release tar done; card A-44d) --------------------------------
+# A wait.DONE written by the old rule (RELAYED and tower's sums) stands; step wait_relayed runs after train_rh either way.
 if ! is_done wait; then
   t0=$(date +%s)
   last=""
   while :; do
     stop_check wait
-    have_relayed=0
-    have_sums=0
-    [ -e "$P1/RELAYED" ] && have_relayed=1
-    [ -s "$P/tower/SHA256SUMS.$PREV_US" ] && have_sums=1
-    [ "$have_relayed" = 1 ] && [ "$have_sums" = 1 ] && break
-    s="waiting: $PREV_REL RELAYED $have_relayed, tower's sums of $PREV_REL $have_sums; $PREV_REL's state: $(head -c 300 "$P1/state" 2> /dev/null)$([ -e "$P1/FAILED" ] && echo "; its FAILED: $(head -c 300 "$P1/FAILED")")"
+    [ -e "$P1/RELAY_READY" ] && break
+    s="waiting: $PREV_REL RELAY_READY 0; $PREV_REL's state: $(head -c 300 "$P1/state" 2> /dev/null)$([ -e "$P1/FAILED" ] && echo "; its FAILED: $(head -c 300 "$P1/FAILED")")"
     [ "$s" != "$last" ] && log "$s"
     last=$s
-    if [ $(( $(date +%s) - t0 )) -ge "$WAIT_PREV_S" ]; then
-      [ "$have_relayed" = 1 ] || die wait "no $P1/RELAYED after $WAIT_PREV_S s"
-      die wait "no tower sums $P/tower/SHA256SUMS.$PREV_US after $WAIT_PREV_S s (tower_relay.sh attest $PREV_REL pushes them)"
-    fi
+    [ $(( $(date +%s) - t0 )) -ge "$WAIT_PREV_S" ] && die wait "no $P1/RELAY_READY after $WAIT_PREV_S s"
     sleep "$POLL_S"
   done
   done_step wait
@@ -1033,7 +1068,7 @@ if ! is_done gates; then
   is_done ownership && chain_own=$P/promote/ownership.json
   python3 -I "$HELPER" gates --out "$P/GATES.json" --tree "$TREE" --root "$ROOT" --p1 "$P1" --work1 "$WORK1" \
     --stages-home "$STAGES_HOME" --prev "$PREV_REL" --prev-stages "$STAGES_R26121" --chain "$CHAIN" \
-    --tower-sums "$P/tower/SHA256SUMS.$PREV_US" --release "$REL" --approval "$GATES_APPROVED" \
+    --release "$REL" --approval "$GATES_APPROVED" \
     --examples-min "$GATE_EXAMPLES_MIN" --nr50-max-gb "$GATE_NR50_PEAK_MAX_GB" --disk-max-tb "$GATE_DISK_MAX_TB" \
     --cost-margin "$GATE_COST_MARGIN" --spend-max-usd "$GATE_SPEND_MAX_USD" --price-usd-h "$PRICE_USD_H" \
     --r26121-total-gbp "$R26121_TOTAL_GBP" --r26121-new-gbp "$R26121_NEW_GBP" --r26122-new-gbp "$R26122_NEW_GBP" \
@@ -1089,11 +1124,57 @@ if ! is_done inputs; then
   done_step inputs
 fi
 
-# ---- 7b. Card A-44c, optional (RETIRE_PREV=1, DEC-98 (1)): retire r26.12.1 before the wave ----------------------------
+# ---- 8. The train's rehearsal, alone on the host, before the wave ---------------------------------------------------
+stop_check train_rh
+if ! is_done train_rh; then
+  mkdir -p "$RHWORK"
+  log "train_rh: release_train.sh rehearse in $RHWORK"
+  run train_rh env TREE="$TREE" REAL_ROOT="$ROOT" ROOT="$ROOT" WORK="$RHWORK" PROFILE="$TREE/profiles/oci_bm_opt3.yaml" \
+    IMAGE="$IMAGE" DIGEST="$DIGEST" bash "$BSP/release_train.sh" rehearse >> "$RHWORK/launch.log" 2>&1
+  rc=$?
+  [ "$rc" = 0 ] || die train_rh "release_train.sh rehearse exited $rc (read $RHWORK/launch.log and $RHWORK/driver.log)"
+  [ -e "$RHWORK/rh/OK" ] || die train_rh "the rehearsal exited 0 and left no $RHWORK/rh/OK"
+  done_step train_rh
+fi
+
+# ---- 8b. Card A-44d: r26.12.1's RELAYED and tower's verified sums, then the tower_verified gate ---------------------
+# Only this gate and the retire need r26.12.1's relay finished; every step before ran from its RELAY_READY. The gate is
+# recorded in GATES.json beside the others; a failure writes FAILED. A relaunched chain whose wait.DONE the old rule
+# wrote (RELAYED and the sums) runs this step too, since it has no wait_relayed.DONE.
+stop_check wait_relayed
+if ! is_done wait_relayed; then
+  t0=$(date +%s)
+  last=""
+  while :; do
+    stop_check wait_relayed
+    have_relayed=0
+    have_sums=0
+    [ -e "$P1/RELAYED" ] && have_relayed=1
+    [ -s "$P/tower/SHA256SUMS.$PREV_US" ] && have_sums=1
+    [ "$have_relayed" = 1 ] && [ "$have_sums" = 1 ] && break
+    s="wait_relayed: waiting: $PREV_REL RELAYED $have_relayed, tower's sums of $PREV_REL $have_sums; $PREV_REL's state: $(head -c 300 "$P1/state" 2> /dev/null)$([ -e "$P1/FAILED" ] && echo "; its FAILED: $(head -c 300 "$P1/FAILED")")"
+    [ "$s" != "$last" ] && log "$s"
+    last=$s
+    if [ $(( $(date +%s) - t0 )) -ge "$WAIT_PREV_S" ]; then
+      [ "$have_relayed" = 1 ] || die wait_relayed "no $P1/RELAYED after $WAIT_PREV_S s"
+      die wait_relayed "no tower sums $P/tower/SHA256SUMS.$PREV_US after $WAIT_PREV_S s (tower_relay.sh attest $PREV_REL pushes them)"
+    fi
+    sleep "$POLL_S"
+  done
+  python3 -I "$HELPER" tower --gates "$P/GATES.json" --p1 "$P1" --tower-sums "$P/tower/SHA256SUMS.$PREV_US" \
+    > "$P/tower_gate.out" 2>&1
+  rc=$?
+  cat "$P/tower_gate.out" >> "$P/pipeline.log"
+  [ "$rc" = 0 ] || die wait_relayed "failed: tower_verified or the gate record: $(tail -n 2 "$P/tower_gate.out" | cut -c1-300 | paste -sd ' ' -); read $P/GATES.json"
+  done_step wait_relayed
+fi
+
+# ---- 8c. Card A-44c, optional (RETIRE_PREV=1, DEC-98 (1)): retire r26.12.1 before the wave ----------------------------
 # As the r26.12.1 pipeline's retire step retired r26.11.4 (oracle-compute.md §1.2): `release retire --keep-latest 0` in
 # the image, the local tar and tower's copy with the sha256 tower verified, its output in $P/retire.log, the archived
 # record checked after; then `bio-box releases` into $P/releases_after_retire.txt. Only when GATES.json's
-# tower_verified gate passed. The CLI keeps its own guards (R-04: the tar's sha256 and every removed file a member).
+# tower_verified gate passed (step wait_relayed, card A-44d). The CLI keeps its own guards (R-04: the tar's sha256 and
+# every removed file a member).
 if [ "$RETIRE_PREV" = 1 ]; then
   stop_check retire
   if ! is_done retire; then
@@ -1119,19 +1200,6 @@ if [ "$RETIRE_PREV" = 1 ]; then
     log "retire: $(df -h "$ROOT" | tail -n 1)"
     done_step retire
   fi
-fi
-
-# ---- 8. The train's rehearsal, alone on the host, before the wave ---------------------------------------------------
-stop_check train_rh
-if ! is_done train_rh; then
-  mkdir -p "$RHWORK"
-  log "train_rh: release_train.sh rehearse in $RHWORK"
-  run train_rh env TREE="$TREE" REAL_ROOT="$ROOT" ROOT="$ROOT" WORK="$RHWORK" PROFILE="$TREE/profiles/oci_bm_opt3.yaml" \
-    IMAGE="$IMAGE" DIGEST="$DIGEST" bash "$BSP/release_train.sh" rehearse >> "$RHWORK/launch.log" 2>&1
-  rc=$?
-  [ "$rc" = 0 ] || die train_rh "release_train.sh rehearse exited $rc (read $RHWORK/launch.log and $RHWORK/driver.log)"
-  [ -e "$RHWORK/rh/OK" ] || die train_rh "the rehearsal exited 0 and left no $RHWORK/rh/OK"
-  done_step train_rh
 fi
 
 # ---- 9. The wave: one rehearsal per conf kind, then the chain -------------------------------------------------------
