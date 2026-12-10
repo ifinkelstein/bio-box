@@ -210,7 +210,9 @@ index's `createindex`), each level's finish (`cluster.finish.<level>`, whole or 
 the card. With it, a step not yet published gets `cluster_serial_threads` threads (`kmermatcher` at most
 `KMERMATCHER_THREAD_KNEE`, where its estimate is flat), at most the allowance read as it starts, never fewer than
 `--threads` (`cluster_serial_threads`); the count is its `--threads` (MMseqs2's) and its run-step's, so its run record
-says it. The plan step, a redo of a lost step and a release clustered in one process keep `--threads`. Nothing of
+says it. The plan step, a redo of a lost step and a release clustered in one process keep `--threads`, and so does
+every `prefilter` call, run whole (DEC-29's one process included) or as the join of its parts (card B-91b, DEC-115:
+its peak memory rises with threads); its `.cut` does not. Nothing of
 this is on build-stage's command line, every estimate and cut is made without it, and MMseqs2 runs with explicit
 `--threads` and `--shuffle 0`: the files and the `cluster_plan` records are the same at any count (tested).
 
@@ -550,9 +552,11 @@ def threads_of(prof: Profile, b: Build) -> int:
 
 def cluster_serial_want(prof: Profile, name: str) -> int | None:
     """The threads clustering step `name`, run alone, asks for (card B-91): the profile's `cluster_serial_threads`,
-    `kmermatcher` at most `KMERMATCHER_THREAD_KNEE` (its estimate is flat up to there); None without the key."""
+    `kmermatcher` at most `KMERMATCHER_THREAD_KNEE` (its estimate is flat up to there); None without the key, and
+    None for a `prefilter` call, run whole (DEC-29's one process included) or as its join (card B-91b: its memory
+    rises with threads, so it keeps `--threads`; its `.cut` keeps the key)."""
     want = prof.cluster_serial_threads
-    if want is None:
+    if want is None or name.endswith(".prefilter"):
         return None
     return min(want, l2cluster.KMERMATCHER_THREAD_KNEE) if name.endswith(".kmermatcher") else want
 
