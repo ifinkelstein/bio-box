@@ -48,7 +48,7 @@ Each step writes `<step>.DONE` in `/tmp/if2453/c46/pipeline_r26_12_2/` (`$P`); a
    it in full (B-85 spares only retired releases) and its release files stay on `/tmp`.
 8. `train_rh`: `release_train.sh rehearse`, alone on the host (beside a wave it is refused, `2026-12-08`).
 9. `wave`: `stage_wave.sh --rehearse-kinds` (card B-85): one full rehearsal per conf kind before the first stage, then
-   the `23` stages, `T=72 CPUS=8 SCAN_JOBS=9 Q=72 MEM=460G SCRATCH_MAX_GB=1500`. Without B-85 in the tree the chain
+   the `23` stages, `T=72 CPUS=8 SCAN_JOBS=8 Q=72 MEM=460G SCRATCH_MAX_GB=1500`. Without B-85 in the tree the chain
    stops (`REQUIRE_REHEARSE_KINDS=0` lets each kind rehearse at its first stage instead). `RESUME_AT=<stage>
    FROM_MODE=<mode>` resumes a stopped wave.
 10. `train`: `release_train.sh run --release r26.12.2`.

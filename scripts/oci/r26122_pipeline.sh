@@ -29,7 +29,7 @@
 #                that no stage's `after` verifies r26.12.1 in full (B-85 spares only retired releases).
 #   train_rh     release_train.sh rehearse, alone on the host.
 #   wave         stage_wave.sh --rehearse-kinds over the chain (one full rehearsal per conf kind, all before the first
-#                stage), CPUS=8 SCAN_JOBS=9 (§8.2 3a), the oci_bm_opt3 profile. RESUME_AT and FROM_MODE resume a wave
+#                stage), CPUS=8 SCAN_JOBS=8 (§8.2 3a), the oci_bm_opt3 profile. RESUME_AT and FROM_MODE resume a wave
 #                that stopped (stage_wave.sh --resume-at; the stages keep the rehearsal markers of the first wave).
 #   train        release_train.sh run --release r26.12.2.
 #   release_tar  added_r26_12_2.tar from the train's root_added.tsv (as stage_driver.sh's backup mode does).
@@ -116,7 +116,7 @@ PREV_LAST=${STAGES_R26121##* }
 # The split set of each stage is at the template's INPUTS path (its objects.json names the parts there). Empty: none.
 SPLIT_SUMS=${SPLIT_SUMS-planning/measurements/2026-12-08_b82_split_sums.tsv}
 # ---- Settings (oracle-compute.md §6 and §8.2 3a) ---------------------------------------------------------------------
-WAVE_ENV=(T=72 CPUS=8 SCAN_JOBS=9 Q=72 MEM=460G SCRATCH_MAX_GB=1500)
+WAVE_ENV=(T=72 CPUS=8 SCAN_JOBS=8 Q=72 MEM=460G SCRATCH_MAX_GB=1500)
 TRAIN_ENV=(CAP=72 MEM=460G PACK_PARTS=48 PACK_MEM=256G EX_MEM=128G START_MIN_GB=250 TMP_MIN_GB=100)
 REQUIRE_REHEARSE_KINDS=${REQUIRE_REHEARSE_KINDS:-1}  # 0: the PI lets each conf kind rehearse at its first stage, in the wave
 RETIRE_PREV=${RETIRE_PREV:-0}  # card A-44c: 1 retires r26.12.1 (--keep-latest 0) after inputs, before train_rh; the PI's choice (DEC-98 (1))
@@ -708,7 +708,7 @@ def gates_cmd(a):
                          "chain stage takes its kind's fit (at least 3 stages, a >= 0, b >= 0), else the fit over all; "
                          "the sum over the chain's stages of a + b x its new Gbp. When no fit can be used "
                          "(wave_model per_gbp), card A-44b's hours per new Gbp x R26122_NEW_GBP. No speed-up of "
-                         "r26.12.2's settings (CPUS=8 SCAN_JOBS=9, the rehearsals before the wave) is credited. Plus the train's hours x "
+                         "r26.12.2's settings (CPUS=8 SCAN_JOBS=8, the rehearsals before the wave) is credited. Plus the train's hours x "
                          "total-Gbp ratio + one rehearsal and one full before per conf kind of the chain; the sum x "
                          "price x margin")
 

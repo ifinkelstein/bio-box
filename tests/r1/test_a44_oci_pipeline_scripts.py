@@ -346,7 +346,7 @@ def test_a44_dry_run_passes_every_gate_and_reaches_relay_ready(tmp_path: Path) -
         assert step in names, f"no {step} command in the dry run's log: {log}"
     assert names.index("train_rh") < names.index("wave") < names.index("train")
     wave = next(ln for ln in log if ln.startswith("wave\t"))
-    for tok in ("--rehearse-kinds", "CPUS=8", "SCAN_JOBS=9", "T=72", "AA1 AA2", str(st.p / "tree")):
+    for tok in ("--rehearse-kinds", "CPUS=8", "SCAN_JOBS=8", "T=72", "AA1 AA2", str(st.p / "tree")):
         assert tok in wave, f"the wave's command lacks {tok}: {wave}"
 
     stages = st.p / "tree" / "scripts" / "stress" / "build_stage_pod" / "stages"
