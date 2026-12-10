@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import tarfile
+import time
 from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 from pathlib import Path
@@ -142,6 +143,7 @@ class State:
         for name, ts in (("retire", "2026-12-08T17:30:50Z"), ("wave", "2026-12-09T20:00:50Z"),
                          ("train_rh", "2026-12-09T21:00:00Z"), ("train", "2026-12-10T05:00:00Z")):
             _w(p1 / f"{name}.DONE", ts + "\n")
+        _w(p1 / "RELAY_READY", "2026-12-10T06:00:00Z\n")  # card A-44d: the chain's wait
         _w(p1 / "RELAYED", "2026-12-10T08:00:00Z\n")
         self.wave_log()
         self.prev_new_bases({"LR2": 40_000_000_000, "SAG1": 20_000_000_000, "NX1": 60_000_000_000})
@@ -439,8 +441,13 @@ def test_a44_gate_tower_verified_fails_when_a_tar_is_not_in_tower_s_sums(tmp_pat
     st = State(tmp_path)
     f = st.p / "tower" / "SHA256SUMS.r26_12_1"
     f.write_text("".join(ln + "\n" for ln in f.read_text().splitlines() if "grare2" not in ln))
-    v = _gate_fails(st, "tower_verified")
-    assert v["missing"] == ["added_grare2.tar"]
+    r = st.run()  # card A-44d: checked at step wait_relayed, after train_rh, not by the gates step
+    assert r.returncode == 1, _out(r)
+    assert "\twait_relayed\t" in st.failed() and "tower_verified" in st.failed(), st.failed()
+    g = st.gates()
+    assert g["pass"] is False and [k for k, v in g["gates"].items() if not v["pass"]] == ["tower_verified"], g
+    assert not any(ln.startswith(("retire\t", "wave\t")) for ln in st.dry_log())
+    assert g["gates"]["tower_verified"]["missing"] == ["added_grare2.tar"]
 
 
 def test_a44_gate_nr50_peak_fails_when_the_projected_peak_is_over_430_gb(tmp_path: Path) -> None:
@@ -538,7 +545,7 @@ def test_a44_stop_a_stop_during_the_wave_stops_cleanly(tmp_path: Path) -> None:
 
 def test_a44_stop_waiting_for_the_previous_relay_times_out(tmp_path: Path) -> None:
     st = State(tmp_path)
-    (st.p1 / "RELAYED").unlink()
+    (st.p1 / "RELAY_READY").unlink()  # card A-44d: the wait's marker
     r = st.run()
     assert r.returncode == 1, _out(r)
     assert "\twait\t" in st.failed()
@@ -550,7 +557,7 @@ def test_a44_stop_waiting_for_tower_s_sums_of_the_previous_release(tmp_path: Pat
     (st.p / "tower" / "SHA256SUMS.r26_12_1").unlink()
     r = st.run()
     assert r.returncode == 1, _out(r)
-    assert "\twait\t" in st.failed() and "tower" in st.failed()
+    assert "\twait_relayed\t" in st.failed() and "tower" in st.failed()  # card A-44d: waited for after train_rh
 
 
 def test_a44_stop_an_expect_discrepancy_writes_failed(tmp_path: Path) -> None:
@@ -1086,7 +1093,7 @@ def test_a44c_without_retire_prev_nothing_is_retired(tmp_path: Path) -> None:
 
 
 @pytest.mark.covers("A-44c")
-def test_a44c_retire_prev_retires_r26_12_1_after_inputs_and_before_the_train_rehearsal(tmp_path: Path) -> None:
+def test_a44c_retire_prev_retires_r26_12_1_after_the_train_rehearsal_and_before_the_wave(tmp_path: Path) -> None:
     st = State(tmp_path)
     st.archived("r26.12.1")  # what the retire would write
     before = _listing(st.base)
@@ -1095,9 +1102,10 @@ def test_a44c_retire_prev_retires_r26_12_1_after_inputs_and_before_the_train_reh
     assert (st.p / "retire.DONE").exists() and (st.p / "RELAY_READY").exists()
     log = st.dry_log()
     names = [ln.split("\t", 1)[0] for ln in log]
-    assert names.index("ownership") < names.index("retire") < names.index("train_rh") < names.index("wave")
+    # card A-44d: the retire follows train_rh and wait_relayed
+    assert names.index("ownership") < names.index("train_rh") < names.index("retire") < names.index("wave")
     plog = (st.p / "pipeline.log").read_text()
-    assert plog.index("inputs done") < plog.index("retire done") < plog.index("train_rh done")
+    assert plog.index("inputs done") < plog.index("train_rh done") < plog.index("retire done")
     cmd = next(ln for ln in log if ln.startswith("retire\t"))
     tar = st.backups / "added_r26_12_1.tar"
     sha = _sha_file(tar)
@@ -1117,14 +1125,14 @@ def test_a44c_retire_prev_retires_r26_12_1_after_inputs_and_before_the_train_reh
 
 
 @pytest.mark.covers("A-44c")
-def test_a44c_a_failed_retire_writes_failed_before_the_train_rehearsal(tmp_path: Path) -> None:
+def test_a44c_a_failed_retire_writes_failed_before_the_wave(tmp_path: Path) -> None:
     st = State(tmp_path)
     st.archived("r26.12.1")
     r = st.run(RETIRE_PREV="1", DRY_FAIL="retire")
     assert r.returncode == 1, _out(r)
     assert "\tretire\t" in st.failed() and "retire.log" in st.failed(), st.failed()
     assert not (st.p / "retire.DONE").exists()
-    assert not any(ln.startswith(("train_rh\t", "wave\t")) for ln in st.dry_log())
+    assert not any(ln.startswith("wave\t") for ln in st.dry_log())  # card A-44d: train_rh runs before the retire
 
 
 @pytest.mark.covers("A-44c")
@@ -1133,7 +1141,7 @@ def test_a44c_a_retire_that_leaves_no_archived_record_writes_failed(tmp_path: Pa
     r = st.run(RETIRE_PREV="1")
     assert r.returncode == 1, _out(r)
     assert "\tretire\t" in st.failed() and "archived/release=r26.12.1.json" in st.failed(), st.failed()
-    assert not any(ln.startswith("train_rh\t") for ln in st.dry_log())
+    assert not any(ln.startswith("wave\t") for ln in st.dry_log())  # card A-44d: train_rh runs before the retire
 
 
 @pytest.mark.covers("A-44c")
@@ -1141,8 +1149,134 @@ def test_a44c_retire_only_when_the_tower_verified_gate_passed(tmp_path: Path) ->
     st = State(tmp_path)
     st.archived("r26.12.1")
     _w(st.p / "gates.DONE", "2026-12-10T09:00:00Z\n")  # a gate record whose tower_verified did not pass
+    _w(st.p / "wait_relayed.DONE", "2026-12-10T09:30:00Z\n")  # card A-44d: else that step checks the gate again
     _w(st.p / "GATES.json", json.dumps({"pass": False, "gates": {"tower_verified": {"pass": False}}}))
     r = st.run(RETIRE_PREV="1")
     assert r.returncode == 1, _out(r)
     assert "\tretire\t" in st.failed() and "tower_verified" in st.failed(), st.failed()
     assert not any(ln.startswith("retire\t") for ln in st.dry_log())
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# card A-44d: the chain starts at r26.12.1's RELAY_READY and waits for its RELAYED (and tower's sums) only after the
+# train rehearsal, before the tower_verified gate, the retire and the wave
+
+GATES_BUT_TOWER = {"train_done", "train_check", "examples", "no_guard_stop", "nr50_peak", "disk", "cost", "inputs"}
+
+
+def _poll(cond, timeout: float = 120.0) -> bool:
+    """A condition polled until it holds or the timeout passes (AGENTS §5.3: no sleep stands for a state)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if cond():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def _read(p: Path) -> str:
+    try:
+        return p.read_text()
+    except OSError:
+        return ""
+
+
+@pytest.mark.covers("A-44d")
+def test_a44d_at_relay_ready_the_chain_runs_through_train_rh_then_waits_for_relayed(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    st.archived("r26.12.1")  # what the retire would write
+    (st.p1 / "RELAYED").unlink()  # r26.12.1 at RELAY_READY: its relay of the release tar still running
+    sums = st.p / "tower" / "SHA256SUMS.r26_12_1"
+    sums.unlink()
+    out = tmp_path / "chain.out"
+    with open(out, "w") as fh:
+        proc = subprocess.Popen(["bash", str(PIPE)], env=st.env(RETIRE_PREV="1", POLL_S="1", WAIT_PREV_S="600"),
+                                stdout=fh, stderr=subprocess.STDOUT, text=True)
+    try:
+        waiting = _poll(lambda: "wait_relayed: waiting" in _read(st.p / "state") or proc.poll() is not None)
+        assert waiting and proc.poll() is None, f"the chain did not wait for RELAYED:\n{_read(out)[-4000:]}"
+        for step in ("wait", "tree", "split_sums", "metrics", "gates", "ownership", "promote", "inputs", "train_rh"):
+            assert (st.p / f"{step}.DONE").exists(), f"{step} did not run before RELAYED:\n{_read(out)[-4000:]}"
+        for step in ("wait_relayed", "retire", "wave"):
+            assert not (st.p / f"{step}.DONE").exists(), f"{step} ran before RELAYED"
+        names = [ln.split("\t", 1)[0] for ln in st.dry_log()]
+        assert "train_rh" in names and "retire" not in names and "wave" not in names, names
+        g = st.gates()  # every gate but tower_verified, computed and passed at RELAY_READY
+        assert set(g["gates"]) == GATES_BUT_TOWER and g["pass"] is True, g
+        assert not (st.p / "FAILED").exists()
+
+        _w(sums, st.tower_sums_text)  # tower_relay.sh attest, once r26.12.1's relay has written RELAYED
+        _w(st.p1 / "RELAYED", "2026-12-10T08:00:00Z\n")
+        rc = proc.wait(timeout=120)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    assert rc == 0, _read(out)[-4000:]
+    assert (st.p / "wait_relayed.DONE").exists() and (st.p / "retire.DONE").exists()
+    assert (st.p / "RELAY_READY").exists()
+    g = st.gates()
+    assert set(g["gates"]) == GATES_BUT_TOWER | {"tower_verified"} and g["pass"] is True, g
+    assert g["gates"]["tower_verified"]["pass"] is True and g["gates"]["tower_verified"]["value"] == "3 of 3"
+    names = [ln.split("\t", 1)[0] for ln in st.dry_log()]
+    assert names.index("ownership") < names.index("train_rh") < names.index("retire") < names.index("wave") \
+        < names.index("train"), names
+    plog = (st.p / "pipeline.log").read_text()
+    assert (plog.index("inputs done") < plog.index("train_rh done") < plog.index("wait_relayed done")
+            < plog.index("retire done") < plog.index("wave done")), plog
+
+
+@pytest.mark.covers("A-44d")
+def test_a44d_a_missing_tower_line_fails_tower_verified_after_train_rh(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    st.archived("r26.12.1")
+    f = st.p / "tower" / "SHA256SUMS.r26_12_1"
+    f.write_text("".join(ln + "\n" for ln in f.read_text().splitlines() if "grare2" not in ln))
+    r = st.run(RETIRE_PREV="1")
+    assert r.returncode == 1, _out(r)
+    assert "\twait_relayed\t" in st.failed() and "tower_verified" in st.failed(), st.failed()
+    assert (st.p / "gates.DONE").exists() and (st.p / "train_rh.DONE").exists()
+    assert not (st.p / "wait_relayed.DONE").exists() and not (st.p / "retire.DONE").exists()
+    names = [ln.split("\t", 1)[0] for ln in st.dry_log()]
+    assert "train_rh" in names and "retire" not in names and "wave" not in names, names
+    g = st.gates()
+    assert g["pass"] is False and [k for k, v in g["gates"].items() if not v["pass"]] == ["tower_verified"], g
+    assert g["gates"]["tower_verified"]["missing"] == ["added_grare2.tar"]
+
+
+@pytest.mark.covers("A-44d")
+def test_a44d_no_relayed_times_out_after_train_rh(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    (st.p1 / "RELAYED").unlink()
+    r = st.run()
+    assert r.returncode == 1, _out(r)
+    assert "\twait_relayed\t" in st.failed() and "RELAYED" in st.failed(), st.failed()
+    assert (st.p / "train_rh.DONE").exists() and set(st.gates()["gates"]) == GATES_BUT_TOWER
+    assert not any(ln.startswith("wave\t") for ln in st.dry_log())
+
+
+@pytest.mark.covers("A-44d")
+def test_a44d_wait_is_for_relay_ready_and_reports_the_previous_failed(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    (st.p1 / "RELAY_READY").unlink()  # RELAYED and tower's sums are there: the wait's marker is RELAY_READY alone
+    _w(st.p1 / "FAILED", "2026-12-10T07:00:00Z\ttrain\tfixture stop of r26.12.1\n")
+    r = st.run()
+    assert r.returncode == 1, _out(r)
+    assert "\twait\t" in st.failed() and "RELAY_READY" in st.failed(), st.failed()
+    assert not (st.p / "GATES.json").exists() and not st.dry_log()
+    assert "its FAILED: 2026-12-10T07:00:00Z\ttrain\tfixture stop of r26.12.1" in (st.p / "pipeline.log").read_text()
+    assert (st.p1 / "FAILED").read_text() == "2026-12-10T07:00:00Z\ttrain\tfixture stop of r26.12.1\n"
+
+
+@pytest.mark.covers("A-44d")
+def test_a44d_a_relaunch_after_an_old_rule_wait_runs_wait_relayed(tmp_path: Path) -> None:
+    st = State(tmp_path)
+    (st.p1 / "RELAY_READY").unlink()
+    _w(st.p / "wait.DONE", "2026-12-10T08:05:00Z\n")  # written by the old rule (RELAYED and tower's sums)
+    r = st.run()
+    assert r.returncode == 0, _out(r)
+    assert (st.p / "wait_relayed.DONE").exists() and (st.p / "RELAY_READY").exists()
+    g = st.gates()
+    assert g["pass"] is True and g["gates"]["tower_verified"]["pass"] is True, g
+    plog = (st.p / "pipeline.log").read_text()
+    assert plog.index("train_rh done") < plog.index("wait_relayed done") < plog.index("wave done")
