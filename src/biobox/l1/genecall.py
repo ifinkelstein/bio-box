@@ -915,7 +915,7 @@ def _publish(root: Path, stage: str, version: str, files: dict[str, list[Path]],
     counts 0; one owned by another genome of this stage (DEC-27) has, beside its `ok` row, a row with reason
     `owned_by:<stage>/<genome_uid>` and the same counts."""
     skipped = skipped or {}
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
     try:
         con.register("skipped", pa.table({"contig_uid": pa.array(list(skipped), pa.binary(16)),
@@ -1079,7 +1079,8 @@ def stage_items(root: Path, stage: str, stages: list[str], tmp: Path | None = No
 
     def items() -> Iterator[tuple[bytes, int, int, float, bool]]:
         d = Path(tempfile.mkdtemp(prefix="biobox-genecall-plan-", dir=tmp))
-        con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT, "temp_directory": str(d)})
+        con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
+                                     "temp_directory": str(d)})
         try:
             reader = con.sql(sql).to_arrow_reader(io.ROW_GROUP_ROWS)
             guid, rows = None, []

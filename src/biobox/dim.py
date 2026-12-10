@@ -89,7 +89,7 @@ def run(root, release: str, stages: list[str], tmp=None, max_file_bytes: int = l
             raise FileNotFoundError(f"stage {s}: no contig_index files under {root}")
     catalog.define_release(root, release, stages, out=out)
     scratch = Path(tempfile.mkdtemp(prefix="biobox-dim-", dir=tmp))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb")})
     try:
         why = _views(con, root, release, stages)
@@ -207,7 +207,7 @@ def owner_problem(root, release: str, stages: list[str], tmp=None) -> str | None
         if not io.part_files(root / f"l0seq/contig_index/stage={s}"):
             return f"stage {s}: no contig_index files under {root}"
     scratch = Path(tempfile.mkdtemp(prefix="biobox-dim-", dir=tmp))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb")})
     try:
         return _views(con, root, release, stages)

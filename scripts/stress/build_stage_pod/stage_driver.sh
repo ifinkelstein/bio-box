@@ -296,6 +296,8 @@ bb() {  # a short command in the image, in a capped scope (2 CPUs: HELPER_THREAD
   [ -f "$REALPROF" ] && cold_dir=$(prof_key cold_stages)
   case "$cold_dir" in ""|null|None|"~") cold_dir="" ;; esac
   [ -n "$cold_dir" ] && [ -d "$cold_dir" ] && [ "$cold_dir" != "$ROOT" ] && binds+=(--bind "$cold_dir:$cold_dir:ro")
+  # card B-90: the DuckDB cap's override reaches the image when set (pod_run.sh passes it to build-stage the same way)
+  [ -n "${BIOBOX_DUCK_MEMORY_LIMIT:-}" ] && binds+=(--env "BIOBOX_DUCK_MEMORY_LIMIT=$BIOBOX_DUCK_MEMORY_LIMIT")
   systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p CPUQuota=200% "${io[@]}" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env OMP_NUM_THREADS=2 --env PYTHONUNBUFFERED=1 \
     "${binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$IMAGE" "$@"
