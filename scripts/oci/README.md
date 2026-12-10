@@ -11,6 +11,7 @@ and what went wrong).
 | `r26122_pipeline.sh` | the instance, as a `systemd --user` unit | the `r26.12.2` chain: waits for `r26.12.1`'s `RELAYED`, checks the gates, promotes the `23` templates (card A-29's ownership and promote), checks every input, rehearses the train and every conf kind, builds the wave and the train, writes `RELAY_READY` |
 | `tower_relay.sh` | `tower`, detached | `watch`: pulls each stage's tar as it is written (`--bwlimit`), the rest with `3` streams at `RELAY_READY`, checks every sha256, writes `RELAYED`; `attest`: pushes `tower`'s verified sums of an earlier release to the chain |
 | `oci_metrics.py` | the instance, started by the chain | a sample of CPU, memory, disk, network and units every `30 s`, and the stages' small records, under the pipeline's directory |
+| `oci_pytest_guard.sh` | the instance, from the tree `pod_pytest.sh --host oci` mirrors there | card C-102 (DEC-114): `launch` the test shards as detached units in the backfill slice; `check` refuses (exit `3`) while a build unit runs a step of more than one thread; `poll`/`watch` freeze the shards while one runs and thaw them after; `status` prints each shard's summary line |
 
 ## The chain, step by step
 
@@ -124,6 +125,18 @@ State: `ssh ubuntu@<OCI_IP> cat /tmp/if2453/c46/pipeline_r26_12_2/state` (`FAILE
 
 Not automatic: terminating the instance (no OCI credentials on the instance or `tower`), the announcement, the
 worked-example records and the promoted confs in the repository.
+
+## Tests on the instance (card C-102)
+
+While the instance is up, `OCI_HOST=ubuntu@<OCI_IP> sh scripts/pod_pytest.sh <ID> --host oci` runs the suite there
+instead of on the pod (DEC-114): the tree goes to `/tmp/if2453/ci/<ID>`, `oci_pytest_guard.sh launch` starts the shards
+(`biobox-pytest-<ID>-<k>`, in `biobox_backfill.slice`, `CPUWeight=idle`, the slice capped at the profile's
+`backfill_mem_max`) and a watcher unit (`biobox-pytest-<ID>-guard`) that freezes them while a build step of more than
+one thread runs; `pod_pytest.sh --host oci --wait <ID>` (or `--status <ID>`) prints each shard's summary line from
+`/tmp/if2453/ci-tmp/<ID>-<k>/out.log`. It refuses (exit `3`) beside a wide build step and (exit `4`) unless the test
+image's sha256 is the recorded one. The image, how it gets to the instance, and the first run: `oracle-compute.md` §9.
+`tests/r1/test_c102_pytest_hosts.py` tests both sides against stub `ssh`, `systemctl`, `systemd-run` and a fake
+`/proc`.
 
 ## Dry run and tests
 
