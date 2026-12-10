@@ -3198,6 +3198,27 @@ Do, test first:
 4. The note: the failure, the query before and after, peak memory on the fixture before and after (*measured*), and what bounds it now.
 Accept: the new test fails first with DuckDB's out-of-memory error and passes; every existing ingest test (`tests/*/test_*ingest*`, `test_b82*`, `test_b30*`, the l0seq tests) passes unchanged; the change is one commit that applies to `f2ba9e1` (the instance's tree; `store.py` is identical there) as well as to `plan/task-cards`.
 
+### B-93 Two stages in flight in a wave (OCI acceleration)
+**M** (design block in the card's note first, then code) · Pod: no (single test files; the orchestrating session runs the whole suite) · Depends: B-85, B-87 (merged) · DEC-81 (3), A-12, A-30, AGENTS §4.3, §7 · PI 2026-12-10 (`"yes, write the cards"`) · written by the orchestrating session, 2026-12-10
+Files: `scripts/stress/build_stage_pod/stage_wave.sh`, `scripts/stress/build_stage_pod/stage_driver.sh` (only the locking and sharing that two stages need), new `tests/r1/test_b93_wave_two_in_flight.py`, `planning/measurements/<date>_b93_wave_overlap.md` (new).
+Why (*measured*, `r26.12.1`'s wave on OCI, 2026-12-09/10): small stages took `30–60` min each with the host `95–98%` idle for most of it (single-core ingest of one-object sets, `before`/`after` checks, the backup tar); stages run strictly one after another, so `24` stages left the host idle for most of `~30 h`.
+Do, test first: (1) the note: which modes of stage N+1 (estimate, rehearse, before, ingest) may run while stage N is in which modes (run's later steps, after, check, backup) without changing any output or any check's meaning (a stage's `before` snapshot must not see stage N's unpublished files; `after` of N must not see N+1's; the root's STOP and FAILED rules; the host-wide lock of A-12; run-step's thread allowance shared by both); (2) `stage_wave.sh --in-flight 2` (default `1`, today's behaviour byte for byte) that starts the next stage's allowed modes when the current one reaches the agreed point; (3) tests on fixture stages: outputs byte-identical to `--in-flight 1`, a failure in either stage stops both as today, a STOP is honoured by both; (4) the projected saving for a wave like `r26.12.2`'s (*derived* from `r26.12.1`'s driver logs).
+Accept: the note reviewed by the orchestrating session before code; new tests fail first and pass; existing wave and driver tests unchanged.
+
+### B-94 Rehearse the wave's conf kinds in parallel (OCI acceleration)
+**L** · Pod: no · Depends: B-85 (merged) · written by the orchestrating session, 2026-12-10, from B-85's open question 1
+Files: `scripts/stress/build_stage_pod/stage_wave.sh` (`--rehearse-kinds`), new `tests/r1/test_b94_rehearse_kinds_parallel.py`.
+Why: `--rehearse-kinds` rehearses one stage per conf kind one after another, about `25` min each (*measured*, `GRARE2`, OCI); kinds are independent fixtures.
+Do, test first: run the kinds' rehearsals at once, each with its threads from the allowance (so their total fits, run-step's count unchanged); any failure stops the wave as today; the markers and logs as today. Tests: two kinds rehearse at once on fixtures, the same markers and logs as serially; a failed kind stops the wave.
+Accept: new tests fail first and pass; B-85's tests unchanged.
+
+### B-95 A stage's backup tar in the background (OCI acceleration)
+**M** · Pod: no · Depends: B-85, B-87 (merged) · AGENTS §3.9, §3.10 · written by the orchestrating session, 2026-12-10
+Files: `scripts/stress/build_stage_pod/stage_driver.sh` (the `backup` mode), `scripts/stress/build_stage_pod/stage_wave.sh`, new `tests/r1/test_b95_backup_background.py`.
+Why: each stage writes its tar of added files before the wave starts the next stage (`RMD1`'s `27,961,466,880` B tar, *measured*, OCI, 2026-12-10), with the host otherwise idle.
+Do, test first: the wave starts the next stage once the current stage's `check` passed and its `backup` began, and waits for that `backup/DONE` before the next stage's `after` (so no `after` snapshot sees a half-written state of anything in the root; the tar is outside the root); a failed backup stops the wave at that point; the tar bytes and `backup.tsv` as today. Tests on fixture stages.
+Accept: new tests fail first and pass; existing driver and wave tests unchanged; compose with B-93 (say how).
+
 ### A-44d The `r26.12.2` chain starts at `RELAY_READY`, and waits for `RELAYED` only before its `tower` gate, the retire and the wave
 **M** · Pod: no (single test files on the pod; the orchestrating session runs the whole suite) · Depends: A-44c (merged) · DEC-111, DEC-113, DEC-115 · PI 2026-12-10 (`"yes, write A-44d and start it"`) · written by the orchestrating session, 2026-12-10 21:00 UTC
 Files: `scripts/oci/r26122_pipeline.sh`, `scripts/oci/README.md`, `tests/r1/test_a44_oci_pipeline_scripts.py` (new tests; existing tests migrated only where the wait's marker changes), `oracle-compute.md` (§8.4 only).
