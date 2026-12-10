@@ -7,10 +7,15 @@ most staged sets hold one or a few `.fna.gz` objects. This writes a copy of SRC_
 its FASTA objects and any other file) into DST_DIR in which every FASTA object of more than N decompressed bytes is
 written as `<name>.part-<k>.fna.gz` objects (`<name>` is its file name less `.gz` and a FASTA suffix; k from 00000):
 
-- cut only between records, and only where no genome of `genomes.json` has records on both sides (a genome's records
-  stay together and in order, with whatever records lie between them; two genomes that share a contig, DEC-27, stay
-  together). Records of a contig in no genome are kept together by contig_uid in the same way. Blocks that cannot be
-  cut are packed in order into objects of at most N bytes; a block larger than N is an object of its own;
+- cut only between records, and only where no contig with records of differing raw bytes (case variants) has
+  records on both sides: such a contig's records stay in one object and in order, with whatever records lie between
+  them, so its default case variant cannot move between objects. Identical copies of a contig (the same raw bytes)
+  may be cut apart (DEC-110; ingest deduplicates by contig_uid across a stage's objects; which copy labels the contig
+  in `contig_label` then follows the objects' sha256s), and a genome's contigs may sit in several objects: card B-82
+  part 2 (amended, PI 2026-12-08) dropped the first rule, which kept genomes and genomes sharing a contig (DEC-27)
+  whole, and DEC-110 the second, which kept every record of a contig_uid together; each left most `r26.12.2` sets in
+  one object (planning/measurements/2026-12-08_b82_split_objects.md §6). Blocks that cannot be cut are packed in
+  order into objects of at most N bytes; a block larger than N is an object of its own;
 - the records in their original order: the new objects, decompressed and concatenated in `objects.json`'s order, are
   the original's bytes exactly (blank lines before the first header go with the first part);
 - an object of at most N bytes, or one whose records form one block, is copied as it is (so a directory already
@@ -18,12 +23,14 @@ written as `<name>.part-<k>.fna.gz` objects (`<name>` is its file name less `.gz
 
 Records are found as ingest's reader finds them (`biobox.fasta.iter_records`: a record starts at each line that
 begins with `>`; blank lines are dropped; CR before LF is folded) and keyed by `biobox.ids.contig_uid`. Each object is
-read twice (to cut, then to write); one record is held at a time, plus two integers per record of the object.
+read twice (to cut, then to write); one record is held at a time, plus two integers per record and, per contig_uid, a
+number and a 16-byte digest.
 
 `objects.json` names each new object where the original was named (the same directory part of `path`, absolute or
 relative; every other field unchanged), in part order at the original's place; it is copied as it is when no object
 was cut. An object is found in SRC_DIR by the file name of its `path` (the conf's `SUM=` convention: the files of
-INPUTS by name). `genomes.json` names no object and is copied as it is, as is every other file. New objects are gzip
+INPUTS by name). `genomes.json` names no object and is copied as it is, as is every other file (the cut does not read
+it). New objects are gzip
 at level `GZIP_LEVEL` with mtime 0 and no file name in the header: the same input gives the same bytes on a second
 run and at any `--threads` (objects are cut in parallel processes; the output does not depend on their order).
 
@@ -49,11 +56,10 @@ from pathlib import Path
 
 from biobox import ids
 
-GZIP_LEVEL = 6  # as the store's BGZF shards (store.BGZF_LEVEL); fixed, so the bytes are reproducible
+GZIP_LEVEL = 1  # fixed, so the bytes are reproducible; level 6 wrote ~3.6 MB of FASTA per CPU-s (part 2 amended)
 CHUNK = 1 << 22  # bytes read at a time
 FASTA_SUFFIXES = (".fna", ".fa", ".fasta", ".fas", ".ffn", ".fsa")
 _STRIPPED = re.compile(rb"[ \t\r\x0b\x0c]")  # bytes `bytes.strip()` removes, but the LF the fast path handles
-_KEY: dict[bytes, int] = {}  # contig_uid -> its genomes' component (set before the workers fork)
 
 
 class Refused(ValueError):
@@ -101,44 +107,31 @@ def record_seq(rec: bytes) -> bytes:
     return b"".join(ln.rstrip(b"\r") for ln in body.split(b"\n") if ln.strip())
 
 
-def components(genomes: list[dict]) -> dict[bytes, int]:
-    """contig_uid -> the least index of the genomes joined to its genome by shared contigs (union-find)."""
-    parent = list(range(len(genomes)))
-
-    def find(x: int) -> int:
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    first: dict[bytes, int] = {}
-    for gi, g in enumerate(genomes):
-        for h in g["contig_uids"]:
-            u = bytes.fromhex(h)
-            j = first.setdefault(u, gi)
-            a, b = find(gi), find(j)
-            if a != b:
-                parent[max(a, b)] = min(a, b)
-    return {u: find(g) for u, g in first.items()}
-
-
 def scan(path: Path) -> tuple[int, array, array]:
-    """Pass 1: the bytes before the first header, and per record its bytes and its key (the genomes' component, or
-    for a contig in no genome a key of its own by contig_uid)."""
-    sizes, keys = array("q"), array("q")
-    own: dict[bytes, int] = {}
+    """Pass 1: the bytes before the first header, and per record its bytes and its key: a number per contig_uid when
+    that contig has records of differing raw bytes in the object (case variants stay together, DEC-110), else a number
+    of the record's own (identical copies of a contig may be cut apart)."""
+    sizes, uidx = array("q"), array("q")
+    first: dict[bytes, list] = {}  # contig_uid -> [its number, digest of its first record's raw bytes, variants?]
     with _open(path) as fh:
         it = raw_records(fh)
         prefix = next(it)
         if prefix.strip():
             raise Refused(f"{path}: sequence before the first header (ingest refuses the file)")
         for rec in it:
-            u = ids.contig_uid(record_seq(rec))
-            k = _KEY.get(u)
-            if k is None:
-                k = own.setdefault(u, -1 - len(own))
+            seq = record_seq(rec)
+            u = ids.contig_uid(seq)
+            d = hashlib.blake2b(seq, digest_size=16).digest()
+            e = first.get(u)
+            if e is None:
+                e = first[u] = [len(first), d, False]
+            elif e[1] != d:
+                e[2] = True
             sizes.append(len(rec))
-            keys.append(k)
+            uidx.append(e[0])
+    variant = {e[0] for e in first.values() if e[2]}
+    n = len(first)
+    keys = array("q", (k if k in variant else n + i for i, k in enumerate(uidx)))
     return len(prefix), sizes, keys
 
 
@@ -221,7 +214,6 @@ def sha256(path: Path) -> str:
 
 def split_dir(src: Path, dst: Path, target: int, threads: int = 1) -> tuple[list[str], dict]:
     """The split (module docstring) of `src` into `dst`; the `SUM=` lines and the summary."""
-    global _KEY
     src, dst = Path(src).resolve(), Path(dst).resolve()
     if target < 1:
         raise Refused(f"--target-bytes {target}: must be at least 1")
@@ -238,7 +230,6 @@ def split_dir(src: Path, dst: Path, target: int, threads: int = 1) -> tuple[list
     for n in names:
         if not (src / n).is_file():
             raise Refused(f"object {n} is not a file of {src}")
-    _KEY = components(json.loads((src / "genomes.json").read_text()))
     tmp.mkdir(parents=True)
     try:
         jobs = [(str(src / n), str(tmp), target) for n in names]

@@ -31,6 +31,13 @@ cpu_min_per_process: 300
 # for a single uncuttable MMseqs2 clustering step.
 cluster_cpu_min_max: 30000
 
+# Card B-91 (PI, 2026-12-10): the threads of a clustering step that runs alone (a call run whole or its join, a DEC-29
+# one-process call, a .cut, a level's finish, the final cluster), at most the allowance, never below --threads; its parts
+# keep --scan-cpus. 36: the host's physical cores (published spec above); above it two threads share a core, so a step's
+# CPU-minutes would rise (estimate) against estimates fitted at 16-32 threads (DEC-64 stops above 1.50). kmermatcher is
+# held at 32 (KMERMATCHER_THREAD_KNEE), where its estimate is flat. planning/measurements/2026-12-10_b91_cluster_threads.md.
+cluster_serial_threads: 36
+
 # Card B-82: ingest runs as card B-30's batch processes above 10 CPU-minutes estimated in one process (not only above
 # 240), its pass-1 shards cut to about one per thread (72). Derived: the batched path's serial part is the plan and
 # the merge (13.3 s + 46.7 s wall, measured on SPX1, planning/measurements/2026-11-23_stage_SPX1/steps.tsv) plus one
@@ -44,3 +51,22 @@ small_file_floor_bytes: 67108864
 
 # Card C-07: require systemd MemoryMax cgroup cap around every step and search worker (launch via scripts/pod_run.sh).
 require_mem_cap: true
+
+# Card B-84: MinCED processes of the CRISPR steps (in place of the wave's --scan-cpus 4), and the default CRISPR step
+# runs beside gene calling with them (gene calling gets the other 68 of 72 threads). Why 4 (PI, 2026-12-08, "Go with your
+# recommendation"): 1.10-1.11x the CRISPR estimate measured at 4 processes against 1.29-1.33x at 16 (DEC-64 records above
+# 1.20), and at about 4 cores GRARE1's CRISPR (29.2 CPU-min on OCI) takes about 7 min, inside gene calling's projected
+# 7-10 min after card B-83. planning/measurements/2026-12-08_b84_crispr_parallel.md.
+crispr_cpus: 4
+
+# Card B-86a (DEC-109 (4), planning/design/B-86_idle_backfill.md §2.1-§2.3): the idle-capacity backfill's slice under the
+# account's user manager. run-step leaves the account's processes in exactly
+# /user.slice/user-<uid>.slice/user@<uid>.service/biobox_backfill.slice/<unit>/... out of what it subtracts from the cap,
+# and reports them. No dash in the name: systemd would nest a dashed slice (biobox-backfill.slice) inside biobox.slice.
+# The pod's profile leaves it unset (DEC-109 (5)).
+backfill_slice: biobox_backfill.slice
+# The slice's MemoryMax (B-86b sets it): 32G (*estimate*, design §2.1: 18 Pfam shards of 4 threads at up to 1.09 GiB each,
+# measured on wilkcomp02, need about 20 GiB, derived; 460G build scope + 32G leaves about 11 GiB of 503 GiB, derived).
+backfill_mem_max: 32G
+# Where backfill scans publish (design §3.2, B-86c): the design's default, <tmp>/backfill/root, set explicitly.
+backfill_root: /tmp/if2453/bio-box/backfill/root

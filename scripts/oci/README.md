@@ -1,0 +1,133 @@
+# `scripts/oci/`: headless releases on the OCI instance
+
+Card A-44. These scripts run a release on the OCI bare-metal instance (`oracle-compute.md`) without a person between
+steps, and relay its tars to `tower` as they are written. They generalise the `r26.12.1` scripts that lived only on the
+instance and in a session's scratchpad (`oci_r26121_pipeline_resume.sh`, `oci_r26121_train_rh_after_wave.sh`,
+`tower_relay_r26121_v2.sh`, `oci_metrics.py`, `check_r26121_sums.py`; `oracle-compute.md` §1.2 records how they ran
+and what went wrong).
+
+| Script | Runs on | What it does |
+|---|---|---|
+| `r26122_pipeline.sh` | the instance, as a `systemd --user` unit | the `r26.12.2` chain: waits for `r26.12.1`'s `RELAYED`, checks the gates, promotes the `23` templates (card A-29's ownership and promote), checks every input, rehearses the train and every conf kind, builds the wave and the train, writes `RELAY_READY` |
+| `tower_relay.sh` | `tower`, detached | `watch`: pulls each stage's tar as it is written (`--bwlimit`), the rest with `3` streams at `RELAY_READY`, checks every sha256, writes `RELAYED`; `attest`: pushes `tower`'s verified sums of an earlier release to the chain |
+| `oci_metrics.py` | the instance, started by the chain | a sample of CPU, memory, disk, network and units every `30 s`, and the stages' small records, under the pipeline's directory |
+
+## The chain, step by step
+
+Each step writes `<step>.DONE` in `/tmp/if2453/c46/pipeline_r26_12_2/` (`$P`); a relaunch skips finished steps.
+
+1. `wait`: `r26.12.1`'s `RELAYED` (`/tmp/if2453/c46/pipeline/RELAYED`) and `tower`'s verified sums of `r26.12.1` at
+   `$P/tower/SHA256SUMS.r26_12_1`, pushed by `tower_relay.sh attest` (below).
+2. `tree`: `/tmp/if2453/tree` copied to `$P/tree`. Everything after runs from the copy, and the promoted confs are
+   written there; the source tree is never changed.
+   `split_sums`: in that copy, each chain template's `SUM=` lines are replaced by its B-82 Part 2 split set's, read by
+   stage from the sidecar `planning/measurements/2026-12-08_b82_split_sums.tsv` (`SPLIT_SUMS`; no part count is
+   assumed, so a re-split only changes the sidecar), under a comment naming it; the originals are kept in
+   `$P/templates_orig/`. The templates in the repository keep the unsplit sets' lines (their staging cards' tests pin
+   them). Each split set must be at its template's `INPUTS` path (`/tmp/if2453/s2/inputs/<STAGE>/`): its
+   `objects.json` names the parts there. Every later step (gates, ownership, confs, inputs check) uses these lines.
+3. `metrics`: `oci_metrics.py` in unit `oci-r26122-metrics` until `$P/RELAYED`.
+4. `gates`: `$P/GATES.json`, each gate's value, threshold and pass (table below). One failed gate writes `FAILED`.
+5. `ownership`: card A-29's `compute` (`a29_r26_11_5_chain.py`) in the image, with every stage of `r26.12.1`'s manifest
+   as an owner and the `23` stages as the chain, reading each stage's `genomes.json`, `objects.json` and objects at its
+   `INPUTS` path (no `/stor` path is needed). Read only; the report in `$P/promote/ownership.json`.
+6. `promote`: the report must have no problem, no `EXPECT` discrepancy (a template line that differs from the counts
+   found, or an owner without a line), and measured new bases within `20%` of `R26122_NEW_GBP`, from which the gates
+   projected; then card A-29's `promote` writes each conf (`AFTER=` of the chain, the template's lines, the added
+   `EXPECT` lines) and a note with the ownership table into `$P/tree`, with copies in `$P/promoted/` to commit to the
+   repository afterwards.
+7. `inputs`: every `SUM=` file of every promoted conf at its `INPUTS` path, read only, as `check_r26121_sums.py` did; a
+   failure names the stage and says where else a file of that name matches (`SAG1`'s stop of `2026-12-09`).
+   `retire` (card A-44c; only with `RETIRE_PREV=1`, default `0`, the PI's choice under DEC-98 (1)): `bio-box release
+   retire --keep-latest 0` of `r26.12.1` in the image, exactly as the `r26.12.1` pipeline's `retire` step retired
+   `r26.11.4` (`oracle-compute.md` §1.2): `--tar` the local `added_r26_12_1.tar` of `r26.12.1`'s `relay.sha256`,
+   `--copy tower:/mnt/user/research-bulk/bio-box/root_backups/added_r26_12_1.tar`, both with the sha256 `tower`
+   verified (they must agree), no `--profile`; only when `GATES.json`'s `tower_verified` gate passed. Output in
+   `$P/retire.log`; a non-zero exit, or no `archived/release=r26.12.1.json` after, writes `FAILED`; then `bio-box
+   releases` into `$P/releases_after_retire.txt`. Without it `r26.12.1` stays live, so every stage's `after` verifies
+   it in full (B-85 spares only retired releases) and its release files stay on `/tmp`.
+8. `train_rh`: `release_train.sh rehearse`, alone on the host (beside a wave it is refused, `2026-12-08`).
+9. `wave`: `stage_wave.sh --rehearse-kinds` (card B-85): one full rehearsal per conf kind before the first stage, then
+   the `23` stages, `T=72 CPUS=8 SCAN_JOBS=8 Q=72 MEM=460G SCRATCH_MAX_GB=1500`. Without B-85 in the tree the chain
+   stops (`REQUIRE_REHEARSE_KINDS=0` lets each kind rehearse at its first stage instead). `RESUME_AT=<stage>
+   FROM_MODE=<mode>` resumes a stopped wave.
+10. `train`: `release_train.sh run --release r26.12.2`.
+11. `release_tar`: `added_r26_12_2.tar` from the train's `root_added.tsv`; never over an existing file.
+12. `relay_ready`: every tar's sha256 against its record, then `RELAY_READY`.
+
+Stops: any failure writes `$P/FAILED` (time, step, reason) and exits; nothing is retried, no guard stop is lifted, and
+the script never moves or removes `FAILED` (a person reads it and moves it aside, then relaunches). `oci_root/STOP`
+stops the chain before the next step, or the wave at its next stage, with `$P/STOPPED` and no `FAILED`.
+
+## Gates
+
+The thresholds are variables at the top of `r26122_pipeline.sh`, with card A-44's proposals (DEC-111 approves them, the
+spend cap being the credit left; the script's comments still say "proposed", pinned by an A-44 test); and the chain refuses to start without `GATES_APPROVED` (who approved them, when).
+
+| Gate | Value | Threshold (proposed) | From |
+|---|---|---|---|
+| `train_done` | the first word of `train_r26_12_1/DONE` | `r26.12.1` | the train |
+| `train_check` | `check/summary.json` `failed` | `[]` | `train_check.py` |
+| `examples` | examples in `examples/summary.tsv`, rows `FAIL`, rows `missing` | `>= 2`, `0`, `0` | `release_examples.sh` |
+| `no_guard_stop` | guard stop lines in the `24` stages' and the train's `driver.log` | `0` | DEC-64 |
+| `tower_verified` | `relay.sha256` lines in `tower`'s `SHA256SUMS.r26_12_1` | all | `tower_relay.sh attest` |
+| `nr50_peak` | largest `peak_rss_bytes` of `r26.12.1`'s `cluster.nr50.*.prefilter*` records x (`r26.12.1` + `r26.12.2` new Gbp) / `r26.12.1` Gbp | `<= 430 GB` | run records |
+| `disk` | the projected total use of `/tmp`: used now (`statvfs`) + the root's additions (`r26.12.1`'s stage tars x new-Gbp ratio + its release tar x total ratio) + one more copy of them as tars (`stage_tars`, and `release_tar`: `r26.12.2`'s own `added_r26_12_2.tar`) + the train's scratch peak x total ratio + the split inputs not yet on `/tmp` | `<= 3.0 TB` | backup records, guard records (cards A-44b, A-44c) |
+| `cost` | (the wave's hours by stage: the sum over the chain's stages of `a + b` x its new Gbp, fitted per conf kind on the stages started after `SWAP_AFTER` + train hours x total ratio + one rehearsal and one full before per conf kind) x `$2.712/h` x `1.3` | `<=` the spend cap: `GATE_SPEND_MAX_USD` if given, else the credit left (`CREDIT_USD` less (now - `INSTANCE_START`) x price) | `r26.12.1`'s `wave.log`, markers and confs, its ownership record (DEC-111, cards A-44b, A-44c) |
+| `inputs` | `SUM=` files of the `23` templates (with the split sets' lines) matching at `INPUTS` | all | B-82 Part 2's split sets |
+
+`GATES.json` records every term of the `disk` sum and of the `cost` projection (the stages used and their wall hours
+and new Gbp, which source the new Gbp came from, the rule), how the spend cap was got, and `r26.12.1`'s CPU-hours from the
+metrics. Cost basis: each stage's time runs from its start line in the wave log to the next start or `STOPPED` line (the
+last to `wave.DONE`), so the tree-swap idle, the `SAG1` stop and the stages built before B-83 and B-84 are left out;
+after a `STOPPED` line the wave's next start line (`start (pid N): stages SAG1 ...`) starts the resumed stage's time
+(card A-44c); a stage's new Gbp is the ownership record's `new_bases` when it has them, else its
+`new_contigs / total_contigs` share of the conf's `INPUTS` bytes scaled to the release's new Gbp (*derived*).
+
+By stage (card A-44c): `r26.12.1`'s post-swap stages cost `0.5–1.3 h` each whatever their size (*measured*,
+2026-12-09, card A-44c), so hours per new Gbp (card A-44b) x `683` Gbp projected about `147 h` and `$519` with the
+margin (*derived*, card A-44c) against about `$180` of credit left (*derived*, card A-44c). The gate now fits `wall_h = a + b x new Gbp` by least squares, per conf kind (the
+`kind=` facts by which `stage_driver.sh` shares a rehearsal: depth, least contig length, gene-call mode, library,
+CRISPR; from each stage's conf in the tree) and over all post-swap stages whose conf was read. A chain stage takes its
+kind's fit when it has at least `3` stages, `a >= 0` and `b >= 0`, else the fit over all; the projection is the sum of
+`a + b` x new Gbp over the `23` stages. A chain stage's new Gbp is the ownership step's `new_bases` when that step has
+run, else its share of `R26122_NEW_GBP` by the bytes of its template's `SUM=` files at `INPUTS` (*derived*, labelled in
+`GATES.json`). When no fit can be used (`wave_model: per_gbp`, for example no conf of `r26.12.1`'s stages in the tree),
+the per-Gbp projection stands. No speed-up of `r26.12.2`'s settings is credited. `GATES.json` records each fit (stages,
+`a`, `b`, residuals), each chain stage's kind, fit, new Gbp and hours, and both projections. Parameters (defaults
+labelled in the script):
+`SWAP_AFTER`, `CREDIT_USD`, `INSTANCE_START`, `R26121_WAVE_LOG`, `R26121_OWNERSHIP`, `R26121_REHEARSE_MIN`,
+`R26121_BEFORE_MIN`; `GATE_NOW` and `GATE_TMP_USED_B` fix "now" and "used now" for tests.
+
+## Launch
+
+On the instance (`ubuntu@<OCI_IP>`), any time before `r26.12.1`'s `RELAYED`, once the PI has approved the thresholds
+and `/tmp/if2453/tree_r26122` holds the tree for `r26.12.2` (B-82 Part 2's templates, B-85, cards A-44b and A-44c).
+The `r26.12.1` pipeline still runs from `/tmp/if2453/tree`, so the chain takes its own (`TREE_SRC`, card A-44c);
+`RETIRE_PREV=1` only on the PI's word (DEC-98 (1)):
+
+    systemd-run --user --unit=oci-r26122-chain --collect \
+      -E GATES_APPROVED='PI <date>' -E TREE_SRC=/tmp/if2453/tree_r26122 \
+      `# GATE_SPEND_MAX_USD unset: the credit left (DEC-111); add -E RETIRE_PREV=1 to retire r26.12.1` \
+      -p StandardOutput=append:/tmp/if2453/c46/r26122_chain.log -p StandardError=append:/tmp/if2453/c46/r26122_chain.log \
+      bash /tmp/if2453/tree_r26122/scripts/oci/r26122_pipeline.sh
+
+On `tower`, once `r26.12.1`'s relay has written `RELAYED` (the attest refuses before), then the relay of `r26.12.2`
+(it may start at once; it pulls each stage's tar as the wave writes it):
+
+    bash tower_relay.sh attest 150.136.44.182 r26.12.1 /tmp/if2453/c46/pipeline /tmp/if2453/c46/pipeline_r26_12_2
+    setsid nohup bash tower_relay.sh watch 150.136.44.182 r26.12.2 /tmp/if2453/c46/pipeline_r26_12_2 \
+      /tmp/if2453/c46/train_r26_12_2 O4 GV2 HROM1 JGIUG1 ARC2 GHM1 SEGC1A SEGC1B PROMGE1 BBSAG1 LR3A LR3B \
+      LR4WWA LR4WWB LR4WWC HOLOB1A HOLOB1B SYMPLNT1A SYMPLNT1B EXT2A EXT2B EXT2C PHG2 > /root/tower_relay_r26_12_2.log 2>&1 &
+
+State: `ssh ubuntu@<OCI_IP> cat /tmp/if2453/c46/pipeline_r26_12_2/state` (`FAILED` or `STOPPED` beside it on a stop).
+
+Not automatic: terminating the instance (no OCI credentials on the instance or `tower`), the announcement, the
+worked-example records and the promoted confs in the repository.
+
+## Dry run and tests
+
+`DRY_RUN=1` writes every build and remote command to a log instead of running it (`$P/dryrun.log`; for the relay
+`RELAY_WORK/dryrun.log`, with the instance's answers read from `DRY_REMOTE`); every check reads the files as they are.
+A dry run refuses the instance's `/tmp/if2453` and `tower`'s data directory. `tests/r1/test_a44_oci_pipeline_scripts.py`
+runs both on fixture state directories through each gate's pass and fail path and each stop, and `bash -n` on both.

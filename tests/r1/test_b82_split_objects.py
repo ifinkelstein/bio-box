@@ -1,6 +1,8 @@
-"""Card B-82 (part 1, steps 1-2): `b82_split_objects.py` cuts a staged input directory's FASTA objects into many
-objects of about `--target-bytes` decompressed bytes, only between genomes and records, so that ingest can run in
-parallel batches (card B-30 splits only at object boundaries).
+"""Card B-82 (part 1, steps 1-2; part 2 amended; DEC-110): `b82_split_objects.py` cuts a staged input directory's
+FASTA objects into many objects of about `--target-bytes` decompressed bytes, between records (the records of one
+contig_uid whose raw bytes differ, case variants, stay in one object and in order; identical copies of a contig and a
+genome's contigs may sit in several objects), gzip level 1, so that ingest can run in parallel batches (card B-30
+splits only at object boundaries).
 
 The oracles are independent of the script: `biobox.fasta.iter_records` and `biobox.ids.contig_uid` (ingest's own
 reader and key) over the original and the new objects, a brute-force loop here over the genomes' contigs, Python's
@@ -48,7 +50,9 @@ def _genome(uids: list[bytes], kind: str, code: int, circular: list[bytes] = ())
 def make_stage(d: Path) -> dict:
     """A staged input directory with one FASTA object of several genomes: lambda, T4 and M. genitalium (the two
     last larger than TARGET), a genome of three contigs whose records are interleaved with single-contig genomes,
-    two genomes that share a contig (DEC-27), and five small genomes; plus two files that are not objects. Returns
+    two genomes that share a contig (DEC-27), and five small genomes, one of whose contig has a second, lower-case
+    record (a case variant, same contig_uid) after another genome's; last, an identical copy of the first record
+    (same contig_uid, same bytes, another header); plus two files that are not objects. Returns
     the genomes by name (their contig uids) for the checks."""
     d.mkdir(parents=True)
     rng = random.Random(82)
@@ -58,7 +62,10 @@ def make_stage(d: Path) -> dict:
                                         ("m_b", 12_000), ("m_c", 9_500), *((f"x{i}", 7_000 + 500 * i)
                                                                           for i in range(5)))}
     seqs = {**real, **syn}
-    order = ["s1", "lambda", "s2", "s3", "m_a", "x0", "m_b", "x1", "m_c", "t4", "x2", "mgen", "x3", "x4"]
+    seqs["x3v"] = seqs["x3"].lower()  # the same contig_uid as x3, other raw bytes
+    seqs["s1r"] = seqs["s1"]  # an identical copy of s1 at the far end of the object (DEC-110)
+    order = ["s1", "lambda", "s2", "s3", "m_a", "x0", "m_b", "x1", "m_c", "t4", "x2", "mgen", "x3", "x4", "x3v",
+             "s1r"]
     body = b"".join(_rec(f"{n} b82 fixture", seqs[n], 60 if n.startswith("x") else 70) for n in order)
     with gzip.GzipFile(d / "stage.fna.gz", "wb", mtime=0) as fh:  # a staged object: gzip, as the stagers write them
         fh.write(body)
@@ -119,31 +126,62 @@ def test_b82_the_new_objects_concatenated_are_the_original_byte_for_byte(staged)
     assert [(r.header, r.seq) for p in new for r in fasta.iter_records(p)] == old  # ingest's reader: same records
 
 
-def test_b82_no_genome_is_split_and_parts_are_about_the_target(staged):
+def _blocks(sizes: list[int], keys: list) -> list[tuple[int, int, int]]:
+    """Brute force, written here: the runs of records that a cut may not enter (a run ends where every key met so far
+    has had its last record), as (first, end, bytes)."""
+    out, start = [], 0
+    for i in range(len(keys)):
+        if all(i >= max(j for j, v in enumerate(keys) if v == k) for k in set(keys[start:i + 1])):
+            out.append((start, i + 1, sum(sizes[start:i + 1])))
+            start = i + 1
+    return out
+
+
+def _keys(seqs: list[bytes]) -> list:
+    """DEC-110, written here: a record's key is its contig_uid when that contig has records of differing raw bytes in
+    the object (case variants stay together), else the record itself (identical copies may be cut apart)."""
+    raw_of: dict[bytes, set[bytes]] = {}
+    for q in seqs:
+        raw_of.setdefault(ids.contig_uid(q), set()).add(q)
+    return [ids.contig_uid(q) if len(raw_of[ids.contig_uid(q)]) > 1 else ("record", i) for i, q in enumerate(seqs)]
+
+
+def test_b82_case_variants_stay_together_identical_copies_and_genomes_may_spread(staged):
     base, genomes, _ = staged
     where: dict[bytes, set[str]] = {}
-    sizes = {}
+    sizes, order = {}, []
     for p in objects(base / "dst"):
         sizes[p.name] = len(raw(p))
         for r in fasta.iter_records(p):
-            where.setdefault(ids.contig_uid(r.seq), set()).add(p.name)
-    for name, uids in genomes.items():  # brute force: every contig of a genome in one and the same new object
-        holders = set().union(*(where[u] for u in uids))
-        assert len(holders) == 1, (name, holders)
-    # a genome larger than the target is an object of its own; any object over the target holds one cut block
-    for big in ("t4", "mgen"):
-        (part,) = where[genomes[big][0]]
-        assert sizes[part] > TARGET
-        assert [ids.contig_uid(r.seq) for r in fasta.iter_records(base / "dst" / part)] == genomes[big]
-    # the interleaved genome of three contigs keeps the two genomes between its records with it
-    (m,) = where[genomes["multi"][0]]
-    assert where[genomes["x0"][0]] == where[genomes["x1"][0]] == {m}
-    # the two genomes that share a contig stay together, with lambda between their records
-    assert where[genomes["shared1"][0]] == where[genomes["shared2"][1]] == where[genomes["lambda"][0]]
-    # over the target: only the three blocks that cannot be cut (T4, M. genitalium, the shared genomes with lambda)
-    over = {n for n, s in sizes.items() if s > TARGET}
-    assert over == {next(iter(where[genomes[b][0]])) for b in ("t4", "mgen", "shared1")}
-    assert len(sizes) - len(over) >= 3
+            u = ids.contig_uid(r.seq)
+            where.setdefault(u, set()).add(p.name)
+            order.append((p.name, r.header, u))
+    # the case variant: both records of x3 in one object, in their order, with x4 between them
+    (part,) = where[genomes["x3"][0]]
+    in_part = [h for n, h, _ in order if n == part]
+    i3 = in_part.index("x3 b82 fixture")
+    assert in_part[i3:i3 + 3] == ["x3 b82 fixture", "x4 b82 fixture", "x3v b82 fixture"]
+    # the identical copy of s1 at the far end is cut away from the first (DEC-110); no other contig is in two objects
+    assert len(where[genomes["shared1"][0]]) == 2
+    assert all(len(v) == 1 for u, v in where.items() if u != genomes["shared1"][0])
+    # genomes are not kept whole: the three-contig genome and a genome with a shared contig (DEC-27) spread
+    for name in ("multi", "shared1"):
+        assert len(set().union(*(where[u] for u in genomes[name]))) >= 2, name
+    # the cut: the blocks of the original (brute force) packed in order, at most TARGET bytes unless a block is larger
+    recs = [r for r in fasta.iter_records(base / "src" / "stage.fna.gz")]
+    body = raw(base / "src" / "stage.fna.gz")
+    starts = [body.index(b">" + r.header.encode() + b"\n") for r in recs] + [len(body)]
+    blocks = _blocks([starts[i + 1] - starts[i] for i in range(len(recs))], _keys([r.seq for r in recs]))
+    packed: list[int] = []
+    for _, _, n in blocks:
+        if packed and packed[-1] + n <= TARGET:
+            packed[-1] += n
+        else:
+            packed.append(n)
+    assert list(sizes.values()) == packed
+    over = {n for n, s in sizes.items() if s > TARGET}  # only the single records larger than the target
+    assert over == {next(iter(where[genomes[b][0]])) for b in ("t4", "mgen")}
+    assert len(sizes) >= 7
 
 
 def test_b82_objects_json_names_the_new_objects_and_every_other_file_is_copied(staged):
@@ -166,12 +204,13 @@ def test_b82_objects_json_names_the_new_objects_and_every_other_file_is_copied(s
     assert [ln for ln in res.stdout.splitlines() if ln.startswith("SUM=")] == want
 
 
-def test_b82_new_objects_are_deterministic_gzip_without_name_or_time(staged, tmp_path):
+def test_b82_new_objects_are_deterministic_gzip_level_1_without_name_or_time(staged, tmp_path):
     base, _, _ = staged
     for p in objects(base / "dst"):
         head = p.read_bytes()[:10]
         assert head[:3] == b"\x1f\x8b\x08" and head[3] & 0x08 == 0, p.name  # deflate; no FNAME
         assert head[4:8] == b"\0\0\0\0", p.name  # mtime 0
+        assert head[8] == 4, p.name  # XFL 4: written at the fastest level, gzip level 1 (part 2 amended)
     again = split(base / "src", tmp_path / "again", TARGET, "--threads", "3")
     assert again.returncode == 0, again.stderr
     assert tree(tmp_path / "again") == tree(base / "dst")  # a second run, at another thread count: the same bytes

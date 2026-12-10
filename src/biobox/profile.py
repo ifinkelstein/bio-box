@@ -41,6 +41,38 @@ class Profile:
     # are cut to about one per thread of the profile's cap (`stage._pass1_bytes`). Optional: a profile without it
     # (or with null) keeps the rule before card B-82, byte for byte (the pod's).
     ingest_batch_above_cpu_min: int | None = None
+    # Card B-84: the MinCED processes at once of the CRISPR steps (`biobox.stage.crispr_cpus`), at most `--threads`;
+    # set, the default CRISPR step also runs beside gene calling (`biobox.stage`, "CRISPR arrays"). Optional: a profile
+    # without it (or with null) gives the CRISPR steps `--scan-cpus` and runs them in their slots, as before the card.
+    crispr_cpus: int | None = None
+    # Card B-86a (DEC-109 (4), planning/design/B-86_idle_backfill.md §2.3): the idle-capacity backfill's systemd slice
+    # under the account's user manager. `run-step` leaves the account's processes in exactly that slice
+    # (`/user.slice/user-<uid>.slice/user@<uid>.service/<backfill_slice>/<unit>/...`, `runstep.measure_cpu`) out of
+    # what it subtracts from the cap, and reports them. A unit name ending in `.slice` with no `/` and no `-`: systemd
+    # nests a slice named `a-b.slice` inside `a.slice`, so a dashed name would never sit directly under the user
+    # manager and nothing would be left out. Optional: a profile without it (or with null) has no backfill and counts
+    # every process of the account, as before the card (the pod's, DEC-109 (5)).
+    backfill_slice: str | None = None
+    # Card B-86a: the backfill slice's `MemoryMax=` (systemd byte syntax, e.g. `32G`), set by its controller (B-86b).
+    backfill_mem_max: str | None = None
+    # Card B-86a: the backfill root its scans publish to (design §3.2; B-86c); unset: `<tmp>/backfill/root`.
+    backfill_root: str | None = None
+    # Card B-91: the threads of a clustering step that runs alone in clustering in parts (each call run whole or its
+    # join, a one-process DEC-29 call, a `.cut`, a level's finish, the final `cluster`; `biobox.stage`,
+    # `cluster_serial_threads`): this many, at most the allowance at its launch, never below `--threads`, kmermatcher
+    # at most `KMERMATCHER_THREAD_KNEE`. Optional: a profile without it (or with null) gives those steps `--threads`,
+    # as before the card (the pod's).
+    cluster_serial_threads: int | None = None
+
+    def __post_init__(self) -> None:
+        t = self.cluster_serial_threads
+        if t is not None and (isinstance(t, bool) or not isinstance(t, int) or t < 1):
+            raise ValueError(f"key 'cluster_serial_threads' must be a thread count of at least 1, got {t!r}")
+        s = self.backfill_slice
+        if s is not None and not (isinstance(s, str) and s.endswith(".slice") and len(s) > len(".slice")
+                                  and "/" not in s and "-" not in s):
+            raise ValueError(f"key 'backfill_slice' must be a slice unit name directly under the user manager "
+                             f"(ending in .slice, with no '/' and no '-'), got {s!r}")
 
     def threads_at(self, hour: int, weekday: int = 0) -> int:
         """Thread cap at a local hour (0-23) and weekday (Monday = 0): the day cap on Monday to

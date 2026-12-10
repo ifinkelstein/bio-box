@@ -28,7 +28,9 @@ What it asserts (each a line of `failed`, exit 1 when any):
    `protein_seq`.
 5. With a library: the scan plan's proteins are the stage's distinct proteins and the proteins of contigs other
    stages own (card C-38h); the rows copied from other stages (card B-47b) equal theirs row for row, column for
-   column; with --expect-copy (the rehearsal) at least one protein is copied. Without a library: no domain record.
+   column; with --expect-copy (the rehearsal) at least one protein is copied. Without a library: no domain record,
+   but those `bio-box backfill admit` published (card B-86d: their argv runs `biobox.backfill admit`), whose files
+   are checked as a build's (summary `admitted`).
 6. With CRISPR: each producer's ledger keeps as many arrays as its feature files hold; the near-Cas producer only
    at depth annotated with Pfam. Without: no CRISPR record.
 
@@ -421,15 +423,12 @@ def main() -> int:
     if n_genes == 0:
         failed.append("no gene rows")
 
-    # 5. domains
-    if conf.library is None:
-        recs = [p.name for p in (root / "runs" / f"stage={st}").glob("domains-*.json")]
-        if recs:
-            failed.append(f"domain records without a library in the conf: {recs}")
-        summary["pfam"] = None
-        say("pfam: no library in the conf; no domain record")
-    else:
-        lib = f"{conf.library[0]}-{conf.library[1]}"
+    # 5. domains. Card B-86d: a domain record published by `bio-box backfill admit` (its argv runs `biobox.backfill
+    # admit`) is a library admitted from the backfill root after the build (a stage built at depth `called` may hold
+    # one); its files are checked as a build's
+    from biobox import backfill
+
+    def domain_check(lib: str, expect_copy: bool, whence: str) -> dict:
         plan_p = root / f"l1/domain_scan/library={lib}/stage={st}/plan.json"
         plan = json.loads(plan_p.read_text()) if plan_p.exists() else {}
         dom = files(root, st, f"domains-{lib}", f"l1/domains/library={lib}/stage={st}/")
@@ -438,11 +437,11 @@ def main() -> int:
         owned_fp = [catalog.resolve_stage_file(root, x["path"]) for o in (plan.get("owned") or {}).get("stages", [])
                     for x in o.get("feature_protein", [])]
         if owned_fp:
-            con.execute(f"CREATE TEMP TABLE mine AS SELECT protein_uid FROM {src(ps, [('protein_uid', 'BLOB')])} x "
+            con.execute(f"CREATE OR REPLACE TEMP TABLE mine AS SELECT protein_uid FROM {src(ps, [('protein_uid', 'BLOB')])} x "
                         f"UNION SELECT fp.protein_uid FROM {rp(owned_fp)} fp "
                         "SEMI JOIN (SELECT DISTINCT contig_uid FROM gi) g USING (contig_uid)")
         else:
-            con.execute(f"CREATE TEMP TABLE mine AS SELECT DISTINCT protein_uid FROM "
+            con.execute(f"CREATE OR REPLACE TEMP TABLE mine AS SELECT DISTINCT protein_uid FROM "
                         f"{src(ps, [('protein_uid', 'BLOB')])} x")
         mine_prot = one("SELECT count(*) FROM mine")
         dcols = [("protein_uid", "BLOB"), ("model_acc", "VARCHAR")]
@@ -460,14 +459,14 @@ def main() -> int:
         if not dom:
             failed.append(f"no domain files in the record domains-{lib}")
         if not plan:
-            failed.append(f"no scan plan {plan_p.relative_to(root)} although the conf names library {lib}")
+            failed.append(f"no scan plan {plan_p.relative_to(root)} although {whence} library {lib}")
         if plan.get("proteins") is not None and plan["proteins"] != int(mine_prot):
             failed.append(f"scan plan holds {plan['proteins']} proteins, expected {int(mine_prot)}")
-        if a.expect_copy and not (copy.get("proteins") or 0) > 0:
+        if expect_copy and not (copy.get("proteins") or 0) > 0:
             failed.append("the scan plan copied no protein (card B-47b); the rehearsal's fixture shares proteins")
         cc: dict = {"sources": []}
         if copy.get("sources") and dom:  # without domain files the failure is already listed
-            con.execute("CREATE TEMP TABLE claimed (protein_uid BLOB, src INTEGER)")
+            con.execute("CREATE OR REPLACE TEMP TABLE claimed (protein_uid BLOB, src INTEGER)")
             for k, s in enumerate(copy["sources"]):
                 if "coverage_files" in s:
                     measured = src([catalog.resolve_stage_file(root, x["path"]) for x in s["coverage_files"]], [("protein_uid", "BLOB")])
@@ -514,8 +513,33 @@ def main() -> int:
                     failed.append(f"copied rows from {sname} differ: {row}")
             cc["columns_compared"] = list(COLS)
         pf["copy_check"] = cc
+        return pf
+
+    admitted = []
+    for p in sorted((root / "runs" / f"stage={st}").glob("domains-*.json")):
+        if p.name.endswith(".publishing.json"):  # an unfinished publish: item 3 fails it
+            continue
+        r = record(root, st, p.name[:-len(".json")])
+        if r is not None and backfill.admitted_by_backfill(r):
+            admitted.append(p.name[len("domains-"):-len(".json")])
+    conf_lib = None if conf.library is None else f"{conf.library[0]}-{conf.library[1]}"
+    if conf_lib is None:
+        recs = [p.name for p in (root / "runs" / f"stage={st}").glob("domains-*.json")
+                if p.name[len("domains-"):-len(".json")] not in admitted]
+        if recs:
+            failed.append(f"domain records without a library in the conf: {recs}")
+        summary["pfam"] = None
+        say("pfam: no library in the conf; no domain record" + (" but the admitted ones" if admitted else ""))
+    else:
+        pf = domain_check(conf_lib, a.expect_copy, "the conf names")
         summary["pfam"] = pf
         say(f"pfam: {pf}")
+    adm = {}
+    for lib in admitted:
+        if lib != conf_lib:
+            adm[lib] = domain_check(lib, False, "admission published")
+            say(f"admitted from the backfill (card B-86d), {lib}: {adm[lib]}")
+    summary["admitted"] = adm or None
 
     # 6. CRISPR
     near_ok = conf.library is not None and conf.depth == "annotated" and conf.library[0] == crispr.CAS_LIBRARY

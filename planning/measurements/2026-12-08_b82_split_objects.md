@@ -155,3 +155,205 @@ What the projection does not cover:
   margin only; it does not know the field. That changes only its report, not the build (not in this card's files).
 - **The split itself** (part 2): two reads and one gzip write per object, one process per object (`--threads` over
   objects); not measured at scale here.
+
+## 6. Part 2: stopped after the first sets (2026-12-08)
+
+Part 2 started on the PI's word (2026-12-08) and was **stopped by its worker** under AGENTS §1.7 and §9: on the
+`r26.12.2` sets the split leaves nearly all of a stage in one object, so the object counts of §5 (*derived*: `12` to
+`170` per stage) are missed by far more than `20%`, and the batched ingest of §3-§5 would not run. No template's `SUM=`
+lines were changed.
+
+**Run** (*measured*, wilkcomp02, 2026-12-08, `15:25`-`15:58` CST): the sources were the pod's copies (big objects in
+`/stor/scratch/Wilke/if2453/bio-box-staging/<STAGE>/`, the rest in `/tmp/if2453/c*/meta/<STAGE>/`), each set checked
+with `sha256sum -c` against tower's `sources/<STAGE>/SHA256SUMS` (all `23` sets present on the pod, all `9` checked
+before the stop passed). Eight one-process lanes, `nice 19`, idle I/O, one `systemd-run` unit (`MemoryMax=64G`):
+`12,568` CPU-s in its first `26.5` min (`~7.9` cores). The split writes `~3.6 MB` of FASTA per CPU-second at gzip level
+`6` (HROM1: one `2^28` part every `~75 s`; O4 `432 MB` in `120` CPU-s), so the `23` sets would take `~55` CPU-hours
+(*derived*: `708 GB / 3.6 MB/s`) and the tower relay `~9 h` at the `7.4 MB/s` measured for O4.
+
+**Done and checked**: O4 and GV2 (`s2_check_inputs.py` `problems: []`; decompressed parts concatenated equal each source
+object, sha256 and length; `objects.json` as expected; `SHA256SUMS`; for O4 `stage_est.py conf --tree` exit `0` and
+`sha256sum -c` of its `SUM=` lines; no contig_uid in two source objects). Both mirrored to `tower:sources/<STAGE>.split/`
+and verified there (`sha256sum -c`, no other file). Neither gains anything: O4 `2` parts (`15.4 MB`, `416.8 MB` of
+FASTA), GV2 `2` parts (`3,370,098,391` and `17,952,631` bytes: `99.5%` in one).
+
+**What the split did on the others before the stop** (one part growing past `0.8-1.4 GB` compressed, `2^28` bytes of
+FASTA being `~80 MB`): GHM1, SEGC1A, SEGC1B, SYMPLNT1A, ARC2 (`arc2_arc1`), PHG2 (`phg2_restricted`). Only HROM1 cut
+as §3 assumed (`15` parts of `~80 MB` when stopped).
+
+**Why** (*measured*, `why_blocks.py` over the cut of `b82_split_objects.py` itself, pod scratch): a cut needs a point
+that no genome component straddles, and in these files one component spans almost every record:
+
+- **GV2** (`742,653` records, `10,284` genomes, `8,878` components): single genomes whose records lie at both ends of
+  the file. The same MAG came from two cohorts (`GV_POLAR_2026` near record `1,635`, `GV_POLAR_MARINE_...` near record
+  `742,462`; for example `PAT_oce4_5m_gi-107`, by the headers at those records), so (inferred from the headers, not
+  traced in the staging script) one genome's contig_uids have records at both places (DEC-27 exact repeats); `398` components are not contiguous, the widest spans `740,827` records.
+- **SEGC1A** (`5,449,955` records, `15,024` genomes, `13,373` components): genomes that share contigs (`24,566`
+  contigs in two or more genomes, DEC-27) are joined; the largest component holds `484` genomes and `107,451` records
+  from record `11,495` to `5,445,751`. The cut is `3` objects: `10.9 MB`, `39.27 GB`, `14.2 MB` of FASTA.
+
+So the rule of step 1 ("cut only between genomes ... two genomes that share a contig stay together"), with records of
+one contig kept in one object, cannot cut these sets. Ways forward, for the orchestrating session and the PI (not
+chosen here): (a) let a cut fall inside a genome component when the stage's tables allow it (what ingest needs of a
+genome's records being in one object is the question; Part 1's §2 found only object-keyed tables differ); (b) reorder
+records so each component's records are contiguous (the concatenated bytes then differ from the source; contig bytes
+and uids do not); (c) re-stage the sets with each component's records written together. The pod outputs
+of the stopped sets were removed; O4 and GV2 remain at `/tmp/if2453/b82p2/<STAGE>/`.
+
+### 6.1 The amended run: cut between contig_uids, gzip level 1 (2026-12-08)
+
+The PI chose the first way forward with gzip level `1` (2026-12-08, "2. do as recommend"; the card's "Part 2 amended").
+`b82_split_objects.py` now cuts between records of different contig_uids (every record of one contig_uid, case
+variants included, in one object and in order; a genome's contigs may sit in several objects) and writes gzip level
+`1`. Tests: the fixture gains a case variant; the cut is checked against a brute-force packing; the stage built from
+the split, with a genome over several objects and a shared contig (DEC-27), has the same `genome_input`,
+`contig_index`, sequences and feature_uids as the one built from the original (`tests/r1/test_b82_split_objects.py`,
+`tests/r2/test_b82_ingest_wide_host.py`).
+
+**Run** (*measured*, wilkcomp02, 2026-12-08, `16:32`-`21:43` CST; eight one-process lanes at most, `nice 19`, idle
+I/O, units `b82p2-gv2`, `b82p2-split2`, `b82p2-split3`, `MemoryMax=64G`). Sources: the pod copies, each set checked
+first with `sha256sum -c` against tower's `sources/<STAGE>/SHA256SUMS`. One stale copy: JGIUG1's `records.tsv` on
+`/stor/scratch/Wilke/if2453/bio-box-staging/JGIUG1/` (sha256 `2bd4a8af...`, written 2026-11-27 21:52) differs from
+tower's; the copy in `/tmp/if2453/c87/meta/JGIUG1/` (`5e34bc75...`, 22:21) equals it and was used (`records.tsv` is no
+`SUM=` input; `/stor` untouched). Speed: gzip level `1` writes `~23 MB` of FASTA per CPU-second (GV2: `3,388,051,022`
+B in `146.6` CPU-s; level `6` was `~3.6`). All steps of all `23` sets (source check, split, `SHA256SUMS`, the
+concatenation check, `s2_check_inputs.py`, the case check): `81,450` CPU-s, `22.6` CPU-h (sum of the steps' `time`).
+
+Per set (*measured*; FASTA bytes decompressed; `largest` = the largest new object's share of the set's FASTA). Every
+set: concatenation check (decompressed parts equal each source object, sha256 and length; `objects.json` as
+expected), `s2_check_inputs.py` `problems: []`, `stage_est.py conf --tree` exit `0` with the new `SUM=` lines and
+`sha256sum -c` of them in the split set, and no contig_uid with differing raw bytes in two source objects.
+
+| stage | objects before | after | FASTA bytes | largest | on disk (gzip 1) |
+|---|---:|---:|---:|---:|---:|
+| O4 | 2 | 3 | 569,006,559 | 0.732 | 181,753,115 |
+| GV2 | 1 | 2 | 3,388,051,022 | 0.995 | 1,150,214,751 |
+| HROM1 | 2 | 17 | 5,995,672,067 | 0.408 | 2,064,823,220 |
+| JGIUG1 | 1 | 3 | 36,291,087,871 | 0.999 | 12,628,500,686 |
+| ARC2 | 4 | 8 | 43,552,865,146 | 0.980 | 14,888,556,358 |
+| GHM1 | 2 | 6 | 47,042,862,119 | 0.953 | 16,138,009,790 |
+| SEGC1A | 1 | 3 | 39,297,994,799 | 0.999 | 13,481,469,573 |
+| SEGC1B | 1 | 3 | 39,619,356,465 | 0.999 | 13,590,567,741 |
+| PROMGE1 | 2 | 128 | 34,636,028,349 | 0.019 | 12,052,764,646 |
+| BBSAG1 | 2 | 8 | 44,631,733,941 | 0.901 | 15,347,245,354 |
+| LR3A | 2 | 84 | 45,040,923,262 | 0.516 | 15,437,190,901 |
+| LR3B | 1 | 112 | 29,738,725,947 | 0.014 | 10,285,512,106 |
+| LR4WWA | 1 | 130 | 34,738,689,030 | 0.008 | 11,984,320,569 |
+| LR4WWB | 1 | 132 | 35,293,297,572 | 0.008 | 12,183,851,165 |
+| LR4WWC | 1 | 100 | 34,549,118,272 | 0.207 | 11,896,710,693 |
+| HOLOB1A | 1 | 3 | 33,893,944,881 | 0.999 | 11,633,965,683 |
+| HOLOB1B | 1 | 48 | 33,623,354,085 | 0.270 | 11,600,564,450 |
+| SYMPLNT1A | 1 | 4 | 39,000,168,638 | 0.985 | 13,375,386,858 |
+| SYMPLNT1B | 2 | 27 | 42,593,022,596 | 0.744 | 14,064,844,640 |
+| EXT2A | 2 | 107 | 28,246,273,608 | 0.010 | 9,733,152,176 |
+| EXT2B | 2 | 113 | 30,177,737,845 | 0.009 | 10,327,518,887 |
+| EXT2C | 2 | 108 | 28,768,143,390 | 0.009 | 9,851,955,920 |
+| PHG2 | 2 | 132 | 35,253,698,365 | 0.008 | 11,915,730,463 |
+
+**Twelve sets keep more than half of their FASTA in one object**: O4, GV2, JGIUG1, ARC2, GHM1, SEGC1A, SEGC1B,
+BBSAG1, LR3A, HOLOB1A, SYMPLNT1A, SYMPLNT1B. The cause is the same in each (*measured*, `why_uid.py`: every record's
+contig_uid by the splitter's own reader): records of one contig_uid lie far apart in the object, so no cut can fall
+between them. Per object (records; distinct contig_uids; contig_uids with more than one record; of them, with records
+more than `1,000` records apart; the widest span in records):
+
+| object | records | uids | repeated | > 1,000 apart | widest span |
+|---|---:|---:|---:|---:|---:|
+| `o4_ncbi_organelles` | 10,332 | 8,270 | 474 | 51 | 7,446 |
+| `gv2_giant_viruses` | 742,653 | 689,523 | 35,233 | 33,210 | 740,752 |
+| `jgiug1_genomes` | 2,938,090 | 2,890,974 | 39,245 | 33,014 | 2,740,947 |
+| `arc2_arc1` | 3,696,848 | 3,647,188 | 46,439 | 41,792 | 3,481,032 |
+| `ghm1_mags` | 5,198,302 | 4,975,971 | 220,606 | 220,605 | 5,151,350 |
+| `segc1a_mags` | 5,449,955 | 5,404,123 | 24,639 | 23,522 | 5,254,463 |
+| `segc1b_mags` | 5,476,552 | 5,429,141 | 25,894 | 23,443 | 5,329,750 |
+| `bbsag1_sags_mags` | 10,084,444 | 9,731,500 | 133,673 | 132,102 | 5,414,846 |
+| `lr3a_open` | 1,387,200 | 494,595 | 233,491 | 213,244 | 1,250,452 |
+| `holob1a_genomes` | 3,103,922 | 3,101,632 | 2,115 | 1,209 | 2,380,769 |
+| `symplnt1a_open` | 1,068,763 | 1,068,525 | 229 | 185 | 1,002,121 |
+| `symplnt1b_crbc_iso` | 1,426,644 | 1,409,470 | 12,341 | 9,433 | 1,194,567 |
+
+These are repeats of one contig_uid in a set (DEC-27 keeps exact repeats); in GV2 the headers show the same MAG staged
+under two cohorts at both ends of the file; for the others the staging scripts were not traced. Keeping every record of a
+contig_uid in one object (so its default case variant cannot move between objects) then joins most of the file.
+Where the raw bytes of the repeats are equal (no case variant: the case check found none across source objects; within
+an object it was not counted), letting them fall in different objects would cut these sets; that changes the cut rule
+again and is put to the PI by the orchestrating session (not done here). The other eleven sets cut as §3 assumed.
+
+**Tower**: each split set mirrored to `tower:sources/<STAGE>.split/` (files unchanged from `sources/<STAGE>/` copied on
+tower; new objects and `objects.json` relayed single-stream by `scripts/orchestrator/relay_to_tower.sh --streams 1`,
+`15-23 MB/s`), the split's own `SHA256SUMS` put in place and `sha256sum -c` run on tower over every file. The Part 1
+`O4.split` and `GV2.split` were removed first. The pod cannot reach tower, so the relay runs from the laptop, as the
+script requires.
+
+At `22:57` CST: `12` sets in place on tower (`O4 GV2 HROM1 PROMGE1 LR4WWA LR4WWB LR4WWC HOLOB1B EXT2B PHG2 SYMPLNT1B
+ARC2`), `11` of them verified (`sha256sum -c` exit `0`, no other file), ARC2's check running; the other `11` relaying.
+
+**Templates and the staging cards' tests.** With the new `SUM=` lines the whole suite (`--shards 8`, wilkcomp02,
+2026-12-08) fails `12` tests of earlier staging cards that pin each template to its staging note or to its original
+object names: `tests/r1/test_c86_o4_gv2_hrom1_inputs.py::test_templates_pass_stage_est_conf_and_match_measurement_note`
+(`6`), `tests/r1/test_c87_jgi_ug_inputs.py::test_committed_jgiug1_template_passes_stage_est` (`2`),
+`tests/r1/test_c88_segc1_ghm1_arc2_inputs.py::test_committed_c88_templates_pass_stage_est` (`2`),
+`tests/r1/test_c89_promge1_bbsag1_inputs.py::test_templates_pass_stage_est_conf_and_match_measurement_note` (`2`).
+They are outside this card's Files (AGENTS §2, §9): held for the orchestrating session.
+
+### 6.2 DEC-110: identical copies of a contig may be cut apart (2026-12-09)
+
+The PI (DEC-110, 2026-12-09): the splitter may cut between records of one contig_uid whose raw bytes are identical;
+records whose raw bytes differ (case variants) stay in one object, in order. `b82_split_objects.py` keys a record by
+its contig_uid when that contig has records of differing raw bytes in the object (a 16-byte blake2b of the raw
+sequence as ingest reads it), else by the record itself. The templates keep their original `SUM=` lines; the split
+sets' lines are in `planning/measurements/2026-12-08_b82_split_sums.tsv`, whose rows for the `12` sets below were
+replaced.
+
+**Tests** (`tests/r1/test_b82_split_objects.py`, `tests/r2/test_b82_ingest_wide_host.py`): the fixture gains an
+identical copy of `s1` at the far end of its object (another header). Migrated (DEC-110 authorises it):
+`test_b82_records_of_one_contig_stay_together_and_a_genome_may_spread` is now
+`test_b82_case_variants_stay_together_identical_copies_and_genomes_may_spread` (its brute-force blocks keyed as DEC-110
+keys them; the copy of `s1` in another object than the first; `x3` and its variant still together and in order). The
+stage built from the split holds the same `contig_index`, sequences, contig_uids, `genome_input` and gene feature_uids
+and coordinates as the one built from the original, only the object-keyed tables differing as in §2.
+
+**Which record labels a repeated contig** (`contig_label`; `store._label_batches` takes each contig's record of least
+`(l0_object_sha256, record_ordinal)`): built from the original, the first record of the one object (`s1 b82 fixture`);
+built from the split, the first copy in the object of least sha256 among those holding it, here the far copy
+(`s1r b82 fixture`, in `stage.part-00006.fna.gz`; *measured*, the test's `B82-LABEL` line, wilkcomp02, 2026-12-09).
+Deterministic either way (the same objects give the same sha256s); the test checks it against `hashlib` over the
+objects. Record counts per contig (`n_records`) are equal.
+
+**Run** (*measured*, wilkcomp02, 2026-12-08 `23:09` to 2026-12-09 `03:06` CST; unit `b82p2-split4`, eight
+one-process lanes, `nice 19`, idle I/O, `MemoryMax=64G`; then `b82p2-post`, `b82p2-conf2`): the `12` sets re-split
+from the same verified sources. Every set: source check against tower's `SHA256SUMS`, concatenation check,
+`s2_check_inputs.py` `problems: []`, `stage_est.py conf --tree` exit `0` on the template with the new `SUM=` lines
+(copies in `/tmp/if2453/b82p2/_confs/`; the templates unchanged) and `sha256sum -c` of them; and, new for DEC-110,
+the case check run over the new objects themselves: `0` contig_uids with differing raw bytes in two objects of any of
+the `12` split sets (identical copies in two objects: from `11` in O4 to `219,542` in GHM1). Steps of the `12` sets:
+`47,047` CPU-s (`13.1` CPU-h).
+
+| stage | objects before | after | FASTA bytes | largest | on disk (gzip 1) |
+|---|---:|---:|---:|---:|---:|
+| O4 | 2 | 3 | 569,006,559 | 0.472 | 181,752,783 |
+| GV2 | 1 | 5 | 3,388,051,022 | 0.805 | 1,150,216,269 |
+| JGIUG1 | 1 | 4 | 36,291,087,871 | 0.988 | 12,628,503,090 |
+| ARC2 | 4 | 166 | 43,552,865,146 | 0.006 | 14,888,579,271 |
+| GHM1 | 2 | 177 | 47,042,862,119 | 0.006 | 16,138,032,298 |
+| SEGC1A | 1 | 147 | 39,297,994,799 | 0.007 | 13,481,481,720 |
+| SEGC1B | 1 | 148 | 39,619,356,465 | 0.007 | 13,590,579,708 |
+| BBSAG1 | 2 | 167 | 44,631,733,941 | 0.006 | 15,347,254,369 |
+| LR3A | 2 | 157 | 45,040,923,262 | 0.080 | 15,437,206,117 |
+| HOLOB1A | 1 | 127 | 33,893,944,881 | 0.008 | 11,633,978,411 |
+| SYMPLNT1A | 1 | 146 | 39,000,168,638 | 0.007 | 13,375,397,430 |
+| SYMPLNT1B | 2 | 160 | 42,593,022,596 | 0.006 | 14,064,854,738 |
+
+**Two sets keep more than half of their FASTA in one object**: GV2 (`0.805`) and JGIUG1 (`0.988`). The cause
+(*measured*, `why_var.py`, the splitter's reader): case variants far apart, which DEC-110 keeps together. GV2: `1,755`
+contig_uids have records of differing raw bytes, all of them more than `1,000` records apart (widest `702,357`
+records, `GVMAG-M-3300015360-128` near record `26,461` and its other-case copy near `728,818`). JGIUG1: `2,599`, all
+more than `1,000` apart (widest `2,740,947` records, the contigs of IMG genome `2773857697`
+(`Methanomassiliicoccaceae Th196P4bin34`) near record `103,344` and again near `2,844,291`). The other ten cut as §3
+assumed. Cutting these two further would need case variants in different objects, whose default variant could then
+move (`store._write_tables`): not done (DEC-110 keeps them together).
+
+**Tower** (*measured*, 2026-12-09 `06:01` CST): all `23` split sets in `tower:sources/<STAGE>.split/`, each
+`sha256sum -c` of its own `SHA256SUMS` exit `0` with no other file: the eleven sets of §6.1 as mirrored then, and the
+`12` of this section mirrored anew after their earlier `.split` directories were removed (relayed single-stream from
+the laptop by `scripts/orchestrator/relay_to_tower.sh --streams 1`; the pod cannot reach tower). The whole suite on this
+branch (`--shards 8`, wilkcomp02, 2026-12-09): every shard passed.

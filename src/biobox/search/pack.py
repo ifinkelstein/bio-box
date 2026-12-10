@@ -1843,6 +1843,8 @@ DARK_ORF_CPU_MIN_PER_GBP = 5.45
 ASSEMBLE_CPU_MIN_PER_M_ROWS = 0.25
 ASSEMBLE_CPU_MIN_PER_GBP = 0.70
 MODELS_CPU_MIN_PER_LIBRARY = 2.6  # Pfam-A 38.2, 30,134 models (rN.3's one library)
+# Another library version is estimated at this rate times its scan rate factor against Pfam 38.2 (`models_cpu_min`,
+# card R-29: `stage.SCAN_RATE_FACTOR`, Pfam 39.0 1.574, measured by card R-28); a version without one at this rate.
 DRIVER_CPU_MIN_PER_GBP = 0.075
 PART_START_CPU_MIN = 0.05  # a process's start: imports, opening the release (estimate)
 # the budget without a host profile: AGENTS §7.2's 300 CPU-minutes per process
@@ -1857,6 +1859,9 @@ class Counts:
     bases: int
     contigs: int
     libraries: int = 0
+    # the libraries packed by their `--model` names (`<name>-<version>`, card R-29), so each is estimated at its own
+    # rate (`models_cpu_min`); empty: `libraries` libraries at MODELS_CPU_MIN_PER_LIBRARY, as before
+    models: tuple[str, ...] = ()
 
 
 def _margin() -> float:
@@ -1865,30 +1870,52 @@ def _margin() -> float:
     return SHARD_MARGIN
 
 
-def _counts(rf: ReleaseFiles, gcv: str, tv: str, libraries: int) -> Counts:
+def _model_factor(library: str | None) -> float:
+    from biobox.stage import scan_rate_factor
+
+    name, _, version = (library or "").partition("-")
+    return scan_rate_factor(name, version) if name and version else 1.0
+
+
+def models_cpu_min(library: str | None = None) -> float:
+    """CPU-minutes to write and verify one domain library of the pack: `MODELS_CPU_MIN_PER_LIBRARY` (Pfam 38.2's) times
+    the scan rate factor of `library` (`<name>-<version>`, the `--model` name) against Pfam 38.2 (card R-29)."""
+    f = _model_factor(library)
+    return MODELS_CPU_MIN_PER_LIBRARY if f == 1.0 else MODELS_CPU_MIN_PER_LIBRARY * f
+
+
+def _models_work(libraries: int, models=()) -> float:
+    """The models' CPU-minutes of the last process: each of `models` at its rate, else `libraries` at 38.2's."""
+    if not models:
+        return MODELS_CPU_MIN_PER_LIBRARY * libraries
+    return MODELS_CPU_MIN_PER_LIBRARY * sum(_model_factor(m) for m in models)
+
+
+def _counts(rf: ReleaseFiles, gcv: str, tv: str, libraries: int, models=()) -> Counts:
     proteins = _n_rows(_protein_files(rf, gcv))
     bases = contigs = 0
     if rf.table("seq_locator"):  # a protein-only root has no nucleotide targets
         for _, (length, _, _) in _contig_tapes(_tape_files(rf, tv), False):
             bases += length
             contigs += 1
-    return Counts(proteins, bases, contigs, libraries)
+    return Counts(proteins, bases, contigs, libraries, tuple(sorted(models)))
 
 
 def release_counts(root: Path, release: str, gene_call_version: str = GENE_CALL_VERSION,
                    producers: list[str] | None = None, release_manifest: dict | None = None,
-                   libraries: int = 0) -> Counts:
+                   libraries: int = 0, models=()) -> Counts:
     """The release's counts for the estimate (`Counts`), read from the files' metadata and the tapes' lengths, one batch
-    of contigs at a time."""
+    of contigs at a time. `models`: the libraries' `--model` names, each then estimated at its own rate (card R-29)."""
     rf = ReleaseFiles.of(Path(root).resolve(), release, release_manifest)
     gcv = gene_call_version
-    return _counts(rf, gcv, tape_version(sorted(producers) if producers else [gcv]), libraries)
+    return _counts(rf, gcv, tape_version(sorted(producers) if producers else [gcv]), libraries, models)
 
 
-def part_cpu_min(target: str, *, rows: int = 0, bases: int = 0, libraries: int = 0) -> float:
+def part_cpu_min(target: str, *, rows: int = 0, bases: int = 0, libraries: int = 0, models=()) -> float:
     """The estimate of one process of the build: a part of `target` (`unique` over `rows` protein_seq rows, `igr` or
     `dark_orf` over `bases` genome bases), the last process (`assemble`) or the driver (`driver`) of a release of
-    `rows` rows, `bases` bases and `libraries` domain libraries (rates above)."""
+    `rows` rows, `bases` bases and `libraries` domain libraries (rates above; with `models`, their `--model` names,
+    each library at its own rate, card R-29)."""
     m, g = rows / 1e6, bases / 1e9
     if target == "unique":
         return PART_START_CPU_MIN + UNIQUE_CPU_MIN_PER_M_ROWS * m
@@ -1898,7 +1925,7 @@ def part_cpu_min(target: str, *, rows: int = 0, bases: int = 0, libraries: int =
         return PART_START_CPU_MIN + DARK_ORF_CPU_MIN_PER_GBP * g
     if target == "assemble":
         return (PART_START_CPU_MIN + ASSEMBLE_CPU_MIN_PER_M_ROWS * m + ASSEMBLE_CPU_MIN_PER_GBP * g
-                + MODELS_CPU_MIN_PER_LIBRARY * libraries)
+                + _models_work(libraries, models))
     if target == "driver":
         return PART_START_CPU_MIN + DRIVER_CPU_MIN_PER_GBP * g
     raise ValueError(f"no estimate for {target!r}")
@@ -1908,7 +1935,7 @@ def one_process_cpu_min(c: Counts) -> float:
     """The estimate of the build in one process: the work of every part, the last process and the driver."""
     return (part_cpu_min("unique", rows=c.proteins) + part_cpu_min("igr", bases=c.bases)
             + part_cpu_min("dark_orf", bases=c.bases)
-            + part_cpu_min("assemble", rows=c.proteins, bases=c.bases, libraries=c.libraries)
+            + part_cpu_min("assemble", rows=c.proteins, bases=c.bases, libraries=c.libraries, models=c.models)
             + part_cpu_min("driver", bases=c.bases) - 4 * PART_START_CPU_MIN)
 
 
@@ -2052,7 +2079,7 @@ def _plan_layout(c: Counts, cut: list[dict], budget: int | float, n: int) -> dic
     ]
     plan_parts = unique_parts + region_parts
 
-    assemble_est = part_cpu_min("assemble", rows=c.proteins, bases=c.bases, libraries=c.libraries)
+    assemble_est = part_cpu_min("assemble", rows=c.proteins, bases=c.bases, libraries=c.libraries, models=c.models)
     if assemble_est <= lim:
         last = {"name": "assemble", "target": "assemble", "contigs": c.contigs, "bases": c.bases, "rows": c.proteins,
                 "estimate_cpu_min": assemble_est}
@@ -2097,14 +2124,17 @@ def _plan_layout(c: Counts, cut: list[dict], budget: int | float, n: int) -> dic
                 "estimate_cpu_min": PART_START_CPU_MIN + write_work[t] / g_est,
             })
 
-    m_all_est = PART_START_CPU_MIN + MODELS_CPU_MIN_PER_LIBRARY * c.libraries
+    m_all_est = PART_START_CPU_MIN + _models_work(c.libraries, c.models)
+    # one step per library, in the sorted order `_run_models` indexes; each at its own rate when named (card R-29)
+    per_lib = ([models_cpu_min(m) for m in sorted(c.models)] if c.models
+               else [MODELS_CPU_MIN_PER_LIBRARY] * c.libraries)
     if c.libraries <= 1 or m_all_est <= lim:
         model_steps = [{"name": "models", "target": "models", "index": None, "contigs": 0, "bases": 0, "rows": 0,
                         "libraries": c.libraries, "estimate_cpu_min": m_all_est}]
     else:
         model_steps = [{"name": f"models-{i}-of-{c.libraries}", "target": "models", "index": i, "contigs": 0,
                         "bases": 0, "rows": 0, "libraries": 1,
-                        "estimate_cpu_min": PART_START_CPU_MIN + MODELS_CPU_MIN_PER_LIBRARY}
+                        "estimate_cpu_min": PART_START_CPU_MIN + per_lib[i]}
                        for i in range(c.libraries)]
 
     finalize_step = {"name": "finalize", "target": "finalize", "contigs": c.contigs, "bases": c.bases,
@@ -2549,11 +2579,12 @@ def _usage_line(rec: dict, est: float) -> str:
 
 def _allowance(prof) -> Callable[[int], int]:
     """The threads work in flight may total now, for a launch of `threads` (`runstep.allowance`, read again at each
-    call, as `build-stage` reads it before each shard): said once and again when it changes."""
+    call, as `build-stage` reads it before each shard, with the profile's backfill slice left out, card B-86c): said
+    once and again when it changes."""
     last: list = [None]
 
     def allow(threads: int) -> int:
-        a = runstep.allowance(prof, datetime.now(), runstep.read_cpu(), threads=threads)
+        a = runstep.allowance(prof, datetime.now(), runstep.reader(prof)(), threads=threads)
         if a.threads != last[0]:
             _log(a.line)
             last[0] = a.threads
@@ -2617,7 +2648,7 @@ def _build_in_parts(root: Path, release: str, gcv: str, models: dict[str, Path] 
     models = {lib: Path(p).resolve() for lib, p in sorted((models or {}).items())}
     cut = _cut(rf, tv, n)
     c = Counts(_n_rows(_protein_files(rf, gcv)), sum(p["bases"] for p in cut), sum(p["contigs"] for p in cut),
-               len(models))
+               len(models), tuple(models))  # `models` is sorted: each library at its own rate (card R-29)
     budget = prof.cpu_min_per_process
     lim = _margin() * budget
     lay = _plan_layout(c, cut, budget, n)

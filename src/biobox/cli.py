@@ -63,6 +63,12 @@
                 [--seq-stages S,S0,S1]   (card B-47b: copy the rows those stages measured)
     bio-box stage domains shard --root R --stage S --library L --library-version V --hmm F --shard K --cpus N --tmp D
     bio-box stage domains merge --root R --stage S --library L --library-version V --tmp D
+                (plan, shard and merge take [--side B]: the backfill root, card B-86c)
+    bio-box backfill run --profile P --root R [--side B] --library NAME VERSION HMM CUTOFF --rate-factor F
+                [--stages S1,S2] [--first S3] [--jobs J] [--cpus C] [--shard-residues N]   (card B-86c)
+    bio-box backfill status --profile P --root R [--side B] --library NAME VERSION [--rate-factor F]
+    bio-box backfill admit --profile P --root R [--side B] --stages S1,S2 [--refdb F] [--tsv T --release REL]
+                (card B-86d: complete stage-libraries of the backfill root into the data root, at a train's start)
     bio-box stage tier --root R --stage S [--profile P] [--cold-dir DIR] [--min-file-bytes N]
                 --tar PATH=SHA256 [--tar ...] --copy HOST:PATH=SHA256 [--copy ...]
     bio-box stage restore --root R --stage S [--profile P] [--cold-dir DIR] [--tar PATH=SHA256 ...]
@@ -2829,6 +2835,10 @@ def _stage_step(a, root: Path, out: Path) -> dict:
         return store.write_labels(root, a.stage, out=out, tmp=tmp, threads=a.cpus, **mfb)
     from biobox.l1 import domains
 
+    side = Path(a.side) if a.side else None  # card B-86c: the backfill root
+    if side is not None and a.action is None:
+        raise ValueError("stage domains: --side is taken by plan, shard and merge (the backfill scans in shards, card "
+                         "B-86c)")
     if a.seq_stages is not None and a.action != "plan":  # card B-47b: the plan records what is copied
         raise ValueError(f"stage domains{'' if a.action is None else ' ' + a.action}: --seq-stages is taken by "
                          "`stage domains plan` only (the plan leaves out the proteins those stages measured and records "
@@ -2842,22 +2852,27 @@ def _stage_step(a, root: Path, out: Path) -> dict:
         raise ValueError(f"stage domains{'' if a.action is None else ' ' + a.action} needs {', '.join(missing)}")
     if a.action == "plan":
         return domains.plan(root, a.stage, a.gene_call_version, a.library, a.library_version, Path(a.hmm), a.cutoff,
-                            a.shard_residues, out=out, seq_stages=_csv(a.seq_stages))
+                            a.shard_residues, out=out, seq_stages=_csv(a.seq_stages), side=side)
     if a.action == "shard":
         return domains.scan_shard(root, a.stage, a.library, a.library_version, Path(a.hmm), a.shard, a.cpus,
-                                  tmp=tmp, out=out)
+                                  tmp=tmp, out=out, side=side)
     if a.action == "merge":
-        return domains.merge(root, a.stage, a.library, a.library_version, tmp=tmp, out=out, **mfb)
+        return domains.merge(root, a.stage, a.library, a.library_version, tmp=tmp, out=out, side=side, **mfb)
     return domains.run(root, a.stage, a.gene_call_version, a.library, a.library_version, Path(a.hmm), a.cutoff,
                        cpus=a.cpus, out=out, **mfb)
 
 
 def _stage(a) -> int:
     """One per-stage builder step (card C-08): inputs are read from `--root`, outputs written under
-    `--out`, else `$BIOBOX_STAGING`, else the root."""
+    `--out`, else `$BIOBOX_STAGING`, else the root (with `--side`, card B-86c: else the backfill root)."""
     root = Path(a.root)
+    out = _out(a, root)
+    if a.side and not a.out and not os.environ.get("BIOBOX_STAGING"):
+        out = Path(a.side)  # a scan into the backfill root never writes into the data root
     try:
-        res = _stage_step(a, root, _out(a, root))
+        if a.side and a.step != "domains":
+            raise ValueError(f"stage {a.step}: --side is taken by stage domains only (card B-86c)")
+        res = _stage_step(a, root, out)
     except (FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2
@@ -2943,6 +2958,65 @@ def _annotate(a) -> int:
     except (FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2
+
+
+def _backfill(a) -> int:
+    """`bio-box backfill run|status` (card B-86c, `biobox.backfill`) and `admit` (card B-86d)."""
+    from biobox import backfill, profile, stage
+
+    prof = profile.load(a.profile)
+    if a.action == "admit":
+        return _backfill_admit(a, prof)
+    want = 4 if a.action == "run" else 2
+    if len(a.library or ()) != want:
+        print(f"refused: backfill {a.action} --library takes {'NAME VERSION HMM CUTOFF' if want == 4 else 'NAME VERSION'}",
+              file=sys.stderr)
+        return 2
+    if a.action == "run" and a.rate_factor is None:
+        print("refused: backfill run needs --rate-factor (the library's measured cost against Pfam 38.2's rate, card "
+              "R-28)", file=sys.stderr)
+        return 2
+    name, ver = a.library[:2]
+    hmm, cutoff = (Path(a.library[2]), a.library[3]) if want == 4 else (Path(os.devnull), "gathering")
+    s = backfill.Scan(root=Path(a.root), side=Path(a.side) if a.side else backfill.side_root(prof),
+                      library=stage.Library(name, ver, hmm, cutoff),
+                      rate_factor=a.rate_factor if a.rate_factor is not None else 1.0,
+                      gene_call_version=a.gene_call_version,
+                      stages=None if a.stages is None else tuple(_csv(a.stages)),
+                      first=tuple(_csv(a.first) or ()), jobs=a.jobs, cpus=a.cpus, shard_residues=a.shard_residues)
+    if a.action == "status":
+        print(json.dumps(backfill.status(prof, s), sort_keys=True, indent=1))
+        return 0
+    return backfill.run(prof, s)
+
+
+def _backfill_admit(a, prof) -> int:
+    """`bio-box backfill admit` (card B-86d, `biobox.backfill.admit`): one JSON line per stage-library, the
+    admitted ones into `--tsv`."""
+    from biobox import backfill
+
+    why, stages = None, [x for x in (_csv(a.stages) or []) if x]
+    if a.library:
+        why = "backfill admit takes no --library: every complete scan of the stages in the backfill root is admitted"
+    elif not stages:
+        why = "backfill admit needs --stages (the release train's plan)"
+    elif bool(a.tsv) != bool(a.release):
+        why = "backfill admit takes --tsv and --release together"
+    if why is not None:
+        print(f"refused: {why}", file=sys.stderr)
+        return 2
+    side = Path(a.side) if a.side else backfill.side_root(prof)
+    try:
+        code, rows = backfill.admit(prof, Path(a.root), side, stages,
+                                    refdb=Path(a.refdb) if a.refdb else None)
+    except ValueError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+    for r in rows:
+        print(json.dumps(r, sort_keys=True))
+    if a.tsv:
+        backfill.write_tsv(Path(a.tsv), a.release, rows)
+    return code
 
 
 def _build_stage(a) -> int:
@@ -3389,6 +3463,10 @@ def _main(argv: list[str] | None = None) -> int:
     st.add_argument("--ncrna-set", default="prok-2", help="ncrna: the model set, a frozen set's name (prok-2, the "
                                                           "default, DEC-30; prok-1) or a set file (card E-07)")
     st.add_argument("--shard-residues", type=int, help="domains plan: residues per shard at most")
+    st.add_argument("--side", help="domains plan|shard|merge (card B-86c): the backfill root, laid out as the data root: "
+                                   "the plan and shard records are also looked up there, copy sources are also "
+                                   "searched there after --root, and the output (without --out or $BIOBOX_STAGING) "
+                                   "goes there; nothing is written under --root")
     st.add_argument("--scan-bases", type=int, help="ncrna plan: genome bases per shard at most")
     st.add_argument("--shard", type=int, help="domains or ncrna shard: the shard to scan; ingest pass1: the pass-1 "
                                              "shard (0-based)")
@@ -3434,6 +3512,29 @@ def _main(argv: list[str] | None = None) -> int:
     an.add_argument("--scan-cpus", type=int, help="threads per shard when running with --profile")
     an.add_argument("--seq-stages", help="plan: comma-separated candidate stages for B-47b copy sources")
     an.add_argument("--max-file-bytes", type=int, help="merge: cut parts at this many estimated bytes")
+    bf = sub.add_parser("backfill", parents=[common], help="scan built stages with a domain library into the backfill "
+                                                           "root, each part a run-step (card B-86c, DEC-109)")
+    bf.add_argument("action", choices=["run", "status", "admit"])
+    bf.add_argument("--profile", required=True, help="host profile YAML (its backfill_root, backfill_slice and caps)")
+    bf.add_argument("--side", help="the backfill root (default: the profile's backfill_root, else "
+                                   "<profile tmp>/backfill/root)")
+    bf.add_argument("--library", nargs="+", metavar="NAME VERSION [HMM CUTOFF]",
+                    help="run: NAME VERSION HMM CUTOFF; status: NAME VERSION (required by both)")
+    bf.add_argument("--rate-factor", type=float, help="the library's cost per residue against the Pfam 38.2 rate "
+                                                      "(stage.SCAN_CPU_MIN_PER_M), measured (card R-28): cuts the "
+                                                      "shards and sets the rate guard's estimate; run: required; "
+                                                      "status: default 1")
+    bf.add_argument("--stages", help="S1,S2: only these stages of the data root (admit: required, the train's plan)")
+    bf.add_argument("--refdb", help="admit: the refdb.yaml whose sha256 each plan's HMM must have (default: the "
+                                    "tree's)")
+    bf.add_argument("--tsv", help="admit: write the admitted stage-libraries here (card B-86d's admitted.tsv), keeping "
+                                  "the rows of --release an earlier call wrote")
+    bf.add_argument("--release", help="admit: the release the train cuts (the first column of --tsv)")
+    bf.add_argument("--first", help="S3,S4: these stages first after the annotated ones (the worked examples' stages)")
+    bf.add_argument("--jobs", type=int, help="run: shards at once (default: the allowance now // --cpus)")
+    bf.add_argument("--cpus", type=int, default=4, help="run: threads per shard (default 4)")
+    bf.add_argument("--shard-residues", type=int, help="run: residues per shard at most (default: the profile's "
+                                                       "budget at the rate factor)")
     bs = sub.add_parser("build-stage", parents=[common], help="a stage and its release, step by step under "
                                                               "run-step (card C-04)")
     bs.add_argument("--profile", required=True, help="host profile YAML (profiles/wilkcomp02.yaml)")
@@ -3494,7 +3595,7 @@ def _main(argv: list[str] | None = None) -> int:
         return code
     return {"pack": _pack, "search": _search, "nbr": _nbr, "find": _find, "export": _export, "run-step": _run_step,
             "release": _release, "stage": _stage, "build-stage": _build_stage, "releases": _releases,
-            "seq": _seq, "sql": _sql, "results": _results, "annotate": _annotate}[a.cmd](a)
+            "seq": _seq, "sql": _sql, "results": _results, "annotate": _annotate, "backfill": _backfill}[a.cmd](a)
 
 
 if __name__ == "__main__":
