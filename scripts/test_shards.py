@@ -5,6 +5,12 @@
         prints the test files of part K (0 <= K < N) on one line, separated by spaces; nothing for an empty part
     python3 scripts/test_shards.py durations [--root DIR] JUNIT.xml...
         prints seconds per test file, summed from pytest JUnit reports, as JSON: the form of the durations file
+    python3 scripts/test_shards.py pythonpath [--root DIR]
+        prints the absolute directories of the test files and of the conftest files, sorted, joined by the path separator: `ci` puts them on
+        PYTHONPATH of the parallel pass, so that the pytest-xdist controller, which collects nothing, can import a
+        test module the workers imported. A worker sends it each warning with the module of the warning's class
+        (two test modules define one, `C16PeakEvidence`), and the controller imports that module to rebuild it;
+        the first run of the matrix ended there (Actions run 48463497526).
 
 The test files are those pytest collects from `tests` by its default `python_files` (`test_*.py`, `*_test.py`;
 pyproject.toml sets no other), hidden directories and `__pycache__` left out, as paths relative to the root. The cut
@@ -27,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -122,6 +129,18 @@ def main(argv: list[str] | None = None) -> int:
             a = p.parse_args(argv[1:])
             got = durations_from_junit(a.reports, list_test_files(a.root))
             sys.stdout.write(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return 0
+        if argv[:1] == ["pythonpath"]:
+            p = argparse.ArgumentParser(prog="test_shards.py pythonpath")
+            p.add_argument("--root", type=Path, default=Path("."))
+            a = p.parse_args(argv[1:])
+            root = a.root.resolve()
+            # the directories pytest's import mode (prepend) puts on sys.path: each test file's and each conftest's
+            # (`tests` holds the `oracles` package that test modules import)
+            conftests = [p for p in (root / "tests").rglob("conftest.py")
+                         if not any(s.startswith(".") for s in p.relative_to(root).parts)]
+            dirs = sorted({str((root / f).parent) for f in list_test_files(root)} | {str(p.parent) for p in conftests})
+            sys.stdout.write(os.pathsep.join(dirs) + "\n")
             return 0
         p = argparse.ArgumentParser(prog="test_shards.py")
         p.add_argument("--root", type=Path, default=Path("."))
