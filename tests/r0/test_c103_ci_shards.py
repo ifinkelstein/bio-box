@@ -254,6 +254,58 @@ def test_durations_are_read_from_junit_reports(tmp_path, shards):
     assert got.stdout == json.dumps(json.loads(got.stdout), indent=1, sort_keys=True) + "\n"
 
 
+def warning_modules(root: Path) -> list[str]:
+    """Module names of the test files that define a warning class (read by AST): what xdist's controller imports to
+    rebuild a warning a worker sends it (`unserialize_warning_message`). Actions run 48463497526 (card C-103's first):
+    `ModuleNotFoundError: No module named 'test_micro_s0_search'` in the controller, then the worker's node down."""
+    import ast
+
+    out = []
+    for p in sorted((root / "tests").rglob("test_*.py")):
+        for node in ast.walk(ast.parse(p.read_text())):
+            if isinstance(node, ast.ClassDef) and any(
+                    (b.attr if isinstance(b, ast.Attribute) else getattr(b, "id", "")).endswith("Warning")
+                    for b in node.bases):
+                out.append(p.stem)
+                break
+    return out
+
+
+def test_the_controller_path_imports_every_test_module_that_defines_a_warning(tmp_path):
+    """`ci` gives the xdist controller the test files' directories on PYTHONPATH (`test_shards.py pythonpath`), as
+    pytest's import mode gives each worker the directory of the files it imports: a warning of a class defined in a
+    test module then reaches the controller instead of ending the run. Without them the import fails (the control)."""
+    names = warning_modules(ROOT)
+    assert {"test_micro_s0_search", "test_runstep"} <= set(names), names
+    got = run_helper("pythonpath", "--root", str(ROOT))
+    assert got.returncode == 0, got.stderr
+    path = got.stdout.strip()
+    dirs = path.split(os.pathsep)
+    assert dirs == sorted(set(dirs)) and all(Path(d).is_absolute() and Path(d).is_dir() for d in dirs), dirs
+    conftests = [p for p in (ROOT / "tests").rglob("conftest.py") if ".hypothesis" not in p.parts]
+    assert set(dirs) == {str((ROOT / f).parent.resolve()) for f in oracle_files(ROOT)} | {
+        str(p.parent.resolve()) for p in conftests}
+    assert str((ROOT / "tests").resolve()) in dirs  # tests/conftest.py's: the `oracles` package the modules import
+    code = "import importlib, sys\nfor n in sys.argv[1:]:\n    importlib.import_module(n)\n"
+    base = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    for name in names:
+        without = subprocess.run([sys.executable, "-c", code, name], cwd=tmp_path, env=base, capture_output=True,
+                                 text=True, timeout=300)
+        assert without.returncode != 0 and f"No module named '{name}'" in without.stderr, (name, without.stderr)
+    with_path = subprocess.run([sys.executable, "-c", code, *names], cwd=tmp_path, capture_output=True, text=True,
+                               env={**base, "PYTHONPATH": os.pathsep.join([path, str(ROOT / "src")])}, timeout=300)
+    assert with_path.returncode == 0, with_path.stderr[-3000:]
+
+
+def test_ci_gives_the_parallel_pass_the_test_directories():
+    if not WORKFLOW.is_file():
+        pytest.skip("the workflow is not in the image: this check runs from a checkout")
+    run = "\n".join(s.get("run", "") for j in yaml.safe_load(WORKFLOW.read_text())["jobs"].values()
+                    for s in j.get("steps", []))
+    assert re.search(r'PYTHONPATH="\$\(uv run python scripts/test_shards\.py pythonpath --root "\$PWD"\)" '
+                     r'uv run pytest -q -n "\$WORKERS"', run), run
+
+
 # --- pod_pytest.sh --------------------------------------------------------------------------------------------------
 
 
