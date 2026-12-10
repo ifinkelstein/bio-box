@@ -340,7 +340,8 @@ def _check_genome_input(
             f"SELECT g.contig_uid FROM gi_cu g ANTI JOIN ("
             "SELECT DISTINCT contig_uid FROM seen "
             "UNION ALL "
-            f"SELECT DISTINCT contig_uid FROM old_idx WHERE is_default_variant AND contig_len >= {int(min_contig_len)}"
+            "SELECT DISTINCT o.contig_uid FROM old_idx o SEMI JOIN gi_cu gi ON gi.contig_uid = o.contig_uid "
+            f"WHERE o.is_default_variant AND o.contig_len >= {int(min_contig_len)}"  # the stage's contigs only (B-89)
             ") have ON have.contig_uid = g.contig_uid ORDER BY g.contig_uid LIMIT 1"
         ).fetchall()
         if unknown:
@@ -736,7 +737,7 @@ def _decide_and_write(
     _old_views(con, old_loc, old_idx)
     if min_contig_len is not None and gi_files:
         _check_genome_input(con, list(gi_files), stage, min_contig_len, dropped_path=dropped_path, full_stage=True)
-    kept, batches, _ = _decide(con, scratch / "new_seq.parquet", len(ordered), shard_bases)
+    kept, batches, _ = _decide(con, scratch / "new_seq.parquet", len(ordered), shard_bases, scratch=scratch)
     shard_of = _shard_paths(stage, len(batches))
 
     # pass 2: one batch's first occurrences at a time, one shard per batch
@@ -754,7 +755,7 @@ def _decide_and_write(
     finally:
         wanted.close()
     return _write_tables(
-        con, out, stage, ordered, n_in, kept, batches, max_file_bytes, hook,
+        con, out, stage, ordered, n_in, kept, batches, max_file_bytes, hook, scratch=scratch,
         min_contig_len=min_contig_len, n_rejected=n_rejected, bases_in=bases_in, bases_rejected=bases_rejected,
     )
 
@@ -776,19 +777,28 @@ def _shard_paths(stage: str, n: int) -> list[str]:
 
 
 def _decide(
-    con, new_path: Path, n_objects: int, shard_bases: int, min_shard_bases: int | None = None
+    con, new_path: Path, n_objects: int, shard_bases: int, min_shard_bases: int | None = None, *, scratch: Path
 ) -> tuple[list[int], list[list[int]], list[int]]:
     """Over the views `seen` and `old_loc`: write the stage's new sequences to `new_path` (the view `new_seq`)
-    and cut the objects into batches (`_batches`). Returns (sequences kept per object, the batches, new bases
-    per object)."""
-    # new digests: not in any earlier stage, each at its first occurrence by (object sha256, ordinal)
-    con.execute(f"""
-        COPY (SELECT raw_digest, contig_len, obj_idx, record_ordinal FROM (
-                SELECT s.raw_digest, s.contig_len, s.obj_idx, s.record_ordinal,
-                       row_number() OVER (PARTITION BY s.raw_digest ORDER BY s.obj_idx, s.record_ordinal) AS rn
-                FROM seen s ANTI JOIN old_loc l ON s.raw_digest = l.raw_digest)
-              WHERE rn = 1 ORDER BY obj_idx, record_ordinal)
-        TO {_sql_path(new_path)} (FORMAT parquet)""")
+    and cut the objects into batches (`_batches`); `scratch` (private) holds an intermediate file. Returns
+    (sequences kept per object, the batches, new bases per object)."""
+    # new digests: not in any earlier stage, each at its first occurrence by (object sha256, ordinal). Bounded by the
+    # stage (card B-89): the earlier stages' digests that this stage holds are copied out first (one pass over
+    # `old_loc` against the stage's digests), and only they are anti-joined.
+    stage_old = Path(scratch) / "stage_old_loc.parquet"
+    try:
+        con.execute(f"""
+            COPY (SELECT l.raw_digest FROM old_loc l SEMI JOIN seen s ON s.raw_digest = l.raw_digest)
+            TO {_sql_path(stage_old)} (FORMAT parquet)""")
+        con.execute(f"""
+            COPY (SELECT raw_digest, contig_len, obj_idx, record_ordinal FROM (
+                    SELECT s.raw_digest, s.contig_len, s.obj_idx, s.record_ordinal,
+                           row_number() OVER (PARTITION BY s.raw_digest ORDER BY s.obj_idx, s.record_ordinal) AS rn
+                    FROM seen s ANTI JOIN read_parquet({_sql_path(stage_old)}) l ON s.raw_digest = l.raw_digest)
+                  WHERE rn = 1 ORDER BY obj_idx, record_ordinal)
+            TO {_sql_path(new_path)} (FORMAT parquet)""")
+    finally:
+        stage_old.unlink(missing_ok=True)
     con.execute(f"CREATE VIEW new_seq AS SELECT * FROM read_parquet({_sql_path(new_path)})")
     kept, new_bases = [0] * n_objects, [0] * n_objects
     per_object = []
@@ -838,6 +848,7 @@ def _write_tables(
     max_file_bytes: int,
     hook: Callable[[str], None],
     *,
+    scratch: Path,
     min_contig_len: int | None = None,
     n_rejected: list[int] | None = None,
     bases_in: list[int] | None = None,
@@ -845,7 +856,8 @@ def _write_tables(
 ) -> dict:
     """The stage's tables but `l0_manifest`, over the views `seen`, `old_idx` and `new_seq`, from one connection:
     `contig_occurrence`, `contig_label`, `contig_index`, `seq_locator` (each sequence's shard is its batch's) and
-    the ledger, in that order, `hook` called after each. Returns ingest's counts."""
+    the ledger, in that order, `hook` called after each. `scratch` (private) holds an intermediate file. Returns
+    ingest's counts."""
     shard_of = _shard_paths(stage, len(batches))
     con.register("batch_of", pa.table({
         "obj_idx": pa.array([i for b in batches for i in b], pa.uint32()),
@@ -872,20 +884,26 @@ def _write_tables(
     hook("contig_label")
 
     # contig_index: new (contig_uid, raw_digest) pairs; the default is the variant with the lowest
-    # (precedence, object sha256, record ordinal) of the stage, unless an earlier stage gave one
+    # (precedence, object sha256, record ordinal) of the stage, unless an earlier stage gave one.
+    # Bounded by the stage (card B-89): the earlier stages' rows of this stage's contigs are copied out first (one
+    # pass over `old_idx` against the stage's contigs), and only they are joined; a pair is its contig's best
+    # variant when it holds the contig's first record in that order (`bool_or(rn = 1)`, no join of the stage).
     idx_spec = table("contig_index")
-    idx_sql = """
-        WITH pairs AS (SELECT contig_uid, raw_digest, min(contig_len) AS contig_len FROM seen
+    stage_old = scratch / "stage_old_idx.parquet"
+    con.execute(f"""
+        COPY (SELECT o.contig_uid, o.raw_digest, o.is_default_variant FROM old_idx o
+              SEMI JOIN seen s ON s.contig_uid = o.contig_uid)
+        TO {_sql_path(stage_old)} (FORMAT parquet)""")
+    idx_sql = f"""
+        WITH stage_old AS (SELECT * FROM read_parquet({_sql_path(stage_old)})),
+             pairs AS (SELECT contig_uid, raw_digest, min(contig_len) AS contig_len, bool_or(rn = 1) AS is_best
+                       FROM (SELECT contig_uid, raw_digest, contig_len, row_number() OVER (PARTITION BY contig_uid
+                                 ORDER BY precedence, l0_object_sha256, record_ordinal, obj_idx) AS rn FROM seen)
                        GROUP BY contig_uid, raw_digest),
-             ranked AS (SELECT contig_uid, raw_digest, row_number() OVER (PARTITION BY contig_uid
-                            ORDER BY precedence, l0_object_sha256, record_ordinal, obj_idx) AS rn FROM seen),
-             best AS (SELECT contig_uid, raw_digest AS best_digest FROM ranked WHERE rn = 1),
-             old_default AS (SELECT DISTINCT contig_uid FROM old_idx WHERE is_default_variant)
-        SELECT p.contig_uid, p.raw_digest, p.contig_len,
-               (d.contig_uid IS NULL AND b.best_digest = p.raw_digest) AS is_default_variant
-        FROM pairs p JOIN best b ON b.contig_uid = p.contig_uid
-             LEFT JOIN old_default d ON d.contig_uid = p.contig_uid
-        WHERE NOT EXISTS (SELECT 1 FROM old_idx o WHERE o.contig_uid = p.contig_uid AND o.raw_digest = p.raw_digest)
+             old_default AS (SELECT DISTINCT contig_uid FROM stage_old WHERE is_default_variant)
+        SELECT p.contig_uid, p.raw_digest, p.contig_len, (d.contig_uid IS NULL AND p.is_best) AS is_default_variant
+        FROM pairs p LEFT JOIN old_default d ON d.contig_uid = p.contig_uid
+        WHERE NOT EXISTS (SELECT 1 FROM stage_old o WHERE o.contig_uid = p.contig_uid AND o.raw_digest = p.raw_digest)
         ORDER BY p.contig_uid, p.raw_digest"""
     (n_idx,), = con.execute(f"SELECT count(*) FROM ({idx_sql})").fetchall()
     if n_idx:
@@ -1270,7 +1288,7 @@ def _make_plan(
             _old_views(con, locator_files(root), index_files(root))
             if min_contig_len is not None and gi_files:
                 _check_genome_input(con, gi_files, stage, min_contig_len, full_stage=True)
-            kept, batches, new_bases = _decide(con, dest, len(docs), params["shard_bases"])
+            kept, batches, new_bases = _decide(con, dest, len(docs), params["shard_bases"], scratch=scratch)
         finally:
             con.close()
     finally:
@@ -1446,7 +1464,7 @@ def ingest_merge(objects: list[SourceObject], root: Path, stage: str, tmp: Path 
             con.execute(f"CREATE VIEW new_seq AS SELECT * FROM read_parquet({_sql_path(new)})")
             report = _write_tables(
                 con, out, stage, ordered, [d["records"] for d in docs], [d["kept"] for d in docs],
-                [b["objects"] for b in plan["batches"]], max_file_bytes, hook,
+                [b["objects"] for b in plan["batches"]], max_file_bytes, hook, scratch=scratch,
                 min_contig_len=min_contig_len,
                 n_rejected=None if min_contig_len is None else [d["rejected_records"] for d in docs],
                 bases_in=None if min_contig_len is None else [d["bases"] for d in docs],
