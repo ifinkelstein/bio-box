@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import re
 import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -107,11 +108,17 @@ def _source_meta() -> dict[str, dict]:
     return {sub: dict(src.source_meta) for sub, src in BIOPHGB_SOURCES.items()}
 
 
+# Public-database records inside two sets (census, wilkcomp02, 2026-12-11): TBPGD's `TBP_<n> Refseq <accession> ...`
+# phage genomes (53 of 18,449 records) and the cyanophage set's `refcyanophage_genomes_<GenBank accession>` (218 of
+# 2,416). DEC-65 (2): staged as deposited, never trimmed.
+PUBLIC_RECORD_RE = re.compile(r"^(?:TBP_\d+\s+(?:refseq|genbank)\b|refcyanophage_genomes_)", re.IGNORECASE)
+
+
 def _ingest_records(cb, sub: str, label: str, recs: Sequence[tuple[str, bytes, int]]) -> None:
     # Every record of these catalogues is one viral genome (vOTU, contig or phage genome); DEC-65 per record.
     for hdr, seq, width in recs:
         cb.ingest_viral_genome(sub, sub, hdr.split(None, 1)[0] if hdr else sub, label, [(hdr, seq, width)],
-                               is_public_insdc=False)
+                               is_public_insdc=bool(PUBLIC_RECORD_RE.match(hdr or "")))
 
 
 def stage_biophgb(

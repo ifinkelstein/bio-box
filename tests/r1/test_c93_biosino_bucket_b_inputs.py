@@ -166,7 +166,11 @@ def _build_fixture(tmp_path: Path) -> dict:
         "cyano": synth(16),
         "olys": synth(17),
         "pirab": synth(18),
+        "tb_ref": synth(19),
+        "cyano_ref": synth(20),
     }
+    ref_dtr = s["tb_ref"] + s["tb_ref"][:30]
+    cyano_ref_dtr = s["cyano_ref"] + s["cyano_ref"][:45]
     gd_dtr = s["gd_core"] + s["gd_core"][:40]  # exact 40 bp DTR: trimmed once, circular (DEC-65)
     vent_part_dtr = s["vent_part"] + s["vent_part"][:35]  # `||0_partial`: kept whole and linear (DEC-65)
 
@@ -188,7 +192,12 @@ def _build_fixture(tmp_path: Path) -> dict:
             ("vent_1", s["vent_a"]), ("vent_2||0_partial", vent_part_dtr), ("vent_3", s["vent_b"]),
         ]).encode()),
     ])
-    (d["TBPGD"] / "TBPGD.fna").write_text(_fa([("TBPGD_Mu_like_1", s["tb_c15"]), ("TBPGD_2", s["tb_b"])]))
+    # TBPGD holds RefSeq phage genomes beside its excised prophages, and the cyanophage set GenBank reference genomes:
+    # public-database records are never trimmed (DEC-65 (2)), so their terminal repeats stay
+    (d["TBPGD"] / "TBPGD.fna").write_text(_fa([
+        ("TBPGD_Mu_like_1", s["tb_c15"]), ("TBPGD_2", s["tb_b"]),
+        ("TBP_3 Refseq NC_000001.1 Test phage, complete genome", ref_dtr),
+    ]))
     (d["AMD"] / "vOTU_5000bp.fna.gz").write_bytes(_gz(_fa([("AMD_vOTU_1", s["amd_held"])])))
     (d["OVPIN"] / AMENDMENT["OVPIN"][1]).write_bytes(
         _gz(_fa([("OVPIN_1", s["ovpin_held"]), ("OVPIN_2", s["ovpin_new"])]))
@@ -197,7 +206,9 @@ def _build_fixture(tmp_path: Path) -> dict:
     # the unclustered contig set beside it is not in the amendment's list: never staged
     (d["PRE"] / "PRE_viral_contigs.fasta").write_text(_fa([("PRE_raw_1", s["pre_rep"]), ("PRE_raw_2", s["pre_full_only"])]))
     (d["GGV"] / "GGV_vOTUs_10840.fna").write_text(_fa([("GGV_1", s["ggv"])]))
-    (d["CYANOPHAGE_VOTU"] / "cyanophage_vOTU.fasta").write_text(_fa([("cyano_1", s["cyano"])]))
+    (d["CYANOPHAGE_VOTU"] / "cyanophage_vOTU.fasta").write_text(
+        _fa([("cyano_1", s["cyano"]), ("refcyanophage_genomes_AF000001", cyano_ref_dtr)])
+    )
     (d["OCEAN_LYSOGENY_VIR"] / AMENDMENT["OCEAN_LYSOGENY_VIR"][1]).write_bytes(_gz(_fa([("olys_1", s["olys"])])))
     (d["PIRAB_VIBRIO_PHAGE"] / "PirAB+_Vibrio_phage.fna.gz").write_bytes(_gz(_fa([("pirab_1", s["pirab"])])))
 
@@ -210,7 +221,7 @@ def _build_fixture(tmp_path: Path) -> dict:
         (od / "genomes.json").write_text(json.dumps([{"contig_uids": [cuid(seq)]}]))
         owners[st] = od
     return {"dirs": {k: [v] for k, v in d.items()}, "index": idx, "owners": owners, "seqs": s,
-            "gd_dtr": gd_dtr, "vent_part_dtr": vent_part_dtr}
+            "gd_dtr": gd_dtr, "vent_part_dtr": vent_part_dtr, "ref_dtr": ref_dtr, "cyano_ref_dtr": cyano_ref_dtr}
 
 
 def _stage(mod, fx, tmp_path: Path, tag: str, cap: int = 40_000_000_000) -> tuple[dict, Path]:
@@ -277,11 +288,12 @@ def test_stage_biophgb_one_object_per_set_dtr_dedup_held_by_and_s2_check(tmp_pat
     genomes = json.loads((m_dir / "genomes.json").read_text())
     uids = {u for g in genomes for u in g["contig_uids"]}
     assert all(g["kind"] == "virus" for g in genomes)
-    # 18 DNA records taken (the PRE unclustered set and the non-DNA record are not), 1 exact repeat
+    # 20 DNA records taken (the PRE unclustered set and the non-DNA record are not), 1 exact repeat
     assert rep["dec27_exact_repeats"] == 1
-    assert len(genomes) == 17
+    assert len(genomes) == 19
     assert cuid(s["gd_core"]) in uids and cuid(fx["gd_dtr"]) not in uids  # DTR trimmed
     assert cuid(fx["vent_part_dtr"]) in uids  # partial kept whole
+    assert cuid(fx["ref_dtr"]) in uids and cuid(fx["cyano_ref_dtr"]) in uids  # public records as deposited
     assert cuid(s["pre_full_only"]) not in uids
     circ = {u for g in genomes for u in g["circular"]}
     assert cuid(s["gd_core"]) in circ and cuid(fx["vent_part_dtr"]) not in circ
