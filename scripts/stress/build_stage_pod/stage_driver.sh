@@ -36,7 +36,15 @@
 #             (a SIGKILL of the driver leaves the unit running unguarded: RUNBOOK "Building a stage"). At the end,
 #             the unit's exit 0 and the stage complete at its depth (`stage.stage_incomplete`).
 #   after     The listing and sha256 again, the same releases verified with the same manifest hashes, `bio-box
-#             releases`.
+#             releases`. A live release is verified in full (`release verify`); a retired one (with an
+#             archived/release=<R>.json, cards C-54, R-04) is checked against its archive record (card B-85):
+#             `catalog.verify_manifest` runs on it as `release verify` runs it (the record valid against the manifest,
+#             the files it removed absent, every other listed file present with the manifest's size and sha256, no
+#             stray in its scope), and the sha256 of a file this mode's snapshot hashed moments before (its size and
+#             mtime unchanged since) is taken from earlier.sha256 instead of being read again. Each retired release's
+#             verify-<R>.log and the log say so, with the record's sha256 and the manifest hash; a check that gives a
+#             release no verdict leaves it to the full `release verify`. A tar that retire read is not read again
+#             (as `release verify` never reads one).
 #   check     `stage_check.py` on the two snapshots, its report in check/<n>/: root_added.tsv (every added file with
 #             size and sha256).
 #   backup    One tar of exactly the added files, written to $BACKUP_DIR (or, when under $TAR_FLOOR_BYTES and
@@ -73,7 +81,16 @@
 #             earlier.sha256 (the sha256 of every other stage's file) in this mode's; no file of the root newer than
 #             the record; the same releases, each manifest with the sha256 recorded. Each verify-<R>.log then says the
 #             verification was taken, and from where, and carries the manifest hash that `after` compares.
-#   after     always verifies every release in full, and records it for the next stage.
+#   after     always verifies every live release in full and checks every retired one against its archive record (as
+#             above, card B-85), and records it for the next stage with the same facts.
+#   snapshot  (card B-87) after's snapshot takes the sha256 of a file from the same stage's before snapshot when the
+#             file's size and mtime are those before listed and its mtime is more than 2 s older than before's start;
+#             before's record (before/snapshot.rec: wave, stage, conf, root, the sha256 of its listing.all.tsv and
+#             earlier.sha256, its start) must hold, else every file is read. before always reads every file: it is the
+#             periodic full check, once per stage. STAGE_HASH_REUSE=0 turns this off alone.
+# The snapshot (before, after) and the inputs' sums (estimate, run) hash with HJ processes at once (card B-87): the
+# profile's smaller thread cap less the helpers' 2, lowered by HASH_JOBS; the files they write are those of one process,
+# byte for byte, whatever HJ is.
 # Nothing else is shared: the inputs' sums, estimate, every guard of run, check, backup, and FAILED, REFUSED, STOPPED
 # and STOP are as without a wave. A rehearsal's own modes never share.
 set -u
@@ -239,13 +256,41 @@ read_conf() {  # the conf, checked by stage_est.py against the tree; its values 
   return 0
 }
 
-check_sums() {  # FILE fail|refuse: the inputs against the conf's sums, the result into FILE
-  (cd "$IN" && sha256sum -c "$C/conf.sums") > "$1" 2>&1 \
-    || "$2" "the inputs in $IN differ from the conf's sums: $(tr '\n' ' ' < "$1" | cut -c1-600)"
-  log "the $(wc -l < "$C/conf.sums") input files match the conf's sums"
+prof_key() { sed -n "s/^$1:[[:space:]]*\([^#[:space:]]*\).*/\1/p" "$REALPROF" | head -n 1; }
+
+hash_jobs() {  # HJ: the processes that hash the snapshot and the inputs (card B-87): the profile's smaller thread cap
+  # (allowed at any hour) less the helpers' 2, at least 1, lowered by HASH_JOBS. Never a live reading: the outputs are
+  # the same files, byte for byte, whatever HJ is.
+  local day night low
+  day=$(prof_key max_threads_day 2> /dev/null)
+  night=$(prof_key max_threads_night 2> /dev/null)
+  HJ=1
+  if [[ "$day" =~ ^[1-9][0-9]*$ ]] && [[ "$night" =~ ^[1-9][0-9]*$ ]]; then
+    low=$(( day < night ? day : night ))
+    [ "$low" -gt 3 ] && HJ=$((low - 2))
+  fi
+  if [[ "${HASH_JOBS:-}" =~ ^[1-9][0-9]*$ ]] && [ "$HASH_JOBS" -lt "$HJ" ]; then HJ=$HASH_JOBS; fi
+  return 0
 }
 
-prof_key() { sed -n "s/^$1:[[:space:]]*\([^#[:space:]]*\).*/\1/p" "$REALPROF" | head -n 1; }
+check_sums() {  # FILE fail|refuse: the inputs against the conf's sums, the result into FILE: one `sha256sum -c` per
+  # input file, HJ at once (card B-87), their outputs joined in the conf's order (what one `sha256sum -c` writes)
+  local p=$C/tmp/sums.parts rc f
+  hash_jobs
+  rm -rf "$p" "$p.list"
+  mkdir -p "$p" || "$2" "could not make $p"
+  split -l 1 -a 6 -d "$C/conf.sums" "$p/s" || "$2" "could not split $C/conf.sums"
+  printf '%s\n' "$p"/s[0-9]* > "$p.list" || "$2" "could not list $p"
+  (cd "$IN" && xargs -r -d '\n' -P "$HJ" -n 1 -a "$p.list" sh -c 'sha256sum -c "$1" > "$1.out" 2>&1' sh)
+  rc=$?
+  : > "$1"
+  while IFS= read -r f; do
+    cat "$f.out" >> "$1" 2> /dev/null || rc=1
+  done < "$p.list"
+  rm -rf "$p" "$p.list"
+  [ "$rc" = 0 ] || "$2" "the inputs in $IN differ from the conf's sums: $(tr '\n' ' ' < "$1" | cut -c1-600)"
+  log "the $(wc -l < "$C/conf.sums") input files match the conf's sums ($HJ processes)"
+}
 
 caps() {  # the thread counts against the profile: nothing here is above the profile's caps
   local v day night
@@ -297,6 +342,8 @@ bb() {  # a short command in the image, in a capped scope (2 CPUs: HELPER_THREAD
   [ -f "$REALPROF" ] && cold_dir=$(prof_key cold_stages)
   case "$cold_dir" in ""|null|None|"~") cold_dir="" ;; esac
   [ -n "$cold_dir" ] && [ -d "$cold_dir" ] && [ "$cold_dir" != "$ROOT" ] && binds+=(--bind "$cold_dir:$cold_dir:ro")
+  # card B-90: the DuckDB cap's override reaches the image when set (pod_run.sh passes it to build-stage the same way)
+  [ -n "${BIOBOX_DUCK_MEMORY_LIMIT:-}" ] && binds+=(--env "BIOBOX_DUCK_MEMORY_LIMIT=$BIOBOX_DUCK_MEMORY_LIMIT")
   systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p CPUQuota=200% "${io[@]}" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env OMP_NUM_THREADS=2 --env PYTHONUNBUFFERED=1 \
     "${binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$IMAGE" "$@"
@@ -437,9 +484,269 @@ verify() {
   return $rc
 }
 
-snapshot() {  # DIR before|after: the listing (before: without the stage's own files) and every other stage's sha256
-  local d=$1 n_all n_left
+# Card B-85: `after`'s check of retired releases, run in the image by `bb py -c "$RETIRED_PY" ROOT D R...` over D's
+# snapshot (listing.all.tsv, earlier.sha256). For each R it prints "R<TAB><line>": the problems `catalog.verify_manifest`
+# finds, then one line, "release R: checked against its archive record ..." or "release R: <n> problems against its
+# archive record ...", each with the manifest hash; or "no verdict: ..." when it could not check R. verify_manifest runs
+# unchanged; only `ids.sha256_file` is replaced, in this process alone, by one that answers from the snapshot for a file
+# under the root whose size and mtime (nanoseconds) are still those the listing recorded, and reads every other file.
+# Exit 0: every R checked, none with a problem; 3: one has a problem; anything else: no verdict was given.
+IFS= read -r -d '' RETIRED_PY << 'PY' || :
+# stage_driver.sh after: retired releases against their archive records (card B-85)
+import hashlib
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from biobox import catalog, ids
+
+root, d, rels = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
+
+
+def ns(t):  # find's %T@ (seconds, a point, a fraction) in nanoseconds
+    s, _, f = t.partition(".")
+    return int(s) * 10**9 + int((f + "000000000")[:9])
+
+
+listing = {}
+with open(d / "listing.all.tsv", encoding="utf-8", errors="surrogateescape") as fh:
+    for ln in fh:
+        p = ln.rstrip("\n").split("\t")
+        if len(p) == 3 and p[1].isdigit() and re.fullmatch(r"[0-9]+(\.[0-9]*)?", p[2]):
+            listing[p[0]] = (int(p[1]), ns(p[2]))
+snap = {}
+with open(d / "earlier.sha256", encoding="utf-8", errors="surrogateescape") as fh:
+    for ln in fh:  # "<sha256>  <path>"; a name sha256sum escaped (its line starts with a backslash) is not taken
+        h, sep, rel = ln.rstrip("\n").partition("  ")
+        if sep and re.fullmatch(r"[0-9a-f]{64}", h) and rel in listing:
+            snap[str(root / rel)] = (bytes.fromhex(h),) + listing[rel]
+read = ids.sha256_file
+n = {"snapshot": 0, "read": 0}
+
+
+def sha256_file(path):
+    hit = snap.get(str(path))
+    if hit is not None:
+        st = os.stat(path)
+        if (st.st_size, st.st_mtime_ns) == hit[1:]:
+            n["snapshot"] += 1
+            return hit[0]
+    n["read"] += 1
+    return read(path)
+
+
+ids.sha256_file = sha256_file
+bad = False
+for r in rels:
+    def say(s, r=r):
+        print(f"{r}\t" + str(s).replace("\n", " "))
+    try:
+        if not catalog.is_archived(root, r):
+            raise ValueError("it has no archive record")
+        raw = catalog.archived_path(root, r).read_bytes()
+        man = catalog.read_manifest(catalog.manifest_path(root, r))
+        h = catalog.manifest_hash(man)
+        n.update(snapshot=0, read=0)
+        problems = catalog.verify_manifest(man, root)
+    except Exception as e:
+        say(f"no verdict: {type(e).__name__}: {e}")
+        continue
+    try:
+        removed = len(json.loads(raw)["removed_files"])
+    except Exception:
+        removed = None
+    for p in problems:
+        say(p)
+    where = f"its archive record archived/release={r}.json (sha256 {hashlib.sha256(raw).hexdigest()})"
+    tail = f"(stages {','.join(man['stages'])}, manifest hash {h})"
+    if problems or removed is None:
+        bad = True
+        say(f"release {r}: {len(problems)} problems against {where} {tail}")
+        continue
+    listed = len(man["files"]) + len(man.get("artifacts", []))
+    say(f"release {r}: checked against {where}, not verified in full (card B-85): the record valid, its {removed} "
+        f"removed files absent, the other {listed - removed} listed files present with the manifest's size and sha256 "
+        f"({n['snapshot']} sha256 from this mode's snapshot, {n['read']} read here), no file outside the manifest in "
+        f"its scope {tail}")
+sys.exit(3 if bad else 0)
+PY
+
+retired_check() {  # D R...: the retired releases R (of D/releases.list) against their archive records (card B-85),
+  # each verify-<R>.log from the check's lines; a release the check gives no verdict is verified in full. 1 on a problem
+  local d=$1 rc r line v bad=0 hit=0
+  shift
+  bb py -c "$RETIRED_PY" "$ROOT" "$d" "$@" > "$d/retired.out" 2> "$d/retired.err"
+  rc=$?
+  for r in "$@"; do
+    awk -F '\t' -v r="$r" '$1 == r {print substr($0, length(r) + 2)}' "$d/retired.out" > "$d/verify-$r.log"
+    line=$(tail -n 1 "$d/verify-$r.log")
+    v=""
+    if [ "$rc" = 0 ] || [ "$rc" = 3 ]; then
+      case "$line" in
+        "release $r: checked against its archive record "*) v=ok ;;
+        "release $r: "[0-9]*" problems against its archive record "*) v=bad ;;
+      esac
+    fi
+    case "$v" in
+      ok) log "verify $r: checked against its archive record, not verified in full: $line" ;;
+      bad)
+        hit=1
+        log "verify $r: FAILED against its archive record: $line" ;;
+      *)
+        log "verify $r: the record check gave no verdict (exit $rc; '$(echo "$line" | cut -c1-300)'; $(tail -n 1 "$d/retired.err" | cut -c1-300)): verified in full"
+        verify "$r" "$d" || bad=1 ;;
+    esac
+  done
+  if [ "$rc" = 3 ] && [ "$hit" = 0 ]; then
+    log "after: the record check exited 3 and named no release's problem (read $d/retired.out)"
+    bad=1
+  fi
+  [ "$hit" = 0 ] && [ "$bad" = 0 ]
+}
+
+# Card B-87: the snapshot's sha256, by `python3 -I -c "$HASH_PY" plan|join D ...` on the host (standard library only).
+# plan D JOBS SRC STARTED: of D/earlier.files, the files whose line of SRC/earlier.sha256 may be taken (SRC given: the
+#   file's size and mtime in D/listing.all.tsv equal to SRC/listing.all.tsv's, its mtime more than 2 s older than SRC's
+#   snapshot STARTED (ns), its line not escaped) into D/hash.reused; every other file into the part lists D/hash.parts/
+#   (at most 4 x JOBS, each file in one, the largest first into the lightest), named in D/hash.parts.list. Prints
+#   "<taken> <to read> <bytes to read>".
+# join D: D/earlier.sha256 from D/hash.reused and each part's sha256sum output, one line per file of D/earlier.files in
+#   its order (what one sha256sum over D/earlier.files writes); exit 4 when a file has no line, or more than one.
+IFS= read -r -d '' HASH_PY << 'PY' || :
+# stage_driver.sh snapshot: the plan and the join of the other stages' sha256 (card B-87)
+import heapq
+import os
+import re
+import sys
+from pathlib import Path
+
+
+def ns(t):  # find's %T@ in nanoseconds
+    s, _, f = t.partition(b".")
+    return int(s) * 10**9 + int((f + b"000000000")[:9])
+
+
+def names(p):
+    data = Path(p).read_bytes()
+    return data.split(b"\n")[:-1] if data else []
+
+
+def listing(p):
+    out = {}
+    for ln in names(p):
+        q = ln.split(b"\t")
+        if len(q) == 3 and q[1].isdigit() and re.fullmatch(rb"[0-9]+(\.[0-9]*)?", q[2]):
+            out[q[0]] = (q[1], q[2])
+    return out
+
+
+ESC = {b"\\": b"\\", b"n": b"\n", b"r": b"\r"}
+
+
+def parse(ln):  # a line of GNU sha256sum: "<hex>  <name>", or "\<hex>  <name escaped>"
+    if ln[:1] == b"\\":
+        return re.sub(rb"\\(.)", lambda m: ESC.get(m.group(1), b"\\" + m.group(1)), ln[67:]), ln
+    return ln[66:], ln
+
+
+d = Path(sys.argv[2])
+if sys.argv[1] == "plan":
+    jobs, src, started = int(sys.argv[3]), sys.argv[4], sys.argv[5]
+    files, cur, old = names(d / "earlier.files"), listing(d / "listing.all.tsv"), {}
+    if src:
+        before, limit = listing(Path(src) / "listing.all.tsv"), int(started) - 2 * 10**9
+        for ln in names(Path(src) / "earlier.sha256"):
+            if re.fullmatch(rb"[0-9a-f]{64}  .+", ln) and ln[66:] in before and ns(before[ln[66:]][1]) < limit:
+                old[ln[66:]] = (ln, before[ln[66:]])
+    reused, todo = [], []
+    for f in files:
+        hit, now = old.get(f), cur.get(f)
+        if hit is not None and now is not None and hit[1] == now:
+            reused.append(hit[0])
+        else:
+            todo.append((int(now[0]) if now else 0, f))
+    (d / "hash.reused").write_bytes(b"".join(ln + b"\n" for ln in reused))
+    k = min(len(todo), 4 * jobs)
+    parts = [[] for _ in range(k)]
+    heap = [(0, i) for i in range(k)]
+    for size, f in sorted(todo, key=lambda t: (-t[0], t[1])):
+        load, i = heapq.heappop(heap)
+        parts[i].append(f)
+        heapq.heappush(heap, (load + size, i))
+    (d / "hash.parts").mkdir(exist_ok=True)
+    lst = []
+    for i, part in enumerate(parts):
+        p = d / "hash.parts" / f"{i:06d}.list"
+        p.write_bytes(b"".join(f + b"\n" for f in part))
+        lst.append(os.fsencode(p) + b"\n")
+    (d / "hash.parts.list").write_bytes(b"".join(lst))
+    print(len(reused), len(todo), sum(s for s, _ in todo))
+elif sys.argv[1] == "join":
+    got = {}
+    srcs = [d / "hash.reused"] + [Path(os.fsdecode(p) + ".out") for p in names(d / "hash.parts.list")]
+    for p in srcs:
+        for ln in names(p):
+            name, line = parse(ln)
+            if name in got:
+                print(f"two lines for {name!r}")
+                sys.exit(4)
+            got[name] = line
+    out = []
+    for f in names(d / "earlier.files"):
+        if f not in got:
+            print(f"no line for {f!r}")
+            sys.exit(4)
+        out.append(got.pop(f) + b"\n")
+    if got:
+        print(f"{len(got)} lines for files not listed")
+        sys.exit(4)
+    (d / "earlier.sha256.tmp").write_bytes(b"".join(out))
+    os.replace(d / "earlier.sha256.tmp", d / "earlier.sha256")
+else:
+    sys.exit(2)
+PY
+
+reuse_on() {  # 0 when after may take sha256 from before's snapshot: in a wave whose checks may be taken (as share_on,
+  # without its log lines), never in a rehearsal's own modes, unless STAGE_HASH_REUSE is anything but 1
+  [ -n "$WAVE" ] && [ "$REHEARSAL" != 1 ] && [ "$SHARE" = 1 ] && [ "${STAGE_HASH_REUSE:-1}" = 1 ] \
+    && [[ "$WAVE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]
+}
+
+snap_source() {  # 0 when this stage's before/snapshot.rec holds: SRC_STARTED is its start (ns); else 1, its reason logged
+  local r=$C/before/snapshot.rec k v
+  SRC_STARTED=""
+  nosrc() { log "snapshot $C/after: every file is read: $*"; return 1; }
+  [ -f "$r" ] || { nosrc "no record of before's snapshot ($r)"; return 1; }
+  for k in wave stage mode conf root hashed listing earlier started; do
+    [ -n "$(sed -n "s/^$k=//p" "$r" | head -n 1)" ] || { nosrc "the record is incomplete (no $k) ($r)"; return 1; }
+  done
+  rv() { sed -n "s/^$1=//p" "$r" | head -n 1; }
+  v=$(rv wave)
+  [ "$v" = "$WAVE" ] || { nosrc "it was made for wave $v, not $WAVE ($r)"; return 1; }
+  [ "$(rv stage)" = "$STAGE" ] && [ "$(rv mode)" = before ] && [ "$(rv hashed)" = full ] \
+    || { nosrc "it is not a full snapshot of stage $STAGE's before ($r)"; return 1; }
+  [ "$(rv conf)" = "$CONF_SHA" ] && [ -f "$C/before/DONE" ] && [ "$(head -c 64 "$C/before/DONE")" = "$CONF_SHA" ] \
+    || { nosrc "it or before/DONE was made for another conf ($r)"; return 1; }
+  [ "$(rv root)" = "$ROOT" ] || { nosrc "it was made for root $(rv root), not $ROOT"; return 1; }
+  [ "$(sha_of "$C/before/listing.all.tsv")" = "$(rv listing)" ] \
+    || { nosrc "before's listing.all.tsv no longer has the sha256 its record names ($r)"; return 1; }
+  [ "$(sha_of "$C/before/earlier.sha256")" = "$(rv earlier)" ] \
+    || { nosrc "before's earlier.sha256 no longer has the sha256 its record names ($r)"; return 1; }
+  v=$(rv started)
+  [[ "$v" =~ ^[0-9]{10,}$ ]] || { nosrc "the record's start is not a time ($r)"; return 1; }
+  SRC_STARTED=$v
+  return 0
+}
+
+snapshot() {  # DIR before|after: the listing (before: without the stage's own files) and every other stage's sha256,
+  # HJ processes at once (card B-87); in a wave, after takes the sha256 of a file unchanged since before's snapshot
+  local d=$1 n_all n_left started t0 t1 t2 src="" what="no earlier snapshot" plan taken todo bytes
   mkdir -p "$d"
+  rm -rf "$d/snapshot.rec" "$d/hash.parts" "$d/hash.parts.list" "$d/hash.reused" "$d/earlier.sha256.tmp"
+  started=$(date +%s%N)
+  t0=$(date +%s.%N)
   find "$ROOT" ! -type d -printf '%P\t%s\t%T@\n' > "$d/listing.raw" || fail "snapshot $d: find failed"
   LC_ALL=C sort "$d/listing.raw" > "$d/listing.all.tsv" || fail "snapshot $d: sort failed"
   rm -f "$d/listing.raw"
@@ -451,12 +758,35 @@ snapshot() {  # DIR before|after: the listing (before: without the stage's own f
   fi
   awk -F '\t' -v s="/stage=$STAGE/" 'index("/" $1 "/", s) == 0 && ("/" $1) ~ /\/stage=[^\/]+\// {print $1}' \
     "$d/listing.all.tsv" > "$d/earlier.files" || fail "snapshot $d: list of other stages' files failed"
-  (cd "$ROOT" && systemd-run --user --scope --quiet -p MemoryMax=2G -p MemorySwapMax=0 nice -n 19 ionice -c 3 \
-    xargs -r -d '\n' sha256sum < "$d/earlier.files") > "$d/earlier.sha256" || fail "snapshot $d: sha256sum failed"
+  t1=$(date +%s.%N)
+  hash_jobs
+  if [ "$2" = after ] && reuse_on && snap_source; then
+    src=$C/before
+    what="before's snapshot (size and mtime unchanged)"
+  fi
+  plan=$(python3 -I -c "$HASH_PY" plan "$d" "$HJ" "$src" "${SRC_STARTED:-0}") \
+    || fail "snapshot $d: the plan of the sha256 failed"
+  read -r taken todo bytes <<< "$plan"
+  [[ "$taken" =~ ^[0-9]+$ ]] && [[ "$todo" =~ ^[0-9]+$ ]] && [[ "$bytes" =~ ^[0-9]+$ ]] \
+    || fail "snapshot $d: the plan of the sha256 said '$plan'"
+  (cd "$ROOT" && systemd-run --user --scope --quiet -p MemoryMax=2G -p MemorySwapMax=0 -p "CPUQuota=$((HJ * 100))%" \
+    nice -n 19 ionice -c 3 xargs -r -d '\n' -P "$HJ" -n 1 -a "$d/hash.parts.list" \
+    sh -c 'xargs -r -d "\n" -a "$1" sha256sum -- > "$1.out"' sh) || fail "snapshot $d: sha256sum failed"
+  python3 -I -c "$HASH_PY" join "$d" > "$d/hash.join" 2>&1 \
+    || fail "snapshot $d: not every file hashed ($(head -c 300 "$d/hash.join"))"
   [ "$(wc -l < "$d/earlier.sha256")" = "$(wc -l < "$d/earlier.files")" ] || fail "snapshot $d: not every file hashed"
+  rm -rf "$d/hash.parts" "$d/hash.parts.list" "$d/hash.reused" "$d/hash.join"
+  t2=$(date +%s.%N)
   n_all=$(wc -l < "$d/listing.all.tsv")
   n_left=$(wc -l < "$d/listing.tsv")
+  log "snapshot $d: sha256 of $(wc -l < "$d/earlier.files") files of other stages: $taken taken from $what, $todo read ($bytes bytes) with $HJ processes; listing $(awk -v a="$t0" -v b="$t1" 'BEGIN {printf "%.1f", b - a}') s, sha256 $(awk -v a="$t1" -v b="$t2" 'BEGIN {printf "%.1f", b - a}') s"
   log "snapshot $d: $n_all files, $n_left listed ($((n_all - n_left)) of stage=$STAGE left out), $(wc -l < "$d/earlier.sha256") of other stages hashed"
+  if [ "$2" = before ] && reuse_on; then  # the record after's snapshot checks before it takes a sha256 from this one
+    printf '%s\n' "wave=$WAVE" "stage=$STAGE" "mode=before" "conf=$CONF_SHA" "root=$ROOT" "hashed=full" \
+      "listing=$(sha_of "$d/listing.all.tsv")" "earlier=$(sha_of "$d/earlier.sha256")" "started=$started" \
+      > "$d/snapshot.rec.tmp" && mv -f "$d/snapshot.rec.tmp" "$d/snapshot.rec" \
+      || log "snapshot $d: could not write its record; after will read every file"
+  fi
 }
 
 # --------------------------------------------------------------------------------------------------------------
@@ -541,8 +871,9 @@ rh_share() {  # 0 when another stage's full rehearsal of this wave rests on the 
 nos() { log "before: not shared${REC:+ ($REC)}: $*; every release is verified in full"; }
 fld() { sed -n "s/^$1=//p" "$REC" | head -n 1; }
 
-verify_record() {  # D MODE: after a full verification in a wave, the facts a later stage's before compares; never fails
-  local d=$1 r s h l e tmp=$1/verified.share.tmp
+verify_record() {  # D MODE [HOW]: after a full verification in a wave (HOW: how its releases were verified, default
+  # "in full"; card B-85), the facts a later stage's before compares; never fails
+  local d=$1 r s h l e tmp=$1/verified.share.tmp how=${3:-in full}
   rm -f "$d/verified.share" "$tmp"
   if ! code_sha; then
     log "$2: no record for wave $WAVE: the code's sha256 could not be taken"
@@ -567,7 +898,7 @@ verify_record() {  # D MODE: after a full verification in a wave, the facts a la
     echo "release=$r $s $h" >> "$tmp" || { rm -f "$tmp"; return 0; }
   done < "$d/releases.list"
   mv -f "$tmp" "$d/verified.share" || { rm -f "$tmp"; log "$2: no record for wave $WAVE: could not write it"; return 0; }
-  log "$2: recorded for wave $WAVE in $d/verified.share: $(wc -l < "$d/releases.list") releases verified in full, listing sha256 $l, earlier.sha256 sha256 $e, code sha256 $CODE_SHA"
+  log "$2: recorded for wave $WAVE in $d/verified.share: $(wc -l < "$d/releases.list") releases verified $how, listing sha256 $l, earlier.sha256 sha256 $e, code sha256 $CODE_SHA"
 }
 
 verify_share() {  # D: 0 when the newest record of this wave proves every release of D/releases.list verified on the root as
@@ -822,8 +1153,9 @@ run() {
   mark_done run
 }
 
-after() {  # always verifies in full; in a wave it records that verification for the next stage's before (card A-30)
-  local d=$C/after r ok=1 rc h0 h1 act sh=0
+after() {  # every live release verified in full, every retired one against its archive record (card B-85); in a wave
+  # it records that verification for the next stage's before (card A-30)
+  local d=$C/after r ok=1 rc h0 h1 act sh=0 ret=() how
   withdraw after
   read_conf
   rm -f "$d/verified.share"
@@ -842,7 +1174,17 @@ after() {  # always verifies in full; in a wave it records that verification for
   fi
   while IFS= read -r r; do
     [ "$sh" = 1 ] && echo "$(man_sha "$r") $r" >> "$d/manifests.sha256"
+    if [ -f "$ROOT/archived/release=$r.json" ]; then  # retired (catalog.archived_path): checked below, all at once
+      rm -f "$d/verify-$r.log"
+      ret+=("$r")
+      continue
+    fi
     verify "$r" "$d" || ok=0
+  done < "$d/releases.list"
+  if [ "${#ret[@]}" -gt 0 ]; then
+    retired_check "$d" "${ret[@]}" || ok=0
+  fi
+  while IFS= read -r r; do
     h0=$(hash_of "$C/before/verify-$r.log")
     h1=$(hash_of "$d/verify-$r.log")
     if [ -z "$h1" ] || [ "$h0" != "$h1" ]; then
@@ -850,12 +1192,14 @@ after() {  # always verifies in full; in a wave it records that verification for
       ok=0
     fi
   done < "$d/releases.list"
+  how="$(( $(wc -l < "$d/releases.list") - ${#ret[@]} )) verified in full and ${#ret[@]} retired against its archive record"
+  log "after: of $(wc -l < "$d/releases.list") releases, $how (card B-85)"
   [ "$ok" = 1 ] || fail "a published release failed verify after the build or its manifest hash changed"
   bb cli releases --root "$ROOT" > "$d/releases.txt" 2>&1
   rc=$?
   log "after: bio-box releases exit $rc"
   [ "$rc" = 0 ] || fail "bio-box releases exited $rc (read $d/releases.txt)"
-  [ "$sh" = 1 ] && verify_record "$d" after
+  [ "$sh" = 1 ] && verify_record "$d" after "($how)"
   mark_done after
 }
 

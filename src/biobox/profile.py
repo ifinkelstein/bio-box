@@ -57,8 +57,22 @@ class Profile:
     backfill_mem_max: str | None = None
     # Card B-86a: the backfill root its scans publish to (design §3.2; B-86c); unset: `<tmp>/backfill/root`.
     backfill_root: str | None = None
+    # Card B-91: the threads of a clustering step that runs alone in clustering in parts (each call run whole or its
+    # join, a one-process DEC-29 call, a `.cut`, a level's finish, the final `cluster`; `biobox.stage`,
+    # `cluster_serial_threads`): this many, at most the allowance at its launch, never below `--threads`, kmermatcher
+    # at most `KMERMATCHER_THREAD_KNEE`. Optional: a profile without it (or with null) gives those steps `--threads`,
+    # as before the card (the pod's).
+    cluster_serial_threads: int | None = None
+    # Card B-96 (DEC-117): the two levels' finishes of clustering in parts (`cluster.finish.nr90`, `cluster.finish.nr50`,
+    # each its card B-78b steps) run at the same time, their threads together within the allowance (`biobox.stage`,
+    # `_cluster_in_parts`). Optional: a profile without it (or with false) finishes NR90, then NR50 (DEC-77 (4)), as
+    # before the card (the pod's: its scratch cap needs NR90's intermediates freed before NR50's finish).
+    cluster_finish_concurrent: bool = False
 
     def __post_init__(self) -> None:
+        t = self.cluster_serial_threads
+        if t is not None and (isinstance(t, bool) or not isinstance(t, int) or t < 1):
+            raise ValueError(f"key 'cluster_serial_threads' must be a thread count of at least 1, got {t!r}")
         s = self.backfill_slice
         if s is not None and not (isinstance(s, str) and s.endswith(".slice") and len(s) > len(".slice")
                                   and "/" not in s and "-" not in s):

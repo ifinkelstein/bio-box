@@ -109,6 +109,14 @@ case "$IO_CLASS" in
   best-effort) IO_ARGS=(-c 2 -n 0) ;;
   *) die "bad BIOBOX_IO_CLASS '$IO_CLASS' (want idle or best-effort)" ;;
 esac
+# Card B-90: BIOBOX_DUCK_MEMORY_LIMIT (every builder's DuckDB cap, `biobox.io.duck_memory_limit`) reaches the image
+# only when passed (--cleanenv drops the host's environment). Unset or empty: nothing is added, as before.
+DUCK_ENV=()
+if [ -n "${BIOBOX_DUCK_MEMORY_LIMIT:-}" ]; then
+  [[ "$BIOBOX_DUCK_MEMORY_LIMIT" =~ ^[1-9][0-9]*(MB|GB)$ ]] \
+    || die "bad BIOBOX_DUCK_MEMORY_LIMIT '$BIOBOX_DUCK_MEMORY_LIMIT' (want digits then MB or GB, e.g. 32GB)"
+  DUCK_ENV=(--env "BIOBOX_DUCK_MEMORY_LIMIT=$BIOBOX_DUCK_MEMORY_LIMIT")
+fi
 IONICE_BIN=$(command -v ionice || true)
 IONICE_CMD=()
 [ -z "$IONICE_BIN" ] || IONICE_CMD=("$IONICE_BIN" "${IO_ARGS[@]}")
@@ -140,7 +148,7 @@ systemd-run --user --unit="$UNIT" --collect --quiet --same-dir \
   -p IOSchedulingClass="$IO_CLASS" -p StandardOutput="append:$LOG" -p StandardError="append:$LOG" \
   /bin/sh -c 'unit=$1; shift; sig=""; trap "sig=TERM" TERM; trap "sig=INT" INT; trap "sig=HUP" HUP; "$@"; rc=$?; [ -z "$sig" ] || echo "pod_run: $unit received SIG$sig"; use=$(systemctl --user show "$unit" -p CPUUsageNSec -p MemoryPeak 2>/dev/null | paste -sd" " -); case "$use" in *=[0-9]*) echo "pod_run: $unit usage $use";; esac; echo "pod_run: $unit exited $rc"; exit $rc' sh "$UNIT" \
   "${IONICE_CMD[@]}" "$NICE_BIN" -n "$NICE" "$SING" exec --cleanenv --env PYTHONUNBUFFERED=1 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "${BINDS[@]}" \
-  --env "BIOBOX_IMAGE_DIGEST=$SUM" "${ENVS[@]}" --env "BIOBOX_POD_UNIT=$UNIT" "$IMAGE" python -m biobox.cli "$@"
+  --env "BIOBOX_IMAGE_DIGEST=$SUM" "${DUCK_ENV[@]}" "${ENVS[@]}" --env "BIOBOX_POD_UNIT=$UNIT" "$IMAGE" python -m biobox.cli "$@"
 
 echo "pod_run: started $UNIT (MemoryMax=$MEM, MemorySwapMax=0, CPUQuota=$((THREADS * 100))%, IOSchedulingClass=$IO_CLASS, nice $NICE)"
 echo "pod_run: image $IMAGE $SUM"

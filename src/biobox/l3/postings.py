@@ -473,7 +473,7 @@ def run(root: Path, release: str, stages: list[str], gene_call_version: str = GE
     dict_files = io.part_files(root / f"l3/token_dict/release={release}")
     spec = table("token_postings")
     scratch = Path(tempfile.mkdtemp(prefix="biobox-postings-", dir=tmp))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": memory_limit,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(memory_limit),
                                  "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
     try:
         con.execute(f"CREATE VIEW tapes AS SELECT * FROM {tape_src}")
@@ -1017,7 +1017,7 @@ def _fresh(work: Path, name: str) -> tuple[Path, Path]:
 
 
 def _connect(memory_limit: str, scratch: Path):
-    return duckdb.connect(config={"threads": 1, "memory_limit": memory_limit,
+    return duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(memory_limit),
                                   "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
 
 

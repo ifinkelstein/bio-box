@@ -12,10 +12,14 @@ Pre-build and pod staging driver for:
 
 Subcommands:
     fetch-et1         OUT_DIR [--skip-mmetsp] [--skip-onekp] [--onekp-source gigadb|cyverse]
+    prep-et1          MMETSP_TAR WORK_DIR SAMPLES_TSV [--img-metadata EUKCENSUS_IMG_TSV]
     stage-et1         SAMPLES_TSV OUT_META_DIR OUT_FASTA_DIR [--final-fasta-dir DIR]
                       [--fasta-name et1_transcriptomes.fna.gz] [--min-len 1500]
                       [--dedup-isoforms] [--unsupported-code-policy defer|fallback_table6]
                       [--root ROOT] [--root-stages ...] [--owner-inputs NAME=DIR ...]
+                      [--owner-inputs-tsv TSV] [--owner-engine dict|duck] [--work-dir DIR]
+                      [--code-screen] [--object-source-name ...] [--object-source-release ...]
+                      [--object-license ...] [--redistributable true|false]
     build-ssrnap-bait OUT_DIR [--pfam-hmm PATH] [--hmms-dir PATH]
     bait-lgnrnap1     BAIT_HMM OUT_DIR [--decoy-hmm PATH] [--cutoffs-tsv PATH] [--cpus 6]
                       [--batch-size 50000] [--max-compressed-bytes BYTES] [--max-wall-s SEC]
@@ -158,6 +162,246 @@ _TABLE_6_RE = re.compile(
 )
 
 UNSUPPORTED_CODE_POLICIES = ("defer", "fallback_table6")
+
+# --------------------------------------------------------------------------------------------------
+# Stop-codon screen (card C-68, 2026-12-11): which codons end the reading frames of a sample's transcripts
+# --------------------------------------------------------------------------------------------------
+# MMETSP carries no taxonomy, only organism names (from EukCensus 2025's IMG metadata, where it has them), so a
+# ciliate whose genus the name rules above miss would be staged under table 1 and its TAA/TAG glutamines read as
+# stops. The screen compares, per transcript, the longest stop-free run over six frames under three stop sets
+# (TAA+TAG+TGA, TGA only, TAA+TAG only); in a coding transcript whose code reassigns a stop codon the run under the
+# true stop set is several times the run under the standard set. The medians of the two ratios over the sample's
+# longest transcripts decide the stop set; a confident screen that contradicts the name's table defers the sample.
+
+SCREEN_MAX_TRANSCRIPTS = 1_000
+SCREEN_MIN_TRANSCRIPTS = 50
+SCREEN_MIN_CODONS = 200  # a transcript enters the screen when its longest run under some stop set is this long
+SCREEN_LO = 1.6  # both median ratios below this: the standard stop set
+SCREEN_HI = 2.2  # one median ratio at or above this (and above the other): that stop set
+SCREEN_STOPSETS = {
+    "standard": (b"TAA", b"TAG", b"TGA"),
+    "tga_only": (b"TGA",),
+    "taa_tag_only": (b"TAA", b"TAG"),
+}
+SCREEN_CODES = {"standard": (1,), "tga_only": (6, 29, 30), "taa_tag_only": (10,)}
+_STOP_LOOKAHEAD_RE = re.compile(rb"(?=(TAA|TAG|TGA))")
+
+
+def _longest_runs(seq: bytes) -> tuple[int, int, int]:
+    """Longest stop-free run, in codons, over the six frames of `seq` under the standard stop set, TGA only, and
+    TAA+TAG only."""
+    s = seq.upper()
+    best = [0, 0, 0]
+    for strand_seq in (s, _revcomp(s)):
+        n = len(strand_seq)
+        pos: dict[bytes, list[int]] = {b"TAA": [], b"TAG": [], b"TGA": []}
+        for m in _STOP_LOOKAHEAD_RE.finditer(strand_seq):
+            pos[m.group(1)].append(m.start())
+        for f in range(3):
+            ncod = (n - f) // 3
+            for k, stops in enumerate(SCREEN_STOPSETS.values()):
+                idx = sorted((p - f) // 3 for c in stops for p in pos[c] if p >= f and (p - f) % 3 == 0)
+                prev, longest = -1, 0
+                for i in idx:
+                    longest = max(longest, i - prev - 1)
+                    prev = i
+                longest = max(longest, ncod - prev - 1)
+                best[k] = max(best[k], longest)
+    return best[0], best[1], best[2]
+
+
+_RC = bytes.maketrans(b"ACGTRYKMBDHVN", b"TGCAYRMKVHDBN")
+
+
+def _revcomp(seq: bytes) -> bytes:
+    return seq.translate(_RC)[::-1]
+
+
+def _median(xs: list[float]) -> float:
+    ys = sorted(xs)
+    n = len(ys)
+    if n == 0:
+        return 0.0
+    return ys[n // 2] if n % 2 else (ys[n // 2 - 1] + ys[n // 2]) / 2.0
+
+
+def screen_stop_set(
+    seqs: Iterable[bytes],
+    *,
+    max_transcripts: int = SCREEN_MAX_TRANSCRIPTS,
+    min_transcripts: int = SCREEN_MIN_TRANSCRIPTS,
+    min_codons: int = SCREEN_MIN_CODONS,
+    lo: float = SCREEN_LO,
+    hi: float = SCREEN_HI,
+) -> dict:
+    """The stop set a sample's transcripts use: `standard`, `tga_only`, `taa_tag_only`, `ambiguous` or `too_few`.
+
+    The `max_transcripts` longest sequences (ties by sequence) are screened; a transcript enters when its longest
+    run under any of the three stop sets is at least `min_codons`. `ratio_tga` and `ratio_taa_tag` are the medians,
+    over the entered transcripts, of (longest run under TGA only) / (longest run under the standard set) and of
+    (longest run under TAA+TAG only) / (longest run under the standard set)."""
+    chosen = sorted(seqs, key=lambda s: (-len(s), s))[:max_transcripts]
+    r_tga: list[float] = []
+    r_tt: list[float] = []
+    for s in chosen:
+        l_std, l_tga, l_tt = _longest_runs(s)
+        if max(l_std, l_tga, l_tt) < min_codons or l_std == 0:
+            continue
+        r_tga.append(l_tga / l_std)
+        r_tt.append(l_tt / l_std)
+    n = len(r_tga)
+    m_tga, m_tt = round(_median(r_tga), 4), round(_median(r_tt), 4)
+    if n < min_transcripts:
+        verdict = "too_few"
+    elif m_tga >= hi and m_tga > m_tt:
+        verdict = "tga_only"
+    elif m_tt >= hi and m_tt > m_tga:
+        verdict = "taa_tag_only"
+    elif m_tga < lo and m_tt < lo:
+        verdict = "standard"
+    else:
+        verdict = "ambiguous"
+    return {"n_screened": n, "ratio_tga": m_tga, "ratio_taa_tag": m_tt, "verdict": verdict}
+
+
+def reconcile_code_with_screen(routing: dict, screen: dict) -> dict:
+    """Apply the stop-codon screen to a name routing (`resolve_taxon_genetic_code`'s result).
+
+    A confident verdict (`standard`, `tga_only`, `taa_tag_only`) that admits the name's table keeps it; one that does
+    not defers the sample (`defer_reason` `code_screen_<verdict>_vs_name_table_<n>`), so no sample is staged under a
+    table its own transcripts contradict. `ambiguous` and `too_few` keep the name's routing and say so in
+    `screen_note`."""
+    out = dict(routing)
+    verdict = screen["verdict"]
+    out["screen_verdict"] = verdict
+    if routing["action"] != "stage":
+        out["screen_note"] = "not_applied_sample_already_deferred"
+        return out
+    code = routing["effective_transl_table"]
+    if verdict not in SCREEN_CODES:
+        out["screen_note"] = f"screen_{verdict}_name_table_kept"
+        return out
+    if code in SCREEN_CODES[verdict]:
+        out["screen_note"] = "screen_agrees"
+        return out
+    out.update({
+        "effective_transl_table": None,
+        "action": "defer",
+        "defer_reason": f"code_screen_{verdict}_vs_name_table_{code}",
+        "needed_capability": "et1_taxonomy_for_code",
+        "screen_note": "screen_contradicts_name",
+    })
+    return out
+
+
+# --------------------------------------------------------------------------------------------------
+# MMETSP organism names and the per-sample FASTA extraction (`prep-et1`)
+# --------------------------------------------------------------------------------------------------
+
+_MMETSP_ID_RE = re.compile(r"\((MMETSP\d{4})\)\s*$")
+_MMETSP_MEMBER_RE = re.compile(
+    r"^(?:\./)?MMETSP_assemblies_zenodo/(MMETSP\d{4})\.trinity_out_[0-9.]+\.Trinity\.fasta\.renamed\.fasta$"
+)
+
+
+def parse_mmetsp_organisms(lines: Iterable[str]) -> tuple[dict[str, str], list[tuple[str, str]]]:
+    """Organism names by MMETSP id from EukCensus 2025's IMG metadata rows (tab-separated; the study's sample
+    description ends `... - <organism and strain> (MMETSPnnnn)`). Returns (names, conflicts): an id named two ways
+    keeps the lexically first name and is listed in conflicts."""
+    names: dict[str, set[str]] = defaultdict(set)
+    for line in lines:
+        for field in line.rstrip("\n").split("\t"):
+            m = _MMETSP_ID_RE.search(field)
+            if not m:
+                continue
+            head = field[: m.start()].rstrip()
+            org = head.rsplit(" - ", 1)[1].strip() if " - " in head else ""
+            if org:
+                names[m.group(1)].add(org)
+    out: dict[str, str] = {}
+    conflicts: list[tuple[str, str]] = []
+    for mid in sorted(names):
+        orgs = sorted(names[mid])
+        out[mid] = orgs[0]
+        if len(orgs) > 1:
+            conflicts.append((mid, " | ".join(orgs)))
+    return out, conflicts
+
+
+def prep_et1_mmetsp(
+    tar_path: Path,
+    organisms: dict[str, str],
+    work_dir: Path,
+    samples_tsv: Path,
+    *,
+    source_name: str = "tower_et1",
+    source_release: str = "zenodo-3247846",
+    license_text: str = "CC BY 4.0 (stated by the tower batch-1 stager's report; no provider record kept)",
+) -> dict:
+    """Extract every MMETSP Trinity FASTA member of `tar_path` (streamed once) to `work_dir/fasta/<id>.fasta` and
+    write the samples table `stage-et1` reads, sorted by sample id. Members that are not MMETSP FASTA are listed in
+    `work_dir/skipped_members.tsv`."""
+    work_dir = Path(work_dir)
+    fa_dir = work_dir / "fasta"
+    fa_dir.mkdir(parents=True, exist_ok=True)
+    rows: list[dict] = []
+    skipped: list[list] = []
+    seen: set[str] = set()
+    with tarfile.open(tar_path, mode="r|*") as tf:
+        for mem in tf:
+            if not mem.isfile():
+                continue
+            m = _MMETSP_MEMBER_RE.match(mem.name)
+            if not m or m.group(1) in seen:
+                skipped.append([mem.name, mem.size, "not_mmetsp_fasta" if not m else "duplicate_sample_id"])
+                continue
+            sid = m.group(1)
+            seen.add(sid)
+            dest = fa_dir / f"{sid}.fasta"
+            tmp = dest.with_name(dest.name + ".tmp")
+            src = tf.extractfile(mem)
+            assert src is not None
+            h = hashlib.sha256()
+            with open(tmp, "wb") as out:
+                while chunk := src.read(1 << 20):
+                    out.write(chunk)
+                    h.update(chunk)
+            tmp.replace(dest)
+            rows.append({
+                "sample_id": sid,
+                "source_name": source_name,
+                "source_release": source_release,
+                "license": license_text,
+                "organism": organisms.get(sid, ""),
+                "taxonomy": "",
+                "fasta_path": str(dest),
+                "member": mem.name,
+                "member_bytes": mem.size,
+                "member_sha256": h.hexdigest(),
+            })
+    rows.sort(key=lambda r: r["sample_id"])
+    cols = ["sample_id", "source_name", "source_release", "license", "organism", "taxonomy", "fasta_path",
+            "member", "member_bytes", "member_sha256"]
+    samples_tsv = Path(samples_tsv)
+    samples_tsv.parent.mkdir(parents=True, exist_ok=True)
+    with open(samples_tsv, "w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh, delimiter="\t")
+        w.writerow(cols)
+        for r in rows:
+            w.writerow([r[c] for c in cols])
+    skipped.sort()
+    with open(work_dir / "skipped_members.tsv", "w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh, delimiter="\t")
+        w.writerow(["member", "bytes", "reason"])
+        w.writerows(skipped)
+    return {
+        "samples": len(rows),
+        "with_organism": sum(1 for r in rows if r["organism"]),
+        "without_organism": sorted(r["sample_id"] for r in rows if not r["organism"]),
+        "member_bytes": sum(r["member_bytes"] for r in rows),
+        "skipped_members": len(skipped),
+        "samples_tsv_sha256": c64._sha256_file(samples_tsv),
+    }
 
 
 def check_orfs_code_supported(code: int) -> bool:
@@ -422,8 +666,20 @@ def stage_et1(
     retrieved_at: str = "2026-11-24T00:00:00Z",
     threads: int = 2,
     memory_limit: str = "4GB",
+    code_screen: bool = False,
+    owner_engine: str = "dict",
+    work_dir: Path | None = None,
+    object_source_name: str = "mmetsp_1kp_et1",
+    object_source_release: str = "mmetsp-zenodo3247846_1kp-gigadb100910",
+    object_license: str = "CC BY 4.0 (MMETSP) / CC0 1.0 (1KP GigaDB)",
+    redistributable: bool = True,
 ) -> dict:
     """Stage `ET1` spliced protist & plant cDNA transcriptomes conforming to `s2_check_inputs.py`.
+
+    `code_screen=True` runs `screen_stop_set` on each sample's kept transcripts and applies
+    `reconcile_code_with_screen` (written to `code_screen.tsv`). `owner_engine="duck"` finds the contigs earlier
+    stages hold with card C-92's bounded DuckDB join (`c92_ext2_phg2_inputs._duck_ownership_from_parts`, scratch in
+    `work_dir`) instead of loading every earlier contig into a dict (`"dict"`, the default, for small owners).
 
     Each sample dict must provide:
       - `sample_id` (str), `source_name` (str), `source_release` (str), `license` (str)
@@ -442,9 +698,14 @@ def stage_et1(
     out_meta_dir.mkdir(parents=True, exist_ok=True)
     out_fasta_dir.mkdir(parents=True, exist_ok=True)
 
-    earlier_owners = c64._load_earlier_contig_owners(
-        root, root_stages, owner_inputs, threads=threads, memory_limit=memory_limit
-    )
+    if owner_engine not in ("dict", "duck"):
+        raise ValueError(f"owner_engine must be 'dict' or 'duck', got {owner_engine!r}")
+    earlier_owners: dict[bytes, str] = {}
+    if owner_engine == "dict":
+        earlier_owners = c64._load_earlier_contig_owners(
+            root, root_stages, owner_inputs, threads=threads, memory_limit=memory_limit
+        )
+    screen_rows: list[list] = []
 
     ordered_samples = sorted(samples, key=lambda s: (str(s["source_name"]), str(s["sample_id"])))
     fasta_path = out_fasta_dir / fasta_name
@@ -511,6 +772,28 @@ def stage_et1(
                     min_len=min_len,
                     dedup_isoforms=dedup_isoforms,
                 )
+                if code_screen:
+                    scr = screen_stop_set([r["seq"] for r in kept])
+                    routing = reconcile_code_with_screen(routing, scr)
+                    screen_rows.append([
+                        sid, src_name, org, bio_code, routing["matched_rule"], scr["n_screened"],
+                        f"{scr['ratio_tga']:.4f}", f"{scr['ratio_taa_tag']:.4f}", scr["verdict"],
+                        routing["screen_note"],
+                        "" if routing["effective_transl_table"] is None else routing["effective_transl_table"],
+                    ])
+                    if routing["action"] == "defer":
+                        counts["deferred_samples_code_screen"] += 1
+                        left_rows.append({
+                            "sample_id": sid,
+                            "source_name": src_name,
+                            "organism": org,
+                            "transcript_id": "*",
+                            "length": sum(r["length"] for r in kept),
+                            "reason": routing["defer_reason"],
+                            "needed_capability": routing["needed_capability"],
+                        })
+                        continue
+                    eff_code = routing["effective_transl_table"]
                 left_rows.extend(sample_left)
                 counts["below_min_len_transcripts"] += st.get("below_min_len", 0)
                 counts["below_min_len_bp"] += st.get("below_min_len_bp", 0)
@@ -591,6 +874,21 @@ def stage_et1(
     tmp_fasta.replace(fasta_path)
     fasta_sha256 = c64._sha256_file(fasta_path)
 
+    if owner_engine == "duck":
+        import c92_ext2_phg2_inputs as c92  # noqa: PLC0415 (heavy imports, only for the pod run)
+
+        work = Path(work_dir) if work_dir is not None else out_meta_dir / "owner_work"
+        work.mkdir(parents=True, exist_ok=True)
+        pw = c92._UidPartWriter(work / "et1_uids")
+        for uid in sorted(written_uids):
+            pw.add(uid, uid_len[uid])
+        pw.flush()
+        own = c92._duck_ownership_from_parts(
+            pw.parts, root, list(root_stages), dict(owner_inputs or {}), {}, work, threads, memory_limit
+        )
+        earlier_owners = own["owners"]
+    owner_stages_compared = [*(list(root_stages) if root is not None else []), *(owner_inputs or {})]
+
     shared_rows: list[list] = []
     shared_by_stage = Counter()
     shared_bases_by_stage = Counter()
@@ -607,10 +905,10 @@ def stage_et1(
 
     obj_staging = [{
         "path": str(fasta_path),
-        "source_name": "mmetsp_1kp_et1",
-        "source_release": "mmetsp-zenodo3247846_1kp-gigadb100910",
-        "license": "CC BY 4.0 (MMETSP) / CC0 1.0 (1KP GigaDB)",
-        "redistributable": True,
+        "source_name": object_source_name,
+        "source_release": object_source_release,
+        "license": object_license,
+        "redistributable": bool(redistributable),
         "retrieved_at": retrieved_at,
     }]
     obj_staging_path = out_meta_dir / "objects_staging.json"
@@ -657,6 +955,17 @@ def stage_et1(
         ["contig_uid", "owner_stage", "length"],
         shared_rows,
     )
+    scr_sha = ""
+    screen_verdicts: Counter = Counter()
+    if code_screen:
+        screen_rows.sort(key=lambda r: (r[1], r[0]))
+        screen_verdicts = Counter(f"{r[8]}:{r[9]}" for r in screen_rows)
+        scr_sha = _write_tsv(
+            out_meta_dir / "code_screen.tsv",
+            ["sample_id", "source_name", "organism", "name_transl_table", "matched_rule", "n_screened",
+             "ratio_tga", "ratio_taa_tag", "verdict", "screen_note", "effective_transl_table"],
+            screen_rows,
+        )
 
     left_path = out_meta_dir / "ET1_left_for_later.tsv.gz"
     with open(left_path, "wb") as raw_l:
@@ -705,6 +1014,11 @@ def stage_et1(
         "samples_by_bio_code": {str(k): v for k, v in sorted(bio_code_counts.items())},
         "genomes_by_source": dict(sorted(source_counts.items())),
         "counts": dict(sorted(counts.items())),
+        "owner_engine": owner_engine,
+        "owner_stages_compared": owner_stages_compared,
+        "redistributable": bool(redistributable),
+        "code_screen_tsv_sha256": scr_sha,
+        "code_screen_verdicts": dict(sorted(screen_verdicts.items())),
     }
     (out_meta_dir / "stage_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
@@ -1217,6 +1531,13 @@ def cmd_stage_et1(args: argparse.Namespace) -> None:
             })
 
     owner_inputs = {}
+    if args.owner_inputs_tsv:
+        with open(args.owner_inputs_tsv, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    k, v = line.split("\t", 1)
+                    owner_inputs[k] = Path(v)
     for item in args.owner_inputs or []:
         k, v = item.split("=", 1)
         owner_inputs[k] = Path(v)
@@ -1236,7 +1557,28 @@ def cmd_stage_et1(args: argparse.Namespace) -> None:
         retrieved_at=args.retrieved_at,
         threads=args.threads,
         memory_limit=args.memory_limit,
+        code_screen=args.code_screen,
+        owner_engine=args.owner_engine,
+        work_dir=Path(args.work_dir) if args.work_dir else None,
+        object_source_name=args.object_source_name,
+        object_source_release=args.object_source_release,
+        object_license=args.object_license,
+        redistributable=args.redistributable == "true",
     )
+    print(json.dumps(rep, indent=2))
+
+
+def cmd_prep_et1(args: argparse.Namespace) -> None:
+    organisms: dict[str, str] = {}
+    conflicts: list[tuple[str, str]] = []
+    if args.img_metadata:
+        with open(args.img_metadata, encoding="utf-8", errors="replace") as fh:
+            organisms, conflicts = parse_mmetsp_organisms(fh)
+    rep = prep_et1_mmetsp(Path(args.tar), organisms, Path(args.work_dir), Path(args.samples_tsv))
+    rep["organism_names"] = len(organisms)
+    rep["organism_name_conflicts"] = [list(c) for c in conflicts]
+    out = Path(args.work_dir) / "prep_report.json"
+    out.write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(rep, indent=2))
 
 
@@ -1573,7 +1915,22 @@ def main(argv: list[str] | None = None) -> None:
     p_se.add_argument("--retrieved-at", default="2026-11-24T00:00:00Z")
     p_se.add_argument("--threads", type=int, default=2)
     p_se.add_argument("--memory-limit", default="4GB")
+    p_se.add_argument("--owner-inputs-tsv", default=None, help="NAME<TAB>DIR per line, as --owner-inputs")
+    p_se.add_argument("--code-screen", action="store_true")
+    p_se.add_argument("--owner-engine", choices=("dict", "duck"), default="dict")
+    p_se.add_argument("--work-dir", default=None)
+    p_se.add_argument("--object-source-name", default="mmetsp_1kp_et1")
+    p_se.add_argument("--object-source-release", default="mmetsp-zenodo3247846_1kp-gigadb100910")
+    p_se.add_argument("--object-license", default="CC BY 4.0 (MMETSP) / CC0 1.0 (1KP GigaDB)")
+    p_se.add_argument("--redistributable", choices=("true", "false"), default="true")
     p_se.set_defaults(func=cmd_stage_et1)
+
+    p_pe = sub.add_parser("prep-et1")
+    p_pe.add_argument("tar")
+    p_pe.add_argument("work_dir")
+    p_pe.add_argument("samples_tsv")
+    p_pe.add_argument("--img-metadata", default=None, help="EukCensus 2025 IMG metadata TSV (organism names)")
+    p_pe.set_defaults(func=cmd_prep_et1)
 
     p_bb = sub.add_parser("build-ssrnap-bait")
     p_bb.add_argument("out_dir")

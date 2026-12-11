@@ -223,7 +223,7 @@ def run(root: Path, stage: str, circular: set[bytes] | frozenset | None = None,
     tools = provenance.tool_versions("pyarrow")
     counts = {"contigs": 0, "slots": 0}
     scratch = Path(tempfile.mkdtemp(prefix="biobox-tapes-", dir=tmp))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb"), "preserve_insertion_order": True})
 
     def contig_row(cu: bytes, length: int | None, circ: bool, fs: list[tuple]) -> dict:
