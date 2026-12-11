@@ -115,8 +115,8 @@ sources. It was measured, not staged (`c94_ulr1_unbinned_rescue.py measure`, the
 *Measured* (`/tmp/if2453/c94work/lr_compost_measure_report.json`; unit `c94-measure`, `21:34:26Z` to `21:47:19Z`,
 `12.9` CPU-minutes, `11.8` GB cgroup peak). The held contigs are the contigs of the `5,598` compost MAGs card C-90
 staged in `LR3A`; `0` are in `ULR1A` or any other stage. **`35.529` Gbp would be new**: a stage of its own
-(`ULR1B`, under `40` Gbp, so one stage), `redistributable: false`, if the PI wants it in a release; not staged by
-this card (the PI's brief named `ULR1A` only, DEC-119 (2)).
+(`ULR1B`, under `40` Gbp, so one stage), `redistributable: false`. The orchestrating session then asked for it
+(2026-12-11, card header amended "C-94 ULR1B = LR_COMPOST"): staged as `ULR1B`, §9.
 
 ## 5. Checks
 
@@ -155,7 +155,7 @@ this card (the PI's brief named `ULR1A` only, DEC-119 (2)).
   remainder a later `ULR` stage can take (CATALOG_GOAL §4.1).
 - `LR_ARC`'s two assemblies are of the same reads (`metaFlye` and `hifiasm-meta`), and `ULR1A` keeps both: exact
   copies are removed (DEC-27) but near-identical contigs are not, so part of `LR_ARC`'s `15.065` Gbp is redundant
-  (not measured; the card asked for both). A choice of one assembler, or a later clustering, is the PI's.
+  (not measured). The orchestrating session's answer (2026-12-11): keep both; the catalog keeps near-duplicates.
 
 ## 7. Staged files (`/tmp/if2453/s2/inputs/ULR1A/`, the template's `INPUTS`)
 
@@ -178,3 +178,57 @@ step needs a sidecar line set for every chain stage.
 `117` OK, `0` failed**, `rc=0`; `118` files, `10,000,668,406` B, `SHA256SUMS` sha256
 `7ab0604fc1758f9d11801ef384b8e16ae2e3e333bfbd771cb8b0fa26506da95e`, equal to the instance's (*measured*, `tower`,
 2026-12-11).
+
+## 9. Stage `ULR1B`: `LR_COMPOST` alone (`redistributable: false`)
+
+Asked for by the orchestrating session after §4 (2026-12-11; card C-94's header amended "C-94 ULR1B = LR_COMPOST"):
+the same rules as `ULR1A`, one source, `redistributable: false` (DEC-80 (3): no open source in it). Sources file
+`/tmp/if2453/c94work/scripts/ulr1b_sources.json` (`tower_lr_compost`, group `ulr1b_lr_compost`, `circular_rule:
+circular_yes`, licence recorded as the job list states it, no licence record). Unit `c94-stage-b` (same slice,
+`Nice=19`, `MemoryMax=64G`, `CPUQuota=200%`, the image), `2026-12-11T22:43:36Z` to `23:05:25Z`, `21.7` CPU-minutes;
+the cgroup memory peak reached the `64.0` GB limit (page cache of the spool and the input counted; `0` OOM events in
+the unit's journal, exit `0`) (*measured*, `journalctl`).
+
+Owners (`84` stages): the root's `56`, `ULR1A`'s `25` `r26.12.2` stages, and `ULR1A`, `JGIEXTM1`, `BIOPHGB` (the
+orchestrating session's list); `LR4WWA`, `LR4WWB`, `HOLOB1A`, `HOLOB1B` recorded only (`0` shared). `DRYPHG1` and
+`DRYPRO1` appeared in `/tmp/if2453/s2/inputs/` while this ran (no `genomes.json` in `DRYPHG1` yet) and are not owners;
+the chain's ownership step compares them.
+
+| | Records read | Candidates (`>= 10` kb, or `>= 5` kb circular/ITR) | Circular | DTR trimmed | ITR | Held, dropped | **New** |
+|---|---|---|---|---|---|---|---|
+| `LR_COMPOST` | `1,878,075` (`59,872,932,425` bp) | `1,406,263` (`55,994,360,047` bp) | `15,468` | `205` | `195` | `60,912` by `LR3A` (`20,464,996,568` bp) | **`1,345,351` contigs, `35,529,363,479` bp** |
+
+*Measured* (`/tmp/if2453/c94work/ulr1b_stage_report.json`), equal to the §4 measurement. **`1,345,351` genomes**
+(one-contig `kind="prokaryote"`, `"contig"`), **`13,749` circular** (of the `15,468` circular candidates, `1,719` were
+among the held contigs, *derived*), `0` repeated records, `0` left out, `0` held by `ULR1A`, `JGIEXTM1` or `BIOPHGB`;
+`35.529` Gbp is under `40` Gbp: one stage. DEC-65 classes: `exact` `205`, `partial` `605`, `long` `29`,
+`unresolved` `2`, `none` `1,405,422`. `ULR1B_left_for_later.tsv.gz` (`447,055` rows, `4,213,936` B, sha256
+`54b88275087e0530c3b81715917c622d4114c8f4fa93c2326fef7eba845c4d2e`): `447,054` linear `5..10` kb contigs without an ITR
+(`3,777,858,994` bp) and `1` per-member row for the `24,758` records under `5` kb (`100,673,776` bp).
+
+Files (`/tmp/if2453/s2/inputs/ULR1B/`): `147` files, `12,671,425,602` B (*measured*, `du -sb`): `135` parts
+`ulr1b_lr_compost.part-*` (`12,325,622,106` B), `genomes.json` (`179,399,151` B, sha256 `0af3eb7d…a2f012`),
+`objects.json` (`57,243` B, sha256 `52785b63…ec28f1f`), the record tables and `SHA256SUMS` (`146`
+lines, sha256 `19037a8a290e7e5d47f23eaf02bec3adee96efbf16245ac45803bb8701dd84bd`). Template
+`stages/templates/ULR1B.conf` (`DEPTH=called`, `GENECALL_MODE=gv-meta-c25`, `CRISPR=yes`,
+`AFTER=ULR1A,JGIEXTM1,BIOPHGB`, `137` `SUM=` lines, also appended to the B-82 sidecar as stage `ULR1B`).
+
+Checks:
+
+- `s2_check_inputs.py ULR1B genomes.json objects.json` (in the image on the instance, unit `c94-check-b`):
+  exit `0`, **`problems: []`**, `1,345,351` genomes and genome input rows, `13,749` circular rows, kinds
+  `["prokaryote"]`, codes `[11]`, quality `["contig"]`; byte pass `135` gzip objects, `1,345,351` records and contigs,
+  `35,529,363,479` bases, `0` contigs in no object, `630.0` CPU-s, `1,416,130,560` B peak RSS (*measured*,
+  `/tmp/if2453/c94work/ulr1b_s2_check.json`).
+- `stage_est.py conf stages/templates/ULR1B.conf --stage ULR1B --tree <tree> --sums <file>` (`python3 -I` in the
+  image on the instance): exit `0` (`DEPTH=called`, `GENECALL_MODE=gv-meta-c25`, `CRISPR=yes`, `AFTER=ULR1A JGIEXTM1
+  BIOPHGB`); its `137` sums are `137` lines of `SHA256SUMS` (*measured*, `grep -c -x -F -f`).
+- Mirror: `tower` pulled `/tmp/if2453/s2/inputs/ULR1B/` into `tower:/mnt/user/research-bulk/bio-box/sources/ULR1B/`
+  (`rsync -a --bwlimit=12000`, exit `0`), then `sha256sum -c SHA256SUMS` on `tower`: **`146` of `146` OK, `0`
+  failed**, `rc=0`; `147` files, `12,671,425,602` B, `SHA256SUMS` sha256
+  `19037a8a290e7e5d47f23eaf02bec3adee96efbf16245ac45803bb8701dd84bd`, equal to the instance's (*measured*, `tower`).
+- `r26_sync_sources_ledger.py verify` (test image on wilkcomp02) with `ULR1B.conf`: `OK: sources=242 url_forms=1100
+  conf_stages=78 remainders_checked=12`, exit `0` (*measured*).
+- Tests (DEC-121, targeted): `tests/r1/test_c94_ulr1_unbinned_rescue.py`, `test_r26_sync_sources_ledger.py`,
+  `test_stage_driver.py`, `test_a44_oci_pipeline_scripts.py` and `tests/r0` on the pod: `651` passed, `0` failed,
+  errors or skips, exit `0` (*measured*, `pod_pytest.sh -rA`).

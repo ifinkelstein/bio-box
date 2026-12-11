@@ -3585,11 +3585,15 @@ sources:
     measured_c94: >-
       card C-94, 2026-12-11: contigs.fasta.gz (copied to the OCI instance, /tmp/if2453/incoming/LR_COMPOST/, 4 of 4
       equal to tower's SHA256SUMS by sha256sum -c, 2026-12-11T21:01:29Z) kept out of ULR1A, being redistributable:
-      false (DEC-80 (3)), and measured only: 1,878,075 records, 1,406,263 contigs >= 10,000 bp or >= 5,000 bp
-      circular/ITR (55,994,360,047 bp), of which 60,912 (20,464,996,568 bp) are the LR3A compost MAGs' and 1,345,351
-      contigs / 35,529,363,479 bp would be new after 82 stages including ULR1A (*measured*,
-      c94_ulr1_unbinned_rescue.py measure); a stage ULR1B of it waits for the PI;
-      planning/measurements/2026-12-11_c94_ulr1_unbinned_rescue.md §4
+      false (DEC-80 (3)): 1,878,075 records, 1,406,263 contigs >= 10,000 bp or >= 5,000 bp circular/ITR
+      (55,994,360,047 bp), of which 60,912 (20,464,996,568 bp) are the LR3A compost MAGs' (*measured*,
+      c94_ulr1_unbinned_rescue.py measure); planning/measurements/2026-12-11_c94_ulr1_unbinned_rescue.md §4
+    staged_ulr1b: >-
+      card C-94, 2026-12-11 (the orchestrating session's answer; DEC-119, DEC-120, DEC-80 (3)): contigs.fasta.gz staged
+      alone as ULR1B on the OCI instance (/tmp/if2453/s2/inputs/ULR1B/, group ulr1b_lr_compost, redistributable:
+      false): 1,345,351 one-contig genomes (13,749 circular), 35,529,363,479 bp, all new after 84 stages (ULR1A's 81,
+      ULR1A, JGIEXTM1, BIOPHGB; the 60,912 LR3A contigs dropped) (*measured*); mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/ULR1B/; planning/measurements/2026-12-11_c94_ulr1_unbinned_rescue.md §9
     note: >-
       R-11 (2026-11-26): ONT-Open-Data is the job list's name for the bucket's terms, not a licence; no provider
       record of a licence was kept
