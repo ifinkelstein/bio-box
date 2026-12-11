@@ -98,6 +98,8 @@ esac
 for tool in systemctl systemd-run singularity "$HOST_PYTHON"; do
   command -v "$tool" > /dev/null 2>&1 || refuse "no $tool on PATH (run this on the instance, not in the image)"
 done
+HOST_PY=$(command -v "$HOST_PYTHON")  # absolute paths for the units: the user manager has its own PATH
+SING=$(command -v singularity)
 
 # ---- The profile, refdb.yaml and the HMM, read in the image --------------------------------------------------------
 CHECK_HMM=1
@@ -203,7 +205,7 @@ checks() {  # MODE: the STOP files, the blocking units, the slice's units, the d
   return 0
 }
 
-CTL_CMD=("$HOST_PYTHON" -I "$TREE/src/biobox/backfill_gate.py" control --slice "$SLICE" --mem-max "$MEM_MAX"
+CTL_CMD=("$HOST_PY" -I "$TREE/src/biobox/backfill_gate.py" control --slice "$SLICE" --mem-max "$MEM_MAX"
          --root "$ROOT" --side "$SIDE" --shard-threads "$CPUS" --jsonl "$LOGS/control.jsonl")
 CTL_RUN=(systemd-run --user --unit="$CTL_UNIT" --collect -p StandardOutput=append:"$LOGS/control.log"
          -p StandardError=append:"$LOGS/control.log" "${CTL_CMD[@]}")
@@ -214,8 +216,8 @@ DRV_ARGS=(backfill run --profile "$PROFILE" --root "$ROOT" --side "$SIDE" --libr
 DRV_RUN=(systemd-run --user --slice="$SLICE" --unit="$DRV_UNIT" --collect -p MemoryMax="$MEM_MAX" -p MemorySwapMax=0
          -p OOMScoreAdjust=1000 -p Nice=19 -p IOSchedulingClass=idle
          -p StandardOutput=append:"$LOGS/driver.log" -p StandardError=append:"$LOGS/driver.log"
-         singularity exec --cleanenv --bind "$BASE" --env PYTHONPATH="$TREE/src" "$IMAGE"
-         python -m biobox.cli "${DRV_ARGS[@]}")
+         "$SING" exec --cleanenv --env PYTHONUNBUFFERED=1 --bind /sys/fs/cgroup:/sys/fs/cgroup:ro --bind "$BASE"
+         --env PYTHONPATH="$TREE/src" "$IMAGE" python -m biobox.cli "${DRV_ARGS[@]}")
 
 # ---- stop and status ---------------------------------------------------------------------------------------------
 if [ "$MODE" = stop ]; then

@@ -227,6 +227,7 @@ def test_start_runs_the_controller_outside_the_slice_then_the_driver_in_it(host)
     assert f"--slice={SLICE}" in drv and "--user" in drv and "--collect" in drv
     for prop in ("MemoryMax=32G", "MemorySwapMax=0", "OOMScoreAdjust=1000"):
         assert prop in drv, (prop, drv)
+    assert "/sys/fs/cgroup:/sys/fs/cgroup:ro" in drv  # run-step reads its cgroup in the image, as pod_run.sh binds it
     args = _after(drv, "biobox.cli")
     assert args == ["backfill", "run", "--profile", str(host.profile), "--root", str(host.root), "--side",
                     str(host.side), "--library", "pfam", "39.0", str(host.hmm), "gathering", "--rate-factor", "1.574",
