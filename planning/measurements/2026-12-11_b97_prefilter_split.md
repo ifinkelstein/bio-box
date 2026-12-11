@@ -185,3 +185,14 @@ refused above about `1,366` Gbp.
   nr50_prefilter_split=True)`), so the B-49 reuse forecast is made against the plan the split train makes (§5's last
   point). `release_train.sh` builds `train_plan.py`'s arguments (`PLAN_ARGS`) and does not pass it yet: that file is
   not in this card's files. The forecast is shown, not acted on (build-stage decides reuse).
+
+### 6.3 The split call's CPU: held
+
+The card's item (4) (the CPU estimate adds the split's cost, `(N - 1) x 4.4e-7` CPU-s per target residue, B-92 §2.3,
+*derived*) is written and tested but not in this branch. To reach the DEC-64 guard, the cost must go into the cut
+record's part estimate (`parts[0].cpu_min`, which `train_est.check_rates` compares a one-part call against), and that
+fails card B-97's `test_b97_with_the_option_the_plan_records_it_and_step0s_cut_records_n`, which asserts that the
+split record equals the unsplit one apart from `prefilter_split`. The card allows only the anchor's numbers of B-97's
+tests to be migrated. Until the orchestrating session decides, the guard compares the split call against the unsplit
+estimate. At `r26.12.2`'s `N = 4–8` the extra is about `1,757–4,658` CPU-min (*derived*, `1,100–1,250` Gbp, §6.2's
+`R`), and each extra split was `+20%` of `r26.12.1`'s measured `1,162.6` CPU-min call (*derived*: `233 / 1,162.6`).
