@@ -1977,7 +1977,19 @@ sources:
       c7e3def752db46da5cfdd189115c6eacdf45e9da8254d3ae538d81c30c3237e8, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower
       as of 2026-11-28T23:56:18Z; all 4 Dryad SHA-256 digests and gzip -t checks passed)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/PEONY_PIGEON3/
-    approved: "under DEC-50 (entry written by card C-67 on 2026-11-24 before any fetch) and by the PI, 2026-11-28 10:11 & 16:37 CST (DEC-89 (2))"
+    fetched_pod: >-
+      2026-12-11 by scripts/orchestrator/relay_to_pod.sh --streams 1 from tower (no second fetch from Dryad; card C-67
+      part 2): PEONY1.3_Nov26.fa.gz and PIGEON3.0.fa.gz to /stor/scratch/Wilke/if2453/bio-box-staging/V4/dl/, the CSV
+      and README to /tmp/if2453/c67/V4/dl/; 4 of 4 verified against tower's SHA256SUMS, which equal the Dryad
+      digests above (*measured*, wilkcomp02, 2026-12-11)
+    staged: >-
+      card C-67 part 2, 2026-12-11 (DEC-119): stage V4 in /tmp/if2453/s2/inputs/V4/ (v4_peony_pigeon3.fna,
+      29,968,170,548 B, sha256 3b6ac2455ddcfaaa88148f9500b8fd26f5693bc6db8ceb6935d34d42ee774308): 2,235,267 records
+      (PEONY 1,088,256; PIGEON 1,147,011, not the 1,351,223 of the Dryad abstract) -> 1,168,985 distinct vOTUs,
+      29,882,973,724 bp, 100,862 circular after DEC-65 exact DTR trims; 1,148,652 contigs / 29,214,682,855 bp new
+      after 79 stages S1..PHG2 (*measured*); B-82 split set (112 parts) in /tmp/if2453/c67/V4.split/; both mirrored
+      to tower:/mnt/user/research-bulk/bio-box/sources/V4/ and sources/V4.split/;
+      planning/measurements/2026-12-11_v4_inputs.md
   - name: emerge_stordalen_2019_hifi
     what: >-
       EMERGE Stordalen Mire, Sweden (2019) long-read, short-read, and hybrid MAGs (733 MAGs) and metadata table;
