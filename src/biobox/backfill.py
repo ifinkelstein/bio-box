@@ -52,8 +52,14 @@ own cgroup `/user.slice/user-<uid>.slice/user@<uid>.service/<slice>/<unit>/...`,
 every run-step it starts is in the slice, left out of the build's count and frozen with it; and only where run-step
 would open no `systemd-run --user --scope` of its own (`runstep.memory_cap` finds a cap above it, or none is
 possible), since such a scope would start outside the slice. Otherwise it refuses (exit 2) before anything is run.
-The unit itself (`systemd-run --user --slice=<slice> --unit=biobox-bf-<n> ...`) is started by the controller or the
-runbook (cards B-86b, B-86f). Without the key (the pod, DEC-109 (5)) it runs as any job of the account and counts.
+The unit itself (`systemd-run --user --slice=<slice> --unit=biobox-bf-<n> ...`) is started by the runbook (card
+B-86f); the controller does not start it. Without the key (the pod, DEC-109 (5)) it runs as any job of the account
+and counts.
+
+The controller (cards B-86b, B-86g) that gates the slice to whole idle cores lives in `biobox.backfill_gate`, run on
+the host by `python3 -I src/biobox/backfill_gate.py control --slice S --mem-max M --root D [--side B] ...` (it calls
+`systemctl --user`, which the image lacks, so it uses the standard library alone); its names (`Gate`, `Controller`,
+`control`, `topology`, ...) are re-exported here.
 
 Admission (card B-86d, design §3.3):
 
@@ -102,6 +108,8 @@ import yaml
 
 from biobox import ids, runstep
 from biobox import stage as bs
+from biobox.backfill_gate import (HOLD_S, MARGIN_CORES, MEM_HEADROOM_BYTES, POLL_S, Controller,  # noqa: F401
+                                  Gate, control, mem_available, topology)
 from biobox.l0seq import store
 from biobox.l1 import domains
 from biobox.l1.genecall import GENE_CALL_VERSION

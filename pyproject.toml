@@ -25,6 +25,7 @@ dev = [
     "mutmut>=3.8.1",
     "polars>=2.1.0",
     "pytest>=8",
+    "pytest-xdist>=3.8.0",
 ]
 
 [build-system]

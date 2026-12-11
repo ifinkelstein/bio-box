@@ -8,7 +8,8 @@
 # $BIOBOX_POD_CI/<name> on the pod and pytest runs there with that tree's src/ first on the path.
 # --golden also sets BIOBOX_GOLDEN_DIR, so ring R3 runs.
 # --shards N (only without explicit test paths) splits the test files over N pytest processes
-#   that run at once; each prints its own summary line and the script fails if any shard fails.
+#   that run at once; each prints its own summary line and the script fails if any shard fails. The files are cut
+#   by scripts/test_shards.py, as `ci` cuts its jobs (card C-103).
 #   Timing (measured, wilkcomp02, 2026-11-13, card C-29): 2 shards of 2 threads took 3,047 s and 4,761 s
 #   (51 and 80 minutes) while a 32-thread build ran beside them. The shard count must fit the account's
 #   thread cap (AGENTS.md §7.2, a total over everything the account runs); 8 shards do not fit by day.
@@ -214,16 +215,14 @@ if [ "$SHARDS" -le 1 ] || [ -n "$ARGS" ]; then
 fi
 
 OUT=$(mktemp -d)
-FILES=$(cd "$TOP" && find tests -name 'test_*.py' | sort)
-i=0
-for f in $FILES; do
-  k=$((i % SHARDS))
-  printf "%s " "$f" >> "$OUT/files.$k"
-  i=$((i + 1))
+# Card C-103: the cut `ci` makes (scripts/test_shards.py, beside this script): by file, or balanced by the tree's
+# durations file when it has one. It prints nothing for an empty shard.
+for k in $(seq 0 $((SHARDS - 1))); do
+  python3 "$(dirname "$0")/test_shards.py" --root "$TOP" --parts "$SHARDS" --part "$k" > "$OUT/files.$k"
 done
 PIDS=""
 for k in $(seq 0 $((SHARDS - 1))); do
-  [ -f "$OUT/files.$k" ] || continue
+  [ -s "$OUT/files.$k" ] || continue
   ( set +e; run "$k" "$(cat "$OUT/files.$k")" > "$OUT/log.$k" 2>&1; echo $? > "$OUT/rc.$k" ) &
   PIDS="$PIDS $!"
 done

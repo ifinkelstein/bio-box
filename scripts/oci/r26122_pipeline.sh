@@ -7,27 +7,35 @@
 #    the first stage is built, never beside a build;
 #  - SAG1's inputs were an earlier variant and the wave stopped at SAG1: here every stage's SUM= files are read at its
 #    INPUTS path before the wave (as check_r26121_sums.py did), and a failure names the stage;
-#  - the instance billed while people decided between steps: here r26.12.1's RELAYED starts the chain, and the gates of
-#    oracle-compute.md §8.3 are checked from files on the instance and tower's verified sums.
+#  - the instance billed while people decided between steps: here r26.12.1's RELAY_READY starts the chain (card A-44d),
+#    and the gates of oracle-compute.md §8.3 are checked from files on the instance and tower's verified sums;
+#  - only the tower_verified gate and the retire need r26.12.1's relay finished (card A-44d): every step up to the
+#    train rehearsal runs beside the relay of r26.12.1's release tar, and the chain waits for RELAYED only after it.
 #
 # Steps, in order; each writes $P/<step>.DONE and a relaunch skips the finished ones:
-#   wait         r26.12.1's RELAYED ($P1/RELAYED) and tower's verified sums of r26.12.1 ($P/tower/SHA256SUMS.r26_12_1,
-#                pushed by `tower_relay.sh attest`), looked for every POLL_S, at most WAIT_PREV_S.
+#   wait         r26.12.1's RELAY_READY ($P1/RELAY_READY: its train and release tar done), looked for every POLL_S, at
+#                most WAIT_PREV_S; its FAILED, if any, is logged while waiting. A wait.DONE the old rule wrote stands.
 #   tree         TREE_SRC copied to $P/tree; the promoted confs are written there, never into TREE_SRC.
 #   split_sums   in that copy, each chain template's SUM= lines replaced by its split set's (B-82 Part 2's sidecar,
 #                SPLIT_SUMS, read by stage), so the gates, the ownership, the confs and the inputs check all use them.
 #   metrics      oci_metrics.py in its own unit until $P/RELAYED (or 336 h).
-#   gates        every gate of card A-44 into $P/GATES.json (value, threshold, pass); one failed gate writes FAILED.
+#   gates        every gate of card A-44 but tower_verified into $P/GATES.json (value, threshold, pass); one failed gate
+#                writes FAILED. Card B-97b: nr50_peak projects the split train's NR50 step 0 (NR50_PREFILTER_SPLIT=1,
+#                N from the tree's own ladder) and fails when the ladder refuses; with RETIRE_PREV=1 the disk gate
+#                credits the bytes the retire (before the wave) frees.
 #   ownership    card A-29's exact contig ownership (a29_r26_11_5_chain.compute) over r26.12.1's root and the chain, in
 #                the image, into $P/promote/ownership.json (read only on the root and the inputs).
 #   promote      the report checked (no problem, no EXPECT discrepancy, measured new bases within GATE_PROJECTION_MISS
 #                of R26122_NEW_GBP, which the gates projected from), then card A-29's promote writes the chain's confs
 #                and their note into $P/tree; copies in $P/promoted (recorded in the repository afterwards).
 #   inputs       every SUM= file of every promoted conf at its INPUTS path, read only; a failure names the stage.
+#   train_rh     release_train.sh rehearse, alone on the host.
+#   wait_relayed card A-44d: r26.12.1's RELAYED and tower's verified sums of r26.12.1 ($P/tower/SHA256SUMS.r26_12_1,
+#                pushed by `tower_relay.sh attest`), looked for every POLL_S, at most WAIT_PREV_S; then the
+#                tower_verified gate, recorded in GATES.json beside the others; a failure writes FAILED.
 #   retire       only with RETIRE_PREV=1 (card A-44c, DEC-98 (1); default 0): `bio-box release retire --keep-latest 0`
 #                of r26.12.1 as the r26.12.1 pipeline retired r26.11.4, only when the tower_verified gate passed, so
 #                that no stage's `after` verifies r26.12.1 in full (B-85 spares only retired releases).
-#   train_rh     release_train.sh rehearse, alone on the host.
 #   wave         stage_wave.sh --rehearse-kinds over the chain (one full rehearsal per conf kind, all before the first
 #                stage), CPUS=8 SCAN_JOBS=8 (§8.2 3a), the oci_bm_opt3 profile. RESUME_AT and FROM_MODE resume a wave
 #                that stopped (stage_wave.sh --resume-at; the stages keep the rehearsal markers of the first wave).
@@ -117,14 +125,19 @@ PREV_LAST=${STAGES_R26121##* }
 SPLIT_SUMS=${SPLIT_SUMS-planning/measurements/2026-12-08_b82_split_sums.tsv}
 # ---- Settings (oracle-compute.md §6 and §8.2 3a) ---------------------------------------------------------------------
 WAVE_ENV=(T=72 CPUS=8 SCAN_JOBS=8 Q=72 MEM=460G SCRATCH_MAX_GB=1500)
-TRAIN_ENV=(CAP=72 MEM=460G PACK_PARTS=48 PACK_MEM=256G EX_MEM=128G START_MIN_GB=250 TMP_MIN_GB=100)
+# Card B-97b (DEC-119 (5)): r26.12.2's NR50 step-0 prefilter runs B-97's fixed target split (release_train.sh passes
+# --nr50-prefilter-split to build-stage); a setting of this chain, not read from the launch's environment. The gates
+# step projects the nr50_peak gate with it.
+NR50_PREFILTER_SPLIT=1
+TRAIN_ENV=(CAP=72 MEM=460G PACK_PARTS=48 PACK_MEM=256G EX_MEM=128G START_MIN_GB=250 TMP_MIN_GB=100
+           NR50_PREFILTER_SPLIT=$NR50_PREFILTER_SPLIT)
 REQUIRE_REHEARSE_KINDS=${REQUIRE_REHEARSE_KINDS:-1}  # 0: the PI lets each conf kind rehearse at its first stage, in the wave
 RETIRE_PREV=${RETIRE_PREV:-0}  # card A-44c: 1 retires r26.12.1 (--keep-latest 0) after inputs, before train_rh; the PI's choice (DEC-98 (1))
 TOWER_BACKUPS=tower:/mnt/user/research-bulk/bio-box/root_backups  # the --copy location the r26.12.1 pipeline's retire step gave (oracle-compute.md §1.2)
 RESUME_AT=${RESUME_AT:-}
 FROM_MODE=${FROM_MODE:-}
 POLL_S=${POLL_S:-300}
-WAIT_PREV_S=${WAIT_PREV_S:-345600}  # 96 h for r26.12.1's train and relay
+WAIT_PREV_S=${WAIT_PREV_S:-345600}  # 96 h for each wait: r26.12.1's RELAY_READY (step wait), its RELAYED (wait_relayed)
 SUM_JOBS=${SUM_JOBS:-16}            # sha256 processes of the inputs check (the host is otherwise idle then)
 OWN_WORKERS=${OWN_WORKERS:-12}      # FASTA readers of the ownership run (card A-32 ran 3 in 12.3 GB, 18 min for 151 Gbp)
 OWN_MEM=${OWN_MEM:-96G}             # estimate: duckdb's 4 GB plus a reader's rows and buffers each
@@ -188,21 +201,26 @@ log "chain start (pid $$; dry run $DRY_RUN; approved: $GATES_APPROVED; tree sour
 cat > "$HELPER.tmp" << 'PY'
 """Card A-44: the checks of scripts/oci/r26122_pipeline.sh, written by it into its directory and run from there.
 
-    gates      every gate of the card into one JSON document; exit 0 when all pass, 1 when one fails
+    gates      every gate of the card but tower_verified into one JSON document; exit 0 when all pass, 1 when one fails
+    tower      card A-44d: the tower_verified gate added to that document (after RELAYED); exit 0 when all pass
     sums       every SUM= file of the confs at its INPUTS path, read only; exit 1 naming each stage that fails
     ownership  card A-29's exact ownership (a29_r26_11_5_chain.compute) over the previous release's root and the chain
                (in the image: duckdb, pyarrow, biobox)
     promote    the ownership report checked, then card A-29's promote: the chain's confs and their note, in the tree
-All but ownership run on the host's python3 -I (standard library, and the tree's stage_est.py and card A-29's module).
+All but ownership run on the host's python3 -I (standard library, and the tree's stage_est.py and card A-29's module;
+card B-97b: the ladder of biobox.l2.cluster and the retire rule of biobox.catalog read from the tree's source alone).
 """
 from __future__ import annotations
 
+import __future__
 import argparse
+import ast
 import hashlib
 import json
 import os
 import re
 import socket
+import stat
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -331,6 +349,174 @@ def sums_cmd(a):
 # ---- the gates ------------------------------------------------------------------------------------------------------
 def gate(value, threshold, passed, **info):
     return {"value": value, "threshold": threshold, "pass": bool(passed), **info}
+
+
+# ---- card B-97b: the build's own code, read from the tree with the standard library ---------------------------------
+LADDER = ("NR50_STEP0", "DEC116", "PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26112", "PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26121",
+          "PREFILTER_SPLIT_BYTES_PER_RESIDUE", "PREFILTER_SPLIT_THREADS", "PREFILTER_SPLIT_Q",
+          "PREFILTER_SPLIT_PEAK_GB_MAX", "PREFILTER_SPLIT_MAX", "prefilter_split_peak_gb", "prefilter_split")
+RETIRE = ("RETIRED_TABLES", "_is_retirable_entry")
+NR50_STEP0 = "cluster.nr50.11.prefilter"  # checked against the tree's cluster.py when its ladder is read
+
+
+def _from_source(path, names):
+    """The module-level assignments and functions `names` of a source file of the tree, compiled and run alone (the
+    module's imports, duckdb and pyarrow among them, are not on the host's python3): the build's own code, not a copy.
+    ValueError when the file cannot be read or one of the names is not in it."""
+    path = Path(path)
+    try:
+        mod = ast.parse(path.read_text(encoding="utf-8"), str(path))
+    except (OSError, SyntaxError, ValueError) as e:
+        raise ValueError(f"{path}: {e}") from None
+    keep = []
+    for node in mod.body:
+        if isinstance(node, ast.FunctionDef) and node.name in names:
+            keep.append(node)
+        elif isinstance(node, ast.Assign) and all(isinstance(t, ast.Name) and t.id in names for t in node.targets):
+            keep.append(node)
+    ns = {"__name__": f"tree:{path.name}"}
+    exec(compile(ast.Module(body=keep, type_ignores=[]), str(path), "exec",
+                 flags=__future__.annotations.compiler_flag, dont_inherit=True), ns)
+    missing = [k for k in names if k not in ns]
+    if missing:
+        raise ValueError(f"{path}: no {', '.join(missing)}")
+    return ns
+
+
+def split_ladder(tree, bytes_per_residue=None):
+    """NR50 step 0's target-split ladder of the tree's build (biobox.l2.cluster.prefilter_split, its peak and its
+    constants, card B-97); with `bytes_per_residue`, the same ladder at that anchor."""
+    ns = _from_source(Path(tree, "src", "biobox", "l2", "cluster.py"), LADDER)
+    if bytes_per_residue is not None:
+        ns["PREFILTER_SPLIT_BYTES_PER_RESIDUE"] = bytes_per_residue
+    return ns
+
+
+def retire_rule(tree):
+    """Which manifest files `bio-box release retire` removes (biobox.catalog.RETIRED_TABLES, _is_retirable_entry)."""
+    return _from_source(Path(tree, "src", "biobox", "catalog.py"), RETIRE)
+
+
+def nr50_gate(rd, cut_p, tree, peaks, total_ratio, max_gb, split_on):
+    """The nr50_peak gate. Unsplit (card A-44): the largest peak of the previous release's NR50 prefilter records x the
+    total-Gbp ratio. With the split (card B-97b, DEC-119 (5)): from the previous release's NR50 step-0 cut record
+    `cut_p` (its target residues R0, its split N0) the release's target residues R = R0 x the ratio, N = the tree's
+    ladder at R (the build's prefilter_split; refused above its largest N: the gate fails), and the peak
+    U x (q + (1 - q) / N), U = R x bytes per residue, at each anchor: the code's two release points (r26.11.2, 8.539 B;
+    r26.12.1, 6.68 B) and the previous release's own records (its step-0 peak / (q + (1 - q) / N0) / R0). The value is
+    the largest of them and of the other NR50 prefilter records' unsplit projections. Without the cut record R and N
+    are not known: the unsplit projection is gated (N = 1, the safe side for the peak)."""
+    top = max(peaks, key=peaks.get) if peaks else None
+    proj = round(peaks[top] / 1e9 * total_ratio, 1) if top else None
+    base = {"unit": "GB (1e9 B), projected", "measured_gb": round(peaks[top] / 1e9, 2) if top else None, "step": top,
+            "records": len(peaks), "scale": round(total_ratio, 4)}
+    unsplit_how = ("the largest peak_rss_bytes of r26.12.1's cluster.nr50.*.prefilter* records x "
+                   "(r26.12.1 + r26.12.2 new Gbp) / r26.12.1 Gbp, proteins taken as proportional to bases")
+    if not split_on:
+        return gate(proj, max_gb, proj is not None and proj <= max_gb, **base, how=unsplit_how, split={"on": False})
+    s = {"on": True, "decisions": "DEC-116 (2), DEC-119 (5); card B-97b", "previous_cut": str(cut_p), "n": None,
+         "refused": None, "problems": []}
+    if not cut_p.is_file():
+        s["why"] = (f"no cut record {cut_p} of the previous release's NR50 step 0: its target residues, and so N, are "
+                    "not known; the unsplit projection (N = 1, the safe side for the peak) is gated")
+        return gate(proj, max_gb, proj is not None and proj <= max_gb, **base, how=unsplit_how, split=s)
+    problems = s["problems"]
+    r0 = n0 = ns = None
+    try:
+        cut = json.loads(cut_p.read_text(encoding="utf-8"))
+        ps = cut.get("prefilter_split") or {}
+        r0 = int(ps["target_residues"]) if "target_residues" in ps else int(sum(p["units"] for p in cut["parts"]))
+        n0 = int(ps.get("n", 1))
+        if r0 <= 0 or n0 < 1:
+            raise ValueError(f"target residues {r0}, split {n0}")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        problems.append(f"{cut_p}: no target residues or split ({e})")
+    try:
+        ns = split_ladder(tree)
+        if ns["NR50_STEP0"] != NR50_STEP0:
+            problems.append(f"the tree's NR50 step 0 is {ns['NR50_STEP0']}, not {NR50_STEP0}")
+    except ValueError as e:
+        problems.append(f"the tree's ladder: {e}")
+    peak0 = peaks.get(NR50_STEP0)
+    if peak0 is None:
+        problems.append(f"no peak_rss_bytes in the previous release's run record of {NR50_STEP0} ({rd})")
+    try:
+        s["previous_threads"] = json.loads((rd / f"{NR50_STEP0}.json").read_text()).get("threads")
+    except (OSError, ValueError, AttributeError):
+        s["previous_threads"] = None
+    others = [v for k, v in peaks.items() if k != NR50_STEP0]
+    s["others_gb"] = round(max(others) / 1e9 * total_ratio, 1) if others else None
+    how = ("card B-97b, the split: R = the previous release's NR50 step-0 target residues (its cut record) x the "
+           "total-Gbp ratio; N = the tree's ladder (biobox.l2.cluster.prefilter_split) at R, refused above its largest "
+           "N; the value is the largest of U x (q + (1 - q) / N), U = R x bytes per residue at each anchor (the code's "
+           "r26.11.2 and r26.12.1 points, and the previous release's step-0 peak / (q + (1 - q) / N0) / R0), and of the "
+           "other NR50 prefilter records' peaks x the ratio (not split)")
+    if problems:
+        s["why"] = "; ".join(problems)
+        return gate(None, max_gb, False, **base, unsplit_gb=proj, how=how, split=s)
+    q = ns["PREFILTER_SPLIT_Q"]
+    r = round(r0 * total_ratio)
+    try:
+        n, s["refused"] = ns["prefilter_split"](r), False
+    except ValueError as e:
+        n, s["refused"], s["why"] = None, True, str(e)
+    s.update(n=n, target_residues=r, previous_target_residues=r0, previous_n=n0, q=q,
+             factor=round(q + (1 - q) / n, 6) if n else None, ladder_peak_gb_max=ns["PREFILTER_SPLIT_PEAK_GB_MAX"],
+             ladder_threads=ns["PREFILTER_SPLIT_THREADS"], ladder_max_n=ns["PREFILTER_SPLIT_MAX"])
+    anchors = {}
+    for key, bpr, src in (
+            ("r26.11.2", ns["PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26112"], "biobox.l2.cluster (derived: 39.57 GB over "
+             "4,633,835,937 residues, measured, wilkcomp02)"),
+            ("r26.12.1", ns["PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26121"], "biobox.l2.cluster (derived: 212.5 GB over "
+             "31,809,611,959 residues, measured, OCI, 2026-12-10)"),
+            ("measured", peak0 / (q + (1 - q) / n0) / r0, f"derived: {NR50_STEP0}'s peak_rss_bytes {peak0} / "
+             f"(q + (1 - q) / {n0}) / {r0} target residues of {cut_p}")):
+        at = split_ladder(tree, bpr)
+        try:
+            own_n = at["prefilter_split"](r)
+        except ValueError:
+            own_n = None
+        anchors[key] = {"bytes_per_residue": bpr, "source": src, "unsplit_gb": round(bpr * r / 1e9, 3),
+                        "peak_gb": round(at["prefilter_split_peak_gb"](r, n), 3) if n else None,
+                        "n": own_n}
+    s["ladder_bytes_per_residue"] = ns["PREFILTER_SPLIT_BYTES_PER_RESIDUE"]
+    s["anchors"] = anchors
+    if n is None:
+        return gate(None, max_gb, False, **base, unsplit_gb=proj, how=how, split=s)
+    value = round(max([x["peak_gb"] for x in anchors.values()] + ([s["others_gb"]] if others else [])), 1)
+    return gate(value, max_gb, value <= max_gb, **base, unsplit_gb=proj, how=how, split=s)
+
+
+def retire_frees(root, tree, prev):
+    """Card B-97b: the bytes `bio-box release retire` of `prev` frees from the root: the manifest's files the CLI
+    removes (the tree's catalog._is_retirable_entry), as they are on disk now (a file that is not there, or that has
+    another link, frees nothing). Its part records (l2/cluster_plan, l3/*_plan: kilobytes) are not counted."""
+    info = {"files": 0, "frees_b": 0, "notes": []}
+    man_p = root / "manifests" / f"release={prev}.json"
+    try:
+        files = json.loads(man_p.read_text(encoding="utf-8")).get("files") or []
+    except (OSError, ValueError, AttributeError) as e:
+        info["notes"].append(f"{man_p}: {e}: nothing counted")
+        return info
+    if not files:
+        info["notes"].append(f"{man_p} lists no files: nothing counted")
+        return info
+    try:
+        rule = retire_rule(tree)
+    except ValueError as e:
+        info["notes"].append(f"the tree's retire rule: {e}: nothing counted")
+        return info
+    for e in files:
+        if not isinstance(e, dict) or not isinstance(e.get("path"), str) or not rule["_is_retirable_entry"](e, prev):
+            continue
+        try:
+            st = os.lstat(root / e["path"])
+        except OSError:
+            continue
+        if stat.S_ISREG(st.st_mode) and st.st_nlink == 1:
+            info["files"] += 1
+            info["frees_b"] += st.st_size
+    return info
 
 
 WAVE_LINE_RE = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (\S+) stage_wave: (.*)")
@@ -515,11 +701,8 @@ def gates_cmd(a):
     g["no_guard_stop"] = gate(len(hits), 0, not hits and not absent, hits=hits[:20], logs_missing=absent,
                               logs_read=len(logs) - len(absent))
 
+    # card A-44d: tower_verified is checked at step wait_relayed (tower_cmd), after r26.12.1's RELAYED
     relay = [ln.split() for ln in (_read(p1 / "relay.sha256") or "").splitlines() if ln.strip()]
-    tower = {tuple(ln.split()[:2]) for ln in (_read(a.tower_sums) or "").splitlines() if ln.strip()}
-    missing = [os.path.basename(p) for s, p in relay if (s, os.path.basename(p)) not in tower]
-    g["tower_verified"] = gate(f"{len(relay) - len(missing)} of {len(relay)}", "all", relay and not missing,
-                               missing=missing, relay_list=str(p1 / "relay.sha256"), tower_sums=str(a.tower_sums))
 
     peaks = {}
     rd = root / "runs" / f"stage={prev}"
@@ -531,13 +714,8 @@ def gates_cmd(a):
                 continue
             if isinstance(v, int):
                 peaks[f.name[:-5]] = v
-    top = max(peaks, key=peaks.get) if peaks else None
-    proj = round(peaks[top] / 1e9 * total_ratio, 1) if top else None
-    g["nr50_peak"] = gate(proj, a.nr50_max_gb, proj is not None and proj <= a.nr50_max_gb,
-                          unit="GB (1e9 B), projected", measured_gb=round(peaks[top] / 1e9, 2) if top else None,
-                          step=top, records=len(peaks), scale=round(total_ratio, 4),
-                          how="the largest peak_rss_bytes of r26.12.1's cluster.nr50.*.prefilter* records x "
-                              "(r26.12.1 + r26.12.2 new Gbp) / r26.12.1 Gbp, proteins taken as proportional to bases")
+    g["nr50_peak"] = nr50_gate(rd, root / "l2" / "cluster_plan" / f"release={prev}" / f"{NR50_STEP0}.cut.json", tree,
+                               peaks, total_ratio, a.nr50_max_gb, a.nr50_split == "1")
 
     problems = []
     stage_add = 0
@@ -588,13 +766,21 @@ def gates_cmd(a):
     rel_part = (rel_add or 0) * total_ratio  # the train's additions; the release tar is a copy of them
     add = stage_part + rel_part
     scratch_proj = (max(scratch) if scratch else 0) * 1e9 * total_ratio
-    need = used_now + add + stage_part + rel_part + scratch_proj + inputs_off
+    # card B-97b: with RETIRE_PREV=1, step retire (after the gates, before the wave) removes the previous release's
+    # large release files from the root; what it frees is in used_now and is credited, once, while it is not retired
+    retire = retire_frees(root, tree, prev)
+    retire["retire_prev"] = a.retire_prev == "1"
+    retire["archived_already"] = (root / "archived" / f"release={prev}.json").is_file()
+    credit = retire["frees_b"] if retire["retire_prev"] and not retire["archived_already"] else 0
+    retire["credited_b"] = credit
+    need = used_now + add + stage_part + rel_part + scratch_proj + inputs_off - credit
     tb = lambda x: round(x / 1e12, 3)  # noqa: E731
     g["disk"] = gate(tb(need), a.disk_max_tb, not problems and need <= a.disk_max_tb * 1e12,
                      unit="TB (1e12 B), projected total use of /tmp", problems=problems,
                      terms_tb={"used_now": tb(used_now), "root_additions": tb(add), "stage_tars": tb(stage_part),
                                "release_tar": tb(rel_part), "scratch_peak": tb(scratch_proj),
-                               "inputs_not_on_tmp": tb(inputs_off)},
+                               "inputs_not_on_tmp": tb(inputs_off), "retire_frees": tb(credit)},
+                     retire=retire,
                      inputs_already_on_tmp_tb=tb(inputs_on), tmp_size_tb=tb(size),
                      used_now_source="GATE_TMP_USED_B (given)" if a.tmp_used_bytes not in (None, "") else
                      "statvfs of the root's filesystem (includes the root, the restore's stage_tars/, "
@@ -603,7 +789,9 @@ def gates_cmd(a):
                                "r26121_scratch_peak_gb": max(scratch) if scratch else None},
                      how="used now + the root's additions (stage tars x new-Gbp ratio + release tar x total ratio) + "
                          "one more copy of them as tars + the train's scratch peak x total ratio + the split inputs "
-                         "not yet on /tmp")
+                         "not yet on /tmp - with RETIRE_PREV=1, while the previous release is not retired, the bytes "
+                         "its retire (step retire, before the wave) removes from the root (card B-97b; terms_tb "
+                         "retire_frees, subtracted)")
 
     # ---- cost: the wave's hours per new Gbp from the stages built after the tree swap (card A-44b, DEC-111)
     t = {k: _ts(p1 / f"{k}.DONE") for k in ("wave", "train_rh", "train")}
@@ -719,6 +907,8 @@ def gates_cmd(a):
     ok = all(v["pass"] for v in g.values())
     doc = {"release": a.release, "after": prev, "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "host": socket.gethostname(), "approval": a.approval, "pass": ok, "gates": g,
+           "pending": {"tower_verified": f"checked at step wait_relayed, after {prev}'s RELAYED and tower's sums "
+                                         "(card A-44d); 'pass' covers the gates recorded"},
            "scale": {"total_ratio": round(total_ratio, 4), "new_ratio": round(new_ratio, 4),
                      "r26121_total_gbp": a.r26121_total_gbp, "r26121_new_gbp": a.r26121_new_gbp,
                      "r26122_new_gbp": a.r26122_new_gbp}}
@@ -728,6 +918,38 @@ def gates_cmd(a):
     for s, v in r["problems"].items():
         print(f"inputs: stage {s}: " + "; ".join(v))
     return 0 if ok else 1
+
+
+def tower_gate(p1, tower_sums):
+    """Every tar of the previous release's relay list in tower's verified sums (name and sha256)."""
+    relay = [ln.split() for ln in (_read(Path(p1) / "relay.sha256") or "").splitlines() if ln.strip()]
+    tower = {tuple(ln.split()[:2]) for ln in (_read(tower_sums) or "").splitlines() if ln.strip()}
+    missing = [os.path.basename(p) for s, p in relay if (s, os.path.basename(p)) not in tower]
+    return gate(f"{len(relay) - len(missing)} of {len(relay)}", "all", relay and not missing,
+                missing=missing, relay_list=str(Path(p1) / "relay.sha256"), tower_sums=str(tower_sums))
+
+
+def tower_cmd(a):
+    """Card A-44d: the tower_verified gate, once the previous release's RELAYED and tower's sums are on the instance,
+    recorded in GATES.json beside the gates the gates step wrote; 'pass' over them all. Exit 0 when all pass."""
+    try:
+        doc = json.loads(_read(a.gates) or "null")
+        g = doc["gates"]
+    except (ValueError, KeyError, TypeError):
+        print(f"tower: no gate record at {a.gates}")
+        return 2
+    g["tower_verified"] = tower_gate(a.p1, a.tower_sums)
+    doc.pop("pending", None)
+    doc["pass"] = all(v.get("pass") is True for v in g.values())
+    doc["tower_checked_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    _write_json(doc, a.gates)
+    v = g["tower_verified"]
+    print(f"gate tower_verified: {'pass' if v['pass'] else 'FAIL'}: value {v['value']}, threshold {v['threshold']}"
+          + (f"; not in tower's sums: {' '.join(v['missing'])}" if v["missing"] else ""))
+    if v["pass"] and not doc["pass"]:
+        print(f"tower: the gates of {a.gates} did not all pass: "
+              + " ".join(k for k, x in sorted(g.items()) if x.get("pass") is not True))
+    return 0 if doc["pass"] else 1
 
 
 # ---- card A-29's ownership and promote, for this chain --------------------------------------------------------------
@@ -926,13 +1148,16 @@ def main(argv=None):
     for k in ("tree", "sidecar", "chain", "orig-dir"):
         x.add_argument(f"--{k}", required=True)
     g = sub.add_parser("gates")
-    for k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev", "prev-stages", "chain", "tower-sums",
+    for k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev", "prev-stages", "chain",
               "release", "approval", "spend-max-usd", "swap-after", "wave-log", "prev-ownership", "instance-start",
-              "now", "tmp-used-bytes", "chain-ownership"):
+              "now", "tmp-used-bytes", "chain-ownership", "nr50-split", "retire-prev"):
         g.add_argument(f"--{k}", required=k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev",
-                                                 "prev-stages", "chain", "tower-sums", "release", "approval",
+                                                 "prev-stages", "chain", "release", "approval",
                                                  "swap-after", "wave-log", "prev-ownership", "instance-start"),
                        default="")
+    tw = sub.add_parser("tower")
+    for k in ("gates", "p1", "tower-sums"):
+        tw.add_argument(f"--{k}", required=True)
     for k in ("examples-min", "jobs"):
         g.add_argument(f"--{k}", type=int, required=True)
     for k in ("nr50-max-gb", "disk-max-tb", "cost-margin", "price-usd-h", "r26121-total-gbp", "r26121-new-gbp",
@@ -953,7 +1178,7 @@ def main(argv=None):
     p.add_argument("--miss-max", type=float, required=True)
     a = ap.parse_args(argv)
     return {"gates": gates_cmd, "sums": sums_cmd, "ownership": ownership_cmd, "promote": promote_cmd,
-            "split-sums": split_sums_cmd}[a.cmd](a)
+            "split-sums": split_sums_cmd, "tower": tower_cmd}[a.cmd](a)
 
 
 if __name__ == "__main__":
@@ -961,24 +1186,18 @@ if __name__ == "__main__":
 PY
 mv -f "$HELPER.tmp" "$HELPER" || die start "could not write $HELPER"
 
-# ---- 1. Wait for r26.12.1's relay and tower's verified sums ----------------------------------------------------------
+# ---- 1. Wait for r26.12.1's RELAY_READY (its train and release tar done; card A-44d) --------------------------------
+# A wait.DONE written by the old rule (RELAYED and tower's sums) stands; step wait_relayed runs after train_rh either way.
 if ! is_done wait; then
   t0=$(date +%s)
   last=""
   while :; do
     stop_check wait
-    have_relayed=0
-    have_sums=0
-    [ -e "$P1/RELAYED" ] && have_relayed=1
-    [ -s "$P/tower/SHA256SUMS.$PREV_US" ] && have_sums=1
-    [ "$have_relayed" = 1 ] && [ "$have_sums" = 1 ] && break
-    s="waiting: $PREV_REL RELAYED $have_relayed, tower's sums of $PREV_REL $have_sums; $PREV_REL's state: $(head -c 300 "$P1/state" 2> /dev/null)$([ -e "$P1/FAILED" ] && echo "; its FAILED: $(head -c 300 "$P1/FAILED")")"
+    [ -e "$P1/RELAY_READY" ] && break
+    s="waiting: $PREV_REL RELAY_READY 0; $PREV_REL's state: $(head -c 300 "$P1/state" 2> /dev/null)$([ -e "$P1/FAILED" ] && echo "; its FAILED: $(head -c 300 "$P1/FAILED")")"
     [ "$s" != "$last" ] && log "$s"
     last=$s
-    if [ $(( $(date +%s) - t0 )) -ge "$WAIT_PREV_S" ]; then
-      [ "$have_relayed" = 1 ] || die wait "no $P1/RELAYED after $WAIT_PREV_S s"
-      die wait "no tower sums $P/tower/SHA256SUMS.$PREV_US after $WAIT_PREV_S s (tower_relay.sh attest $PREV_REL pushes them)"
-    fi
+    [ $(( $(date +%s) - t0 )) -ge "$WAIT_PREV_S" ] && die wait "no $P1/RELAY_READY after $WAIT_PREV_S s"
     sleep "$POLL_S"
   done
   done_step wait
@@ -1033,13 +1252,14 @@ if ! is_done gates; then
   is_done ownership && chain_own=$P/promote/ownership.json
   python3 -I "$HELPER" gates --out "$P/GATES.json" --tree "$TREE" --root "$ROOT" --p1 "$P1" --work1 "$WORK1" \
     --stages-home "$STAGES_HOME" --prev "$PREV_REL" --prev-stages "$STAGES_R26121" --chain "$CHAIN" \
-    --tower-sums "$P/tower/SHA256SUMS.$PREV_US" --release "$REL" --approval "$GATES_APPROVED" \
+    --release "$REL" --approval "$GATES_APPROVED" \
     --examples-min "$GATE_EXAMPLES_MIN" --nr50-max-gb "$GATE_NR50_PEAK_MAX_GB" --disk-max-tb "$GATE_DISK_MAX_TB" \
     --cost-margin "$GATE_COST_MARGIN" --spend-max-usd "$GATE_SPEND_MAX_USD" --price-usd-h "$PRICE_USD_H" \
     --r26121-total-gbp "$R26121_TOTAL_GBP" --r26121-new-gbp "$R26121_NEW_GBP" --r26122-new-gbp "$R26122_NEW_GBP" \
     --swap-after "$SWAP_AFTER" --wave-log "$R26121_WAVE_LOG" --prev-ownership "$R26121_OWNERSHIP" \
     --credit-usd "$CREDIT_USD" --instance-start "$INSTANCE_START" --now "$GATE_NOW" --tmp-used-bytes "$GATE_TMP_USED_B" \
     --rehearse-min "$R26121_REHEARSE_MIN" --before-min "$R26121_BEFORE_MIN" --chain-ownership "$chain_own" \
+    --nr50-split "$NR50_PREFILTER_SPLIT" --retire-prev "$RETIRE_PREV" \
     --jobs "$SUM_JOBS" > "$P/gates.out" 2>&1
   rc=$?
   cat "$P/gates.out" >> "$P/pipeline.log"
@@ -1089,11 +1309,57 @@ if ! is_done inputs; then
   done_step inputs
 fi
 
-# ---- 7b. Card A-44c, optional (RETIRE_PREV=1, DEC-98 (1)): retire r26.12.1 before the wave ----------------------------
+# ---- 8. The train's rehearsal, alone on the host, before the wave ---------------------------------------------------
+stop_check train_rh
+if ! is_done train_rh; then
+  mkdir -p "$RHWORK"
+  log "train_rh: release_train.sh rehearse in $RHWORK"
+  run train_rh env TREE="$TREE" REAL_ROOT="$ROOT" ROOT="$ROOT" WORK="$RHWORK" PROFILE="$TREE/profiles/oci_bm_opt3.yaml" \
+    IMAGE="$IMAGE" DIGEST="$DIGEST" bash "$BSP/release_train.sh" rehearse >> "$RHWORK/launch.log" 2>&1
+  rc=$?
+  [ "$rc" = 0 ] || die train_rh "release_train.sh rehearse exited $rc (read $RHWORK/launch.log and $RHWORK/driver.log)"
+  [ -e "$RHWORK/rh/OK" ] || die train_rh "the rehearsal exited 0 and left no $RHWORK/rh/OK"
+  done_step train_rh
+fi
+
+# ---- 8b. Card A-44d: r26.12.1's RELAYED and tower's verified sums, then the tower_verified gate ---------------------
+# Only this gate and the retire need r26.12.1's relay finished; every step before ran from its RELAY_READY. The gate is
+# recorded in GATES.json beside the others; a failure writes FAILED. A relaunched chain whose wait.DONE the old rule
+# wrote (RELAYED and the sums) runs this step too, since it has no wait_relayed.DONE.
+stop_check wait_relayed
+if ! is_done wait_relayed; then
+  t0=$(date +%s)
+  last=""
+  while :; do
+    stop_check wait_relayed
+    have_relayed=0
+    have_sums=0
+    [ -e "$P1/RELAYED" ] && have_relayed=1
+    [ -s "$P/tower/SHA256SUMS.$PREV_US" ] && have_sums=1
+    [ "$have_relayed" = 1 ] && [ "$have_sums" = 1 ] && break
+    s="wait_relayed: waiting: $PREV_REL RELAYED $have_relayed, tower's sums of $PREV_REL $have_sums; $PREV_REL's state: $(head -c 300 "$P1/state" 2> /dev/null)$([ -e "$P1/FAILED" ] && echo "; its FAILED: $(head -c 300 "$P1/FAILED")")"
+    [ "$s" != "$last" ] && log "$s"
+    last=$s
+    if [ $(( $(date +%s) - t0 )) -ge "$WAIT_PREV_S" ]; then
+      [ "$have_relayed" = 1 ] || die wait_relayed "no $P1/RELAYED after $WAIT_PREV_S s"
+      die wait_relayed "no tower sums $P/tower/SHA256SUMS.$PREV_US after $WAIT_PREV_S s (tower_relay.sh attest $PREV_REL pushes them)"
+    fi
+    sleep "$POLL_S"
+  done
+  python3 -I "$HELPER" tower --gates "$P/GATES.json" --p1 "$P1" --tower-sums "$P/tower/SHA256SUMS.$PREV_US" \
+    > "$P/tower_gate.out" 2>&1
+  rc=$?
+  cat "$P/tower_gate.out" >> "$P/pipeline.log"
+  [ "$rc" = 0 ] || die wait_relayed "failed: tower_verified or the gate record: $(tail -n 2 "$P/tower_gate.out" | cut -c1-300 | paste -sd ' ' -); read $P/GATES.json"
+  done_step wait_relayed
+fi
+
+# ---- 8c. Card A-44c, optional (RETIRE_PREV=1, DEC-98 (1)): retire r26.12.1 before the wave ----------------------------
 # As the r26.12.1 pipeline's retire step retired r26.11.4 (oracle-compute.md §1.2): `release retire --keep-latest 0` in
 # the image, the local tar and tower's copy with the sha256 tower verified, its output in $P/retire.log, the archived
 # record checked after; then `bio-box releases` into $P/releases_after_retire.txt. Only when GATES.json's
-# tower_verified gate passed. The CLI keeps its own guards (R-04: the tar's sha256 and every removed file a member).
+# tower_verified gate passed (step wait_relayed, card A-44d). The CLI keeps its own guards (R-04: the tar's sha256 and
+# every removed file a member).
 if [ "$RETIRE_PREV" = 1 ]; then
   stop_check retire
   if ! is_done retire; then
@@ -1119,19 +1385,6 @@ if [ "$RETIRE_PREV" = 1 ]; then
     log "retire: $(df -h "$ROOT" | tail -n 1)"
     done_step retire
   fi
-fi
-
-# ---- 8. The train's rehearsal, alone on the host, before the wave ---------------------------------------------------
-stop_check train_rh
-if ! is_done train_rh; then
-  mkdir -p "$RHWORK"
-  log "train_rh: release_train.sh rehearse in $RHWORK"
-  run train_rh env TREE="$TREE" REAL_ROOT="$ROOT" ROOT="$ROOT" WORK="$RHWORK" PROFILE="$TREE/profiles/oci_bm_opt3.yaml" \
-    IMAGE="$IMAGE" DIGEST="$DIGEST" bash "$BSP/release_train.sh" rehearse >> "$RHWORK/launch.log" 2>&1
-  rc=$?
-  [ "$rc" = 0 ] || die train_rh "release_train.sh rehearse exited $rc (read $RHWORK/launch.log and $RHWORK/driver.log)"
-  [ -e "$RHWORK/rh/OK" ] || die train_rh "the rehearsal exited 0 and left no $RHWORK/rh/OK"
-  done_step train_rh
 fi
 
 # ---- 9. The wave: one rehearsal per conf kind, then the chain -------------------------------------------------------

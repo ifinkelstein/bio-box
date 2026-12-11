@@ -1,0 +1,221 @@
+diff --git a/planning/measurements/2026-12-11_b97_prefilter_split.md b/planning/measurements/2026-12-11_b97_prefilter_split.md
+index 37a293f..9b5e2ab 100644
+--- a/planning/measurements/2026-12-11_b97_prefilter_split.md
++++ b/planning/measurements/2026-12-11_b97_prefilter_split.md
+@@ -185,3 +185,34 @@ refused above about `1,366` Gbp.
+   nr50_prefilter_split=True)`), so the B-49 reuse forecast is made against the plan the split train makes (§5's last
+   point). `release_train.sh` builds `train_plan.py`'s arguments (`PLAN_ARGS`) and does not pass it yet: that file is
+   not in this card's files. The forecast is shown, not acted on (build-stage decides reuse).
++
++### 6.3 The split call's CPU
++
++The cut record of the split call (`prefilter_split.cpu_min`) adds `(N - 1) x 4.4e-7 x R / 60` CPU-minutes (B-92 §2.3:
++`4.4e-7` CPU-s per query residue per extra split, *derived* from the probe's *measured* 1,000,000-protein runs at
++`4` threads; linear in residues at release scale is an *estimate*). It goes into the one-process estimate
++(`one_process.cpu_min`, checked against the profile's `cluster_cpu_min_max` at the cut and again before the launch)
++and into the one part's `cpu_min`, which the train's DEC-64 rate guard (`train_est.check_rates`) compares the call's
++run record against (times the projection's factor for the call). The call's work (`cpu_min`), which B-49 reuse
++checks, is unchanged.
++
++| Case | `R` | `N` | Extra CPU (*derived*) |
++|---|---:|---:|---:|
++| `r26.12.2` at `1,100` Gbp | `79.84 G` | `4` | `1,757` CPU-min |
++| `r26.12.2` at `1,250` Gbp | `90.73 G` | `8` | `4,658` CPU-min |
++| `r26.12.1` itself, had it run at `N = 2` | `31.81 G` | `2` | `233` CPU-min |
++
++The last row is `+20%` of `r26.12.1`'s measured unsplit call (`233 / 1,162.6`) for each extra split, against B-92's
++`+10–35%` at `N = 4` and `1.1 Tbp` (*estimate*); at `N = 8` the extra may be as large as the unsplit call's own work
++(*estimate*). Left out of the estimate, a split call that costs what the probe says could take the call's ratio past
++DEC-64's `1.50` and stop the train.
++
++**The one-process cap (open).** The cut refuses the call when its one-process estimate passes
++`cluster_cpu_min_max` (`30,000` in `profiles/oci_bm_opt3.yaml`). `r26.12.1`'s cut record (its `one_process.cpu_min`
++and target count) was not read for this card. With targets taken at `r26.11.2`'s `288.1` residues per target
++(*estimate*), the model's one-process estimate (`CALL_FIT` work plus its own table) is about `19,760` CPU-min at
++`1,100` Gbp and `24,240` at `1,250` (*estimate*); with the split's `1,757` and `4,658` it is `21,500` and `28,900`,
++under the cap, the second by `4%`. At about `1,300` Gbp (`R = 94.4 G`, `N = 8`) it reaches about `30,700`, over the
++cap, where the unsplit estimate (about `25,900`) is not (*estimate*). The same model puts `r26.12.1`'s call at about
++`4,580` against its measured `1,162.6` (*estimate*, same assumption): the cap binds on the model, not on the measured
++cost. Reading `r26.12.1`'s cut record gives the model's real figure before `r26.12.2`'s train.
+diff --git a/src/biobox/l2/cluster.py b/src/biobox/l2/cluster.py
+index 0655c86..3fcd920 100644
+--- a/src/biobox/l2/cluster.py
++++ b/src/biobox/l2/cluster.py
+@@ -1783,11 +1783,16 @@ def _cut_doc(ctx: _Ctx, c: Call) -> dict:
+     budget = plan_cut.get("part_cpu_min")
+     units = "residues" if seq else "entry_bytes"
+     if seq and not shared and budget is not None and overhead >= budget:
+-        doc = _one_process_doc(c, plan_cut, rows, src, units, est, overhead, targets, budget)
++        split = None
+         if plan_cut.get(NR50_SPLIT_KEY) and c.name == NR50_STEP0:  # card B-97: its query is its target
+             if src != c.positional[1]:
+                 raise ValueError(f"{c.name}: its query {src} is not its target {c.positional[1]}")
+-            doc["prefilter_split"] = prefilter_split_doc(total_units)
++            split = prefilter_split_doc(total_units)
++        # card B-97b: the split's extra CPU in the one-process estimate (the cap) and the part's (the rate guard)
++        doc = _one_process_doc(c, plan_cut, rows, src, units, est, overhead, targets, budget,
++                               split_cpu_min=0.0 if split is None else split["cpu_min"])
++        if split is not None:
++            doc["prefilter_split"] = split
+         return doc
+     got = cut(rows, est, overhead_cpu_min=overhead, **kw)
+     if shared and len(got) == 1:
+@@ -1926,10 +1931,11 @@ def _rebuild_cpu_min(plan_cut: dict, c: Call, targets: int) -> float:
+ 
+ 
+ def _one_process_doc(c: Call, plan_cut: dict, rows: Callable[[], Iterable[tuple[int, int]]], src: str, units: str,
+-                     est: float, table: float, targets: int, budget: float) -> dict:
++                     est: float, table: float, targets: int, budget: float, split_cpu_min: float = 0.0) -> dict:
+     """The cut record of call `c`, whose part's own table (`table` CPU-minutes) alone fills the part budget: one part
+     under the plan's one-process cap, its `one_process` saying why and its estimate; else a ValueError (above the cap,
+-    or no cap: the refusal of before card B-45, naming DEC-29)."""
++    or no cap: the refusal of before card B-45, naming DEC-29). `split_cpu_min` (card B-97b): what a fixed target
++    split adds, counted in the one-process estimate and the part's, not in the call's work (`cpu_min`)."""
+     why = (f"{c.name}: the per-part overhead of {table:.3f} CPU-minutes alone fills the part budget of {budget:.3f}: "
+            f"no number of parts fits it (each part would rebuild the k-mer table of all {targets:,} targets: the call "
+            "has no shared index, card B-44)")
+@@ -1938,13 +1944,14 @@ def _one_process_doc(c: Call, plan_cut: dict, rows: Callable[[], Iterable[tuple[
+         raise ValueError(f"{why}. {DEC29} runs such a call as one process only under the profile's "
+                          "cluster_cpu_min_max (build-stage gives it to the plan as --one-process-cpu-min-max), and this "
+                          "plan has none; refused")
+-    one = est + table
++    one = est + table + split_cpu_min
+     if one > cap:
++        split = f", and its fixed target split {split_cpu_min:,.3f} (card B-97b)" if split_cpu_min else ""
+         raise ValueError(f"{why}. As one process ({DEC29}) it is estimated at {one:,.3f} CPU-minutes (its work "
+-                         f"{est:,.3f} and its own table {table:,.3f}), over the one-process cap of {cap:g} (the "
++                         f"{est:,.3f} and its own table {table:,.3f}{split}), over the one-process cap of {cap:g} (the "
+                          "profile's cluster_cpu_min_max); refused")
+     return {"split": src, "units": units, "cpu_min": round(est, 6), "overhead_cpu_min": round(table, 6),
+-            "parts": cut(rows, est, overhead_cpu_min=table, parts=1),
++            "parts": cut(rows, est + split_cpu_min, overhead_cpu_min=table, parts=1),
+             "one_process": {"decision": DEC29, "cpu_min": round(one, 6), "cpu_min_max": cap, "why": why}}
+ 
+ 
+@@ -1980,6 +1987,16 @@ def _one_process_doc(c: Call, plan_cut: dict, rows: Callable[[], Iterable[tuple[
+ #   refused: the call then needs query parts as well (B-92 §3(a), §6.3), a later card.
+ # Thresholds (*derived*, `380e9 / (8.539 x (0.37 + 0.63/N))`): N = 2 up to 64.96 G target residues, 4 up to 84.36 G,
+ # 8 up to 99.16 G; refused above (planning/measurements/2026-12-11_b97_prefilter_split.md).
++#
++# The split's CPU (card B-97b; `prefilter_split_cpu_min`): each split past the first costs
++# `PREFILTER_SPLIT_CPU_S_PER_RESIDUE` = 4.4e-7 CPU-seconds per query residue (B-92 §2.3, *derived* from the probe's
++# measured runs of this call's argv on the first 1,000,000 S1 proteins at 4 threads, wilkcomp02, 2026-12-10: 330 CPU-s
++# unsplit, 477 / 737 / 1,083 at N = 2 / 4 / 8, about 106 CPU-s per extra split, mainly the query's k-mers made again
++# per split). The query of NR50 step 0 is its target, so the extra is `(N - 1) x 4.4e-7 x residues / 60` CPU-minutes.
++# The cut record adds it to the call's one-process estimate (`one_process.cpu_min`, checked against the profile's
++# `cluster_cpu_min_max`) and to its one part's `cpu_min` (what the train's DEC-64 rate guard compares the call's
++# record against, `train_est.check_rates`); the call's own work (`cpu_min`, which B-49 reuse checks) is as before.
++# Taken as linear in residues at any size (*estimate*: B-92 measured it at 1,000,000 proteins only).
+ 
+ NR50_STEP0 = "cluster.nr50.11.prefilter"
+ NR50_SPLIT_KEY = "nr50_prefilter_split"  # the plan's `cut` key (build-stage `--nr50-prefilter-split`)
+@@ -1992,6 +2009,7 @@ PREFILTER_SPLIT_THREADS = 18
+ PREFILTER_SPLIT_Q = 0.37
+ PREFILTER_SPLIT_PEAK_GB_MAX = 380.0
+ PREFILTER_SPLIT_MAX = 8
++PREFILTER_SPLIT_CPU_S_PER_RESIDUE = 4.4e-7  # each extra split, per query residue (B-92 §2.3, above)
+ 
+ 
+ def prefilter_split_peak_gb(residues: int, n: int) -> float:
+@@ -2019,11 +2037,20 @@ def prefilter_split(residues: int) -> int:
+                      "(planning/design/B-92_nr50_prefilter_memory.md §3(a), §6.3), a later card; refused")
+ 
+ 
++def prefilter_split_cpu_min(residues: int, n: int) -> float:
++    """What a target split of `n` adds to NR50 step 0's CPU over `residues` query residues, CPU-minutes (card B-97b):
++    `(n - 1) x PREFILTER_SPLIT_CPU_S_PER_RESIDUE x residues / 60`; 0 unsplit."""
++    return (n - 1) * PREFILTER_SPLIT_CPU_S_PER_RESIDUE * residues / 60
++
++
+ def prefilter_split_doc(residues: int) -> dict:
+-    """The cut record's `prefilter_split` of NR50 step 0 over `residues` target residues (`prefilter_split`)."""
++    """The cut record's `prefilter_split` of NR50 step 0 over `residues` target residues (`prefilter_split`), with
++    the CPU-minutes the split adds (`prefilter_split_cpu_min`, card B-97b)."""
+     n = prefilter_split(residues)
+     return {"decision": DEC116, "n": n, "target_residues": residues, "threads": PREFILTER_SPLIT_THREADS,
+-            "peak_gb": round(prefilter_split_peak_gb(residues, n), 3), "peak_gb_max": PREFILTER_SPLIT_PEAK_GB_MAX}
++            "peak_gb": round(prefilter_split_peak_gb(residues, n), 3), "peak_gb_max": PREFILTER_SPLIT_PEAK_GB_MAX,
++            "cpu_min": round(prefilter_split_cpu_min(residues, n), 6),
++            "cpu_s_per_residue": PREFILTER_SPLIT_CPU_S_PER_RESIDUE}
+ 
+ 
+ def prefilter_splits(cut_doc: dict | None) -> int:
+diff --git a/tests/r1/test_b97b_chain_split_gates.py b/tests/r1/test_b97b_chain_split_gates.py
+index fb4401f..cadcda5 100644
+--- a/tests/r1/test_b97b_chain_split_gates.py
++++ b/tests/r1/test_b97b_chain_split_gates.py
+@@ -14,6 +14,8 @@ files as card B-97's tests make it.
+   when the ladder refuses; both anchors' figures and `N` in `GATES.json`. The oracle is a loop written here from the
+   notes' numbers.
+ - `disk`: with `RETIRE_PREV=1`, the bytes `release retire` frees (`r26.12.1`'s `RETIRED_TABLES` files) are credited.
++- The split call's CPU estimate adds `(N - 1) x 4.4e-7` CPU-s per target residue (B-92 §2.3), and the DEC-64 guard
++  (`train_est.check_rates`) compares against it.
+ - `train_plan.py --nr50-prefilter-split` passes the option to the forecast's cut.
+ """
+ 
+@@ -42,6 +44,7 @@ STEP0 = "cluster.nr50.11.prefilter"
+ R2611_PEAK, R2611_RES = 39.57e9, 4_633_835_937  # r26.11.2's step 0: peak RSS (measured), its target residues (measured)
+ R26121_PEAK, R26121_RES = 212.5e9, 31_809_611_959  # r26.12.1's step 0 (measured, OCI, 2026-12-10)
+ Q, LIMIT = 0.37, 380e9  # B-92 §2.3 (derived); B-97's limit (estimate)
++CPU_S_PER_RES = 4.4e-7  # each extra split, CPU-s per query residue (B-92 §2.3, derived from the probe's runs)
+ TOTAL_RATIO = (438.238 + 683.038) / 438.238  # card A-44's fixture: r26.12.1 total and r26.12.2 new Gbp
+ 
+ 
+@@ -316,6 +319,57 @@ def test_b97b_the_gates_retire_rule_is_the_cli_s_and_needs_no_site_packages(tmp_
+     assert sum(json.loads(got.stdout)) == len(catalog.RETIRED_TABLES)
+ 
+ 
++# --- 5. the split call's CPU estimate --------------------------------------------------------------------------------
++
++
++SPLIT = B97.SPLIT
++DEC29 = B97.DEC29
++
++
++@pytest.mark.parametrize("units, n", [(400_000_000, 2), (87_000_000_000, 8)])
++def test_b97b_the_split_calls_estimate_counts_its_extra_splits(tmp_path, units, n):
++    plain = B97.cut_doc(tmp_path / "plain", STEP0, units, 1_000, DEC29)
++    got = B97.cut_doc(tmp_path / "split", STEP0, units, 1_000, SPLIT)
++    extra = (n - 1) * CPU_S_PER_RES * units / 60
++    ps = got["prefilter_split"]
++    assert ps["n"] == n == oracle_n(units)
++    assert ps["cpu_min"] == pytest.approx(extra, abs=1e-5) and ps["cpu_s_per_residue"] == CPU_S_PER_RES
++    assert got["cpu_min"] == plain["cpu_min"]  # the call's work, which B-49 reuse checks, is as before
++    assert got["one_process"]["cpu_min"] == pytest.approx(plain["one_process"]["cpu_min"] + extra, abs=1e-5)
++    assert got["parts"][0]["cpu_min"] == pytest.approx(plain["parts"][0]["cpu_min"] + extra, abs=1e-5)
++    assert cluster.prefilter_split_cpu_min(units, 1) == 0
++
++
++def test_b97b_the_one_process_cap_counts_the_split(tmp_path):
++    units = 87_000_000_000
++    plain = B97.cut_doc(tmp_path / "plain", STEP0, units, 1_000, DEC29)
++    cap = plain["one_process"]["cpu_min"] + 1.0  # the unsplit call fits it, the split one does not
++    B97.cut_doc(tmp_path / "p2", STEP0, units, 1_000, {**DEC29, "one_process_cpu_min_max": cap})
++    with pytest.raises(ValueError, match="split"):
++        B97.cut_doc(tmp_path / "s2", STEP0, units, 1_000, {**SPLIT, "one_process_cpu_min_max": cap})
++
++
++def test_b97b_the_dec64_guard_compares_against_the_split_estimate(tmp_path):
++    sys.path.insert(0, str(POD_DIR))
++    try:
++        import train_est
++    finally:
++        sys.path.remove(str(POD_DIR))
++    units = 87_000_000_000
++    doc = B97.cut_doc(tmp_path / "w", STEP0, units, 1_000, SPLIT)
++    root = tmp_path / "root"
++    A44._w(root / "l2" / "cluster_plan" / "release=rX" / f"{STEP0}.cut.json", json.dumps(doc))
++    est = doc["parts"][0]["cpu_min"]
++    A44._w(root / "runs" / "stage=rX" / f"{STEP0}.json", json.dumps({"cpu_min": 1.4 * est, "wall_s": 1.0}))
++    est_path = A44._w(tmp_path / "est.json", json.dumps({"projection": {"factors": {}, "steps": {}}}))
++    out = train_est.check_rates(root, "rX", est_path, out_path=tmp_path / "rates.json")
++    row = next(x for x in json.loads((tmp_path / "rates.json").read_text())["rows"] if x["step"] == STEP0)
++    assert row["estimate"] == pytest.approx(est, abs=1e-3) and row["ratio"] == pytest.approx(1.4, abs=1e-3)
++    assert out["exit_code"] == 0  # recorded (DEC-64: 1.20 to 1.50), not a stop; unsplit it would be far over 1.50
++    plain = B97.cut_doc(tmp_path / "w0", STEP0, units, 1_000, DEC29)["parts"][0]["cpu_min"]
++    assert 1.4 * est / plain > 1.5
++
++
+ # --- 6. train_plan.py's reuse forecast ---------------------------------------------------------------------------
+ 
+ 

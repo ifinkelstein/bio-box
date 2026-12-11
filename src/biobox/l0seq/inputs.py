@@ -131,7 +131,7 @@ def iter_genome_input(root, stage: str, tmp=None) -> Iterator[GenomeInput]:
     if not files:
         raise FileNotFoundError(f"{_dir(root, stage)}: no genome_input for stage {stage}")
     scratch = Path(tempfile.mkdtemp(prefix="biobox-genome-input-", dir=tmp))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": _DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(_DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb")})
     try:
         lits = ", ".join("'" + str(f).replace("'", "''") + "'" for f in files)
@@ -165,7 +165,7 @@ def shared_contigs(root, stage: str, tmp=None) -> dict[bytes, bytes]:
     if not files:
         raise FileNotFoundError(f"{_dir(root, stage)}: no genome_input for stage {stage}")
     scratch = Path(tempfile.mkdtemp(prefix="biobox-genome-input-", dir=tmp))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": _DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(_DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb")})
     try:
         lits = ", ".join("'" + str(f).replace("'", "''") + "'" for f in files)

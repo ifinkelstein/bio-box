@@ -8,6 +8,7 @@ See src/biobox/testrun.py for how rows are named and stored.
 
 from __future__ import annotations
 
+import fnmatch
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,8 +22,22 @@ _REPO = Path(__file__).resolve().parents[1]
 _OUTCOME = {"passed": "pass", "failed": "fail", "skipped": "skip"}
 
 
+# Card C-103: tests that measure time must not run beside others. `ci` runs each part's tests in parallel with
+# `-m "not serial"`, then these alone with `-m serial`. Marked here by name, so that the test files stay as they are.
+SERIAL = ("test_b38_*", "test_b83_*", "test_micro_fusions_runtime_*")
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "covers(*ids): plan test IDs this test covers (data_layer_and_tests.md)")
+    config.addinivalue_line("markers", "serial: measures time; `ci` runs it after the parallel pass, alone (C-103)")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config, items):
+    """Before `-m` selects: mark the timing tests `serial` (card C-103)."""
+    for item in items:
+        if any(fnmatch.fnmatchcase(getattr(item, "originalname", None) or item.name, p) for p in SERIAL):
+            item.add_marker(pytest.mark.serial)
 
 
 @pytest.fixture(autouse=True, scope="session")

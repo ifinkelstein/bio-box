@@ -17,9 +17,10 @@ Stops are read off the translation (`*`), so ORF boundaries follow the genetic c
 code 4 TGA is not a stop, under code 15 TAG is not a stop (it reads as Q), and so on.
 
 Supported genetic codes (`supported_codes()`): every NCBI table pyhmmer's Easel has (1-6, 9-14,
-16, 21-25; verified against pyhmmer in this environment) plus code 15 (table 11 with TAG read as
-glutamine, Q), which Easel lacks and is translated here explicitly. Any other code raises
-`ValueError` naming the code (`check_code`).
+16, 21-25; verified against pyhmmer in this environment) plus codes Easel lacks, translated here
+explicitly: 15 (table 11 with TAG read as glutamine, Q), 29 (Mesodinium nuclear: table 1 with TAA
+and TAG read as tyrosine, Y) and 30 (Peritrich nuclear: table 1 with TAA and TAG read as glutamate,
+E). Any other code raises `ValueError` naming the code (`check_code`).
 """
 
 from __future__ import annotations
@@ -48,7 +49,11 @@ class Orf:
     partial: bool
 
 
-_EXPLICIT = {15: (11, {"TAG": "Q"})}  # code -> (base table pyhmmer has, codon overrides)
+_EXPLICIT = {  # code -> (base table pyhmmer has, codon overrides); NCBI "The Genetic Codes"
+    15: (11, {"TAG": "Q"}),
+    29: (1, {"TAA": "Y", "TAG": "Y"}),  # Mesodinium nuclear: TGA the only stop
+    30: (1, {"TAA": "E", "TAG": "E"}),  # Peritrich nuclear: TGA the only stop
+}
 
 
 def _easel_code(code: int) -> pyhmmer.easel.GeneticCode | None:

@@ -40,11 +40,12 @@
                 [--tmp D] [--threads N] [--producers P,Q] [--libraries L,M] [--tape-version T] [--out DIR]
                 [--without-clusters]   (tokens only: a release with no clustering; card B-51)
     bio-box release cluster plan --root R --release R1 [--stages S0,S1] --tmp D (--parts N | --part-cpu-min M)
-        [--one-process-cpu-min-max C]
+        [--one-process-cpu-min-max C] [--nr50-prefilter-split]
     bio-box release cluster step|redo --root R --release R1 --name STEP --tmp D --threads N
     bio-box release cluster finish --root R --release R1 --tmp D --threads N
     bio-box release cluster reuse --root R --release R2 [--stages S0,S1] [--from R1] --tmp D (--parts N | --part-cpu-min M)
-        [--one-process-cpu-min-max C]   (card B-49: an earlier release's clustering of the same proteins, copied)
+        [--one-process-cpu-min-max C] [--nr50-prefilter-split]   (card B-49: an earlier release's clustering of the
+        same proteins, copied)
     bio-box release verify --root R --release R2 [--previous R1]
     bio-box stage inputs --root R --stage S --genomes genomes.json [--out DIR]
     bio-box stage ingest --root R --stage S --objects objects.json [--shard-bases N] [--line-width N] [--min-contig-len L] [--tmp D]
@@ -83,7 +84,7 @@
     bio-box build-stage --profile P --root R --stage S --release R1 [--stages S0,S1] --genomes genomes.json
                 --objects objects.json [--min-contig-len L] [--library NAME VERSION HMM CUTOFF ...] [--tmp D] [--threads N]
                 [--scan-jobs J] [--scan-cpus C] [--cluster-parts N] [--ncrna-cm Rfam.cm.gz [--ncrna-set prok-2]]
-                [--crispr]
+                [--crispr] [--nr50-prefilter-split]
 
 `build-stage` (card C-04, `biobox.stage`) runs every `stage` step and then every `release` step of
 one stage and its release, each as a `run-step`; a second call skips what is done.
@@ -2428,11 +2429,11 @@ def _release_step(a, root: Path, stages: list[str], out: Path) -> dict:
                 raise ValueError("release cluster plan needs --tmp (the scratch directory of the work)")
             return cluster.plan(root, a.release, a.gene_call_version, stages, tmp, parts=a.parts,
                                 part_cpu_min=a.part_cpu_min, one_process_cpu_min_max=a.one_process_cpu_min_max,
-                                out=out, mode=a.cluster_method)
+                                out=out, mode=a.cluster_method, nr50_prefilter_split=a.nr50_prefilter_split)
         if a.action == "reuse":  # an earlier release's clustering of the same proteins (card B-49)
             return cluster.reuse(root, a.release, a.gene_call_version, stages, tmp, source=a.source, parts=a.parts,
                                  part_cpu_min=a.part_cpu_min, one_process_cpu_min_max=a.one_process_cpu_min_max,
-                                 out=out, mode=a.cluster_method)
+                                 out=out, mode=a.cluster_method, nr50_prefilter_split=a.nr50_prefilter_split)
         return cluster.run(root, a.release, a.gene_call_version, stages, threads=a.threads, tmp=tmp, out=out,
                            mode=a.cluster_method)
     if a.step == "tokens":
@@ -3031,7 +3032,7 @@ def _build_stage(a) -> int:
                     cluster_parts=a.cluster_parts, ncrna_cm=Path(a.ncrna_cm) if a.ncrna_cm else None,
                     ncrna_set=a.ncrna_set, crispr=a.crispr, reuse=not a.no_reuse, depth=a.depth,
                     min_contig_len=a.min_contig_len, genecall_mode=a.genecall_mode,
-                    cluster_method=a.cluster_method)
+                    cluster_method=a.cluster_method, nr50_prefilter_split=a.nr50_prefilter_split)
     return stage.build_stage(profile.load(a.profile), b)
 
 
@@ -3389,6 +3390,10 @@ def _main(argv: list[str] | None = None) -> int:
                     help="cluster plan: the cap under which a call that no number of parts fits runs as one process "
                          "(DEC-29, card B-45; build-stage gives the profile's cluster_cpu_min_max); without it such a "
                          "call is refused")
+    rl.add_argument("--nr50-prefilter-split", action="store_true",
+                    help="cluster plan|reuse: NR50 step 0, run as one process (DEC-29), takes a fixed target split "
+                         "(--split N --split-mode 0) its cut sets from its target residues; recorded in the plan "
+                         "(card B-97, DEC-116)")
     rl.add_argument("--cluster-method", choices=CLUSTERING_MODES, default=DEFAULT_CLUSTERING_MODE,
                     help="cluster, cluster plan|reuse: clustering workflow (default: cascade; hybrid-a: linclust NR90 "
                          "+ 3-step NR50; hybrid-b1: linclust NR90 + 2-step -s 1,2 NR50; linclust: both levels, "
@@ -3571,6 +3576,9 @@ def _main(argv: list[str] | None = None) -> int:
     bs.add_argument("--cluster-method", choices=CLUSTERING_MODES, default=DEFAULT_CLUSTERING_MODE,
                     help="clustering workflow (default: cascade; hybrid-a: linclust NR90 + 3-step NR50; "
                          "hybrid-b1: linclust NR90 + 2-step -s 1,2 NR50; linclust: both levels, card B-71, DEC-77)")
+    bs.add_argument("--nr50-prefilter-split", action="store_true",
+                    help="the release's clustering plan records it: NR50 step 0, run as one process (DEC-29), takes a "
+                         "fixed target split set by its cut from its target residues (card B-97, DEC-116)")
     bs.add_argument("--no-reuse", action="store_true", help="cluster the release even when an earlier release of the "
                                                              "root has a finished clustering of the same proteins (by "
                                                              "default the cluster step takes it, card B-49)")

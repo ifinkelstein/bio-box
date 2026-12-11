@@ -9,7 +9,10 @@ clustering or detects `B-49` reuse, and prints the thread plan by the hour (`bio
 Read-only on the data root; writes nothing.
 
     python train_plan.py --root ROOT --profile PROFILE [--date YYYY-MM-DD] [--release R]
-                         [--parts K] [--same-stages] [--json] [--no-live-cpu]
+                         [--parts K] [--same-stages] [--json] [--no-live-cpu] [--nr50-prefilter-split]
+
+`--nr50-prefilter-split` (card B-97b): the forecast's cut carries build-stage's `--nr50-prefilter-split` (card B-97,
+DEC-116), as the train's plan will, so B-49 reuse is forecast against the plan the train makes.
 """
 
 from __future__ import annotations
@@ -279,8 +282,10 @@ def select_stages(root: Path) -> dict:
 
 def estimate_and_reuse(root: Path, release: str, stages: list[str], prof: bprofile.Profile,
                        parts: int | None = None, *,
-                       cluster_method: str = l2.DEFAULT_CLUSTERING_MODE) -> dict:
-    """Clustering estimate from protein count and B-49 reuse detection (read-only)."""
+                       cluster_method: str = l2.DEFAULT_CLUSTERING_MODE,
+                       nr50_prefilter_split: bool = False) -> dict:
+    """Clustering estimate from protein count and B-49 reuse detection (read-only); the cut with build-stage's
+    `--nr50-prefilter-split` when `nr50_prefilter_split` (card B-97b)."""
     l2._check_mode(cluster_method)
     if not stages:
         return {
@@ -298,6 +303,7 @@ def estimate_and_reuse(root: Path, release: str, stages: list[str], prof: bprofi
         parts,
         None if parts is not None else float(repr(bs.SHARD_MARGIN * prof.cpu_min_per_process)),
         None if prof.cluster_cpu_min_max is None else float(prof.cluster_cpu_min_max),
+        nr50_prefilter_split=nr50_prefilter_split,
     )
     reuse_source: str | None = None
     reuse_reasons: dict[str, str] = {}
@@ -371,11 +377,12 @@ def thread_plan(prof: bprofile.Profile, *, check_live: bool = True) -> dict:
 def build_plan(root: Path, prof: bprofile.Profile, *, on_date: date | None = None,
                explicit_release: str | None = None, parts: int | None = None,
                same_stages: bool = False, check_live: bool = True,
-               cluster_method: str = l2.DEFAULT_CLUSTERING_MODE) -> dict:
+               cluster_method: str = l2.DEFAULT_CLUSTERING_MODE, nr50_prefilter_split: bool = False) -> dict:
     """Full dry-run plan for the release train."""
     rel = resolve_release_name(root, on_date, explicit=explicit_release)
     sel = select_stages(root)
-    est = estimate_and_reuse(root, rel, sel["stages"], prof, parts=parts, cluster_method=cluster_method)
+    est = estimate_and_reuse(root, rel, sel["stages"], prof, parts=parts, cluster_method=cluster_method,
+                             nr50_prefilter_split=nr50_prefilter_split)
     tplan = thread_plan(prof, check_live=check_live)
     return {
         "release": rel,
@@ -450,6 +457,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--same-stages", action="store_true", help="allow cutting a release with 0 new stages (DEC-52)")
     ap.add_argument("--json", action="store_true", dest="as_json", help="emit JSON instead of text")
     ap.add_argument("--no-live-cpu", action="store_true", help="skip live /proc CPU measurement")
+    ap.add_argument("--nr50-prefilter-split", action="store_true",
+                    help="the forecast's cut with build-stage's --nr50-prefilter-split (cards B-97, B-97b)")
     a = ap.parse_args(argv)
 
     on_date = date.fromisoformat(a.date) if a.date else None
@@ -464,6 +473,7 @@ def main(argv: list[str] | None = None) -> int:
             same_stages=a.same_stages,
             check_live=not a.no_live_cpu,
             cluster_method=a.cluster_method,
+            nr50_prefilter_split=a.nr50_prefilter_split,
         )
     except ReleaseTrainError as exc:
         print(str(exc), file=sys.stderr)

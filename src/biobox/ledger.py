@@ -186,7 +186,7 @@ def _one_stage_release(root: Path, stage: str, release: str | None) -> None:
 @contextlib.contextmanager
 def _duck() -> Iterator[duckdb.DuckDBPyConnection]:
     scratch = Path(tempfile.mkdtemp(prefix="biobox-ledger-"))
-    con = duckdb.connect(config={"threads": 1, "memory_limit": _DUCK_MEMORY_LIMIT,
+    con = duckdb.connect(config={"threads": 1, "memory_limit": io.duck_memory_limit(_DUCK_MEMORY_LIMIT),
                                  "temp_directory": str(scratch / "duckdb")})
     try:
         yield con
