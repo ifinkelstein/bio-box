@@ -11,6 +11,7 @@ and what went wrong).
 | `r26122_pipeline.sh` | the instance, as a `systemd --user` unit | the `r26.12.2` chain: starts at `r26.12.1`'s `RELAY_READY`, checks the gates, promotes the templates (card A-29's ownership and promote), checks every input, rehearses the train; then waits for `r26.12.1`'s `RELAYED` and `tower`'s sums, checks `tower_verified`, retires `r26.12.1` (optional), rehearses every conf kind, builds the wave and the train, writes `RELAY_READY` (card A-44d) |
 | `tower_relay.sh` | `tower`, detached | `watch`: pulls each stage's tar as it is written (`--bwlimit`), the rest with `3` streams at `RELAY_READY`, checks every sha256, writes `RELAYED`; `attest`: pushes `tower`'s verified sums of an earlier release to the chain |
 | `oci_metrics.py` | the instance, started by the chain | a sample of CPU, memory, disk, network and units every `30 s`, and the stages' small records, under the pipeline's directory |
+| `backfill_run.sh` | the instance, as the account (card B-86f) | the idle-capacity Pfam `39.0` backfill: checks, then the host controller (`biobox-bf-control`) and the driver in the backfill slice (`biobox-bf-1`); `stop` before Terminate (section "The backfill" below) |
 
 ## The chain, step by step
 
@@ -136,6 +137,71 @@ State: `ssh ubuntu@<OCI_IP> cat /tmp/if2453/c46/pipeline_r26_12_2/state` (`FAILE
 
 Not automatic: terminating the instance (no OCI credentials on the instance or `tower`), the announcement, the
 worked-example records and the promoted confs in the repository.
+
+## The backfill (card B-86f)
+
+`backfill_run.sh` scans built stages of `/tmp/if2453/oci_root` with Pfam `39.0` into the backfill root (the profile's
+`backfill_root`, `/tmp/if2453/bio-box/backfill/root`) on the cores the build leaves idle (DEC-109 (2), (4); design note
+`planning/design/B-86_idle_backfill.md` §2, §5). Nothing it writes enters a release until a train admits it (card
+B-86d), and the admission holds `39.0` while any annotated stage of the train's plan lacks a complete `39.0` scan
+(DEC-109 (3)), so `r26.12.2` stays on `38.2` (DEC-119 (6)).
+
+What `start` does, in order (each check refuses with exit `2`, or `75` on a `STOP` file, before anything starts):
+
+1. In the image: the profile names `backfill_slice` and `backfill_mem_max`; the HMM file
+   (`/tmp/if2453/runtime/pfam_39_0/Pfam-A.hmm.gz` by default) has the bytes, sha256 and model count of `refdb.yaml`'s
+   `pfam 39.0` entry and reads as `bio-box backfill run` reads it (`domains.iter_hmms`, every model).
+2. No `<root>/STOP`, no `<side>/STOP`.
+3. No unit `oci-r26121-pipeline` or `c46-train-*` active: `r26.12.1`'s train tree counts the slice (DEC-120 (1)).
+   `r26.12.2`'s train shares the prefix, so start the backfill before it or after it.
+4. No unit other than `biobox-bf-*` in `biobox_backfill.slice` (its cgroup directory): the DEC-120 staging units run
+   in the same slice, and the controller caps (`MemoryMax`), throttles (`CPUQuota`) and freezes the whole slice. Start
+   the backfill once they have ended, and start no staging unit in the slice while it runs.
+5. `biobox-bf-1` not active.
+6. The controller, `python3 -I <tree>/src/biobox/backfill_gate.py control --slice biobox_backfill.slice --mem-max 32G
+   --root /tmp/if2453/oci_root --side /tmp/if2453/bio-box/backfill/root --shard-threads 4 --jsonl <logs>/control.jsonl`,
+   on the host in unit `biobox-bf-control` (outside the slice); a controller already active is kept.
+7. Once that unit is active and still active `SETTLE_S` later, checks 2 to 5 again, then the driver in unit
+   `biobox-bf-1` of the slice (`MemoryMax=32G`, `MemorySwapMax=0`, `OOMScoreAdjust=1000`, `Nice=19`, I/O class idle):
+   `bio-box backfill run --profile <tree>/profiles/oci_bm_opt3.yaml --root /tmp/if2453/oci_root --side
+   /tmp/if2453/bio-box/backfill/root --library pfam 39.0 <HMM> gathering --rate-factor 1.574 --cpus 4 --jobs 8` in the
+   image. The order of stages is the driver's own queue (DEC-109 (2): stages annotated with `38.2` first, then
+   `FIRST`, then the `called` stages, smallest first); `STAGES=S1,S2` narrows it.
+
+It calls `systemctl` only to read (`is-active`, `list-units`) and starts only those two units: the chain's
+(`oci-r26122-*`), `r26.12.1`'s (`oci-r26121-*`), the trains' (`c46-*`) and the stages' units are never stopped,
+frozen or changed. Logs: `/tmp/if2453/bio-box/backfill/logs/` (`launch.log`, `control.log`, `control.jsonl`,
+`driver.log`); the rate log `rate.jsonl` beside the root.
+
+Settings (environment): `TREE` (default: the tree holding the script), `PROFILE`, `IMAGE`, `ROOT`, `HMM`, `REFDB`,
+`RATE_FACTOR` (`1.574`: `stage.SCAN_RATE_FACTOR`, *measured*, R-28; explicit until R-30 makes it the default), `CPUS`
+(`4`), `JOBS` (`8`: *estimate*, `36` physical cores less the controller's margin `2` less about `2` cores the wave
+keeps busy on average, `4.3%` of `72` threads at `r26.12.1`, *measured*, divided by `4` threads; the controller's
+`CPUQuota` bounds the slice in any case), `STAGES`, `FIRST`.
+
+Launch, on the instance, from a tree holding B-86b to B-86g and R-29 (one copy for the backfill, so the chain's tree
+copies are untouched):
+
+    bash /tmp/if2453/tree_backfill/scripts/oci/backfill_run.sh check
+    bash /tmp/if2453/tree_backfill/scripts/oci/backfill_run.sh start
+    bash /tmp/if2453/tree_backfill/scripts/oci/backfill_run.sh status
+
+Before Terminate (design §5): `backfill_run.sh stop` writes `<side>/STOP` and waits (at most `STOP_WAIT_S`, `7200 s`,
+*estimate*: about two of `C5`'s longest shard, `3,467 s`, *measured*) until both units have ended: the driver launches
+nothing more, running shards finish (run-step checks `<side>/STOP` before it publishes), and the controller exits by
+itself (`75`) once the slice is empty. It stops no unit. Then the backfill root and its records go to `tower` (the
+shards' scratch is not needed: a recorded shard whose run is lost is scanned again on the next host, card C-12):
+
+    mkdir -p /tmp/if2453/backfill_relay
+    tar -C /tmp/if2453/bio-box/backfill -cf /tmp/if2453/backfill_relay/backfill_pfam_39_0.tar root rate.jsonl logs
+    sha256sum /tmp/if2453/backfill_relay/backfill_pfam_39_0.tar > /tmp/if2453/backfill_relay/backfill_pfam_39_0.tar.sha256
+
+and on `tower`, `rsync` of `/tmp/if2453/backfill_relay/` into `bio-box/backfill_relay/`, then `sha256sum -c` there
+before Terminate. Remove `<side>/STOP` by hand before the next `start`; admission is not affected by it (it obeys only
+the data root's `STOP`).
+
+Tests: `tests/r1/test_b86f_backfill_runbook.py` (stubbed `systemctl`, `systemd-run` and `singularity`, a fake cgroup
+tree).
 
 ## Dry run and tests
 
