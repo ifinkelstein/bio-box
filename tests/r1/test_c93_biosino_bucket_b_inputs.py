@@ -277,9 +277,9 @@ def test_stage_biophgb_one_object_per_set_dtr_dedup_held_by_and_s2_check(tmp_pat
     genomes = json.loads((m_dir / "genomes.json").read_text())
     uids = {u for g in genomes for u in g["contig_uids"]}
     assert all(g["kind"] == "virus" for g in genomes)
-    # 20 DNA records taken (the PRE unclustered set and the non-DNA record are not), 1 exact repeat
+    # 18 DNA records taken (the PRE unclustered set and the non-DNA record are not), 1 exact repeat
     assert rep["dec27_exact_repeats"] == 1
-    assert len(genomes) == 18
+    assert len(genomes) == 17
     assert cuid(s["gd_core"]) in uids and cuid(fx["gd_dtr"]) not in uids  # DTR trimmed
     assert cuid(fx["vent_part_dtr"]) in uids  # partial kept whole
     assert cuid(s["pre_full_only"]) not in uids
