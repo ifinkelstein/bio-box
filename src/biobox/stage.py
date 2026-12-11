@@ -216,6 +216,19 @@ its peak memory rises with threads); its `.cut` does not. Nothing of
 this is on build-stage's command line, every estimate and cut is made without it, and MMseqs2 runs with explicit
 `--threads` and `--shuffle 0`: the files and the `cluster_plan` records are the same at any count (tested).
 
+The two levels' finishes (card B-96, DEC-117). After the last call (the member alignments) each level is finished:
+`cluster.finish.nr90`, then `cluster.finish.nr50` (DEC-77 (4): NR90's intermediates are freed before NR50's finish,
+for the pod's scratch cap), each whole or in its card B-78b steps. With the profile's `cluster_finish_concurrent`
+(OCI's) both levels' sequences run at the same time, each in its own order in a thread of its own, every step at the
+threads it has without the key (a level's last step reads the allowance less the other level's steps in flight); a
+step of one level starts only when its threads fit the allowance beside the other level's in flight, else it is held
+(`_Flight`), and a step a level runs whole is its own `bio-box run-step` process, as the parts are. Each level prunes
+only its own intermediates; the inputs both read (`db`, `db_h`, `prot.parquet`) go with the work directory, after
+`cluster`. A failed step, an exception or `STOP` in one level stops the other's launches; a resume runs the steps
+without a record and first makes again whatever is lost, whatever either level's state. The files and records are
+those of the sequential order (tested). Both bucket counts are read before either level starts, so a refusal leaves
+neither half done. Without the key (the pod's profile) the order is DEC-77 (4)'s, as before the card.
+
 Postings in parts (card B-79a, `biobox.l3.postings`). When the postings step has no run record and its one-process
 estimate over the release's tape slots (`postings.cpu_min`) is above `postings.PART_TARGET_CPU_MIN`, or `Build`'s
 `postings_parts` forces it, or its plan is already published, the step runs as steps of its own (`postings_steps`,
@@ -2781,15 +2794,16 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
     make = cluster_steps(prof, b)
     scratch = scratch_of(prof, b)
 
-    def alone(name: str) -> int | None:
+    def alone(name: str, allow_: Callable[[int], int] = allow) -> int | None:
         """Card B-91: the threads of step `name`, which runs alone, both its `--threads` and its run-step's: None
         (`--threads`) without the profile's `cluster_serial_threads` or when the step is published (it is passed over
-        and takes no reading), else `cluster_serial_threads` at the allowance read now."""
+        and takes no reading), else `cluster_serial_threads` at the allowance read now (`allow_`; card B-96: a
+        level's finish while both run reads what the other level's steps in flight leave)."""
         want = cluster_serial_want(prof, name)
         probe = Step(b.release, name, None)
         if want is None or (_record(root, probe).exists() and not _intent(root, probe).exists()):
             return None
-        return cluster_serial_threads(prof, b, name, allow(want))
+        return cluster_serial_threads(prof, b, name, allow_(want))
 
     first = make("plan")
     if _record(root, first).exists() and not _intent(root, first).exists():
@@ -2850,43 +2864,209 @@ def _cluster_in_parts(prof: Profile, b: Build, root: Path, one: Callable[..., in
         l2cluster.clean_consumed(root, b.release, c.name, scratch)
         if hook is not None:
             hook(f"after:{s.name}")
-    for level, fs in zip(l2cluster.LEVELS_IN_ORDER, l2cluster.FINISH_LEVEL_STEPS):  # DEC-77 (4): NR90, then NR50
+    pruning = threading.Lock()  # card B-96: `.pruned.json` is read, added to and renamed by one level at a time
+
+    def finish_level(level: str, fs: str, buckets: int, one_: Callable[..., int | None], run_: Runner,
+                     allow_: Callable[[int], int]) -> int | None:
+        """Level `level`'s finish (`fs`), its steps in order; `one_`, `run_` and `allow_` run its steps and read the
+        allowance (card B-96: those of its level while both levels run at once)."""
         s = make("step", fs)
-        try:
-            buckets = l2cluster.finish_k(root, b.release, level)
-        except ValueError as e:  # card B-78b: no bucket count fits the part budget
-            _say(f"refused before {b.release}.{fs}: {e}")
-            return runstep.EXIT_REFUSED
         if buckets > 1 and not (_record(root, s).exists() and not _intent(root, s).exists()):
             # card B-78b: the level in buckets: its tsv and aln steps (one thread each, one after the other), then
             # each phase's parts, one thread each, as many at once as the parts of a call take threads (within the
             # allowance)
             for pre in (l2cluster.finish_tsv_step(level), l2cluster.finish_aln_step(level)):
                 tsv = make("step", pre, 1)
-                code = one(tsv)
+                code = one_(tsv)
                 if code is not None:
                     return code
                 if hook is not None:
                     hook(f"after:{tsv.name}")
             for phase in l2cluster.FINISH_PHASES:
                 subs = [make("step", l2cluster.finish_part_step(level, phase, k), 1) for k in range(buckets)]
-                code = _run_shards(prof, root, tsv, subs, max(1, min(buckets, jobs * cpus)), 1, run, hook, allow)
+                code = _run_shards(prof, root, tsv, subs, max(1, min(buckets, jobs * cpus)), 1, run_, hook, allow_)
                 if code is not None:
                     return code
-        t = alone(fs)
+        t = alone(fs, allow_)
         s = make("step", fs, t)
-        code = one(s, threads=t)
+        code = one_(s, threads=t)
         if code is not None:
             return code
-        l2cluster.clean_consumed(root, b.release, fs, scratch)
+        with pruning:
+            l2cluster.clean_consumed(root, b.release, fs, scratch)
         if hook is not None:
             hook(f"after:{s.name}")
+        return None
+
+    if not prof.cluster_finish_concurrent:
+        for level, fs in zip(l2cluster.LEVELS_IN_ORDER, l2cluster.FINISH_LEVEL_STEPS):  # DEC-77 (4): NR90, then NR50
+            try:
+                buckets = l2cluster.finish_k(root, b.release, level)
+            except ValueError as e:  # card B-78b: no bucket count fits the part budget
+                _say(f"refused before {b.release}.{fs}: {e}")
+                return runstep.EXIT_REFUSED
+            code = finish_level(level, fs, buckets, one, run, allow)
+            if code is not None:
+                return code
+    else:
+        ks = {}
+        for level, fs in zip(l2cluster.LEVELS_IN_ORDER, l2cluster.FINISH_LEVEL_STEPS):
+            try:  # card B-96: both levels' bucket counts before either starts, so a refusal leaves neither half done
+                ks[level] = l2cluster.finish_k(root, b.release, level)
+            except ValueError as e:  # card B-78b: no bucket count fits the part budget
+                _say(f"refused before {b.release}.{fs}: {e}")
+                return runstep.EXIT_REFUSED
+        code = _finish_levels_at_once(root, b.release, threads_of(prof, b), one, run, allow, hook,
+                                      lambda level, fs, o, r, a: finish_level(level, fs, ks[level], o, r, a))
+        if code is not None:
+            return code
     t = alone(l2cluster.FINAL_STEP)
     code = one(make("finish", threads=t), threads=t)  # its hook is the cluster step's, after this returns
     if code is not None:
         return code
     shutil.rmtree(l2cluster.work_dir(scratch, root, b.release), ignore_errors=True)
     return None
+
+
+class _Flight:
+    """Card B-96: the threads in flight of each level's finish while both levels run at once, and the first level that
+    failed. A step of one level starts when it fits the allowance beside the other level's steps in flight, checked and
+    taken at once under one lock (`take`), else it is held until a step ends (or `RECHECK_S`); with nothing of the other
+    level in flight it starts as before the card (`one` holds a step that runs alone, `_launch` spaces a level's
+    parts). Once a level has failed, the other starts no more steps."""
+
+    def __init__(self, root: Path, allow: Callable[[int], int], hook: Hook | None):
+        self.root, self.allow, self.hook = root, allow, hook
+        self.cond = threading.Condition()
+        self.busy: dict[str, int] = {}
+        self.failed: str | None = None
+
+    def _others(self, level: str) -> int:
+        return sum(t for lv, t in self.busy.items() if lv != level)
+
+    def allow_for(self, level: str) -> Callable[[int], int]:
+        """The allowance as level `level` reads it: what the other level's steps in flight leave of `allow()`."""
+        def read(threads: int) -> int:
+            a = self.allow(threads)
+            with self.cond:
+                return max(0, a - self._others(level))
+
+        return read
+
+    def take(self, level: str, stage: str, step: str, need: int) -> int | None:
+        """Hold step `step` (of run stage `stage`) of level `level` until its `need` threads fit beside both levels' in
+        flight, then count them in flight: None; 75 when `STOP` appears meanwhile or the other level has failed."""
+        name, said = f"{stage}.{step}", None
+        with self.cond:
+            while True:
+                if self.failed is not None:
+                    return runstep.EXIT_STOP
+                mine, other = self.busy.get(level, 0), self._others(level)
+                if other == 0:
+                    break
+                a = self.allow(need)
+                if mine + other + need <= a:
+                    break
+                if a != said:
+                    _say(f"{name} needs {need} threads beside the {mine + other} in flight of the two levels' "
+                         f"finishes, but run-step allows {a} now; holding it, checking again when a step ends or "
+                         f"every {RECHECK_S:g} s (card B-96)")
+                    said = a
+                if self.hook is not None:
+                    self.hook(f"hold:{step}")
+                self.cond.wait(RECHECK_S)
+                if (self.root / "STOP").exists():
+                    _say(f"{self.root / 'STOP'} exists; stopping before {name}")
+                    return runstep.EXIT_STOP
+            self.busy[level] = mine + need
+            return None
+
+    def give(self, level: str, need: int) -> None:
+        with self.cond:
+            self.busy[level] -= need
+            self.cond.notify_all()
+
+    def fail(self, level: str) -> None:
+        with self.cond:
+            if self.failed is None:
+                self.failed = level
+            self.cond.notify_all()
+
+
+def _finish_levels_at_once(root: Path, release: str, n: int, one: Callable[..., int | None], run: Runner,
+                           allow: Callable[[int], int], hook: Hook | None,
+                           finish_level: Callable[..., int | None]) -> int | None:
+    """Card B-96 (DEC-117; the profile's `cluster_finish_concurrent`): the NR90 and NR50 finishes at the same time,
+    each level's steps in their order (`finish_level(level, step, one, run, allow)`, card B-78b) in a thread of its own.
+    Every step keeps its threads (`n`, `--threads`, when its call gives none); the two levels' steps in flight together
+    stay within the allowance (`_Flight`). A step a level runs whole is its own `bio-box run-step` process (`run`, as
+    the parts are: run-step in this process is for the main thread, card B-84). A failed step, an exception or `STOP`
+    in one level stops the other's launches; both are waited for, then the first failure is returned (or raised)."""
+    flight = _Flight(root, allow, hook)
+    results: dict[str, int | BaseException | None] = {}
+
+    def one_for(level: str) -> Callable[..., int | None]:
+        def go(step: Step, **kw) -> int | None:
+            if _record(root, step).exists() and not _intent(root, step).exists():
+                return one(step, runner=run, **kw)  # passed over by run-step: no threads in flight
+            need = n if kw.get("threads") is None else kw["threads"]
+            code = flight.take(level, step.run_stage, step.name, need)
+            if code is not None:
+                return code
+            try:
+                return one(step, runner=run, **kw)
+            finally:
+                flight.give(level, need)
+
+        return go
+
+    def run_for(level: str) -> Runner:
+        def go(prof: Profile, root_: Path, stage: str, step: str, cmd: Sequence[str], *, threads: int, **kw) -> int:
+            code = flight.take(level, stage, step, threads)
+            if code is not None:
+                return code
+            try:
+                return run(prof, root_, stage, step, cmd, threads=threads, **kw)
+            finally:
+                flight.give(level, threads)
+
+        return go
+
+    def work(level: str, fs: str) -> None:
+        try:
+            res: int | BaseException | None = finish_level(level, fs, one_for(level), run_for(level),
+                                                           flight.allow_for(level))
+        except BaseException as e:  # handed to the calling thread, which raises it once both levels have ended
+            res = e
+        results[level] = res
+        if res is not None:
+            flight.fail(level)
+
+    _say(f"{release}.cluster: the NR90 and NR50 finishes run at the same time, their threads together within the "
+         "allowance (the profile's cluster_finish_concurrent; card B-96, DEC-117)")
+    workers = [threading.Thread(target=work, args=(lv, fs), name=f"build-stage {fs}")
+               for lv, fs in zip(l2cluster.LEVELS_IN_ORDER, l2cluster.FINISH_LEVEL_STEPS)]
+    for t in workers:
+        t.start()
+    try:
+        for t in workers:
+            t.join()
+    except BaseException:  # the calling thread interrupted: no level starts another step; both are waited for
+        flight.fail("interrupted")
+        for t in workers:
+            t.join()
+        raise
+    first = flight.failed
+    if first is None:
+        return None
+    for lv, fs in zip(l2cluster.LEVELS_IN_ORDER, l2cluster.FINISH_LEVEL_STEPS):
+        if lv != first and results.get(lv) is not None:
+            _say(f"{release}.{fs}: stopped as well once the {first} finish had failed (above); the next call runs the "
+                 "steps of both levels without a record (card B-96)")
+    res = results[first]
+    if isinstance(res, BaseException):
+        raise res
+    return res
 
 
 def _redo_lost_cluster(prof: Profile, b: Build, root: Path, hook: Hook | None, allow: Callable[[int], int]) -> int | None:
