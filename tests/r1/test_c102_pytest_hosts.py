@@ -450,18 +450,21 @@ def systemd_runs(env: dict[str, str]) -> list[list[str]]:
 
 
 def test_c102_launch_starts_detached_shards_in_the_backfill_slice(launchable: dict) -> None:
+    """All shards in one unit of the backfill slice, so that the unit's MemoryMax bounds them together; the slice
+    itself is never changed: other work shares it (DEC-120's staging units, found there on 2026-12-11)."""
     env, tmp, dst = launchable["env"], launchable["tmp"], launchable["dst"]
     r = launch(launchable)
     assert r.returncode == 0, r.stderr
     calls = systemd_runs(env)
-    assert len(calls) == 33  # 72 threads / 2 = 36, at most 32 shards; then the guard's watcher
-    files: list[str] = []
-    for k, argv in enumerate(calls[:32]):
-        unit = f"biobox-pytest-T-{k}"
-        assert argv == ["--user", f"--unit={unit}", "--collect", "--quiet", "--slice=biobox_backfill.slice",
+    assert len(calls) == 2  # the shards' unit, then the guard's watcher
+    assert calls[0] == ["--user", "--unit=biobox-pytest-T", "--collect", "--quiet", "--slice=biobox_backfill.slice",
                         "-p", "MemoryMax=32G", "-p", "MemorySwapMax=0", "-p", "CPUWeight=idle",
-                        "-p", "OOMScoreAdjust=1000", "-p", "IOSchedulingClass=idle", "sh", f"{tmp}/T-{k}/run.sh"], argv
-        assert unit in r.stdout
+                        "-p", "OOMScoreAdjust=1000", "-p", "IOSchedulingClass=idle", "sh", f"{tmp}/T.run.sh"], calls[0]
+    assert "biobox-pytest-T.service" in r.stdout
+    # 72 threads / 2 = 36, at most 32 shards, each started at once by the unit's script
+    assert lines(tmp / "T.run.sh")[-33:] == [f"sh '{tmp}/T-{k}/run.sh' &" for k in range(32)] + ["wait"]
+    files: list[str] = []
+    for k in range(32):
         text = (tmp / f"T-{k}" / "run.sh").read_text()
         assert f"cd '{dst}'" in text
         assert (f"ionice -c 3 nice -n 19 singularity exec --cleanenv --env PYTHONPATH='{dst}/src' "
@@ -472,14 +475,20 @@ def test_c102_launch_starts_detached_shards_in_the_backfill_slice(launchable: di
         files += [w.strip("'") for w in text.split() if w.startswith("'tests/")]
     want = sorted(str(p.relative_to(dst)) for p in dst.rglob("test_*.py"))
     assert sorted(files) == want and len(files) == len(set(files)) == 40
-    watcher = calls[32]
+    watcher = calls[1]
     assert watcher[:5] == ["--user", "--unit=biobox-pytest-T-guard", "--collect", "--quiet",
                            "--slice=biobox_backfill.slice"]
     assert watcher[-4:] == [str(GUARD), "watch", "T", str(tmp)]
-    assert lines(tmp / "T.units") == [f"{k} biobox-pytest-T-{k}.service" for k in range(32)]
+    assert lines(tmp / "T.units") == [f"{k} biobox-pytest-T.service" for k in range(32)]
     sc = lines(Path(env["FAKE"], "systemctl.log"))
-    assert ("--user set-property --runtime biobox_backfill.slice MemoryMax=32G MemorySwapMax=0 CPUWeight=idle"
-            in sc), sc
+    assert not [c for c in sc if "set-property" in c], sc
+
+
+def test_c102_launch_leaves_the_shared_slice_as_it_is(launchable: dict) -> None:
+    Path(launchable["env"]["FAKE"], "setprop_fail").write_text("")  # a set-property would fail: none is made
+    r = launch(launchable)
+    assert r.returncode == 0, r.stderr
+    assert not [c for c in lines(Path(launchable["env"]["FAKE"], "systemctl.log")) if "set-property" in c]
 
 
 @pytest.mark.parametrize("nproc, given, want", [("6", "0", 3), ("1", "0", 1), ("72", "5", 5)])
@@ -487,7 +496,9 @@ def test_c102_launch_shard_count(launchable: dict, nproc: str, given: str, want:
     launchable["env"]["FAKE_NPROC"] = nproc
     r = launch(launchable, given)
     assert r.returncode == 0, r.stderr
-    assert len(systemd_runs(launchable["env"])) == want + 1
+    assert len(systemd_runs(launchable["env"])) == 2
+    assert len(lines(launchable["tmp"] / "T.units")) == want
+    assert sum(ln.endswith("/run.sh' &") for ln in lines(launchable["tmp"] / "T.run.sh")) == want
 
 
 def test_c102_launch_with_test_paths_runs_one_shard_with_the_arguments_as_given(launchable: dict, tmp_path: Path) -> None:
@@ -502,7 +513,7 @@ def test_c102_launch_with_test_paths_runs_one_shard_with_the_arguments_as_given(
     exe(bindir / "nice", '#!/bin/sh\nshift 2\nexec "$@"\n')
     exe(bindir / "singularity", '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done\n')
     run_env = dict(env, PATH=f"{bindir}{os.pathsep}{env['PATH']}")
-    assert subprocess.run(["sh", str(tmp / "T-0" / "run.sh")], env=run_env, timeout=60).returncode == 0
+    assert subprocess.run(["sh", str(tmp / "T.run.sh")], env=run_env, timeout=60).returncode == 0  # the unit's script
     argv = lines(tmp / "T-0" / "out.log")
     assert argv[-4:] == ["tests/r0/test_x.py", "-k", "a and b", "it's"], argv
     assert "BIOBOX_GOLDEN_DIR=/tmp/if2453/golden" in argv
@@ -533,11 +544,26 @@ def test_c102_launch_refuses_while_an_earlier_run_of_the_name_is_active(launchab
     assert systemd_runs(launchable["env"]) == []
 
 
-def test_c102_launch_refuses_when_the_slice_cannot_be_capped(launchable: dict) -> None:
-    Path(launchable["env"]["FAKE"], "setprop_fail").write_text("")
-    r = launch(launchable)
-    assert r.returncode == 2 and "biobox_backfill.slice" in r.stderr
-    assert systemd_runs(launchable["env"]) == []
+def test_c102_poll_and_status_with_every_shard_in_one_unit(instance: dict[str, str], tmp_path: Path) -> None:
+    """As `launch` writes it: every shard's line names the one unit; it is frozen once, and a shard that ended is
+    reported as ended while the others run on."""
+    tmp = tmp_path / "ci-tmp"
+    tmp.mkdir()
+    (tmp / "T.units").write_text("".join(f"{k} biobox-pytest-T.service\n" for k in range(3)))
+    for k in range(3):
+        (tmp / f"T-{k}").mkdir()
+        (tmp / f"T-{k}" / "out.log").write_text("..\n")
+    (tmp / "T-0" / "out.log").write_text("...\n3 passed in 1.00s\n")
+    (tmp / "T-0" / "rc").write_text("0\n")
+    Path(instance["FAKE"], "active").write_text("biobox-pytest-T.service\n")
+    build_world(instance, wide=True)
+    assert guard(instance, "poll", "T", str(tmp)).returncode == 0
+    assert freezer(instance, "biobox-pytest-T.service") == "frozen"
+    assert len(lines(tmp / "T.guard.log")) == 1
+    r = guard(instance, "status", "T", str(tmp))
+    assert r.returncode == 75
+    assert r.stdout.splitlines() == ["shard 0: 3 passed in 1.00s", "shard 1 (biobox-pytest-T.service): running, frozen",
+                                     "shard 2 (biobox-pytest-T.service): running, frozen"]
 
 
 def test_c102_status_reports_each_shard(instance: dict[str, str], tmp_path: Path) -> None:

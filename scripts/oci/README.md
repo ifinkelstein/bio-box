@@ -142,8 +142,8 @@ worked-example records and the promoted confs in the repository.
 
 While the instance is up, `OCI_HOST=ubuntu@<OCI_IP> sh scripts/pod_pytest.sh <ID> --host oci` runs the suite there
 instead of on the pod (DEC-114): the tree goes to `/tmp/if2453/ci/<ID>`, `oci_pytest_guard.sh launch` starts the shards
-(`biobox-pytest-<ID>-<k>`, in `biobox_backfill.slice`, `CPUWeight=idle`, the slice capped at the profile's
-`backfill_mem_max`) and a watcher unit (`biobox-pytest-<ID>-guard`) that freezes them while a build step of more than
+in one unit (`biobox-pytest-<ID>`, in `biobox_backfill.slice`, `CPUWeight=idle`, `MemoryMax` the profile's
+`backfill_mem_max` for all shards together; the slice, which other work shares, is left as it is) and a watcher unit (`biobox-pytest-<ID>-guard`) that freezes them while a build step of more than
 one thread runs; `pod_pytest.sh --host oci --wait <ID>` (or `--status <ID>`) prints each shard's summary line from
 `/tmp/if2453/ci-tmp/<ID>-<k>/out.log`. It refuses (exit `3`) beside a wide build step and (exit `4`) unless the test
 image's sha256 is the recorded one. Build units: the stage and train units (`<stage>-<n>`, `<stage>-rh-<n>`, `c46-*`)

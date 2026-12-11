@@ -32,8 +32,8 @@
 #     scripts/pod_pytest.sh --host oci --status <name>   the same lines now, without waiting
 #   OCI_HOST is never kept in the repository; BIOBOX_POD_JUMP is not used. The tree is mirrored to
 #   $BIOBOX_OCI_CI/<name> (default /tmp/if2453/ci) on the instance; scripts/oci/oci_pytest_guard.sh there launches
-#   each shard as a detached `systemd-run --user` unit in the profile's backfill_slice (run-step does not count it;
-#   profiles/oci_bm_opt3.yaml, card B-86a), with CPUWeight=idle and the slice's MemoryMax the profile's
+#   the shards in one detached `systemd-run --user` unit in the profile's backfill_slice (run-step does not count it;
+#   profiles/oci_bm_opt3.yaml, card B-86a), with CPUWeight=idle and the unit's MemoryMax the profile's
 #   backfill_mem_max (BIOBOX_OCI_MEM overrides it), output in $BIOBOX_OCI_TMP/<name>-<k>/out.log (default
 #   /tmp/if2453/ci-tmp), and returns at once with the unit names. --shards N: default the instance's threads over 2,
 #   at most 32; with pytest args, one shard. The image is BIOBOX_OCI_IMAGE (default the test image of oracle-compute.md

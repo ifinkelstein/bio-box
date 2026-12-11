@@ -7,11 +7,12 @@
 #       line on stderr: a build unit runs a step of more than one thread, or systemd gives no answer.
 #   oci_pytest_guard.sh launch NAME TMP DST IMAGE SHA256 SLICE MEM SHARDS GOLDEN -- [pytest args...]
 #       refuses with exit 2 while a unit of an earlier run of NAME is active, with exit 4 unless IMAGE's sha256 is
-#       SHA256, with exit 3 as `check` does; else caps SLICE (`set-property --runtime`: MemoryMax=MEM, no swap,
-#       CPUWeight=idle), starts SHARDS units biobox-pytest-NAME-<k> in it (0: the instance's threads over 2, at most
-#       32; one with pytest args), each `sh TMP/NAME-<k>/run.sh` (pytest in IMAGE from DST, output in
-#       TMP/NAME-<k>/out.log, exit status in TMP/NAME-<k>/rc; GOLDEN: BIOBOX_GOLDEN_DIR, or -), lists them in
-#       TMP/NAME.units, starts the watcher unit biobox-pytest-NAME-guard (`watch`), prints the unit names and returns.
+#       SHA256, with exit 3 as `check` does; else starts one unit biobox-pytest-NAME in SLICE (MemoryMax=MEM for all
+#       its shards together, no swap, CPUWeight=idle; the slice itself is left as it is, since other work shares it)
+#       that runs SHARDS shards at once (0: the instance's threads over 2, at most 32; one with pytest args), each
+#       `sh TMP/NAME-<k>/run.sh` (pytest in IMAGE from DST, output in TMP/NAME-<k>/out.log, exit status in
+#       TMP/NAME-<k>/rc; GOLDEN: BIOBOX_GOLDEN_DIR, or -), lists the shards and their unit in TMP/NAME.units, starts
+#       the watcher unit biobox-pytest-NAME-guard (`watch`), prints the unit names and returns.
 #   oci_pytest_guard.sh poll NAME TMP
 #       while a build unit runs a step of more than one thread (or systemd gives no answer), freezes NAME's active
 #       shard units (`systemctl --user freeze`); otherwise thaws the frozen ones. Each change is a line in
@@ -41,7 +42,7 @@ PROC=${GUARD_PROC:-/proc}
 PY=${GUARD_PYTHON:-python3}
 
 usage() {
-  sed -n '4,26p' "$SELF" >&2
+  sed -n '4,25p' "$SELF" >&2
   exit 2
 }
 
@@ -198,11 +199,11 @@ cmd_check() {
   esac
 }
 
-active_shards() {  # NAME TMP: the unit names of NAME's shards that are active
+active_shards() {  # NAME TMP: the unit names of NAME's shards that are active, each once
   [ -f "$2/$1.units" ] || return 0
-  while read -r ak au; do
+  for au in $(sed 's/^[0-9]* //' "$2/$1.units" | sort -u); do
     if systemctl --user is-active --quiet "$au" > /dev/null 2>&1 < /dev/null; then echo "$au"; fi
-  done < "$2/$1.units"
+  done
 }
 
 cmd_poll() {  # NAME TMP
@@ -251,16 +252,17 @@ cmd_status() {  # NAME TMP
   while read -r sk su; do
     sd="$2/$1-$sk"
     slast=$(sed '/^[[:space:]]*$/d' "$sd/out.log" 2> /dev/null | tail -n 1)
-    if systemctl --user is-active --quiet "$su" > /dev/null 2>&1 < /dev/null; then
-      sstate=$(systemctl --user show -p FreezerState --value "$su" 2> /dev/null < /dev/null) || sstate=""
-      if [ "$sstate" = frozen ]; then echo "shard $sk ($su): running, frozen"; else echo "shard $sk ($su): running"; fi
-      srunning=$((srunning + 1))
-    elif [ -f "$sd/rc" ] && [ "$(cat "$sd/rc")" = 0 ]; then
+    # a shard's exit status first: the shards share their unit, which runs on while one has ended
+    if [ -f "$sd/rc" ] && [ "$(cat "$sd/rc")" = 0 ]; then
       echo "shard $sk: $slast"
     elif [ -f "$sd/rc" ]; then
       sfailed=1
       echo "=== shard $sk FAILED ==="
       tail -n 60 "$sd/out.log" 2> /dev/null || true
+    elif systemctl --user is-active --quiet "$su" > /dev/null 2>&1 < /dev/null; then
+      sstate=$(systemctl --user show -p FreezerState --value "$su" 2> /dev/null < /dev/null) || sstate=""
+      if [ "$sstate" = frozen ]; then echo "shard $sk ($su): running, frozen"; else echo "shard $sk ($su): running"; fi
+      srunning=$((srunning + 1))
     else
       sfailed=1
       echo "shard $sk: ended without an exit status (stopped or killed): $slast"
@@ -304,10 +306,6 @@ cmd_launch() {  # NAME TMP DST IMAGE SHA256 SLICE MEM SHARDS GOLDEN -- [pytest a
     [ "$n" -le 32 ] || n=32
     [ "$n" -ge 1 ] || n=1
   fi
-  if ! systemctl --user set-property --runtime "$slice" "MemoryMax=$mem" MemorySwapMax=0 CPUWeight=idle < /dev/null; then
-    echo "oci_pytest_guard: refused: could not set MemoryMax=$mem, MemorySwapMax=0, CPUWeight=idle on $slice" >&2
-    return 2
-  fi
   mkdir -p "$tmp"
   k=0
   while [ "$k" -lt "$n" ]; do
@@ -330,6 +328,12 @@ cmd_launch() {  # NAME TMP DST IMAGE SHA256 SLICE MEM SHARDS GOLDEN -- [pytest a
   genv=""
   [ "$gold" = - ] || genv=" --env $(q "BIOBOX_GOLDEN_DIR=$gold")"
   : > "$tmp/$name.units"
+  u="biobox-pytest-$name"
+  top="$tmp/$name.run.sh"
+  {
+    printf '%s\n' "#!/bin/sh"
+    printf '%s\n' "# every shard of $name at once, in unit $u: written by scripts/oci/oci_pytest_guard.sh launch (card C-102)"
+  } > "$top"
   k=0
   while [ "$k" -lt "$n" ]; do
     d="$tmp/$name-$k"
@@ -345,15 +349,18 @@ cmd_launch() {  # NAME TMP DST IMAGE SHA256 SLICE MEM SHARDS GOLDEN -- [pytest a
           "> $(q "$d/out.log") 2>&1"
         printf '%s\n' "echo \$? > $(q "$d/rc")"
       } > "$d/run.sh"
-      u="biobox-pytest-$name-$k"
-      systemd-run --user --unit="$u" --collect --quiet --slice="$slice" -p "MemoryMax=$mem" -p MemorySwapMax=0 \
-        -p CPUWeight=idle -p OOMScoreAdjust=1000 -p IOSchedulingClass=idle sh "$d/run.sh" < /dev/null
+      printf '%s &\n' "sh $(q "$d/run.sh")" >> "$top"
       echo "$k $u.service" >> "$tmp/$name.units"
-      echo "launched $u.service: $d/out.log"
     fi
     k=$((k + 1))
   done
   [ -s "$tmp/$name.units" ] || { echo "oci_pytest_guard: no test files under $dst/tests" >&2; return 2; }
+  printf '%s\n' "wait" >> "$top"
+  # One unit for every shard, so that its MemoryMax bounds them together. The slice is not changed: other work
+  # shares it (DEC-120's staging units, each with its own MemoryMax), and a cap on the slice would cap them too.
+  systemd-run --user --unit="$u" --collect --quiet --slice="$slice" -p "MemoryMax=$mem" -p MemorySwapMax=0 \
+    -p CPUWeight=idle -p OOMScoreAdjust=1000 -p IOSchedulingClass=idle sh "$top" < /dev/null
+  echo "launched $u.service: $(wc -l < "$tmp/$name.units") shards in $mem, output in $tmp/$name-<k>/out.log"
   systemd-run --user --unit="biobox-pytest-$name-guard" --collect --quiet --slice="$slice" -p MemoryMax=256M \
     -p CPUWeight=idle nice -n 19 sh "$SELF" watch "$name" "$tmp" < /dev/null
   echo "launched biobox-pytest-$name-guard.service (freezes the shards while a wide build step runs: $tmp/$name.guard.log)"
