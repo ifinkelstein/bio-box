@@ -88,6 +88,16 @@ why), which is no failure: the train goes on at the version the stages hold.
 `B`'s run records), keeping the rows of the same `--release` from an earlier call (a first launch run again).
 The release train runs it on a first launch only (`release_train.sh`, step 1c); `admitted_by_backfill` tells such a
 record (`stage_check.py` item 5).
+
+The near-Cas CRISPR producer an admission leaves owed (card B-86h, design §4.4). A stage built with CRISPR (its default
+producer's record, `crispr-<crispr.producer()>`) whose Pfam scan was admitted has no filtered producer of that Pfam
+version (card E-15, `crispr-<crispr.near_cas_producer(V)>`), which only an annotated build runs. Admission does not run
+it: its files would be published before the train's before listing and be named neither in `admitted.tsv` nor in
+`root_added.tsv` (the durable copy). It is recorded as owed instead: `near_cas_owed` reads it from the data root (a
+complete admitted `domains-pfam-<V>` record, the default CRISPR record, no complete near-Cas record of `V`), and
+`admit` adds one row `owed` (stage, library, the step) per stage of `--stages` that owes one, after the rest, writing
+nothing for it (`admitted.tsv` holds admitted rows only). `train_plan.py` names the owed steps of its stages and
+refuses a plan whose last stage owes one (build-stage would run it mid-train).
 """
 
 from __future__ import annotations
@@ -111,7 +121,7 @@ from biobox import stage as bs
 from biobox.backfill_gate import (HOLD_S, MARGIN_CORES, MEM_HEADROOM_BYTES, POLL_S, Controller,  # noqa: F401
                                   Gate, control, mem_available, topology)
 from biobox.l0seq import store
-from biobox.l1 import domains
+from biobox.l1 import crispr, domains
 from biobox.l1.genecall import GENE_CALL_VERSION
 from biobox.profile import Profile
 from biobox.registry.schemas import ARTIFACTS
@@ -507,6 +517,43 @@ def admitted_by_backfill(rec: dict) -> bool:
     return any(tuple(argv[i:i + 2]) == ADMIT_ARGV for i in range(len(argv) - 1))
 
 
+OWED_WHY = ("the stage was built with CRISPR and its {lib} scan was admitted from the backfill, so it has no filtered "
+            "near-Cas producer of {lib} (card E-15; only an annotated build runs it); owed, not run at admission "
+            "(card B-86h)")
+
+
+def near_cas_owed(root: Path, stage: str) -> list[tuple[str, str]]:
+    """(Pfam version, step) of each filtered near-Cas CRISPR step (card E-15) the stage owes in the data root `root`
+    (card B-86h; module docstring): its default CRISPR step has a complete record, its scan of `pfam-<version>` has a
+    complete record published by admission (`admitted_by_backfill`), and the near-Cas step of that version has no
+    complete record. A build's scan without its near-Cas step is an unfinished build, not owed."""
+    runs = Path(root) / "runs" / f"stage={stage}"
+    if not runs.is_dir() or not any(runs.glob("crispr-*.json")):
+        return []  # no CRISPR step at all: nothing owed, and MinCED's version is never asked
+    pre, vers = f"domains-{crispr.CAS_LIBRARY}-", []
+    for p in sorted(runs.glob(f"{pre}*.json")):
+        ver = p.name[len(pre):-len(".json")]
+        if p.name.endswith(".publishing.json") or ver.endswith(".plan") or ".shard-" in ver:
+            continue
+        if not _done(root, stage, p.name[:-len(".json")]):
+            continue
+        try:
+            rec = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if rec.get("exit_code", 0) == 0 and admitted_by_backfill(rec):
+            vers.append(ver)
+    if not vers or not _done(root, stage, bs.crispr_name()):
+        return []
+    out = []
+    for ver in vers:
+        step = bs.crispr_near_name(bs.Library(crispr.CAS_LIBRARY, ver, Path(f"{crispr.CAS_LIBRARY}-{ver}.hmm"),
+                                              "gathering"))
+        if not _done(root, stage, step):
+            out.append((ver, step))
+    return out
+
+
 def default_refdb() -> Path:
     """The tree's `refdb.yaml` (DEC-12)."""
     from biobox import provenance
@@ -647,7 +694,8 @@ def admit(prof: Profile, root: Path, side: Path, stages: list[str], *, refdb: Pa
         rows.append(row)
         extra = {"admitted": f": {row.get('files')} files, {row.get('bytes', 0):,} bytes, "
                              f"{row.get('backfill_cpu_min', 0.0):,.2f} CPU-minutes of the backfill",
-                 "refused": f": {row.get('why')}"}.get(row["state"], "")
+                 "refused": f": {row.get('why')}",
+                 "owed": f": {row.get('step')}: {row.get('why')}"}.get(row["state"], "")
         _say(f"{row['stage']} {row['library']}: {row['state']}{extra}")
 
     pending: list[tuple[str, str, str]] = []
@@ -709,6 +757,10 @@ def admit(prof: Profile, root: Path, side: Path, stages: list[str], *, refdb: Pa
                 say({"stage": st, "library": f"{name}-{ver}", "state": "refused",
                      "why": "its copy sources in the backfill root wait on each other"})
             pending = []
+    for st in dict.fromkeys(stages):  # card B-86h: recorded as owed, never run here (module docstring)
+        for ver, step in near_cas_owed(root, st):
+            lib = f"{crispr.CAS_LIBRARY}-{ver}"
+            say({"stage": st, "library": lib, "state": "owed", "step": step, "why": OWED_WHY.format(lib=lib)})
     return (1 if any(r["state"] == "refused" for r in rows) else 0), rows
 
 
