@@ -2487,6 +2487,21 @@ sources:
       2 of 2 files by curl on tower, UTC 2026-11-25T22:04:17Z to 2026-11-25T22:44:48Z (_fetch_one.sh, -A curl);
       bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-25 20:12 CST
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/ET1/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      1 of 2 files copied from tower to wilkcomp02 by scripts/orchestrator/relay_to_pod.sh (card C-68), 2026-12-11
+      10:00 CST: mmetsp_dib_trinity_zenodo.fasta.tar.gz (7,154,603,885 bytes, 593 s) to
+      /stor/scratch/Wilke/if2453/bio-box-staging/ET1/dl/, its sha256 equal to tower's SHA256SUMS (the provider was not
+      asked again); the contig-ID name maps (870,310,909 bytes) stay on tower (not needed to stage). The organism
+      names of 551 of the 678 samples were read from tower_c60_eukcen's eukcensus_2025_img_metadata.tsv (relayed to
+      /tmp/if2453/c68/dl/, sha256 equal to tower's SHA256SUMS)
+    staged: >-
+      card C-68, 2026-12-11 (DEC-119, r26.12.2): stage ET1, MMETSP only (1KP is not on tower): 663 sample genomes
+      (codes 1: 653, 6: 7, 10: 2, 29: 1), 3,439,833 distinct transcripts of >= 1,500 nt, 7,952,621,894 bp, none held
+      by the 79 earlier stages; 10 samples whose stop-codon screen contradicts their name's table, 5 with no
+      transcript of >= 1,500 nt and 28,223,733 shorter transcripts in ET1_left_for_later.tsv.gz; object
+      redistributable false (DEC-80: the licence is the stager's statement, no record quoted); in
+      /tmp/if2453/s2/inputs/ET1/ on wilkcomp02, then to tower:/mnt/user/research-bulk/bio-box/sources/ET1/;
+      planning/measurements/2026-12-11_et1_inputs.md
     approved: "by the PI, 2026-11-25 15:47 CST: \"stage the nucleotides ... on tower\" (the audit of 2026-11-25)"
   - name: tower_mge4
     what: >-
