@@ -12,10 +12,14 @@ Pre-build and pod staging driver for:
 
 Subcommands:
     fetch-et1         OUT_DIR [--skip-mmetsp] [--skip-onekp] [--onekp-source gigadb|cyverse]
+    prep-et1          MMETSP_TAR WORK_DIR SAMPLES_TSV [--img-metadata EUKCENSUS_IMG_TSV]
     stage-et1         SAMPLES_TSV OUT_META_DIR OUT_FASTA_DIR [--final-fasta-dir DIR]
                       [--fasta-name et1_transcriptomes.fna.gz] [--min-len 1500]
                       [--dedup-isoforms] [--unsupported-code-policy defer|fallback_table6]
                       [--root ROOT] [--root-stages ...] [--owner-inputs NAME=DIR ...]
+                      [--owner-inputs-tsv TSV] [--owner-engine dict|duck] [--work-dir DIR]
+                      [--code-screen] [--object-source-name ...] [--object-source-release ...]
+                      [--object-license ...] [--redistributable true|false]
     build-ssrnap-bait OUT_DIR [--pfam-hmm PATH] [--hmms-dir PATH]
     bait-lgnrnap1     BAIT_HMM OUT_DIR [--decoy-hmm PATH] [--cutoffs-tsv PATH] [--cpus 6]
                       [--batch-size 50000] [--max-compressed-bytes BYTES] [--max-wall-s SEC]
