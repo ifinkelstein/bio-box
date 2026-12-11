@@ -25,10 +25,13 @@
 #
 # Build units: the names scripts/stress/build_stage_pod/stage_driver.sh and release_train.sh start: their lock lists,
 # `<stage>-<n>` of every conf in that directory's stages/ and stages/templates/ (lower case), and a stage's
-# rehearsal `<stage>-rh-<n>`. A unit's processes: the account's processes whose cgroup path names the unit, and their
-# descendants (a step's scope elsewhere stays linked by its parent). A process's threads: `--threads N` of a
-# `run-step` argv, or BIOBOX_THREADS in its environment, which run-step gives every step it runs
-# (`runstep.run_step`); the step's name from `--step` or BIOBOX_STAGING. Other users' processes are not read.
+# rehearsal `<stage>-rh-<n>`; and the instance's release pipelines and chains (oci-*-pipeline, oci-*-chain,
+# oci-*-train*, scripts/oci). A unit's processes: the account's processes whose cgroup path names the unit, and their
+# descendants (a step's scope elsewhere stays linked by its parent). A process's threads: BIOBOX_THREADS in its
+# environment, which run-step gives every step it runs (`runstep.run_step`), or the largest `--threads`, `--cpus`,
+# `--cpu`, `--workers` or `--jobs` of its argv unless the argv is build-stage's (whose --threads its steps share): the
+# train's worked examples and the chain's own steps have no run-step. The step's name from `--step`, BIOBOX_STAGING,
+# or the argv's command words. Other users' processes are not read.
 # GUARD_PROC: a directory in place of /proc (tests). GUARD_PYTHON: the host's python (default python3).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd -P)
@@ -73,8 +76,11 @@ import sys
 
 proc, confs = sys.argv[1], sys.argv[2]
 try:
-    # release_train.sh build_units and stage_driver.sh lock_patterns, then every stage conf and its rehearsal
-    pats = ["r50-*", "c24-*", "c25-*", "c26-*", "c33-*", "c34-*", "c35-*", "c46-*", "c47-c5-*", "c48c-*", "b47-*"]
+    # release_train.sh build_units and stage_driver.sh lock_patterns (c46-*: the train's rel, pack, admit and worked
+    # example units), the instance's release pipelines and chains (scripts/oci/r26122_pipeline.sh: their own steps,
+    # such as ownership's readers, run in the unit or in a scope it starts), then every stage conf and its rehearsal
+    pats = ["r50-*", "c24-*", "c25-*", "c26-*", "c33-*", "c34-*", "c35-*", "c46-*", "c47-c5-*", "c48c-*", "b47-*",
+            "oci-*-pipeline*", "oci-*-chain*", "oci-*-train*"]
     for f in sorted(glob.glob(os.path.join(confs, "*.conf")) + glob.glob(os.path.join(confs, "templates", "*.conf"))):
         s = os.path.basename(f)[: -len(".conf")]
         if re.fullmatch(r"[A-Z][A-Za-z0-9]{0,15}", s):
@@ -117,16 +123,49 @@ try:
             if pid not in owner and pp in owner:
                 owner[pid] = owner[pp]
                 grew = True
+    flags = ("--threads", "--cpus", "--cpu", "--workers", "--jobs")
+
+    def flagged(argv: list[str]) -> int:
+        """The largest thread count an argv asks for: `--threads N`, `--cpus N`, `--cpu N`, `--workers N`, `--jobs N`
+        (or `=N`)."""
+        n = 0
+        for i, a in enumerate(argv):
+            for f in flags:
+                v = argv[i + 1] if a == f and i + 1 < len(argv) else a[len(f) + 1:] if a.startswith(f + "=") else ""
+                if v.isdigit():
+                    n = max(n, int(v))
+        return n
+
+    def named(argv: list[str]) -> str:
+        """A step's name from an argv: run-step's --step; the words after biobox.cli (`search hmm`), or after the
+        script (`ownership`), up to the first option; else the program."""
+        if "--step" in argv[:-1]:
+            return argv[argv.index("--step") + 1]
+        for i, a in enumerate(argv):
+            if a == "biobox.cli" or (i > 0 and a.endswith((".py", ".sh"))):
+                words = []
+                for w in argv[i + 1:]:
+                    if w.startswith("-") or len(words) == 2:
+                        break
+                    words.append(w)
+                if words:
+                    return " ".join(words)
+        return os.path.basename(argv[0]) if argv and argv[0] else "?"
+
     best = None
     for pid in sorted(owner, key=int):
         argv = [a.decode(errors="replace") for a in read(pid, "cmdline").split(b"\0")]
+        if argv and argv[-1] == "":
+            argv.pop()
         env = [e.decode(errors="replace") for e in read(pid, "environ").split(b"\0")]
         n, step = 0, "?"
-        if "run-step" in argv and "--threads" in argv[:-1]:
-            v = argv[argv.index("--threads") + 1]
-            n = int(v) if v.isdigit() else 0
-            if "--step" in argv[:-1]:
-                step = argv[argv.index("--step") + 1]
+        # A process's threads from its argv, except build-stage's own (its --threads is the allowance its steps share;
+        # each step run-step starts states its own threads in BIOBOX_THREADS). Release train examples and the chain's
+        # own steps have no run-step: their --threads, --cpus, --workers or --jobs is the step's width.
+        if "build-stage" not in argv:
+            n = flagged(argv)
+            if n:
+                step = named(argv)
         for e in env:
             if e.startswith("BIOBOX_THREADS=") and e[len("BIOBOX_THREADS="):].isdigit():
                 n = max(n, int(e[len("BIOBOX_THREADS="):]))

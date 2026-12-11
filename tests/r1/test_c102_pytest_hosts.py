@@ -104,8 +104,9 @@ def test_c102_pod_path_makes_the_same_calls_as_before(laptop: dict[str, str]) ->
         f"rsync -a --delete -e ssh -o BatchMode=yes {EXCLUDES} {tree}/ {POD}:/tmp/if2453/ci/T/",
     ]
     assert sorted(got[2:]) == sorted([  # the shards run at once: their order in the log is not fixed
-        f"ssh -o BatchMode=yes {POD} " + pod_remote("T", "0", "tests/test_a.py tests/test_c.py "),
-        f"ssh -o BatchMode=yes {POD} " + pod_remote("T", "1", "tests/test_b.py "),
+        # the cut of scripts/test_shards.py since card C-103 (one line per part, no trailing space)
+        f"ssh -o BatchMode=yes {POD} " + pod_remote("T", "0", "tests/test_a.py tests/test_c.py"),
+        f"ssh -o BatchMode=yes {POD} " + pod_remote("T", "1", "tests/test_b.py"),
     ])
     assert r.stdout.splitlines() == ["shard 0: ", "shard 1: "]
 
@@ -305,9 +306,44 @@ def test_c102_guard_lets_tests_start_without_a_build_or_beside_a_one_thread_step
     assert "o4-1.service" in r.stdout
 
 
-@pytest.mark.parametrize("world", ["genecall", "run-step", "rehearsal"])
+EX_UNIT = "c46-train-ex-rnap-search-1631097.service"
+EX_SEARCH = ["python", "-m", "biobox.cli", "search", "hmm", "--root", "/r", "--release", "r26.12.1", "--cpus", "35",
+             "--mem-gb", "126", "--threads", "35", "--hmm", "RNA_pol.hmm", "--out", "/w/rnap"]
+
+
+def chain_world(env: dict[str, str], *, ownership: bool) -> None:
+    """The r26.12.2 chain's unit (scripts/oci/r26122_pipeline.sh): its bash, and when `ownership`, the ownership step
+    of 12 readers in a scope of its own (`systemd-run --user --scope`), which only its parent links to the unit."""
+    units(env, "oci-r26122-chain.service", "oci-r26121-metrics.service")
+    proc(env, 600, ppid=1, cgroup=f"{USER_CG}/app.slice/oci-r26122-chain.service",
+         argv=["/usr/bin/bash", "/tmp/if2453/tree_r26122/scripts/oci/r26122_pipeline.sh"])
+    if ownership:
+        proc(env, 601, ppid=600, cgroup=f"{USER_CG}/app.slice/run-r7f.scope",
+             argv=["python", "/x/a44_helper.py", "ownership", "--tree", "/t", "--workers", "12"])
+
+
+def test_c102_guard_lets_tests_start_while_the_chain_only_waits(instance: dict[str, str]) -> None:
+    """Card C-102, as found on the instance 2026-12-11: the chain's unit counts as a build unit, but while its bash
+    only waits (no step of more than one thread) tests may start."""
+    chain_world(instance, ownership=False)
+    r = guard(instance, "check")
+    assert r.returncode == 0, r.stderr
+    assert "oci-r26122-chain.service" in r.stdout
+
+
+@pytest.mark.parametrize("world", ["genecall", "run-step", "rehearsal", "example", "chain"])
 def test_c102_guard_refuses_beside_a_wide_step(instance: dict[str, str], world: str) -> None:
-    if world == "genecall":
+    if world == "example":  # a worked example of the release train (release_examples.sh): no run-step, no BIOBOX_THREADS
+        units(instance, EX_UNIT, "oci-r26121-pipeline.service")
+        wrap = ["/bin/sh", "-c", "unit=$1; shift; \"$@\"", "sh", EX_UNIT[: -len(".service")], "/usr/bin/ionice", "-c",
+                "2", "-n", "0", "/usr/bin/singularity", "exec", "--cleanenv", "/x/bio-box.sif"]
+        proc(instance, 700, ppid=1, cgroup=f"{USER_CG}/app.slice/{EX_UNIT}", argv=wrap + EX_SEARCH)
+        proc(instance, 701, ppid=700, cgroup=f"{USER_CG}/app.slice/{EX_UNIT}", argv=EX_SEARCH)
+        want = (EX_UNIT, "search hmm", "35 threads")
+    elif world == "chain":  # the chain's ownership step, 12 readers
+        chain_world(instance, ownership=True)
+        want = ("oci-r26122-chain.service", "ownership", "12 threads")
+    elif world == "genecall":
         build_world(instance, wide=True)
         want = ("o4-1.service", "O4.genecall.3", "8 threads")
     elif world == "run-step":  # the step's --threads in a run-step process of the release train

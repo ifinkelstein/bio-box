@@ -146,7 +146,10 @@ instead of on the pod (DEC-114): the tree goes to `/tmp/if2453/ci/<ID>`, `oci_py
 `backfill_mem_max`) and a watcher unit (`biobox-pytest-<ID>-guard`) that freezes them while a build step of more than
 one thread runs; `pod_pytest.sh --host oci --wait <ID>` (or `--status <ID>`) prints each shard's summary line from
 `/tmp/if2453/ci-tmp/<ID>-<k>/out.log`. It refuses (exit `3`) beside a wide build step and (exit `4`) unless the test
-image's sha256 is the recorded one. The image, how it gets to the instance, and the first run: `oracle-compute.md` §9.
+image's sha256 is the recorded one. Build units: the stage and train units (`<stage>-<n>`, `<stage>-rh-<n>`, `c46-*`)
+and this directory's pipelines and chains (`oci-*-pipeline`, `oci-*-chain`, `oci-*-train*`); a step's width is
+`BIOBOX_THREADS`, or `--threads`/`--cpus`/`--cpu`/`--workers`/`--jobs` in an argv other than `build-stage`'s. The
+image (on the instance since 2026-12-11), its sha256 and how to run a suite: `oracle-compute.md` §9.
 `tests/r1/test_c102_pytest_hosts.py` tests both sides against stub `ssh`, `systemctl`, `systemd-run` and a fake
 `/proc`.
 
