@@ -14,7 +14,8 @@ prokaryote stages for `r26.12.2` on the OCI instance: the Appler et al. 2026 *As
 accession within one) with ingest's reader (`biobox.fasta.iter_records`, `biobox.ids.contig_uid`), one genome at a
 time, twice: once to list each genome's contigs and screen its genetic code (card C-92's screen of codes 11, 4 and
 25, `c92_ext2_phg2_inputs.screen_prokaryote_code`, on its longest contigs up to 500 kb, the organism name, the first
-header and the GTDB R232 taxonomy as the hint), once to write. Between the two reads:
+header and the GTDB R232 taxonomy as the hint; a code-25 call needs a code-25 lineage in the hint, `guard_code`),
+once to write. Between the two reads:
 
 - the r232 status of each assembly from card C-74's index (`r232_index.lookup`; recorded, nothing removed for it);
 - the assembly quality from the NCBI `assembly_summary` row (`assembly_quality`), and a contig circular only in a
@@ -250,6 +251,17 @@ def screen_input(seqs: list[bytes], cut: bool = False) -> list[bytes]:
     return kept
 
 
+def guard_code(result: dict, hint: str) -> dict:
+    """The code a genome is staged with: the screen's, except a code-25 call without a lineage that reads UGA as Gly
+    in the hint (card C-92's `_CODE25_TAX_RE`: Patescibacteria, Gracilibacteria, SR1, ...), which keeps code 11. The
+    GTDB delta's first run gave code 25 to an *Escherichia coli*, a *Streptomyces*, a *Vibrio* and a
+    *Thermoanaerobacter* assembly (*measured*, OCI, 2026-12-11); code 4 calls (Mycoplasmatota, Spiroplasma) pass."""
+    if int(result["genetic_code"]) == 25 and not c92._CODE25_TAX_RE.search(hint or ""):
+        return {**result, "genetic_code": 11, "screened_code": 25,
+                "reason": f"{result['reason']}_without_lineage_kept_11"}
+    return result
+
+
 def _screen(args: tuple[str, list[bytes], str]) -> tuple[str, dict]:
     gid, seqs, hint = args
     return gid, c92.screen_prokaryote_code(seqs, hint)
@@ -368,6 +380,7 @@ def stage_cohort(*, inputs, stages, out_dir, inputs_base, root, owners, summarie
     workers = max(0, threads - 1)
     pool = ProcessPoolExecutor(max_workers=workers) if workers else None
     gcode: dict[str, dict] = {}
+    hints: dict[str, str] = {}
     genomes: list[Genome] = []
     pending = []
     try:
@@ -388,6 +401,7 @@ def stage_cohort(*, inputs, stages, out_dir, inputs_base, root, owners, summarie
                 raise Refused(f"{path}: no record")
             genomes.append(g)
             hint = " ".join((summ.get(acc, {}).get("organism_name", ""), g.header, status[acc]["taxonomy"] or ""))
+            hints[acc] = hint
             job = (acc, screen_input(seqs, cut=screen_cut), hint)
             del seqs
             if pool is None:
@@ -403,6 +417,7 @@ def stage_cohort(*, inputs, stages, out_dir, inputs_base, root, owners, summarie
     finally:
         if pool is not None:
             pool.shutdown(wait=True, cancel_futures=True)
+    gcode = {a: guard_code(r, hints[a]) for a, r in gcode.items()}
 
     # DEC-27 repeats, then ownership and what earlier stages hold whole
     first_of: dict[bytes, str] = {}
@@ -509,7 +524,7 @@ def _write_stage(st, members, out_dir, inputs_base, owner, earlier_stage, resolv
             gj.append(e)
             r = gcode[g.acc]
             codes.append((g.acc, g.sub, summary.get("organism_name", ""), g.bp, len(g.uids), quality,
-                          r["genetic_code"], code, r["reason"], _fmt(r.get("tested_alt")), _fmt(r.get("cd_11")),
+                          r.get("screened_code", r["genetic_code"]), code, r["reason"], _fmt(r.get("tested_alt")), _fmt(r.get("cd_11")),
                           _fmt(r.get("cd_4")), _fmt(r.get("cd_25"))))
             stat.append((g.acc, names.get(g.acc, ""), g.sub, "prokaryote", quality, g.acc, st_row["r232_status"],
                          _fmt(st_row["in_gtdb_r232"]), _fmt(st_row["is_representative"]),

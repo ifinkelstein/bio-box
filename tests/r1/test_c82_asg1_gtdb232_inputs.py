@@ -251,6 +251,22 @@ def test_screen_input_takes_the_longest_contigs_and_cuts_them_when_asked():
     assert mod.screen_input([a], cut=True) == [a]
 
 
+def test_code_25_needs_a_lineage_that_uses_it():
+    mod = _mod()
+    r25 = {"genetic_code": 25, "reason": "uga_recoded_code25", "tested_alt": True}
+    # an isolate of a lineage that never reads UGA as Gly keeps code 11 (the screen's call recorded beside it)
+    g = mod.guard_code(r25, "Escherichia coli NZ_CP1 Escherichia coli strain K chromosome, complete genome")
+    assert g["genetic_code"] == 11 and g["reason"] == "uga_recoded_code25_without_lineage_kept_11"
+    assert r25["genetic_code"] == 25  # the screen's own result is not changed
+    # a Gracilibacteria / Patescibacteria genome keeps its code 25; code 4 and code 11 calls pass as they are
+    tax = "d__Bacteria;p__Patescibacteriota;c__Gracilibacteria;o__;f__;g__;s__"
+    assert mod.guard_code(r25, f"uncultured bacterium x {tax}")["genetic_code"] == 25
+    r4 = {"genetic_code": 4, "reason": "uga_recoded_code4", "tested_alt": True}
+    assert mod.guard_code(r4, "Malacoplasma muris")["genetic_code"] == 4
+    r11 = {"genetic_code": 11, "reason": "high_cd11_fast_pass", "tested_alt": False}
+    assert mod.guard_code(r11, "Escherichia coli") == r11
+
+
 def test_read_summaries_keeps_only_the_wanted_rows(tmp_path):
     mod = _mod()
     w = _world(tmp_path)
