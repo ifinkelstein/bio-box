@@ -31,6 +31,12 @@ dom AS (
   FROM l1_domains d JOIN roles r ON r.pf = split_part(d.model_acc, '.', 1)
   WHERE d.protein_uid IN (SELECT protein_uid FROM neighborhoods)
 ),
+pfver AS (  -- the Pfam version(s) of the release, from the `library=` partition of the window proteins' domain rows
+            -- (card R-30, DEC-112); '' on a table without that column, which is judged as 38.2
+  SELECT coalesce(string_agg(DISTINCT lib, ',' ORDER BY lib), '') AS v
+  FROM (SELECT json_extract_string(to_json(d), '$.library') AS lib FROM l1_domains d
+        WHERE d.protein_uid IN (SELECT protein_uid FROM neighborhoods)) WHERE lib LIKE 'pfam-%'
+),
 runs AS (
   SELECT run, CASE WHEN seed_json LIKE '%PF06527%' THEN 'tniq' WHEN seed_json LIKE '%PF09615%' THEN 'cas7f' END AS anchor
   FROM search_run
@@ -125,6 +131,9 @@ ctl AS (  -- the control locus, slot by slot from -10 to +10 along the TniQ's st
     AND nb.offset_rel BETWEEN -10 AND 10
   GROUP BY nb.offset_rel
 ),
+ctl_order AS (
+  SELECT string_agg(CASE WHEN offset_rel = 0 THEN '^' ELSE r END, ' ' ORDER BY offset_rel) AS s FROM ctl
+),
 hits AS (
   SELECT r.anchor, h.target_uid AS protein_uid, max(h.seq_bitscore) AS bits
   FROM search_hit h JOIN runs r ON r.run = h.run WHERE h.target_kind = 'protein' GROUP BY ALL
@@ -139,8 +148,8 @@ SELECT 'tniq_control_bits' AS check_id, CAST(round(max(bits), 1) AS VARCHAR) AS 
   WHERE anchor = 'tniq' AND protein_uid = unhex('28e32e6533f7f55e5bca64f44c89b426')
 UNION ALL SELECT 'cas7f_control_bits', CAST(round(max(bits), 1) AS VARCHAR) FROM hits
   WHERE anchor = 'cas7f' AND protein_uid = unhex('cf65ec9336feb980ebf09b593078bf7d')
-UNION ALL SELECT 'tniq_control_order', string_agg(CASE WHEN offset_rel = 0 THEN '^' ELSE r END, ' ' ORDER BY offset_rel)
-  FROM ctl
+UNION ALL SELECT 'tniq_control_order', CASE WHEN p.v = 'pfam-39.0' THEN 'pfam-39.0: ' || o.s ELSE o.s END
+  FROM ctl_order o, pfver p
 UNION ALL SELECT 'pdam_complete_if_window_has_cas1_and_cas3',
   CAST(coalesce(bool_and(list_contains(roles, 'cas1') AND list_contains(roles, 'cas3')), false) AS VARCHAR)
   FROM loc WHERE anchor = 'cas7f' AND anchor_feature_uid = unhex('099ffda89602165c6368d6a601339856')

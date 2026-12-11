@@ -406,12 +406,23 @@ of this release that changed), `new` (no recorded value for this release yet), `
   written to `recorded_new.tsv`. So the check of `rN.3` (no arrays) is as before and writes `recorded/rN.3.tsv` byte
   for byte. A check without the prefix that observes `not applicable` fails, as any wrong value does.
 
+- `tniq_control_order` (the control's gene order by the release's Pfam version, card R-30, DEC-112): `sql/checks.sql`
+  reads the Pfam version of the release from the `library=` partition of the domain rows of the window proteins. On
+  Pfam 38.2, a release naming no version or a mixed one, it observes the order as before; on Pfam 39.0 it observes the
+  order behind the prefix `pfam-39.0: `. Its expectation lists the two (`in <38.2 order>,pfam-39.0: <39.0 order>`), so
+  a 38.2 release cannot pass with the 39.0 order, nor a 39.0 one with the 38.2 order. On Pfam 39.0 the control's
+  TnsA-TnsB fusion (protein `836a394e9f549ff3b5f8c9a77b6bc532`) scores 25.4 domain bits with `PF08722.19` against its
+  gathering threshold 26.5 (it scored 33.2 with `PF08722.18`, 38.2; *measured*, card R-29), so the order reads
+  `IMPDH tnsB tniB ...`. This is a known change of 39.0 (DEC-112), not a defect: no threshold is lowered and no second
+  TnsA family is added, and any other difference still fails and stops an announcement (AGENTS section 5.7). The
+  recorded files of earlier releases are not edited.
+
 **What a failed invariant would mean.**
 
 | Check | If it fails |
 |---|---|
 | `tniq_control_bits`, `cas7f_control_bits` | The model no longer scores the control above GA: the Pfam version, the pack or the scoring changed. (A lost control already stops the search, `positive control not recovered`.) |
-| `tniq_control_order` | The control element's gene order, strands or annotations differ: gene calls, the window's orientation (`offset_rel`), the Pfam scan of those proteins, or the role list in the SQL. Compare the locus table in `$OUT/tniq/loci/` with the string in `expected.tsv` |
+| `tniq_control_order` | The control element's gene order, strands or annotations differ: gene calls, the window's orientation (`offset_rel`), the Pfam scan of those proteins, or the role list in the SQL. Compare the locus table in `$OUT/tniq/loci/` with the string in `expected.tsv`. On Pfam 39.0 the expected order lacks TnsA (DEC-112, below) |
 | `pdam_complete_if_window_has_cas1_and_cas3`, `icp1_cas7f_window_has_cas1_and_cas3` | The windows no longer see Cas1 or Cas3 where they are. Then the two "no Cas1, Cas2 or Cas3" checks pass for the wrong reason: treat them as failed too |
 | `tniq_cas7f_loci_with_cas1_cas2_cas3`, `cas7f_tniq_loci_with_cas1_cas2_cas3` | A transposon-associated I-F locus now has adaptation or interference genes in the co-directional gene cluster that holds its TniQ and its Cas7f (card E-18, DEC-102): the consecutive genes on the Cas7f's strand with no gene on the other strand between them and no gap above 1,000 bp, continued across the origin of a circular contig; only genes within the 10-gene window count. A complete type I-F system beside a separate Tn7-like element is not counted (`r26.11.4`, `IMGPR_plasmid_2751185743_000012`: its TniQ lies 9 genes from the Cas7f, past five genes on the other strand). A failure is a false domain call, two systems that the cluster joins (same strand, gaps of at most 1 kb), or biology the paper did not see in its genomes. The limit: the largest gap on the path from TniQ to Cas7f in the 225 one-strand TniQ-Cas7f pairs of `r26.11.4` is 431 bp, and every TniQ there is on its Cas7f's strand (*measured*, wilkcomp02, 2026-12-03, card E-18, from the TniQ run's locus tables). Read the locus before calling it a defect; if the `bp_` checks below agree, it is the data, not `nbr` |
 | `bp_tniq_cas7f_loci_with_cas1_cas2_cas3`, `bp_cas7f_tniq_loci_with_cas1_cas2_cas3` | The same by base-pair windows and the same cluster from coordinates (`protein_occurrence`, `contig_dim`), without the runs or `nbr`. If only the gene-window check fails, suspect `nbr`; if only this one, suspect coordinates or `protein_occurrence` |
