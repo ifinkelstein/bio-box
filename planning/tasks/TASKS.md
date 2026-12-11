@@ -3251,6 +3251,7 @@ Do, test first: run the kinds' rehearsals at once, each with its threads from th
 Accept: new tests fail first and pass; B-85's tests unchanged.
 
 ### B-95 A stage's backup tar in the background (OCI acceleration)
+**Shelved (PI, 2026-12-11: `"shelve B-95"`).** Done and tested on branch `task/B-95` (`f0fce7e`, local, not merged; tests `c90d6c4`, code behind `STAGE_BACKUP_BG=1`). Like B-93, it shortens only the idle between stages, a small share of a wave's wall time; not worth the added driver and wave complexity now. Revive with B-93 if wave idle ever matters again.
 **M** · Pod: no · Depends: B-85, B-87 (merged) · AGENTS §3.9, §3.10 · written by the orchestrating session, 2026-12-10
 Files: `scripts/stress/build_stage_pod/stage_driver.sh` (the `backup` mode), `scripts/stress/build_stage_pod/stage_wave.sh`, new `tests/r1/test_b95_backup_background.py`.
 Why: each stage writes its tar of added files before the wave starts the next stage (`RMD1`'s `27,961,466,880` B tar, *measured*, OCI, 2026-12-10), with the host otherwise idle.
