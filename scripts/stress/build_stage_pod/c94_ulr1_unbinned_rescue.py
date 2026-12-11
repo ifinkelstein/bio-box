@@ -43,7 +43,8 @@ DEC-80 (3): every source of a stage must have the same `redistributable`; a mix 
 FASTA objects per `group`, `<group>.part-<k>.fna.gz` of at most `--target-bytes` decompressed bytes (card B-82's
 `2^28`), cut only between genomes, gzip level 1, mtime 0, no name in the header: the same inputs give the same bytes.
 Records are written `>` contig uid (hex), then the sequence in lines of 80. The stage directory is written under
-`<out>.partial` and renamed into place; `SHA256SUMS` lists every file but itself; the conf's `SUM=` lines are printed.
+`<work>/<out name>.partial` (so no half-written directory sits beside the stages) and renamed into place (`work` and
+`out` on one file system); `SHA256SUMS` lists every file but itself; the conf's `SUM=` lines are printed.
 
 `measure` runs the same reading, floor and subtraction for sources that do not go into the stage (a source that is
 not redistributable, DEC-80 (3)) and writes only a report.
@@ -483,7 +484,8 @@ def stage(sources: list[Source], *, stage_name: str, out: Path, work: Path, root
     redistributable = check_redistributable(sources)
     if out.exists():
         raise Refused(f"{out} exists")
-    tmp = out.with_name(out.name + ".partial")
+    work.mkdir(parents=True, exist_ok=True)
+    tmp = work / (out.name + ".partial")
     if tmp.exists():
         shutil.rmtree(tmp)
     tmp.mkdir(parents=True)
@@ -654,6 +656,7 @@ def stage(sources: list[Source], *, stage_name: str, out: Path, work: Path, root
     files = sorted(p.name for p in tmp.iterdir() if p.is_file())
     sums = {f: _sha256(tmp / f) for f in files}
     (tmp / "SHA256SUMS").write_text("".join(f"{sums[f]}  {f}\n" for f in files), encoding="utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
     tmp.rename(out)
     report["sum_lines"] = [f"SUM={sums[n]} {n}" for n in ("genomes.json", "objects.json", *report["objects"])]
     return report
