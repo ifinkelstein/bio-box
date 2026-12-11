@@ -546,6 +546,9 @@ class Build:
     cluster_method: str = l2cluster.DEFAULT_CLUSTERING_MODE  # card B-71 (DEC-77): cascade, hybrid-a, hybrid-b1, linclust
     postings_parts: int | None = None  # card B-79a: postings in this many parts; None: by the estimate
     tokens_parts: int | None = None  # card B-79b: tokens in this many parts; None: by the estimate
+    # card B-97 (DEC-116 (2)): the clustering plan records it, and NR50 step 0, run as one process (DEC-29), takes the
+    # fixed target split its cut sets from its target residues; clustering in parts only (`release cluster plan`)
+    nr50_prefilter_split: bool = False
 
 
 @dataclass(frozen=True)
@@ -702,6 +705,8 @@ def _check_depth_options(b: Build) -> str:
     if b.release is None and (b.stages is not None or b.cluster_parts is not None
                               or b.cluster_method != l2cluster.DEFAULT_CLUSTERING_MODE):
         raise ValueError("--stages, --cluster-parts and --cluster-method belong to a release: give --release")
+    if b.release is None and b.nr50_prefilter_split:  # card B-97
+        raise ValueError("--nr50-prefilter-split belongs to a release's clustering: give --release")
     return depth
 
 
@@ -2706,6 +2711,8 @@ def _cut_args(prof: Profile, b: Build) -> tuple[str, ...]:
            else ("--part-cpu-min", repr(SHARD_MARGIN * prof.cpu_min_per_process)))
     if prof.cluster_cpu_min_max is not None:  # card B-45: a call no number of parts fits runs as one process under it
         cut += ("--one-process-cpu-min-max", repr(float(prof.cluster_cpu_min_max)))
+    if b.nr50_prefilter_split:  # card B-97 (DEC-116 (2)): only when given, so the plan without it is as before
+        cut += ("--nr50-prefilter-split",)
     return cut
 
 
@@ -2714,7 +2721,8 @@ def cluster_cut(prof: Profile, b: Build) -> dict:
     plan an earlier release's must equal for its clustering to be taken (card B-49)."""
     return l2cluster.cut_of(b.cluster_parts, None if b.cluster_parts is not None
                             else float(repr(SHARD_MARGIN * prof.cpu_min_per_process)),
-                            None if prof.cluster_cpu_min_max is None else float(prof.cluster_cpu_min_max))
+                            None if prof.cluster_cpu_min_max is None else float(prof.cluster_cpu_min_max),
+                            nr50_prefilter_split=b.nr50_prefilter_split)
 
 
 def _reuse_source(prof: Profile, b: Build, root: Path, step: Step) -> str | None:
