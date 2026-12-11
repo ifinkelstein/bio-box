@@ -1967,8 +1967,9 @@ sources:
       - {file: README.md, file_id: 5041227, bytes: 6292, sha256: 6e6178f64aa016a0eccf721977bd1ce2f8e4ef0310165249b66aafde648ab53c}
     checksum: sha-256 digests above published by Dryad API v2 (version 473018, read 2026-11-24)
     records: >-
-      1,351,223 vOTUs in PIGEON 3.0 and 1,088,256 virome-only vOTUs in PEONY 1.3 (>= 10 kb, 95% ANI / 85% coverage;
-      published, Dryad abstract)
+      1,147,011 vOTUs in PIGEON 3.0 and 1,088,256 virome-only vOTUs in PEONY 1.3 (>= 10 kb, 95% ANI / 85% coverage;
+      published, the dataset's README.md; measured the same in the files, wilkcomp02, 2026-12-11, card C-67 part 2).
+      The Dryad abstract's 1,351,223 PIGEON vOTUs is not the file's count
     limits: one connection; at most 2 requests per second; requires ORCID-authenticated Dryad API v2 Bearer Token
     license: CC0-1.0 (https://spdx.org/licenses/CC0-1.0.html, Dryad API v2)
     redistributable: true
