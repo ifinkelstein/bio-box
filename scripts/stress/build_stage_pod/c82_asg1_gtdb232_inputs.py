@@ -232,13 +232,17 @@ def find_owners(uids: set[bytes], root: Path | None, owners: list[tuple[str, Pat
     return out
 
 
-def screen_input(seqs: list[bytes]) -> list[bytes]:
+def screen_input(seqs: list[bytes], cut: bool = False) -> list[bytes]:
     """The contigs card C-92's screen reads (`c58._prefix_seqs_for_screen` at 500 kb): all, or the longest first
-    until 500 kb; passed to the worker instead of the whole genome (the screen then takes the same ones)."""
+    until 500 kb; passed to the worker instead of the whole genome (the screen then takes the same ones). With `cut`,
+    the last contig taken is cut so that 500 kb are read in all (`--screen-cut`, the GTDB delta: whole contigs
+    would train on each complete genome's whole chromosome, about 7 CPU-s a genome, *measured* OCI 2026-12-11)."""
     if sum(len(s) for s in seqs) <= SCREEN_MAX_BP:
         return list(seqs)
     kept, acc = [], 0
     for s in sorted(seqs, key=len, reverse=True):
+        if cut and acc + len(s) > SCREEN_MAX_BP:
+            s = s[: SCREEN_MAX_BP - acc]
         kept.append(s)
         acc += len(s)
         if acc >= SCREEN_MAX_BP and acc >= genecall.SINGLE_MODE_MIN_BP:
@@ -347,7 +351,7 @@ def _records(path: Path):
 
 
 def stage_cohort(*, inputs, stages, out_dir, inputs_base, root, owners, summaries, index_dir, names, threads,
-                 object_bytes, cap_bp, source) -> dict:
+                 object_bytes, cap_bp, source, screen_cut: bool = False) -> dict:
     """The `stage` step (module docstring); its report."""
     out_dir = Path(out_dir)
     for st in stages:
@@ -384,7 +388,7 @@ def stage_cohort(*, inputs, stages, out_dir, inputs_base, root, owners, summarie
                 raise Refused(f"{path}: no record")
             genomes.append(g)
             hint = " ".join((summ.get(acc, {}).get("organism_name", ""), g.header, status[acc]["taxonomy"] or ""))
-            job = (acc, screen_input(seqs), hint)
+            job = (acc, screen_input(seqs, cut=screen_cut), hint)
             del seqs
             if pool is None:
                 gcode[acc] = _screen(job)[1]
@@ -609,6 +613,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--threads", type=int, default=1)
     p.add_argument("--object-bytes", type=int, default=OBJECT_BYTES)
     p.add_argument("--cap-bp", type=int, default=CAP_BP)
+    p.add_argument("--screen-cut", action="store_true", help="the code screen reads at most 500 kb in all")
     p.add_argument("--source-name", required=True)
     p.add_argument("--source-release", required=True)
     p.add_argument("--license", required=True)
@@ -632,7 +637,7 @@ def main(argv: list[str] | None = None) -> int:
             root=Path(a.root) if a.root else None, owners=_pairs(a.owner, "--owner"),
             summaries=[Path(s) for s in a.summary], index_dir=Path(a.r232_index),
             names=read_names(Path(a.names) if a.names else None), threads=max(1, a.threads),
-            object_bytes=a.object_bytes, cap_bp=a.cap_bp,
+            object_bytes=a.object_bytes, cap_bp=a.cap_bp, screen_cut=a.screen_cut,
             source={"source_name": a.source_name, "source_release": a.source_release, "license": a.license,
                     "redistributable": a.redistributable == "yes", "retrieved_at": a.retrieved_at})
     except (Refused, OSError, ValueError, KeyError) as e:

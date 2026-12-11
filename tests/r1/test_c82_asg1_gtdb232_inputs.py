@@ -198,11 +198,12 @@ SOURCE = {"source_name": "tower_r26_11_6_ncbi_fna", "source_release": "fixture",
           "redistributable": True, "retrieved_at": "2026-11-28T16:26:37Z"}
 
 
-def _stage(mod, w: dict, out: Path, stages: list[str], object_bytes: int = 3000, cap_bp: int = 40_000_000_000):
+def _stage(mod, w: dict, out: Path, stages: list[str], object_bytes: int = 3000, cap_bp: int = 40_000_000_000,
+           **kw):
     return mod.stage_cohort(
         inputs=[("priority", w["pri"]), ("post", w["post"])], stages=stages, out_dir=out, inputs_base=out,
         root=w["root"], owners=w["owners"], summaries=w["summaries"], index_dir=w["index"], names=None,
-        threads=1, object_bytes=object_bytes, cap_bp=cap_bp, source=SOURCE)
+        threads=1, object_bytes=object_bytes, cap_bp=cap_bp, source=SOURCE, **kw)
 
 
 # ---- unit rules ---------------------------------------------------------------------------------------------------
@@ -236,6 +237,18 @@ def test_assembly_quality_and_circular_rules():
     assert mod.circular_record("X plasmid pA, complete sequence", "Complete Genome")
     assert not mod.circular_record("X chromosome, complete genome", "Chromosome")
     assert not mod.circular_record("X contig_1, whole genome shotgun sequence", "Complete Genome")
+
+
+def test_screen_input_takes_the_longest_contigs_and_cuts_them_when_asked():
+    mod = _mod()
+    a, b, c = b"A" * 400_000, b"C" * 300_000, b"G" * 5_000_000
+    # whole contigs, longest first, until 500 kb (card C-92's screen): the 5 Mb chromosome alone
+    assert mod.screen_input([a, b, c]) == [c]
+    assert mod.screen_input([a]) == [a]
+    # cut: the same order, at most 500 kb in all (a complete genome's chromosome is read to its first 500 kb)
+    assert mod.screen_input([a, b, c], cut=True) == [c[:500_000]]
+    assert mod.screen_input([a, b], cut=True) == [a, b[:100_000]]
+    assert mod.screen_input([a], cut=True) == [a]
 
 
 def test_read_summaries_keeps_only_the_wanted_rows(tmp_path):
@@ -410,7 +423,7 @@ def test_the_same_inputs_give_the_same_bytes(tmp_path):
     mod = _mod()
     w = _world(tmp_path)
     _stage(mod, w, tmp_path / "a", ["GTDB232A", "GTDB232B"])
-    _stage(mod, w, tmp_path / "b", ["GTDB232A", "GTDB232B"])
+    _stage(mod, w, tmp_path / "b", ["GTDB232A", "GTDB232B"], screen_cut=True)  # no genome over 500 kb: no change
     for st in ("GTDB232A", "GTDB232B"):
         a = {p.name: p.read_bytes() for p in (tmp_path / "a" / st).iterdir() if p.name != "objects.json"}
         b = {p.name: p.read_bytes() for p in (tmp_path / "b" / st).iterdir() if p.name != "objects.json"}
