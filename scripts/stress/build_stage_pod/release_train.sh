@@ -19,7 +19,7 @@
 #   bash scripts/stress/build_stage_pod/release_train.sh --dry-run [--root R] [--profile P] [--date YYYY-MM-DD] \
 #        [--release R] [--parts K] [--same-stages]
 #   bash scripts/stress/build_stage_pod/release_train.sh run [--root R] [--profile P] [--date YYYY-MM-DD] \
-#        [--release R] [--parts K] [--same-stages]
+#        [--release R] [--parts K] [--same-stages] [--nr50-prefilter-split]
 #   bash scripts/stress/build_stage_pod/release_train.sh rehearse
 #
 # Environment overrides:
@@ -32,6 +32,8 @@
 #   PFAMDIR     Pfam directory to bind read-only
 #   PFAM        Pfam-A.hmm.gz path for pack build
 #   PARTS, CLUSTER_METHOD (hybrid-b1), PACK_PARTS (48), MEM, PACK_MEM, EX_MEM
+#   NR50_PREFILTER_SPLIT  1 (or --nr50-prefilter-split): build-stage's --nr50-prefilter-split (card B-97, DEC-116),
+#               the plan's fixed target split of NR50 step 0; default 0 (off). A resume keeps its first launch's choice
 #   T, CPUS     build-stage's --threads and --scan-cpus (card A-42, DEC-103; default: min(18, the profile's smaller
 #               cap), from the profile only; a resume takes unset ones from its first launch's line in driver.log)
 #   J           build-stage's --scan-jobs, passed only when set (or on a resume whose first launch passed it);
@@ -75,6 +77,7 @@ Q=${Q:-}
 MEM=${MEM:-750G}
 PARTS=${PARTS:-}
 CLUSTER_METHOD=${CLUSTER_METHOD:-hybrid-b1}
+NR50_PREFILTER_SPLIT=${NR50_PREFILTER_SPLIT:-0}
 PACK_PARTS=${PACK_PARTS:-}
 PACK_JOBS=${PACK_JOBS:-}
 VERIFY_JOBS=${VERIFY_JOBS:-}
@@ -108,6 +111,7 @@ while [ $# -gt 0 ]; do
     --release) EXPLICIT_REL=$2; shift 2 ;;
     --parts) PARTS=$2; shift 2 ;;
     --cluster-method) CLUSTER_METHOD=$2; shift 2 ;;
+    --nr50-prefilter-split) NR50_PREFILTER_SPLIT=1; shift ;;
     --same-stages) SAME_STAGES=1; shift ;;
     --side) SIDE_ARG=$2; shift 2 ;;
     --no-live-cpu) NO_LIVE_CPU=1; shift ;;
@@ -780,6 +784,11 @@ PY
     BS_ARGS+=(--cluster-method "$plan_cm")
   elif [ -z "$first_cmd" ] || [[ "$first_cmd" == *" --cluster-method "* ]]; then
     BS_ARGS+=(--cluster-method "$CLUSTER_METHOD")
+  fi
+  # card B-97 (DEC-116): the plan's fixed NR50 step-0 split, when asked or when the first launch passed it (a resume
+  # whose first launch did not, asked now, differs from it and is refused by resume_checks)
+  if [ "$NR50_PREFILTER_SPLIT" = 1 ] || [[ "$first_cmd " == *" --nr50-prefilter-split "* ]]; then
+    BS_ARGS+=(--nr50-prefilter-split)
   fi
   return 0
 }
