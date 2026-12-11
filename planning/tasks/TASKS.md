@@ -3247,6 +3247,7 @@ Accept: the note reviewed by the orchestrating session before code; new tests fa
 Files: `scripts/stress/build_stage_pod/stage_wave.sh` (`--rehearse-kinds`), new `tests/r1/test_b94_rehearse_kinds_parallel.py`.
 Why: `--rehearse-kinds` rehearses one stage per conf kind one after another, about `25` min each (*measured*, `GRARE2`, OCI); kinds are independent fixtures.
 Do, test first: run the kinds' rehearsals at once, each with its threads from the allowance (so their total fits, run-step's count unchanged); any failure stops the wave as today; the markers and logs as today. Tests: two kinds rehearse at once on fixtures, the same markers and logs as serially; a failed kind stops the wave.
+*Amended 2026-12-11 (PI: `"yes"` to option (b), after the first worker stopped: parallel leaders change the start order that three of B-85's tests assert):* the parallel pre-pass is a new flag, `--rehearse-kinds-parallel`; `--rehearse-kinds` stays serial, byte for byte today's. Under the new flag: the first stage of each kind (the kind read from the stage's raw conf: `DEPTH`, `MIN_CONTIG_LEN`, `GENECALL_MODE`, `LIBRARY`, `CRISPR`; an unreadable conf is its own kind; over-splitting is safe, the driver still shares by its own facts) rehearses at once with the other leaders; then the rest one after another, in list order, taking their kind's marker. Only the pre-pass block and the flag parsing and usage lines change.
 Accept: new tests fail first and pass; B-85's tests unchanged.
 
 ### B-95 A stage's backup tar in the background (OCI acceleration)
