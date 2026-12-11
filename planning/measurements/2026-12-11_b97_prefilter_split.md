@@ -116,3 +116,72 @@ stops above `1.50`. `r26.11.4`'s ratio for this call was `0.831` (*measured*). `
 - The NR90 step's DEC-29 prefilter under `cascade` is not split (DEC-116 names NR50).
 - `train_plan.py`'s B-49 reuse forecast builds its `cut` without the option (not in the card's files). With the option
   on, it may forecast a reuse that build-stage then declines. build-stage decides.
+
+## 6. Card B-97b: the anchor from two releases, the chain's split gates, the split's CPU
+
+Card B-97b (DEC-119 (5): `r26.12.2` runs split). Code: `src/biobox/l2/cluster.py` (the anchor, `prefilter_split_cpu_min`,
+the cut record), `scripts/oci/r26122_pipeline.sh` (`TRAIN_ENV`, the `nr50_peak` and `disk` gates),
+`scripts/stress/build_stage_pod/train_plan.py` (`--nr50-prefilter-split`). Tests:
+`tests/r1/test_b97b_chain_split_gates.py`. Numbers here are *derived* unless labelled; no new measurement was made.
+
+### 6.1 The anchor
+
+| Release point | Peak at `18` threads | Target residues | Bytes per residue |
+|---|---:|---:|---:|
+| `r26.11.2` | `39.57 GB` (*measured*, wilkcomp02, `rates.json`) | `4,633,835,937` (*measured*, its cut record) | `8.539` (*derived*) |
+| `r26.12.1` | `212.5 GB` (*measured*, OCI, 2026-12-10, its run record; DEC-115) | `31,809,611,959` (*measured*, its cut record; card B-97b) | `6.680` (*derived*) |
+
+The rule (the card's amendment): the larger rate, `8.539` B, stays the ladder's anchor
+(`PREFILTER_SPLIT_BYTES_PER_RESIDUE = max(...)` of the two constants); `6.680` B is recorded beside it. The ladder of §2
+is unchanged: `N = 2` up to `64.96 G` target residues, `4` up to `84.36 G`, `8` up to `99.16 G`, refused above. A
+larger rate chooses a larger `N`, never a smaller one, so the rule errs on the side of memory. The rate fell from the
+smaller release to the larger one (DEC-115's `G^0.797`), as §2 expected. `r26.12.2`'s own point is not in hand: it
+can replace the rule's inputs once its train has run (the card's original plan).
+
+At `r26.12.1`'s `72.59 M` target residues per Gbp (`31,809,611,959 / 438.238`), the ladder's bands in release Gbp
+(*derived*, `band / 31.8096 G x 438.238`): `N = 2` up to about `895` Gbp, `4` up to `1,162`, `8` up to `1,366`,
+refused above about `1,366` Gbp.
+
+### 6.2 The chain (`scripts/oci/r26122_pipeline.sh`)
+
+- **The train.** `TRAIN_ENV` carries `NR50_PREFILTER_SPLIT=1`; `release_train.sh` passes `--nr50-prefilter-split` to
+  build-stage (card B-97). It is a setting of the chain, not read from the launch's environment.
+- **`nr50_peak`, the split on.** From `r26.12.1`'s step-0 cut record (`l2/cluster_plan/release=r26.12.1/
+  cluster.nr50.11.prefilter.cut.json`, read before the retire): `R = R0 x` the total-Gbp ratio, `N` = the tree's own
+  ladder at `R` (`prefilter_split`, read from the tree's `cluster.py` with the standard library, since the host's
+  `python3 -I` has no duckdb or pyarrow; the test runs it under `python3 -I -S`). The gate fails when the ladder
+  refuses (`R > 99.16 G`). It writes, for each anchor (`r26.11.2`'s `8.539`, `r26.12.1`'s `6.68`, and the previous
+  release's own records: its step-0 peak `/ (q + (1 - q) / N0) / R0`, which undoes a split it ran with), the unsplit
+  `U = R x` bytes per residue, the peak `U x (0.37 + 0.63 / N)`, and the `N` that anchor alone would choose. The value
+  is the largest of these and of the other NR50 prefilter records' unsplit projections; the threshold stays
+  `GATE_NR50_PEAK_MAX_GB` (`430` by default). The ladder's own limit (`380 GB`) is recorded beside it
+  (`ladder_peak_gb_max`): at the `8.539` anchor the ladder keeps its figure at or under `380` by construction, so
+  with the split the gate passes at `430` exactly when the ladder does not refuse and no measured rate is above the
+  anchor. DEC-119 (3)'s `nr50_peak <= 380 GB` for `JLR1` is met by launching with `GATE_NR50_PEAK_MAX_GB=380`.
+- **Without the cut record** (card A-44's fixture), `R` and `N` are not known: the unsplit projection (A-44's) is
+  gated, the safe side for the peak, and the record says why. At the default `430 GB` that also rules out a
+  refusal: an unsplit `U <= 430 GB` is at most `430 / 6.68 = 64.4 G` residues at the lower anchor, under `99.16 G`.
+- **Threads.** Both anchors are `18`-thread records and the train's `T` is unset in `TRAIN_ENV`, so the call runs at
+  `release_train.sh`'s default `--threads` (at most `18`); the gate records the previous record's `threads`.
+
+`r26.12.2` at DEC-119's `1,100–1,250` Gbp, from `r26.12.1`'s cut record (*derived*; `R` scales `31.8096 G` by
+`G / 438.238`):
+
+| Release total | `R` | `N` | Peak at `8.539` B (the gate's value) | Peak at `6.68` B |
+|---|---:|---:|---:|---:|
+| `1,100` Gbp | `79.84 G` | `4` | `359.6 GB` | `281.3 GB` |
+| `1,250` Gbp | `90.73 G` | `8` | `347.7 GB` | `272.0 GB` |
+| `~1,351` Gbp (plan A′) | `98.07 G` | `8` | `375.8 GB` | `294.0 GB` |
+
+- **`disk`.** Before this card the gate did not credit `r26.12.1`'s retire: `used_now` (statvfs at the gates) holds
+  `r26.12.1`'s release files, and step `retire` (`RETIRE_PREV=1`, after `wait_relayed`, before the wave) removes
+  them. Now, with `RETIRE_PREV=1` and no `archived/release=r26.12.1.json` yet, the gate subtracts what the retire frees:
+  the manifest's files that `release retire` removes (the tree's `catalog._is_retirable_entry`, read from source as
+  above), at their size on disk, a file not there or with another link counted as `0` (`terms_tb.retire_frees`,
+  `retire` in `GATES.json`). The part records (`l2/cluster_plan`, `l3/*_plan`) the retire also removes are kilobytes
+  and not counted. Without `RETIRE_PREV=1`, or once the release is archived, nothing is credited (what it would free is
+  still recorded).
+- **`train_plan.py`.** `--nr50-prefilter-split` puts the option in the forecast's `cut` (`cut_of(...,
+  nr50_prefilter_split=True)`), so the B-49 reuse forecast is made against the plan the split train makes (§5's last
+  point). `release_train.sh` builds `train_plan.py`'s arguments (`PLAN_ARGS`) and does not pass it yet: that file is
+  not in this card's files. The forecast is shown, not acted on (build-stage decides reuse).

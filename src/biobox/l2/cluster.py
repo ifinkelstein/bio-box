@@ -1962,13 +1962,16 @@ def _one_process_doc(c: Call, plan_cut: dict, rows: Callable[[], Iterable[tuple[
 #
 # The ladder: N is the smallest power of two from 2 whose projected peak at 18 threads (the train's `--threads`, which
 # this call keeps, card B-91b), `U x (q + (1 - q) / N)`, is at most `PREFILTER_SPLIT_PEAK_GB_MAX`:
-# - `U = PREFILTER_SPLIT_BYTES_PER_RESIDUE x residues`, the unsplit peak, in proportion to the target's residues: the
-#   one release record in hand with both the peak and the residues of this call is r26.11.2's, 39.57 GB (rates.json,
-#   peak RSS, 18 threads, wilkcomp02, measured) over 4,633,835,937 residues and 16,085,986 targets (its cut record,
-#   planning/measurements/2026-11-21_b64_cluster_factors.md, measured): 8.539 B per residue (*derived*). The peak grows
-#   more slowly than the release (DEC-115: as G^0.797), so a constant from a small release is likely on the safe side:
-#   it may choose a larger N than needed, not a smaller one (*estimate*; later releases' residues were not in hand when
-#   B-92 wrote, its §1).
+# - `U = PREFILTER_SPLIT_BYTES_PER_RESIDUE x residues`, the unsplit peak, in proportion to the target's residues. The
+#   release records in hand with both the peak and the residues of this call (card B-97b; the rule: the larger rate,
+#   on the safe side, since a larger rate chooses a larger N, never a smaller one):
+#   - r26.11.2: 39.57 GB (rates.json, peak RSS, 18 threads, wilkcomp02, measured) over 4,633,835,937 residues and
+#     16,085,986 targets (its cut record, planning/measurements/2026-11-21_b64_cluster_factors.md, measured):
+#     8.539 B per residue (*derived*). The larger: the anchor.
+#   - r26.12.1: 212.5 GB (its run record, peak RSS, 18 threads, OCI BM.Optimized3.36, 2026-12-10, measured; DEC-115)
+#     over 31,809,611,959 residues (its cut record, measured): 6.680 B per residue (*derived*), recorded beside it.
+#   The rate falls as releases grow (DEC-115: the peak as G^0.797), as the two points show; the chain's `nr50_peak`
+#   gate (scripts/oci/r26122_pipeline.sh) writes both points' figures.
 # - `q = 0.37`, the share of the call's variable memory a target split does not cut (B-92 §2.3, *derived*: a least-
 #   squares fit `q + s/N` of the 1,000,000-protein runs at N = 2, 4, 8, within 4.4% of every point).
 # - `PREFILTER_SPLIT_PEAK_GB_MAX = 380` GB (1e9 B): the note's headroom under the `460G` scope of BM.Optimized3.36
@@ -1981,7 +1984,10 @@ def _one_process_doc(c: Call, plan_cut: dict, rows: Callable[[], Iterable[tuple[
 NR50_STEP0 = "cluster.nr50.11.prefilter"
 NR50_SPLIT_KEY = "nr50_prefilter_split"  # the plan's `cut` key (build-stage `--nr50-prefilter-split`)
 DEC116 = "DEC-116"
-PREFILTER_SPLIT_BYTES_PER_RESIDUE = 39.57e9 / 4_633_835_937  # r26.11.2's call, 18 threads (above)
+PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26112 = 39.57e9 / 4_633_835_937  # r26.11.2's call, 18 threads: 8.539 (above)
+PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26121 = 212.5e9 / 31_809_611_959  # r26.12.1's call, 18 threads: 6.680 (above)
+PREFILTER_SPLIT_BYTES_PER_RESIDUE = max(PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26112,
+                                        PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26121)  # card B-97b: the larger
 PREFILTER_SPLIT_THREADS = 18
 PREFILTER_SPLIT_Q = 0.37
 PREFILTER_SPLIT_PEAK_GB_MAX = 380.0
