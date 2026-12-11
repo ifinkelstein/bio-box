@@ -321,9 +321,19 @@ def _tsv_to_parquet(src: Path, dst: Path, columns: dict[str, pa.DataType], line_
 
 
 def _sorted(con, sql: str, path: Path) -> Path:
-    """The result of `sql` (which ends in its ORDER BY) as a flat Parquet file in that order: one sort at
-    a time, so a sort never shares the memory limit with another one being read."""
-    con.execute(f"COPY ({sql}) TO {_sql_path(path)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE {SCRATCH_ROWS})")
+    """The result of `sql` (which ends in its ORDER BY) as a flat Parquet file in that order, in row groups of at
+    most `SCRATCH_ROWS` rows: one sort at a time, so a sort never shares the memory limit with another one being read.
+    The rows are fetched through DuckDB's Arrow reader and written by pyarrow, never by `COPY ... TO`: DuckDB 2.0.0's
+    `COPY` did not keep the ORDER BY of a 187 M-row sort, nor of a 20 M-row one in a test (card B-98,
+    planning/measurements/2026-12-11_b98_duckdb_copy_order.md)."""
+    reader = con.sql(sql).to_arrow_reader(SCRATCH_ROWS)
+    try:
+        with pq.ParquetWriter(path, reader.schema, compression="zstd", compression_level=1) as w:
+            for b in reader:
+                if b.num_rows:
+                    w.write_batch(b, row_group_size=SCRATCH_ROWS)
+    finally:
+        reader.close()
     return path
 
 
