@@ -89,6 +89,18 @@ sources:
       assemblies; DSV70_NCBI landed 2,937 of 3,354 assemblies (417 obsolete `.1` GenBank versions superseded on NCBI
       FTP); GTDB_R232_DELTA landed 14,935 of 14,965 assemblies (9,448 of 9,478 in gtdb_r232_priority with 30
       suppressed/replaced versions; 5,487 of 5,487 in post_r232_complete)
+    fetched_oci: >-
+      ASG1_FNA and GTDB_R232_DELTA copied from tower to the OCI instance (/tmp/if2453/incoming/, DEC-120 relay,
+      2026-12-11); card C-82 checked every file there with sha256sum -c against its directory's SHA256SUMS: 111
+      directories, 15,338 of 15,338 files OK, none unlisted (*measured*, OCI, 2026-12-11, unit c82-verify)
+    staged: >-
+      cards C-82 / C-85, 2026-12-11, on the OCI instance (DEC-120) by c82_asg1_gtdb232_inputs.py, exact contig_uid
+      ownership against the OCI root (S1..GBRMGD) and the 19 r26.12.2 stages O4..LR4WWC: ASG1 (319 of the 403 MAGs;
+      84 whose every contig ARC2 and others hold left out; 948,004,122 bp new, annotated); GTDB232A (4,963 genomes,
+      24,945,161,237 bp new) and GTDB232B (5,156 genomes, 24,936,342,913 bp new) from GTDB_R232_DELTA (78 DEC-27
+      repeats, 4,738 assemblies wholly held by earlier stages left out); all kind prokaryote, redistributable: true;
+      in /tmp/if2453/s2/inputs/{ASG1,GTDB232A,GTDB232B}/ and tower:/mnt/user/research-bulk/bio-box/sources/{ASG1,GTDB232B}/
+      (GTDB232A's mirror pending, see the note); planning/measurements/2026-12-11_c82_asg1_gtdb232_inputs.md
     approved: "by the PI, 2026-11-27 15:18 CST: \"return to card c-84 outputs, start preparing everything you can via  aworker\" and \"mostly stick these downloads on tower, but don't hammer it too much\" (DEC-88 (1), (2))"
   # Card R-15 (DEC-81 (5), 2026-11-26): batch 7 of tower, the two CNGBdb sets of _batch7_cngb_urls.tsv (written on
   # tower 2026-11-25 21:37 CST; nothing of it was fetched). This supersedes the comment above the batch-6 entries that
@@ -2473,6 +2485,9 @@ sources:
       1 of 1 files by curl on tower, UTC 2026-11-25T22:03:11Z to 2026-11-25T22:03:11Z (_fetch_one.sh, -A curl);
       bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-25 20:12 CST
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/ASG1/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    note: >-
+      Stage ASG1 is not built from this archive: its genomes came by the route tower_r26_11_6_ncbi_fna (card C-85's
+      list 23) and were staged by card C-82 on 2026-12-11 (see that entry's staged field)
     approved: "by the PI, 2026-11-25 15:47 CST: \"stage the nucleotides ... on tower\" (the audit of 2026-11-25)"
   - name: tower_et1
     what: >-
