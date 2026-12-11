@@ -372,3 +372,185 @@ def test_c68_conf_templates_pass_stage_est_validation():
         note_text = "\n".join((REPO / n).read_text(encoding="utf-8") for n in conf.notes)
         for h, name in conf.sums:
             assert h in note_text, f"{conf.stage}.conf SUM for {name} missing from note"
+
+
+# --- 2026-12-11 (DEC-119): the stop-codon screen, MMETSP organism names, prep-et1, and the bounded owner join ---
+
+_CODONS = ["".join(c) for c in __import__("itertools").product("TCAG", repeat=3)]
+_SENSE = [c for c in _CODONS if c not in ("TAA", "TAG", "TGA")]
+
+
+def _planted_transcript(rng: random.Random, stopset: str) -> bytes:
+    """A constructed transcript: random 5' UTR, ATG, a CDS of sense codons in which the stop codons the planted code
+    reassigns occur at a known rate, the planted code's own stop, random 3' UTR. The truth is the planted code."""
+    utr5 = "".join(rng.choice("ACGT") for _ in range(rng.randint(100, 250)))
+    utr3 = "".join(rng.choice("ACGT") for _ in range(rng.randint(100, 250)))
+    n = rng.randint(450, 650)
+    cds = []
+    for _ in range(n):
+        if stopset == "tga_only" and rng.random() < 0.04:
+            cds.append(rng.choice(("TAA", "TAG")))  # Q, Y or E under codes 6, 29, 30
+        elif stopset == "taa_tag_only" and rng.random() < 0.03:
+            cds.append("TGA")  # C under code 10
+        else:
+            cds.append(rng.choice(_SENSE))
+    stop = {"standard": rng.choice(("TAA", "TAG", "TGA")), "tga_only": "TGA", "taa_tag_only": rng.choice(("TAA", "TAG"))}
+    return (utr5 + "ATG" + "".join(cds) + stop[stopset] + utr3).encode()
+
+
+@pytest.mark.parametrize("stopset", ["standard", "tga_only", "taa_tag_only"])
+def test_c68_code_screen_recovers_planted_stop_set(stopset):
+    m = _mod()
+    rng = random.Random({"standard": 11, "tga_only": 12, "taa_tag_only": 13}[stopset])
+    seqs = [_planted_transcript(rng, stopset) for _ in range(120)]
+    scr = m.screen_stop_set(seqs)
+    assert scr["verdict"] == stopset, scr
+    assert scr["n_screened"] >= 100
+    assert m.screen_stop_set(seqs[:10])["verdict"] == "too_few"
+    # the reverse complement of every transcript gives the same verdict (six frames)
+    rc = bytes.maketrans(b"ACGT", b"TGCA")
+    assert m.screen_stop_set([s.translate(rc)[::-1] for s in seqs])["verdict"] == stopset
+
+
+@pytest.mark.parametrize(
+    "organism, verdict, action, code, reason",
+    [
+        ("Mesodinium pulex SPMC105", "tga_only", "stage", 29, ""),
+        ("Vorticella sp.", "tga_only", "stage", 30, ""),
+        ("Tetrahymena sp.", "tga_only", "stage", 6, ""),
+        ("Euplotes focardii", "taa_tag_only", "stage", 10, ""),
+        ("Thalassiosira pseudonana", "standard", "stage", 1, ""),
+        ("", "tga_only", "defer", None, "code_screen_tga_only_vs_name_table_1"),
+        ("Tetrahymena sp.", "standard", "defer", None, "code_screen_standard_vs_name_table_6"),
+        ("Euplotes focardii", "tga_only", "defer", None, "code_screen_tga_only_vs_name_table_10"),
+        ("Strombidium sp.", "ambiguous", "stage", 6, ""),
+        ("", "too_few", "stage", 1, ""),
+    ],
+)
+def test_c68_reconcile_screen_with_name_routing(organism, verdict, action, code, reason):
+    m = _mod()
+    routing = m.resolve_taxon_genetic_code(organism, "")
+    out = m.reconcile_code_with_screen(routing, {"verdict": verdict})
+    assert out["action"] == action
+    assert out["effective_transl_table"] == code
+    assert out["defer_reason"] == reason
+    assert out["screen_verdict"] == verdict
+
+
+def test_c68_parse_mmetsp_organisms_from_eukcensus_img_metadata():
+    m = _mod()
+    lines = [
+        "3300017096\t*Microbiome\tThe Marine Microbial Eukaryote Meta/transcriptome Sequencing Project (MMETSP)\t"
+        "Metatranscriptome of marine eukaryotic communities from Pacific Ocean in L1 medium - Staurosira sp. CCMP2646 "
+        "(MMETSP1361)\tNCGR\n",
+        "3300016714\t*Microbiome\tThe MMETSP\tMetatranscriptome of eukaryotic communities from Indian Ocean in "
+        "artificial seawater with 0.125% Artemia detritus - Schizochytrium aggregatum ATCC 28209 (MMETSP0964)\tNCGR\n",
+        "3300099999\t*Microbiome\tThe MMETSP\tMetatranscriptome - Other name (MMETSP0964)\tNCGR\n",
+        "3300000001\t*Microbiome\tSomething else\tNo id here\n",
+    ]
+    names, conflicts = m.parse_mmetsp_organisms(lines)
+    assert names == {"MMETSP0964": "Other name", "MMETSP1361": "Staurosira sp. CCMP2646"}
+    assert conflicts == [("MMETSP0964", "Other name | Schizochytrium aggregatum ATCC 28209")]
+
+
+def _tar_with(path, members: dict[str, bytes]) -> None:
+    import tarfile
+
+    with tarfile.open(path, "w:gz") as tf:
+        for name in sorted(members):
+            data = members[name]
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mtime = 0
+            tf.addfile(info, io.BytesIO(data))
+
+
+def test_c68_prep_et1_extracts_mmetsp_members_and_writes_samples(tmp_path):
+    import hashlib
+
+    m = _mod()
+    a = b">MMETSP0251.a\n" + _make_seq(1, 2_000) + b"\n"
+    b = b">MMETSP0001.b\n" + _make_seq(2, 1_600) + b"\n"
+    tar = tmp_path / "mmetsp.tar.gz"
+    _tar_with(tar, {
+        "MMETSP_assemblies_zenodo/MMETSP0251.trinity_out_2.3.2.Trinity.fasta.renamed.fasta": a,
+        "MMETSP_assemblies_zenodo/MMETSP0001.trinity_out_2.2.0.Trinity.fasta.renamed.fasta": b,
+        "MMETSP_assemblies_zenodo/README.txt": b"not a fasta\n",
+    })
+    rep = m.prep_et1_mmetsp(tar, {"MMETSP0001": "Mesodinium pulex"}, tmp_path / "work", tmp_path / "samples.tsv")
+    assert rep["samples"] == 2 and rep["with_organism"] == 1 and rep["without_organism"] == ["MMETSP0251"]
+    assert rep["skipped_members"] == 1 and rep["member_bytes"] == len(a) + len(b)
+    with open(tmp_path / "samples.tsv", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh, delimiter="\t"))
+    assert [r["sample_id"] for r in rows] == ["MMETSP0001", "MMETSP0251"]
+    assert rows[0]["organism"] == "Mesodinium pulex" and rows[1]["organism"] == ""
+    assert Path(rows[0]["fasta_path"]).read_bytes() == b
+    assert rows[1]["member_sha256"] == hashlib.sha256(a).hexdigest()
+    with open(tmp_path / "work" / "skipped_members.tsv", encoding="utf-8") as fh:
+        skipped = list(csv.DictReader(fh, delimiter="\t"))
+    assert [(s["member"], s["reason"]) for s in skipped] == [
+        ("MMETSP_assemblies_zenodo/README.txt", "not_mmetsp_fasta")
+    ]
+
+
+def test_c68_stage_et1_code_screen_duck_owners_and_licence(tmp_path):
+    m = _mod()
+    from biobox import ids
+
+    rng = random.Random(21)
+    meso = [(f"MMETSP0001.t{i}", _planted_transcript(rng, "tga_only")) for i in range(60)]
+    unnamed_cil = [(f"MMETSP0002.t{i}", _planted_transcript(rng, "tga_only")) for i in range(60)]
+    diatom = [(f"MMETSP0003.t{i}", _planted_transcript(rng, "standard")) for i in range(60)]
+    owned = diatom[0][1]
+    early = tmp_path / "EARLY"
+    early.mkdir()
+    (early / "genomes.json").write_text(json.dumps([{
+        "contig_uids": [ids.contig_uid(owned).hex()], "genetic_code": 11, "kind": "prokaryote",
+        "circular": [], "assembly_quality": "contig"}]), encoding="utf-8")
+
+    def samples(rev: bool):
+        out = [
+            {"sample_id": "MMETSP0001", "source_name": "tower_et1", "organism": "Mesodinium pulex", "records": meso},
+            {"sample_id": "MMETSP0002", "source_name": "tower_et1", "organism": "", "records": unnamed_cil},
+            {"sample_id": "MMETSP0003", "source_name": "tower_et1", "organism": "Thalassiosira sp.",
+             "records": diatom},
+        ]
+        if rev:
+            out = [{**s, "records": list(reversed(s["records"]))} for s in reversed(out)]
+        return out
+
+    reps = []
+    for k, rev in enumerate((False, True)):
+        reps.append(m.stage_et1(
+            samples=samples(rev), out_meta_dir=tmp_path / f"meta{k}", out_fasta_dir=tmp_path / f"fa{k}",
+            min_len=1_500, code_screen=True, owner_engine="duck", owner_inputs={"EARLY": early},
+            work_dir=tmp_path / f"work{k}", object_source_name="tower_et1", object_source_release="zenodo-3247846",
+            object_license="CC BY 4.0 (stated, not quoted)", redistributable=False,
+        ))
+    rep = reps[0]
+    for key in ("fasta_sha256", "genomes_json_sha256", "code_screen_tsv_sha256", "left_for_later_tsv_gz_sha256",
+                "shared_records_tsv_sha256"):
+        assert rep[key] == reps[1][key], key
+    assert rep["genomes"] == 2
+    assert rep["genomes_by_effective_code"] == {"1": 1, "29": 1}
+    assert rep["counts"]["deferred_samples_code_screen"] == 1
+    assert rep["shared_by_stage"] == {"EARLY": 1}
+    assert rep["owner_engine"] == "duck" and rep["owner_stages_compared"] == ["EARLY"]
+    with open(tmp_path / "meta0" / "code_screen.tsv", encoding="utf-8") as fh:
+        scr = {r["sample_id"]: r for r in csv.DictReader(fh, delimiter="\t")}
+    assert scr["MMETSP0001"]["verdict"] == "tga_only" and scr["MMETSP0001"]["effective_transl_table"] == "29"
+    assert scr["MMETSP0002"]["screen_note"] == "screen_contradicts_name"
+    assert scr["MMETSP0003"]["verdict"] == "standard"
+    with gzip.open(tmp_path / "meta0" / "ET1_left_for_later.tsv.gz", "rt", encoding="utf-8") as fh:
+        left = [r for r in csv.DictReader(fh, delimiter="\t") if r["sample_id"] == "MMETSP0002"]
+    assert [r["reason"] for r in left] == ["code_screen_tga_only_vs_name_table_1"]
+    objs = json.loads((tmp_path / "meta0" / "objects_staging.json").read_text(encoding="utf-8"))
+    assert objs[0]["redistributable"] is False and objs[0]["source_name"] == "tower_et1"
+    proc = subprocess.run(
+        [sys.executable, str(BSP / "s2_check_inputs.py"), "ET1", str(tmp_path / "meta0" / "genomes.json"),
+         str(tmp_path / "meta0" / "objects_staging.json")],
+        capture_output=True, text=True, check=False,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    chk = json.loads(proc.stdout)
+    assert chk["problems"] == [] and chk["codes"] == [1, 29]
