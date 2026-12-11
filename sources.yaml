@@ -6809,6 +6809,22 @@ sources:
       SHA256SUMS on tower as of 2026-11-30T09:01:26Z; jgi_bonus_portal_files.tsv search scan 100% complete across all 4,859 OIDs
       matching 4,812 OIDs, with non-RESTORED items on JGI tape; DEC-92)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_BONUS_POST2024/
+    fetched_oci: >-
+      153 of 153 zips copied from tower to the OCI instance's /tmp/if2453/incoming/JGI_BONUS_POST2024/ by the DEC-120
+      relay (2026-12-11); sha256sum -c of tower's SHA256SUMS there: 153 OK, 0 failed; every FASTA member's md5 equal to
+      its JGI file manifest's (card C-105)
+    staged: >-
+      card C-105, 2026-12-11 (DEC-92, DEC-119, DEC-120, r26.12.2), on the OCI instance, contigs >= 5 kb, objects at
+      B-82's 2^28-byte target, redistributable false (DEC-80 (3)): stage JGIEXTV1, the 25 soil virome assemblies
+      (3300068083, an earlier version of 3300082997, left out) as 198,344 one-contig kind=virus genomes (1,225 DEC-65
+      DTR trims, 1,183 circular), 2,500,684,257 bp distinct, 195,236 contigs / 2,354,090,345 bp new after the 56 root
+      stages and 23 r26.12.2 stages, 10 objects; stage JGIEXTM1, the 127 bulk metagenome assemblies as 2,034,846
+      one-contig kind=prokaryote genomes (gv-meta, DEC-71 (1)), 20,847,819,286 bp distinct, 2,034,268 contigs /
+      20,831,296,732 bp new after those and JGIEXTV1, 79 objects; the 24 covtest subsample assemblies are staged (no
+      full assembly of their 12 samples is in the set); 189,032,925 records under 5 kb (124.01 Gbp, derived: sum of the two stages' counts) in each stage's
+      left_out.tsv; in /tmp/if2453/s2/inputs/{JGIEXTV1,JGIEXTM1}/ on the instance, mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/{JGIEXTV1,JGIEXTM1}/;
+      planning/measurements/2026-12-11_c105_jgiextv1_inputs.md
     approved: "by the PI, 2026-11-28 17:00 CST: \"also anything esle useful from jgi? same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: biosino_node_bucket_b_sftp
     what: >-
