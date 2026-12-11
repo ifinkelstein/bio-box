@@ -38,6 +38,12 @@ cluster_cpu_min_max: 30000
 # held at 32 (KMERMATCHER_THREAD_KNEE), where its estimate is flat. planning/measurements/2026-12-10_b91_cluster_threads.md.
 cluster_serial_threads: 36
 
+# Card B-96 (DEC-117, PI 2026-12-11): the NR90 and NR50 finishes of clustering in parts run at the same time, their
+# threads together within the allowance (DEC-77 (4)'s order is kept on the pod, whose 350 GB scratch cap needs NR90's
+# intermediates freed first). At r26.11.4 they took 171.7 and 170.4 min of wall one after the other (measured, the OCI
+# root's run records, card B-96); /tmp had 2.5 TB free (measured, 2026-12-10, card B-96). planning/measurements/2026-12-11_b96_finish_concurrent.md.
+cluster_finish_concurrent: true
+
 # Card B-82: ingest runs as card B-30's batch processes above 10 CPU-minutes estimated in one process (not only above
 # 240), its pass-1 shards cut to about one per thread (72). Derived: the batched path's serial part is the plan and
 # the merge (13.3 s + 46.7 s wall, measured on SPX1, planning/measurements/2026-11-23_stage_SPX1/steps.tsv) plus one

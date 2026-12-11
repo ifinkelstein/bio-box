@@ -63,6 +63,11 @@ class Profile:
     # at most `KMERMATCHER_THREAD_KNEE`. Optional: a profile without it (or with null) gives those steps `--threads`,
     # as before the card (the pod's).
     cluster_serial_threads: int | None = None
+    # Card B-96 (DEC-117): the two levels' finishes of clustering in parts (`cluster.finish.nr90`, `cluster.finish.nr50`,
+    # each its card B-78b steps) run at the same time, their threads together within the allowance (`biobox.stage`,
+    # `_cluster_in_parts`). Optional: a profile without it (or with false) finishes NR90, then NR50 (DEC-77 (4)), as
+    # before the card (the pod's: its scratch cap needs NR90's intermediates freed before NR50's finish).
+    cluster_finish_concurrent: bool = False
 
     def __post_init__(self) -> None:
         t = self.cluster_serial_threads
