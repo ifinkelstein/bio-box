@@ -26,8 +26,10 @@ Subcommands (run in order; each step's output is the next one's input):
             the genetic-code screen of the records of --min-bp and more (their first --max-bp bases): WORK/screen.tsv
     stage   WORK OUT_ROOT [--prefix JLR1] [--max-new-bp 40000000000] [--inputs-root DIR] [--part-fasta-bytes N]
             [--root ROOT --root-stages A,B,..] [--owner NAME=DIR ...] [--later NAME=DIR ...] [--threads N]
-            [--memory-limit 8GB] [--workers N]
-            OUT_ROOT/<PREFIX>A, ... (each written as <stage>.tmp and renamed when all are written)
+            [--memory-limit 8GB] [--workers N] [--leave-out OID=REASON ...] [--no-tech-break]
+            OUT_ROOT/<PREFIX>A, ... (each written as <stage>.tmp and renamed when all are written); the long-read
+            assemblies end a stage of their own unless --no-tech-break; a --leave-out assembly (one that is not an
+            assembly, such as corrected reads) is recorded in left_out.tsv, not staged
 """
 from __future__ import annotations
 
@@ -481,8 +483,11 @@ def stage(work: Path, out_root: Path, *, prefix: str = "JLR1", max_new_bp: int =
           inputs_root: Path | None = None, part_fasta_bytes: int = PART_FASTA_BYTES, root: Path | None = None,
           root_stages: list[str] | tuple = (), owner_inputs: dict[str, Path] | None = None,
           later_inputs: dict[str, Path] | None = None, threads: int = 1, memory_limit: str = "8GB",
-          workers: int = 1) -> dict:
+          workers: int = 1, leave_out: dict[str, str] | None = None, tech_break: bool = True) -> dict:
+    """Stage the census's assemblies (less `leave_out`, OID -> reason: an assembly that is not one, recorded in
+    `left_out.tsv`) as PREFIX A, B, ...; with `tech_break` the long-read assemblies end a stage of their own."""
     work, out_root = Path(work), Path(out_root)
+    leave_out = dict(leave_out or {})
     inputs_root = Path(inputs_root) if inputs_root is not None else out_root
     cen = json.loads((work / "census.json").read_text(encoding="utf-8"))
     if not (work / "screen.json").is_file() or not (work / "screen.tsv").is_file():
@@ -490,6 +495,9 @@ def stage(work: Path, out_root: Path, *, prefix: str = "JLR1", max_new_bp: int =
     scr = {r["contig_uid"]: r for r in _read_tsv(work / "screen.tsv")}
     order = list(cen["assembly_order"])
     info = cen["by_oid"]
+    unknown = sorted(set(leave_out) - set(order))
+    if unknown:
+        raise Refused(f"--leave-out names assemblies not in the census: {unknown}")
     t0 = time.time()
 
     # pass A: the first assembly of each distinct contig (DEC-27), the set's uids for the owner join
@@ -497,6 +505,8 @@ def stage(work: Path, out_root: Path, *, prefix: str = "JLR1", max_new_bp: int =
     distinct_bp = [0] * len(order)
     parts = _UidParts(work / "stage_uids")
     for ai, oid in enumerate(order):
+        if oid in leave_out:
+            continue
         for _, uhex, s in _read_rec(work / "records" / f"{oid}.rec"):
             uid = bytes.fromhex(uhex)
             if uid in seen:
@@ -523,15 +533,29 @@ def stage(work: Path, out_root: Path, *, prefix: str = "JLR1", max_new_bp: int =
           file=sys.stderr, flush=True)
 
     # the cut: whole assemblies, in order, a new stage when the next would pass max_new_bp new bases
+    # (and, with tech_break, a new stage where the long-read assemblies end); a left-out assembly is recorded in the
+    # stage it would have joined
     groups: list[list[int]] = []
+    lefts: list[list[int]] = []
     cur_new = 0
     for ai in range(len(order)):
+        if order[ai] in leave_out:
+            if not groups:
+                groups.append([])
+                lefts.append([])
+            lefts[-1].append(ai)
+            continue
         nb = distinct_bp[ai] - held_bp[ai]
-        if not groups or (groups[-1] and cur_new + nb > max_new_bp):
+        prev_long = bool(groups and groups[-1] and info[order[groups[-1][-1]]]["tech"] == "long_read")
+        tech_cut = tech_break and prev_long and info[order[ai]]["tech"] != "long_read"
+        if not groups or (groups[-1] and (cur_new + nb > max_new_bp or tech_cut)):
             groups.append([])
+            lefts.append([])
             cur_new = 0
         groups[-1].append(ai)
         cur_new += nb
+    if any(not g for g in groups):
+        raise Refused("a stage with no assembly (every assembly left out)")
     if len(groups) > len(LETTERS):
         raise Refused(f"{len(groups)} stages: more than {len(LETTERS)}")
     names = [prefix + LETTERS[i] for i in range(len(groups))]
@@ -542,12 +566,13 @@ def stage(work: Path, out_root: Path, *, prefix: str = "JLR1", max_new_bp: int =
     made: list[Path] = []
     reports = []
     try:
-        for st, grp in zip(names, groups):
+        for st, grp, lgrp in zip(names, groups, lefts):
             tmpdir = out_root / f"{st}.tmp"
             tmpdir.mkdir(parents=True)
             made.append(tmpdir)
             reports.append(_write_stage(st, grp, order, info, seen, owners, later, scr, work, tmpdir,
-                                        inputs_root / st, part_fasta_bytes, distinct_bp, held_bp, workers, t0))
+                                        inputs_root / st, part_fasta_bytes, distinct_bp, held_bp, workers, t0,
+                                        {order[ai]: leave_out[order[ai]] for ai in lgrp}))
         for st in names:
             os.rename(out_root / f"{st}.tmp", out_root / st)
             made = [p for p in made if p != out_root / f"{st}.tmp"]
@@ -568,13 +593,15 @@ def stage(work: Path, out_root: Path, *, prefix: str = "JLR1", max_new_bp: int =
         "later_contigs": len(later),
         "owner_stages_compared": [*(list(root_stages) if root else []), *owner_inputs],
         "later_stages_compared": list(later_inputs),
+        "assemblies_left_out": dict(sorted(leave_out.items())),
+        "tech_break": tech_break,
     }
     (work / "stage_summary.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
     return summary
 
 
 def _write_stage(st, grp, order, info, seen, owners, later, scr, work, tmpdir, inputs_dir, part_fasta_bytes,
-                 distinct_bp, held_bp, workers, t0) -> dict:
+                 distinct_bp, held_bp, workers, t0, left_asm: dict[str, str]) -> dict:
     stem = st.lower()
     part_dir = work / f"parts_{st}"
     if part_dir.exists():
@@ -661,13 +688,18 @@ def _write_stage(st, grp, order, info, seen, owners, later, scr, work, tmpdir, i
     (tmpdir / "objects.json").write_text(json.dumps(objs, indent=2) + "\n", encoding="utf-8")
 
     left_rows, asm_rows = [], []
-    for ai in grp:
+    for oid, why in left_asm.items():
+        a = info[oid]
+        left_rows.append([oid, a["short_name"], a["name"], a["tech"], why, a["kept_records"], a["kept_bp"]])
+    for ai in sorted([*grp, *(order.index(o) for o in left_asm)]):
         oid = order[ai]
         a = info[oid]
         for reason, key in (("below_5kb", "below"), ("non_iupac", "non_iupac")):
             if a.get(f"{key}_records"):
                 left_rows.append([oid, a["short_name"], a["name"], a["tech"], reason, a[f"{key}_records"],
                                   a[f"{key}_bp"]])
+        if oid in left_asm:
+            continue
         asm_rows.append([oid, a["zip"], a["member"], a["md5"], a["tech"], a["platform_class"], a["habitat"],
                          a["biosample"], a["short_name"], a["name"], a["records"], a["bp"], a["kept_records"],
                          a["kept_bp"], distinct_bp[ai], held_bp[ai], distinct_bp[ai] - held_bp[ai]])
@@ -684,6 +716,7 @@ def _write_stage(st, grp, order, info, seen, owners, later, scr, work, tmpdir, i
         "genecall_mode": "gv-meta",
         "assemblies": [order[ai] for ai in grp],
         "assemblies_by_tech": dict(sorted(Counter(info[order[ai]]["tech"] for ai in grp).items())),
+        "assemblies_left_out": dict(sorted(left_asm.items())),
         "genomes": n_written,
         "distinct_contigs": n_written,
         "distinct_bp": bp_written,
@@ -784,6 +817,8 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--threads", type=int, default=1)
     t.add_argument("--memory-limit", default="8GB")
     t.add_argument("--workers", type=int, default=1)
+    t.add_argument("--leave-out", action="append", default=[], help="OID=REASON: an assembly that is not one")
+    t.add_argument("--no-tech-break", action="store_true", help="do not end a stage where the long-read ones end")
     a = ap.parse_args(argv)
     if a.cmd == "verify":
         rep = verify_sha256sums(Path(a.src))
@@ -803,7 +838,8 @@ def main(argv: list[str] | None = None) -> int:
                 inputs_root=Path(a.inputs_root) if a.inputs_root else None, part_fasta_bytes=a.part_fasta_bytes,
                 root=Path(a.root) if a.root else None, root_stages=[x for x in a.root_stages.split(",") if x],
                 owner_inputs=_pairs(a.owner), later_inputs=_pairs(a.later), threads=a.threads,
-                memory_limit=a.memory_limit, workers=a.workers)
+                memory_limit=a.memory_limit, workers=a.workers,
+                leave_out={k: v for k, v in (x.split("=", 1) for x in a.leave_out)}, tech_break=not a.no_tech_break)
     print(json.dumps({**rep, "stages": [{k: x for k, x in r.items() if k != "sum_lines"} for r in rep["stages"]]},
                      indent=1))
     return 0

@@ -437,6 +437,34 @@ def test_c100_census_screen_stage_split_dedup_checks_and_determinism(tmp_path):
         assert chk["problems"] == [] and chk["kinds"] == ["prokaryote"]
 
 
+def test_c100_stage_leave_out_and_long_read_break(tmp_path):
+    """An assembly that is not one (corrected reads) is left out whole and recorded; without a size cut, the
+    long-read assemblies still end a stage of their own."""
+    m = _mod()
+    src, batch, dups, root, owners, later, s = _world(tmp_path)
+    work = tmp_path / "w"
+    m.census(sorted((src / "zips").glob("*.zip")), work, workers=1, batch_tsv=batch, dups_tsv=dups)
+    m.screen(work, workers=1, min_bp=20_000, max_bp=200_000)
+    why = "pacbio_corrected_reads_not_an_assembly"
+    rep = m.stage(work, tmp_path / "o", prefix="JLR1", max_new_bp=10**12, part_fasta_bytes=1 << 20,
+                  owner_inputs=owners, leave_out={"3300000104": why}, threads=1, memory_limit="1GB")
+    a, b = rep["stages"]
+    assert a["assemblies"] == ["3300000101"] and b["assemblies"] == ["3300000103", "3300000102"]
+    assert a["assemblies_left_out"] == {"3300000104": why} and rep["assemblies_left_out"] == {"3300000104": why}
+    left = {(r["oid"], r["reason"]): r for r in _tsv(tmp_path / "o" / "JLR1A" / "left_out.tsv")}
+    assert left[("3300000104", why)]["records"] == "1"
+    assert left[("3300000104", why)]["bases"] == str(len(s["n4"]))
+    staged = {g["contig_uids"][0] for st in ("JLR1A", "JLR1B")
+              for g in json.loads((tmp_path / "o" / st / "genomes.json").read_text(encoding="utf-8"))}
+    assert cuid(s["n4"]) not in staged and cuid(s["big"]) in staged
+    assert "3300000104" not in {r["oid"] for r in _tsv(tmp_path / "o" / "JLR1A" / "assemblies.tsv")}
+    one = m.stage(work, tmp_path / "o2", prefix="JLR1", max_new_bp=10**12, part_fasta_bytes=1 << 20,
+                  owner_inputs=owners, tech_break=False, threads=1, memory_limit="1GB")
+    assert [r["stage"] for r in one["stages"]] == ["JLR1A"]
+    with pytest.raises(m.Refused, match="not in the census"):
+        m.stage(work, tmp_path / "o3", prefix="JLR1", leave_out={"3300009999": why})
+
+
 def test_c100_census_refuses_member_md5_mismatch(tmp_path):
     m = _mod()
     (tmp_path / "zips").mkdir()
