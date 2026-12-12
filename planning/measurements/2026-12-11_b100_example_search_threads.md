@@ -221,3 +221,90 @@ reader", reason for halving the threads) becomes stale, which is `examples/` (I 
 - The pool's `35%` alive time with `6` of `35` threads busy suggests uneven chunks or start/join cost per block; with
   `t = 1` per child it does not arise.
 - The bench's shards are in the pod's `ci-tmp/B-100-*`; cleared at merge with the card's other scratch.
+
+## 8. Step 2: what was built, the layout chosen, the estimate
+
+The diagnosis was accepted by the orchestrating session (2026-12-11), with the instruction to implement both
+layouts as a function of (shards, cpus), measure them with a long and a short model, and keep the faster.
+
+### 8.1 The change (`src/biobox/search/engine.py` only)
+
+- `pass_layout(n_shards, cpus, layout)`: `"t1"` = `min(shards, cpus // 2)` processes of `1` search thread, `"t2"` =
+  `min(shards, cpus // 3)` of `2`; under two processes it is `(1, cpus)`, today's pass. `PASS_LAYOUT = "t1"`
+  (section 8.2).
+- `search_together(..., layout=None)`: a target read from shards (`stream_target` now records `paths` and
+  `block_residues` on the `Target`) whose shards hold at least `PARALLEL_MIN_BYTES` (`64 MiB`; real shards are
+  `~1.2 GB` each) is searched by `_search_shards` when the layout gives two or more processes; otherwise the code path
+  is today's, line for line (it also appends `{"processes": 1, ...}` to the new `Target.pass_log`).
+- `_search_shards`: `K` processes from the `spawn` context (the worker has threads, so no `fork`), started with the
+  thread variables at `t` (`_thread_env`, restored after); each is sent one shard at a time over its own pipe and
+  answers with that shard's hits per profile, its kept sequences and its block count (`_search_shard`: the same
+  `Target.blocks` read-ahead and `_search_block` as one process). Answers are merged in shard order
+  (`_merge_shard`), so `outs`, `target.seqs` and `blocks_read` equal the one-process pass's. Profiles go to the
+  processes by pickle, which copies pyhmmer's float arrays exactly (`HMM.__getstate__`). An error in a process is
+  raised in the caller as itself with a note naming the shard and the process's traceback; a process that ends
+  without answering raises `RuntimeError`; in every case the processes are terminated and joined before the call
+  returns; a process whose caller dies exits (`EXIT_ORPHAN`, a parent watch as in the worker).
+- Test hooks, never in a result: `BIOBOX_SEARCH_PARALLEL_MIN_BYTES` (the floor, for a worker on a fixture pack) and
+  `BIOBOX_SEARCH_PASS_LOG` (each pass's layout as a JSON line).
+- Not changed: `worker.py`, `recipe.py`, `runner.py`, `release_train.sh`, the examples. **Stale now, for a later card:**
+  `examples/crispr_cas_neighbourhoods/run.sh` step 3 says the two searches run at once on half the threads because "a
+  search is bound by its one shard reader, ~1.6 CPUs at 16 threads; W-52"; that reason no longer holds.
+
+### 8.2 The two layouts, measured
+
+Command (*measured*, `wilkcomp02`, 2026-12-12 about 02:15 UTC, load average `44.6`, detached unit `b100-bench` running
+the temporary `tests/r2/test_b100_layout_bench_tmp.py`, kept in the session's scratchpad): `16` shards,
+`3,840,000` random proteins (`100–499` aa), `781,419,707` B zstd, production blocks (`2**25` residues), `12` cpus, a
+profile from a random seed of `450` (RNA_pol-sized) or `150` residues plus its shuffled control, `20` bits. "one" is
+today's pass (floor raised so the target stays in one process). Every layout found the same hits (asserted).
+
+| Model length | Layout | Processes x search threads | Wall s | CPU s (self + children) |
+|---:|---|---|---:|---:|
+| 450 | one | 1 x 12 | 32.52 | 115.43 |
+| 450 | t1 | 6 x 1 | 19.12 | 106.35 |
+| 450 | t2 | 4 x 2 | 17.16 | 111.73 |
+| 150 | one | 1 x 12 | 30.10 | 69.01 |
+| 150 | t1 | 6 x 1 | 10.21 | 67.48 |
+| 150 | t2 | 4 x 2 | 12.16 | 70.83 |
+
+- Against one process: `1.7x` (t1) and `1.9x` (t2) faster for the long model, `2.9x` and `2.5x` for the short one, at
+  equal or lower CPU (*derived*). At `12` cpus; at `35` the one-process pass stays at its reader's rate
+  (section 2.2) while the processes grow with the cpus.
+- `t2` is `10%` faster on the long model, `t1` `16%` faster on the short one; the two models' walls sum to `29.33 s`
+  (t1) and `29.32 s` (t2): a tie (*derived*).
+- **Default `t1`.** It ties on the sum, wins on short models (most families are shorter than RNA_pol), and runs
+  `cpus / 2` readers against `cpus / 3`, which matters most on the OCI instance, where a reader under a search ran at a
+  third of its solo speed (section 2.2). Choosing `t2` instead changes one constant and no result.
+
+### 8.3 The examples before and after (step 3)
+
+`r26.12.1`'s examples (*measured*, `release_examples.sh` log and run directories on the instance, 2026-12-11/12):
+`crispr_cas_neighbourhoods` `22:23:57–00:04:10` (`100.2` min; its last run record `23:52:34`), `rnap`
+`22:23:57–00:38:59` (`135.0` min; search launched `22:24:27`, run record `23:58:29`: `94.0` min of search, then
+`40.5` min of flanks, SQL checks and the oracle). Every invariant held.
+
+For `r26.12.2` (`270–307 G` residues of `unique`, section 6; everything else scaled by the same `2.51–2.85` as the
+pack, *estimate*):
+
+| | Before (today's pass) | After (t1) |
+|---|---|---|
+| rnap search pass (`35` cpus) | `3.7–4.2 h` (`221–251` min, *derived* from `88` min x `2.51–2.85`) | `28–32` min: `17` processes x `9.4 M` residues/s (search-bound at `0.106 us` a residue, section 2.2) |
+| TniQ / Cas7f passes (`17` cpus each, at once) | `3.1–3.5 h` / `3.5–4.0 h` | `28–32` min each: `8` processes at `~20 M` residues/s (reader-bound, OCI's slow rate) |
+| rnap stage, worker start | `~10` min | the same |
+| rnap after its search (`40.5` min x `2.51–2.85`) | `1.7–1.9 h` | the same |
+| **Examples step (rnap, the longer)** | **`5.6–6.3 h`** | **`2.3–2.6 h`** |
+
+All rows *estimate* (inputs above). After the fix the examples step is set by rnap's work after its search (flanks,
+SQL, oracle: `~1.7–1.9 h`), the next target if the step must shrink further. The three searches together keep about
+`66` of the `72` logical CPUs busy (`17 x 2 + 2 x 8 x 2`), so hyperthread sharing may slow each process; the after
+column assumes OCI's measured per-thread rates, which were taken on a mostly idle host.
+
+### 8.4 Open points from step 2
+
+- RLIMIT_CPU (`Limits.cpu_min`, per process, SD-15) now applies to each search process, so a pass's CPU may exceed one
+  process's cap while none does; the runner's `cpu_min_max_pid` (from `wait4` of the worker) includes the waited-for
+  processes' CPU, so on a large search it may read above the per-process cap. A process stopped by RLIMIT_CPU or the
+  kernel's OOM killer makes the worker fail with `RuntimeError` (`failed`) rather than `timeout`; under a systemd scope
+  the runner's cgroup check still sees an OOM kill. Under the RLIMIT_AS fallback (no cgroup) each process gets the
+  whole cap. None of these changes a result; a runner card could map them if wanted.
