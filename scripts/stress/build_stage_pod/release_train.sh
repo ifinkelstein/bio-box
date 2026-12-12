@@ -48,6 +48,11 @@
 #               in the image (bb_ro; default 16G). systemd's size syntax only (digits and an optional K, M, G or T, or
 #               infinity); another value is refused before any step
 #   SCRATCH_MAX_GB  the scratch guard (default: free /tmp at launch plus the scratch present, less TMP_MIN_GB)
+#   TRAIN_TMP   the train's temporary directory (card C-106, DEC-122; default $WORK/tmp): the build's scratch
+#               (TRAIN_TMP/scratch), the pack build and the saturation's files; for a block volume. An absolute path in
+#               a directory that exists (a volume that is not mounted is refused before any step), this train's alone,
+#               under /tmp/if2453 (what every unit binds; the units made here bind it by name too). The scratch guard's
+#               free space and START_MIN_GB are then also read on its filesystem. A resume keeps its first launch's
 #   REFDB       the refdb.yaml admission checks each backfilled plan's HMM against (default: $TREE/refdb.yaml)
 #
 # Card B-86d (DEC-109; planning/design/B-86_idle_backfill.md §3.3): on a first launch, after the pack plan check (1b)
@@ -140,7 +145,25 @@ done
 LOGS=$WORK/logs
 LOG=$WORK/driver.log
 PROF_COPY=$WORK/profile.yaml
-SCRATCH=$WORK/tmp/scratch
+# card C-106: the train's temporary directory; given, it is bound by name into this train's units (TMP_BIND)
+TMP_BIND=()
+if [ -n "${TRAIN_TMP:-}" ]; then
+  if ! [[ "$TRAIN_TMP" =~ ^/[A-Za-z0-9._/-]*[A-Za-z0-9._-]$ ]]; then
+    echo "release_train.sh: TRAIN_TMP='$TRAIN_TMP' is not an absolute path of letters, digits and . _ - / only" >&2
+    exit 2
+  fi
+  if ! [ -d "$(dirname -- "$TRAIN_TMP")" ] || ! [ -w "$(dirname -- "$TRAIN_TMP")" ]; then
+    echo "release_train.sh: TRAIN_TMP=$TRAIN_TMP: $(dirname -- "$TRAIN_TMP") is not a directory that can be written (is the volume mounted?)" >&2
+    exit 2
+  fi
+  TMP_BIND=(--bind "$TRAIN_TMP")
+  TMP_FS=$TRAIN_TMP
+else
+  export -n TRAIN_TMP  # an empty one given is no setting, for the trains of a rehearsal either
+  TRAIN_TMP=$WORK/tmp
+  TMP_FS=/tmp
+fi
+SCRATCH=$TRAIN_TMP/scratch
 
 log() {
   mkdir -p "$WORK"
@@ -179,6 +202,7 @@ bb_ro() {
   fi
   case "$cold_dir" in ""|null|None|"~") cold_dir="" ;; esac
   [ -n "$cold_dir" ] && [ -d "$cold_dir" ] && [ "$cold_dir" != "$ROOT" ] && ro_binds+=(--bind "$cold_dir:$cold_dir:ro")
+  [ "${#TMP_BIND[@]}" -gt 0 ] && [ -d "$TRAIN_TMP" ] && ro_binds+=("${TMP_BIND[@]}")  # card C-106
   # card B-90: the DuckDB cap's override reaches the image when set (pod_run.sh passes it to build-stage the same way)
   [ -n "${BIOBOX_DUCK_MEMORY_LIMIT:-}" ] && ro_binds+=(--env "BIOBOX_DUCK_MEMORY_LIMIT=$BIOBOX_DUCK_MEMORY_LIMIT")
   systemd-run --user --scope --quiet -p "MemoryMax=$mem" -p MemorySwapMax=0 -p "CPUQuota=$quota" "${io[@]}" nice -n 19 \
@@ -188,16 +212,16 @@ bb_ro() {
 
 profile_copy_text() {  # $REALPROF with this train's tmp, and the backfill root under it (card B-86c): a train never
   # reads or writes the profile's backfill root through its copy (admission, card B-86d, names it from $REALPROF)
-  sed -e "s#^tmp:.*#tmp: $WORK/tmp#" -e "s#^backfill_root:.*#backfill_root: $WORK/tmp/backfill/root#" "$REALPROF"
+  sed -e "s#^tmp:.*#tmp: ${TRAIN_TMP:-$WORK/tmp}#" -e "s#^backfill_root:.*#backfill_root: ${TRAIN_TMP:-$WORK/tmp}/backfill/root#" "$REALPROF"
 }
 
 profile_copy_same() {  # whether $PROF_COPY is the copy made now, or one made before card B-86c (tmp: only)
   profile_copy_text | cmp -s - "$PROF_COPY" && return 0
-  sed "s#^tmp:.*#tmp: $WORK/tmp#" "$REALPROF" | cmp -s - "$PROF_COPY"
+  sed "s#^tmp:.*#tmp: ${TRAIN_TMP:-$WORK/tmp}#" "$REALPROF" | cmp -s - "$PROF_COPY"
 }
 
 make_profile() {
-  mkdir -p "$WORK/tmp" "$LOGS"
+  mkdir -p "${TRAIN_TMP:-$WORK/tmp}" "$LOGS"
   profile_copy_text > "$PROF_COPY"
 }
 
@@ -272,7 +296,7 @@ admit_backfill() {  # REL STAGES: card B-86d (DEC-109; design §3.3): the comple
   RUNNING_UNIT=$unit
   RUNNING_LOGS=$LOGS
   bash "$TREE/scripts/pod_run.sh" --profile "$PROF_COPY" --image "$IMAGE" --digest "$DIGEST" --mem 16G --threads 2 \
-    --bind /tmp/if2453 --bind "$side:$side:ro" --env "PYTHONPATH=$PYPATH" --log "$LOGS/$unit.log" "$unit" \
+    --bind /tmp/if2453 "${TMP_BIND[@]}" --bind "$side:$side:ro" --env "PYTHONPATH=$PYPATH" --log "$LOGS/$unit.log" "$unit" \
     backfill admit --profile "$PROF_COPY" --root "$ROOT" --side "$side" --stages "$stages" --refdb "$REFDB" \
     --tsv "$WORK/admitted.tsv" --release "$rel" >> "$LOG" 2>&1 \
     || { RUNNING_UNIT=""; fail "admission: pod_run.sh refused $unit"; }
@@ -489,16 +513,17 @@ thread_counts() {  # [FIRST_CMD]: build-stage's --threads, --scan-jobs, --scan-c
   return 0
 }
 
-scratch_limit() {  # SCRATCH_DIR TMP_MIN_GB: "<limit>\t<free GB>\t<scratch GB>": free /tmp plus the bytes under
+scratch_limit() {  # SCRATCH_DIR TMP_MIN_GB FS: "<limit>\t<free GB>\t<scratch GB>": free FS (/tmp; a given
+  # TRAIN_TMP, card C-106) plus the bytes under
   # SCRATCH_DIR (as r50_watch.py counts them, 1e9 bytes a GB), less TMP_MIN_GB, at least 0 (card A-42, DEC-103)
-  python3 -I - "$1" "$2" <<'PY'
+  python3 -I - "$1" "$2" "$3" <<'PY'
 import math
 import os
 import shutil
 import sys
 
 scratch, tmp_min = sys.argv[1], float(sys.argv[2])
-free = shutil.disk_usage("/tmp").free
+free = shutil.disk_usage(sys.argv[3]).free
 used = 0
 for top, _, files in os.walk(scratch):
     for f in files:
@@ -1023,7 +1048,7 @@ do_run() {
   [ -f "$WORK/DONE" ] && prev_done=$(awk 'NR==1{print $1}' "$WORK/DONE" 2> /dev/null)
   rm -f "$WORK/DONE"
   # the profile copy is written once the run is known to be a first launch; a resume keeps the first launch's (A-15)
-  mkdir -p "$WORK/tmp" "$LOGS"
+  mkdir -p "$TRAIN_TMP" "$LOGS"
   log "release_train run: root=$ROOT work=$WORK profile=$REALPROF"
 
   [ -e "$ROOT/STOP" ] && fail "$ROOT/STOP exists: $(head -c 300 "$ROOT/STOP")"
@@ -1033,6 +1058,11 @@ do_run() {
   [ -z "$act" ] || fail "active build unit(s): $act"
   free=$(free_gb)
   [ "$free" -ge "$START_MIN_GB" ] || fail "/tmp has ${free} GB free, under ${START_MIN_GB} GB"
+  if [ "$TMP_FS" != /tmp ]; then  # card C-106
+    free=$(df -B1G --output=avail "$TMP_FS" | tail -n 1 | tr -d ' ')
+    [[ "$free" =~ ^[0-9]+$ ]] && [ "$free" -ge "$START_MIN_GB" ] || fail "TRAIN_TMP=$TMP_FS has '$free' GB free, under ${START_MIN_GB} GB"
+    log "temporary files: TRAIN_TMP=$TMP_FS ($free GB free)"
+  fi
 
   # 1. Plan (rules 1 & 2). Card A-15: the new plan is written beside the first launch's until the run is known to be a
   # first launch (it then replaces it) or a resume of the release this $WORK launched (it goes to $WORK/resume-<n>/,
@@ -1128,7 +1158,7 @@ do_run() {
   # 3. Estimate before launch (a resume is judged against the first launch's)
   if [ "$resume" != 1 ]; then
     local est_args=(before --root "$ROOT" --release "$rel" --stages "$stages" --profile "$PROF_COPY"
-                    --cluster-method "$CLUSTER_METHOD" --tmp "$WORK/tmp/est")
+                    --cluster-method "$CLUSTER_METHOD" --tmp "$TRAIN_TMP/est")
     [ -n "$latest" ] && est_args+=(--earlier "$latest")
     [ -n "$PARTS" ] && est_args+=(--parts "$PARTS")
     bb_ro py "$BIN/train_est.py" "${est_args[@]}" > "$WORK/estimate/before.json" 2> "$WORK/estimate/before.err" \
@@ -1156,17 +1186,17 @@ do_run() {
   if [ -n "$SCRATCH_MAX_GB" ]; then
     log "scratch guard: SCRATCH_MAX_GB=$SCRATCH_MAX_GB (set)"
   else
-    lim_line=$(scratch_limit "$SCRATCH" "$TMP_MIN_GB") || fail "could not read /tmp's free space for the scratch guard"
+    lim_line=$(scratch_limit "$SCRATCH" "$TMP_MIN_GB" "$TMP_FS") || fail "could not read $TMP_FS's free space for the scratch guard"
     IFS=$'\t' read -r _lim _free _used <<< "$lim_line"
     [[ "$_lim" =~ ^[0-9]+$ ]] || fail "the scratch guard's limit could not be computed: '$lim_line'"
     SCRATCH_MAX_GB=$_lim
-    log "scratch guard: SCRATCH_MAX_GB=$SCRATCH_MAX_GB (unset: free /tmp $_free GB + scratch $_used GB present - TMP_MIN_GB $TMP_MIN_GB)"
+    log "scratch guard: SCRATCH_MAX_GB=$SCRATCH_MAX_GB (unset: free $TMP_FS $_free GB + scratch $_used GB present - TMP_MIN_GB $TMP_MIN_GB)"
   fi
   log "launch $unit: build-stage --profile $PROF_COPY --root $ROOT ${bs_args[*]}"
   RUNNING_UNIT=$unit  # the trap stops it if the train itself is stopped while it runs (card A-14)
   RUNNING_LOGS=$LOGS
   bash "$TREE/scripts/pod_run.sh" --profile "$PROF_COPY" --image "$IMAGE" --digest "$DIGEST" --mem "$MEM" \
-    --threads "$q" --bind /tmp/if2453 "${ro_binds[@]}" --env "PYTHONPATH=$PYPATH" \
+    --threads "$q" --bind /tmp/if2453 "${TMP_BIND[@]}" "${ro_binds[@]}" --env "PYTHONPATH=$PYPATH" \
     --log "$LOGS/$unit.log" "$unit" build-stage --profile "$PROF_COPY" --root "$ROOT" "${bs_args[@]}" >> "$LOG" 2>&1
   sleep 2
   watch_unit "$ROOT" "$rel" "$unit" "$WORK/run/$unit" "$WORK/estimate/before.json" "${UNIT_PREFIX}-rel-" "$SCRATCH"
@@ -1194,7 +1224,7 @@ do_run() {
   [ "$ok" = 1 ] || fail "post-build release verify failed or earlier hash changed"
   bb_ro cli releases --root "$ROOT" --profile "$PROF_COPY" > "$WORK/after/releases.txt" 2>&1 \
     || fail "bio-box releases failed (see $WORK/after/releases.txt)"
-  rm -rf "$WORK/tmp/scratch" "$WORK/tmp/staging" "$WORK/tmp/est"
+  rm -rf "$TRAIN_TMP/scratch" "$TRAIN_TMP/staging" "$TRAIN_TMP/est"
 
   # 6. Search pack in parts (W-35) + pack verify (card A-20: reuse already-verified pack on resume; promote to host
   # profile pack directory when ROOT == REAL_ROOT)
@@ -1206,12 +1236,12 @@ do_run() {
   local pack_id="" pack_reused=0 pack_in_real=0 ex_prof="$PROF_COPY"
   if [ "$resume" = 1 ]; then
     local cand=""
-    cand=$(find_verified_pack "$WORK/tmp/packs" "$rel")
+    cand=$(find_verified_pack "$TRAIN_TMP/packs" "$rel")
     if [ -n "$cand" ] && bb_ro cli pack verify --root "$ROOT" --release "$rel" --profile "$PROF_COPY" > "$WORK/pack/verify.log" 2>&1; then
       pack_id=$cand
       pack_reused=1
-      log "pack: reusing verified pack $pack_id in $WORK/tmp/packs/release=$rel/$pack_id (skipped pack build)"
-    elif [ -n "$real_packs" ] && [ "$real_packs" != "$WORK/tmp/packs" ]; then
+      log "pack: reusing verified pack $pack_id in $TRAIN_TMP/packs/release=$rel/$pack_id (skipped pack build)"
+    elif [ -n "$real_packs" ] && [ "$real_packs" != "$TRAIN_TMP/packs" ]; then
       cand=$(find_verified_pack "$real_packs" "$rel")
       if [ -n "$cand" ] && bb_ro cli pack verify --root "$ROOT" --release "$rel" --profile "$REALPROF" > "$WORK/pack/verify-realprof.log" 2>&1; then
         pack_id=$cand
@@ -1237,7 +1267,7 @@ do_run() {
     [ -e "$LOGS/$punit.log" ] && fail "$LOGS/$punit.log exists: another unit's exit line could be read as $punit's"
     [ -f "$PFAM" ] && pack_model=(--model "$PFAMLIB=$PFAM")
     bash "$TREE/scripts/pod_run.sh" --profile "$PROF_COPY" --image "$IMAGE" --digest "$DIGEST" --mem "$eff_pack_mem" \
-      --threads "$eff_pack_jobs" --bind /tmp/if2453 --bind "$ROOT:$ROOT:ro" "${ro_binds[@]}" --env "PYTHONPATH=$PYPATH" \
+      --threads "$eff_pack_jobs" --bind /tmp/if2453 "${TMP_BIND[@]}" --bind "$ROOT:$ROOT:ro" "${ro_binds[@]}" --env "PYTHONPATH=$PYPATH" \
       --log "$LOGS/$punit.log" "$punit" pack build --root "$ROOT" --release "$rel" "${pack_model[@]}" \
       --profile "$PROF_COPY" --parts "$eff_pack_parts" --jobs "$eff_pack_jobs" >> "$LOG" 2>&1
     sleep 2
@@ -1251,18 +1281,18 @@ do_run() {
     rc=$(exit_of "$punit")
     [ "$rc" = 0 ] || fail "pack build exited '$rc' (see $LOGS/$punit.log)"
     pack_id=$(sed -n 's/.*pack \([0-9a-f]\{32\}\).*/\1/p' "$LOGS/$punit.log" | tail -n 1)
-    [ -n "$pack_id" ] || pack_id=$(find_verified_pack "$WORK/tmp/packs" "$rel")
+    [ -n "$pack_id" ] || pack_id=$(find_verified_pack "$TRAIN_TMP/packs" "$rel")
     # card A-41: pack build's finalize verified the pack it placed (verify_dir) and wrote its record; a pack whose
     # record names it is not verified again
-    if record_names_pack "$WORK/tmp/packs/release=$rel/$pack_id" "$pack_id"; then
-      log "pack: $WORK/tmp/packs/release=$rel/$pack_id/pack_verified.json names pack $pack_id (verified by pack build); pack verify not run again"
+    if record_names_pack "$TRAIN_TMP/packs/release=$rel/$pack_id" "$pack_id"; then
+      log "pack: $TRAIN_TMP/packs/release=$rel/$pack_id/pack_verified.json names pack $pack_id (verified by pack build); pack verify not run again"
     else
       bb_ro cli pack verify --root "$ROOT" --release "$rel" --profile "$PROF_COPY" > "$WORK/pack/verify.log" 2>&1 \
         || fail "pack verify failed (see $WORK/pack/verify.log)"
     fi
   fi
-  if [ "$ROOT" = "$REAL_ROOT" ] && [ -n "$real_packs" ] && [ "$real_packs" != "$WORK/tmp/packs" ] && [ -n "$pack_id" ]; then
-    local src_pack="$WORK/tmp/packs/release=$rel/$pack_id"
+  if [ "$ROOT" = "$REAL_ROOT" ] && [ -n "$real_packs" ] && [ "$real_packs" != "$TRAIN_TMP/packs" ] && [ -n "$pack_id" ]; then
+    local src_pack="$TRAIN_TMP/packs/release=$rel/$pack_id"
     local dst_rel="$real_packs/release=$rel"
     local dst_pack="$dst_rel/$pack_id"
     if [ ! -d "$dst_pack" ] && [ -d "$src_pack" ]; then
@@ -1289,7 +1319,7 @@ do_run() {
       bb_ro cli releases --root "$ROOT" --profile "$REALPROF" > "$WORK/after/releases.txt" 2>&1 \
         || fail "bio-box releases with $REALPROF failed (see $WORK/after/releases.txt)"
       ex_prof="$REALPROF"
-      rm -rf "$WORK/tmp/scratch"
+      rm -rf "$TRAIN_TMP/scratch"
     fi
   fi
 
@@ -1325,23 +1355,23 @@ do_run() {
   if [ "$rc" != 0 ] && [ "$ALLOW_EXAMPLES_FAIL" != 1 ]; then
     fail "release_examples.sh failed with exit $rc (see $WORK/examples.log)"
   fi
-  if [ "$ROOT" = "$REAL_ROOT" ] && [ -n "$real_packs" ] && [ "$real_packs" != "$WORK/tmp/packs" ] && [ -n "$pack_id" ] && [ -d "$real_packs/release=$rel/$pack_id" ]; then
-    rm -rf "$WORK/tmp/packs/release=$rel" "$WORK/tmp/scratch"
+  if [ "$ROOT" = "$REAL_ROOT" ] && [ -n "$real_packs" ] && [ "$real_packs" != "$TRAIN_TMP/packs" ] && [ -n "$pack_id" ] && [ -d "$real_packs/release=$rel/$pack_id" ]; then
+    rm -rf "$TRAIN_TMP/packs/release=$rel" "$TRAIN_TMP/scratch"
   fi
 
   # 8. Saturation curve tracker (card A-33, DEC-86 (1)), post-release check, root_added.tsv, and announcement draft
   local sat_threads=$eff_ex_threads
   [ "$sat_threads" -gt 4 ] && sat_threads=4
   [ "$sat_threads" -lt 1 ] && sat_threads=1
-  rm -rf "$WORK/saturation" "$WORK/tmp/saturation"
-  mkdir -p "$WORK/saturation" "$WORK/tmp/saturation"
+  rm -rf "$WORK/saturation" "$TRAIN_TMP/saturation"
+  mkdir -p "$WORK/saturation" "$TRAIN_TMP/saturation"
   local sat_args=(measure --root "$ROOT" --release "$rel" --threads "$sat_threads"
-                  --tmp "$WORK/tmp/saturation" --out "$WORK/saturation" --stats-out "$WORK/saturation/stats.json")
+                  --tmp "$TRAIN_TMP/saturation" --out "$WORK/saturation" --stats-out "$WORK/saturation/stats.json")
   [ -n "$latest" ] && sat_args+=(--earlier "$latest")
   log "saturation: release=$rel earlier=${latest:-none} threads=$sat_threads mem=$SAT_MEM"
   BB_RO_MEM=$SAT_MEM BB_RO_QUOTA="$((sat_threads * 100))%" bb_ro py "$BIN/release_saturation.py" "${sat_args[@]}" \
-    > "$WORK/saturation/measure.log" 2>&1 || { rm -rf "$WORK/tmp/saturation"; fail "release_saturation.py failed (see $WORK/saturation/measure.log)"; }
-  rm -rf "$WORK/tmp/saturation"
+    > "$WORK/saturation/measure.log" 2>&1 || { rm -rf "$TRAIN_TMP/saturation"; fail "release_saturation.py failed (see $WORK/saturation/measure.log)"; }
+  rm -rf "$TRAIN_TMP/saturation"
   if [ -s "$WORK/saturation/saturation.json" ]; then
     cp "$WORK/saturation/saturation.json" "$WORK/saturation.json" || fail "cp saturation.json"
   fi
