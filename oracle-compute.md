@@ -346,6 +346,7 @@ systemd-run --user --unit=oci-train-r26-12-1 --collect \
   -E MEM=460G \
   -E PACK_PARTS=48 -E PACK_MEM=256G \
   -E EX_MEM=128G \
+  -E SAT_MEM=128G \
   -E START_MIN_GB=250 -E TMP_MIN_GB=100 \
   bash /tmp/if2453/tree/scripts/stress/build_stage_pod/release_train.sh run \
   --root /tmp/if2453/oci_root \
