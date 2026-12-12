@@ -44,6 +44,9 @@
 #   VERIFY_JOBS  release verifies at once (card A-41; default: the live allowance, else the profile's cap for the
 #                hour, divided by 2, at least 1, at most the number of releases)
 #   CPU_MAX (280), TMP_MIN_GB (100), START_MIN_GB (250)
+#   SAT_MEM     the saturation step's MemoryMax (card B-102; default 16G); BB_RO_MEM: that of every other short command
+#               in the image (bb_ro; default 16G). systemd's size syntax only (digits and an optional K, M, G or T, or
+#               infinity); another value is refused before any step
 #   SCRATCH_MAX_GB  the scratch guard (default: free /tmp at launch plus the scratch present, less TMP_MIN_GB)
 #   REFDB       the refdb.yaml admission checks each backfilled plan's HMM against (default: $TREE/refdb.yaml)
 #
@@ -86,6 +89,7 @@ VERIFY_JOBS=${VERIFY_JOBS:-}
 PACK_MEM=${PACK_MEM:-}
 EX_THREADS=${EX_THREADS:-}
 EX_MEM=${EX_MEM:-}
+SAT_MEM=${SAT_MEM:-16G}  # card B-102: r26.12.1's saturation was OOM-killed in bb_ro's 16G scope
 CPU_MAX=${CPU_MAX:-280}
 TMP_MIN_GB=${TMP_MIN_GB:-100}
 SCRATCH_MAX_GB=${SCRATCH_MAX_GB:-}  # card A-42 (DEC-103): unset, set at launch from free space (scratch_limit)
@@ -125,6 +129,13 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$MODE" ] || MODE=dry-run
+# card B-102: the scopes' memory caps are systemd sizes, refused before any step otherwise
+for _mv in "SAT_MEM=$SAT_MEM" "BB_RO_MEM=${BB_RO_MEM:-16G}"; do
+  if ! [[ "${_mv#*=}" =~ ^([0-9]+[KMGT]?|infinity)$ ]]; then
+    echo "release_train.sh: ${_mv%%=*}='${_mv#*=}' is not a systemd size (digits and an optional K, M, G or T, or infinity)" >&2
+    exit 2
+  fi
+done
 
 LOGS=$WORK/logs
 LOG=$WORK/driver.log
@@ -144,7 +155,8 @@ fail() {
 
 bb_ro() {
   # Short read-only command in the runtime image (capped scope, idle I/O by default, nice 19, OMP_NUM_THREADS=2).
-  local what=$1 img=${IMG:-$IMAGE} quota=${BB_RO_QUOTA:-200%} omp=${BB_RO_OMP:-2} ro_binds=() io=()
+  # card B-102: the scope's MemoryMax is BB_RO_MEM, 16G unless a caller sets it (the saturation step: SAT_MEM)
+  local what=$1 img=${IMG:-$IMAGE} quota=${BB_RO_QUOTA:-200%} omp=${BB_RO_OMP:-2} mem=${BB_RO_MEM:-16G} ro_binds=() io=()
   shift
   if command -v ionice > /dev/null 2>&1; then
     if [ "${BIOBOX_IO_CLASS:-idle}" = "best-effort" ]; then
@@ -169,7 +181,7 @@ bb_ro() {
   [ -n "$cold_dir" ] && [ -d "$cold_dir" ] && [ "$cold_dir" != "$ROOT" ] && ro_binds+=(--bind "$cold_dir:$cold_dir:ro")
   # card B-90: the DuckDB cap's override reaches the image when set (pod_run.sh passes it to build-stage the same way)
   [ -n "${BIOBOX_DUCK_MEMORY_LIMIT:-}" ] && ro_binds+=(--env "BIOBOX_DUCK_MEMORY_LIMIT=$BIOBOX_DUCK_MEMORY_LIMIT")
-  systemd-run --user --scope --quiet -p MemoryMax=16G -p MemorySwapMax=0 -p "CPUQuota=$quota" "${io[@]}" nice -n 19 \
+  systemd-run --user --scope --quiet -p "MemoryMax=$mem" -p MemorySwapMax=0 -p "CPUQuota=$quota" "${io[@]}" nice -n 19 \
     singularity exec --cleanenv --env PYTHONPATH="$PYPATH" --env "OMP_NUM_THREADS=$omp" --env PYTHONUNBUFFERED=1 \
     --bind /tmp/if2453 "${ro_binds[@]}" --bind /sys/fs/cgroup:/sys/fs/cgroup:ro "$img" "$@"
 }
@@ -1326,8 +1338,8 @@ do_run() {
   local sat_args=(measure --root "$ROOT" --release "$rel" --threads "$sat_threads"
                   --tmp "$WORK/tmp/saturation" --out "$WORK/saturation" --stats-out "$WORK/saturation/stats.json")
   [ -n "$latest" ] && sat_args+=(--earlier "$latest")
-  log "saturation: release=$rel earlier=${latest:-none} threads=$sat_threads"
-  BB_RO_QUOTA="$((sat_threads * 100))%" bb_ro py "$BIN/release_saturation.py" "${sat_args[@]}" \
+  log "saturation: release=$rel earlier=${latest:-none} threads=$sat_threads mem=$SAT_MEM"
+  BB_RO_MEM=$SAT_MEM BB_RO_QUOTA="$((sat_threads * 100))%" bb_ro py "$BIN/release_saturation.py" "${sat_args[@]}" \
     > "$WORK/saturation/measure.log" 2>&1 || { rm -rf "$WORK/tmp/saturation"; fail "release_saturation.py failed (see $WORK/saturation/measure.log)"; }
   rm -rf "$WORK/tmp/saturation"
   if [ -s "$WORK/saturation/saturation.json" ]; then
