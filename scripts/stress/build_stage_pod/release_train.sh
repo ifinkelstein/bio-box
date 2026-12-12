@@ -31,6 +31,7 @@
 #   DIGEST      expected sha256: digest of IMAGE
 #   PFAMDIR     Pfam directory to bind read-only
 #   PFAM        Pfam-A.hmm.gz path for pack build
+#   PFAMLIB     its pack --model name, <name>-<version> (default pfam-38.2; the plan check estimates it at its rate)
 #   PARTS, CLUSTER_METHOD (hybrid-b1), PACK_PARTS (48), MEM, PACK_MEM, EX_MEM
 #   NR50_PREFILTER_SPLIT  1 (or --nr50-prefilter-split): build-stage's --nr50-prefilter-split (card B-97, DEC-116),
 #               the plan's fixed target split of NR50 step 0; default 0 (off). A resume keeps its first launch's choice
@@ -67,6 +68,7 @@ TESTIMAGE=${TESTIMAGE:-/stor/home/if2453/bio-box/images/bio-box-test_faec1f4.sif
 PYPATH=$TREE/src
 PFAMDIR=${PFAMDIR:-/stor/scratch/Wilke/if2453/all-the-data/l0/refdb/pfam/38.2}
 PFAM=${PFAM:-$PFAMDIR/Pfam-A.hmm.gz}
+PFAMLIB=${PFAMLIB:-pfam-38.2}   # the pack's --model name of $PFAM (<name>-<version>); card R-30
 BACKUP_DIR=${BACKUP_DIR:-/stor/work/Wilke/if2453/all-the-data/root_backups}
 REAL_ROOT=${REAL_ROOT:-/tmp/if2453/r10/root}
 
@@ -565,10 +567,10 @@ pack_plan_check() {  # REL STAGES PARTS: the pack's part plan before any verify 
   # biobox.search.pack that `pack build --parts` refuses with (_cut, Counts, _planned_processes, parts_refusal), over
   # the release's manifest when it is published, else over the plan's stages. Fails the train when a planned process is
   # over budget (exit 3) or the check itself fails.
-  local rel=$1 stages=$2 parts=$3 libs=0 rc
-  [ -f "$PFAM" ] && libs=1
+  local rel=$1 stages=$2 parts=$3 libs=0 models="" rc
+  [ -f "$PFAM" ] && libs=1 && models=$PFAMLIB
   bb_ro py - pack-plan --root "$ROOT" --release "$rel" --stages "$stages" --parts "$parts" --profile "$PROF_COPY" \
-    --libraries "$libs" > "$WORK/pack/plan.out" 2> "$WORK/pack/plan.err" <<'PY'
+    --libraries "$libs" --models "$models" > "$WORK/pack/plan.out" 2> "$WORK/pack/plan.err" <<'PY'
 import argparse
 import sys
 from pathlib import Path
@@ -583,6 +585,7 @@ ap.add_argument("--stages", required=True)
 ap.add_argument("--parts", type=int, required=True)
 ap.add_argument("--profile", required=True)
 ap.add_argument("--libraries", type=int, default=0)
+ap.add_argument("--models", default="")  # the pack's --model names (card R-30): each library at its own rate
 a = ap.parse_args(sys.argv[2:])
 if a.parts < 1:
     sys.exit(f"--parts {a.parts}: must be at least 1")
@@ -595,7 +598,7 @@ else:
 gcv = pack.GENE_CALL_VERSION
 cut = pack._cut(rf, pack.tape_version([gcv]), a.parts)
 c = pack.Counts(pack._n_rows(pack._protein_files(rf, gcv)), sum(p["bases"] for p in cut),
-                sum(p["contigs"] for p in cut), a.libraries)
+                sum(p["contigs"] for p in cut), a.libraries, models=tuple(sorted(m for m in a.models.split(",") if m)))
 budget = profile.load(a.profile).cpu_min_per_process
 procs = pack._planned_processes(c, cut, budget, a.parts)
 why = pack.parts_refusal(procs, budget, a.parts)
@@ -1220,7 +1223,7 @@ do_run() {
     local punit="${UNIT_PREFIX}-pack" pack_model=()
     [ "$RS_UNIT" = 1 ] || punit="${UNIT_PREFIX}-pack-$RS_UNIT"
     [ -e "$LOGS/$punit.log" ] && fail "$LOGS/$punit.log exists: another unit's exit line could be read as $punit's"
-    [ -f "$PFAM" ] && pack_model=(--model "pfam-38.2=$PFAM")
+    [ -f "$PFAM" ] && pack_model=(--model "$PFAMLIB=$PFAM")
     bash "$TREE/scripts/pod_run.sh" --profile "$PROF_COPY" --image "$IMAGE" --digest "$DIGEST" --mem "$eff_pack_mem" \
       --threads "$eff_pack_jobs" --bind /tmp/if2453 --bind "$ROOT:$ROOT:ro" "${ro_binds[@]}" --env "PYTHONPATH=$PYPATH" \
       --log "$LOGS/$punit.log" "$punit" pack build --root "$ROOT" --release "$rel" "${pack_model[@]}" \

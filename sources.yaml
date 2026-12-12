@@ -6745,6 +6745,23 @@ sources:
       SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-29T02:05:18Z, incl. DUNG_BEETLE_MAGS SHA256SUMS sha256
       37176f2222076dd10c09639817f3e0b737adbcf906ee4c21a3cae030a39ec960; DEC-92)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/DRYAD_BONUS/
+    fetched_pod: >-
+      2026-12-11 by scripts/orchestrator/relay_to_pod.sh --streams 1 from tower (no second fetch from Dryad; card
+      C-104): all 73 files of PROPHAGE_DB (5), NM_SOIL_VIROMES (25), KAMCHATKA_THERMAL_MAGS (38) and SHIPWORM_SYMBIONTS
+      (5), 73 of 73 verified against tower's SHA256SUMS (*measured*, wilkcomp02, 2026-12-11 15:23 to 15:27 CST);
+      bacterial_host_prophages.tar.gz and metadata.xlsx to /stor/scratch/Wilke/if2453/bio-box-staging/DRYPHG1/dl/,
+      Supplementary_data_files.zip to /stor/scratch/Wilke/if2453/bio-box-staging/DRYPRO1/dl/, the rest to
+      /tmp/if2453/c104/dl/<record>/. The other six records stay on tower only
+    staged: >-
+      card C-104, 2026-12-11 (DEC-119): PROPHAGE_DB + NM_SOIL_VIROMES as stage DRYPHG1 (kind=virus, gv-meta, DEC-65 by
+      record origin) in /tmp/if2453/s2/inputs/DRYPHG1/: 360,370 records -> 359,150 distinct viral genomes,
+      4,810,398,196 bp, 2,272 circular after exact DTR trims; 285,450 contigs / 3,992,451,747 bp new after 82 stages
+      (*measured*); KAMCHATKA_THERMAL_MAGS + SHIPWORM_SYMBIONTS as the separate prokaryote stage DRYPRO1 in
+      /tmp/if2453/s2/inputs/DRYPRO1/: 118 genomes, 13,318 contigs, 434,296,108 bp; 11,529 contigs / 416,318,324 bp new
+      (*measured*); B-82 split sets in /tmp/if2453/c104/<STAGE>.split/; all four mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/{DRYPHG1,DRYPHG1.split,DRYPRO1,DRYPRO1.split}/; the other six
+      records (WESTERN_ARCTIC_MAGS, LAKEPULSE_MAGS, STM_HG_MAGS, METAHIPMER_98TB, DRINKING_WATER_MAGS, DUNG_BEETLE_MAGS)
+      wait for a later stage; planning/measurements/2026-12-11_c104_dryphg1_inputs.md
     approved: "by the PI, 2026-11-28 16:49 and 17:00 CST: \"anything else useful from biosino node that u can grab? same from dryad while ur there?\" / \"same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: biosino_node_bonus_http_r26_12
     what: >-

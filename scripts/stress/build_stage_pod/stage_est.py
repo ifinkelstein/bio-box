@@ -416,11 +416,12 @@ def rates_doc(conf: Conf, root: Path, prof, objects: Path, before_path: str | No
         plan_p = root / "l1" / "domain_scan" / f"library={lib}-{ver}" / f"stage={st}" / "plan.json"
         if plan_p.exists():
             for k, s in enumerate(json.loads(plan_p.read_text())["shards"]):
-                single(f"{name}.shard-{k:05d}", bs.scan_cpu_min(s["residues"]),
-                       f"{s['residues']} residues x {bs.SCAN_CPU_MIN_PER_M} / 1e6")
+                single(f"{name}.shard-{k:05d}", bs.scan_cpu_min(s["residues"], lib, ver),  # the version's rate (R-30)
+                       f"{s['residues']} residues x {bs.scan_cpu_min_per_m(lib, ver)} / 1e6")
         elif name in recs:
             r = bs.stage_residues(root, st, GCV)
-            single(name, bs.scan_cpu_min(r), f"{r} residues in one process x {bs.SCAN_CPU_MIN_PER_M} / 1e6")
+            single(name, bs.scan_cpu_min(r, lib, ver),
+                   f"{r} residues in one process x {bs.scan_cpu_min_per_m(lib, ver)} / 1e6")
     if "ingest" in recs and conf.crispr:
         b, fb, nc = bs.stage_bases(root, st), bs.crispr_flank_bases(root, st), bs.stage_contigs(root, st)
         cterm = f" + {nc} contigs x {bs.CRISPR_CPU_S_PER_K_CONTIGS} / 1000 / 60" if nc else ""
