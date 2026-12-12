@@ -22,7 +22,8 @@
 #   gates        every gate of card A-44 but tower_verified into $P/GATES.json (value, threshold, pass); one failed gate
 #                writes FAILED. Card B-97b: nr50_peak projects the split train's NR50 step 0 (NR50_PREFILTER_SPLIT=1,
 #                N from the tree's own ladder) and fails when the ladder refuses; with RETIRE_PREV=1 the disk gate
-#                credits the bytes the retire (before the wave) frees.
+#                credits the bytes the retire (before the wave) frees. Card C-106: with TAR_DIR or TRAIN_TMP on a
+#                volume, the disk gate sums each filesystem apart, each against its own limit.
 #   ownership    card A-29's exact contig ownership (a29_r26_11_5_chain.compute) over r26.12.1's root and the chain, in
 #                the image, into $P/promote/ownership.json (read only on the root and the inputs).
 #   promote      the report checked (no problem, no EXPECT discrepancy, measured new bases within GATE_PROJECTION_MISS
@@ -50,7 +51,7 @@
 # refuses to start while it exists. $ROOT/STOP before a step, or a wave that ends on it, stops cleanly: $P/STOPPED, exit
 # 3, no FAILED. Without GATES_APPROVED (who approved the thresholds below, and when) nothing starts (exit 2).
 #
-# Files. The script writes only under $P, $WORK and $RHWORK, and a new added_r26_12_2.tar in BACKUP_DIR (dot-temporary
+# Files. The script writes only under $P, $WORK and $RHWORK, and a new added_r26_12_2.tar in BACKUP_DIR (TAR_DIR; dot-temporary
 # name, mv -n, never over a file); stage_driver.sh and release_train.sh write the stages' and the train's directories,
 # the root and the stage tars, with their own guards. No command here deletes or overwrites a file elsewhere. With
 # RETIRE_PREV=1, the bio-box CLI's `release retire` (card A-44c) writes archived/release=r26.12.1.json and removes
@@ -74,6 +75,7 @@
 GATE_EXAMPLES_MIN=${GATE_EXAMPLES_MIN:-2}             # both worked examples, 0 FAIL, 0 missing; proposed, not approved by the PI
 GATE_NR50_PEAK_MAX_GB=${GATE_NR50_PEAK_MAX_GB:-430}   # projected nr50 prefilter peak RSS, GB (MEM=460G); proposed, not approved by the PI
 GATE_DISK_MAX_TB=${GATE_DISK_MAX_TB:-3.0}             # projected total use of /tmp (used now + additions + their tars + release tar + scratch + inputs not yet on /tmp), TB; proposed, not approved by the PI (DEC-111: applied with the tars, card A-44b)
+GATE_VOL_MAX_FRAC=${GATE_VOL_MAX_FRAC:-0.85}          # card C-106: projected use of any other filesystem the chain writes to (TAR_DIR, TRAIN_TMP), as a fraction of its size; proposed, not approved by the PI
 GATE_COST_MARGIN=${GATE_COST_MARGIN:-1.3}             # projected cost x this <= the approved spend; proposed, not approved by the PI
 GATE_SPEND_MAX_USD=${GATE_SPEND_MAX_USD:-}            # USD; unset: the credit left (DEC-111, CREDIT_USD less the instance's cost so far); a value overrides it; not approved as a number
 GATE_PROJECTION_MISS=${GATE_PROJECTION_MISS:-0.20}    # measured new bases against R26122_NEW_GBP (AGENTS §6); not approved by the PI
@@ -91,6 +93,7 @@ R26121_REHEARSE_MIN=${R26121_REHEARSE_MIN:-25.1}      # measured: GRARE2's full 
 R26121_BEFORE_MIN=${R26121_BEFORE_MIN:-11.9}          # measured: GRARE1's full before, driver.log, 2026-12-08 (oracle-compute.md §8.1)
 GATE_NOW=${GATE_NOW:-}                                # empty: the clock; a UTC time fixes "now" for the spend cap (tests)
 GATE_TMP_USED_B=${GATE_TMP_USED_B:-}                  # empty: statvfs of the root's filesystem; bytes fix "used now" (tests)
+GATE_FS_TABLE=${GATE_FS_TABLE:-}                      # empty: the filesystems as they are; a dry run only: a file of fake ones, "mount<TAB>size B<TAB>used B" a line (card C-106, tests)
 
 set -uo pipefail
 
@@ -110,7 +113,10 @@ TREE=$P/tree
 BSP=$TREE/scripts/stress/build_stage_pod
 ROOT=$BASE/oci_root
 STAGES_HOME=$BASE/stages
-BACKUP_DIR=$BASE/root_backups
+# Card C-106 (DEC-122): a block volume beside the NVMe (oracle-compute.md §4.4). Both empty: today's places, on /tmp.
+TAR_DIR=${TAR_DIR:-}      # the stage tars and the release tar; a directory that exists, under BASE (every unit binds BASE)
+TRAIN_TMP=${TRAIN_TMP:-}  # release_train.sh's TRAIN_TMP (its scratch and pack build), made by the train in a directory that exists, under BASE; the train's rehearsal takes ${TRAIN_TMP}_rh
+BACKUP_DIR=${TAR_DIR:-$BASE/root_backups}
 SMALL_BACKUP_DIR=$BASE/root_backups_small
 IMAGE=$BASE/runtime/images/bio-box_faec1f4.sif
 DIGEST=sha256:d67300aa1321b571fa8da79e74dfccdd87a8dca2e56518f324902efa6b9f098a
@@ -187,6 +193,24 @@ if dry && [ "$(realpath -m "$BASE")" = /tmp/if2453 ]; then
   echo "r26122_pipeline: a dry run works on a fixture BASE, never on /tmp/if2453; nothing was done" >&2
   exit 2
 fi
+if [ -n "$GATE_FS_TABLE" ] && ! dry; then
+  echo "r26122_pipeline: GATE_FS_TABLE names fake filesystems: a dry run only; nothing was done" >&2
+  exit 2
+fi
+# card C-106: a volume that is not mounted has no such directory, so a launch stops here and fills nothing else
+for v in "TAR_DIR=$TAR_DIR" "TRAIN_TMP=$TRAIN_TMP"; do
+  d=${v#*=}
+  [ -n "$d" ] || continue
+  why=""
+  [[ "$d" =~ ^/[A-Za-z0-9._/-]*[A-Za-z0-9._-]$ ]] || why="must be an absolute path of letters, digits and . _ - / only"
+  case "$(realpath -m -- "$d")/" in "$(realpath -m -- "$BASE")"/?*) ;; *) why=${why:-"must be under $BASE (the directory every unit binds)"} ;; esac
+  [ "${v%%=*}" = TRAIN_TMP ] && d=$(dirname -- "$d")
+  [ -d "$d" ] && [ -w "$d" ] || why=${why:-"$d is not a directory that can be written (is the volume mounted?)"}
+  if [ -n "$why" ]; then
+    echo "r26122_pipeline: $v: $why; nothing was done" >&2
+    exit 2
+  fi
+done
 if [ -z "$GATES_APPROVED" ]; then
   echo "r26122_pipeline: GATES_APPROVED is empty: the PI has not approved the gate thresholds; nothing was done" >&2
   exit 2
@@ -295,6 +319,48 @@ def du(path):
             except OSError:
                 pass
     return n
+
+
+# ---- card C-106: the filesystems the chain writes to ----------------------------------------------------------------
+class Filesystems:
+    """Which filesystem a path is on, or will be (that of its nearest directory that exists), and that filesystem's size
+    and used bytes: st_dev and statvfs; with `table` (a dry run's file of 'mount<TAB>size<TAB>used' lines), the
+    longest listed mount that holds the path."""
+
+    def __init__(self, table):
+        self.fake = {}
+        for ln in Path(table).read_text(encoding="utf-8").splitlines() if table else ():
+            m, size, used = ln.split("\t")
+            self.fake[m] = (int(size), int(used))
+        self.real = {}  # st_dev -> a directory on it
+
+    def of(self, path):
+        p = Path(os.path.realpath(path))
+        if self.fake:
+            on = [m for m in self.fake if p.is_relative_to(m)]
+            if not on:
+                raise SystemExit(f"GATE_FS_TABLE lists no filesystem that holds {p}")
+            return max(on, key=len)
+        while not p.exists():
+            p = p.parent
+        dev = os.stat(p).st_dev
+        self.real.setdefault(dev, p)
+        return dev
+
+    def space(self, fs):
+        if self.fake:
+            return self.fake[fs]
+        st = os.statvfs(self.real[fs])
+        return st.f_blocks * st.f_frsize, (st.f_blocks - st.f_bfree) * st.f_frsize
+
+    def name(self, fs):
+        """Its mount point."""
+        if self.fake:
+            return fs
+        p = self.real[fs]
+        while p != p.parent and os.stat(p.parent).st_dev == fs:
+            p = p.parent
+        return str(p)
 
 
 # ---- every SUM= file at its INPUTS path (as check_r26121_sums.py read r26.12.1's) -----------------------------------
@@ -742,8 +808,11 @@ def gates_cmd(a):
                 scratch.append(v)
     if not scratch:
         problems.append("no scratch_peak_gb in r26.12.1's train guard records")
-    root_dev = os.stat(root).st_dev
-    inputs_off, inputs_on = 0, 0  # split inputs not yet on the root's filesystem (/tmp), and those already there
+    # card C-106: each term goes to the filesystem its path lives on (one filesystem when no volume is set)
+    fss = Filesystems(a.fs_table)
+    root_fs, tar_fs, scratch_fs = fss.of(root), fss.of(a.tar_dir or root), fss.of(a.train_tmp or root)
+    written = list(dict.fromkeys((root_fs, tar_fs, scratch_fs)))
+    inputs_off, inputs_on = 0, 0  # split inputs on none of these filesystems (to come to /tmp), and those on one
     kinds = {}
     chain_confs = {}
     for s in chain:
@@ -757,13 +826,15 @@ def gates_cmd(a):
         kinds.setdefault((conf.depth, conf.min_contig_len, conf.genecall_mode, conf.library, conf.crispr), []).append(s)
         if not conf.inputs.is_dir():
             problems.append(f"{s}: INPUTS {conf.inputs} not present (its size is not known)")
-        elif os.stat(conf.inputs).st_dev == root_dev:
+        elif fss.of(conf.inputs) in written:
             inputs_on += du(conf.inputs)
         else:
             inputs_off += du(conf.inputs)
-    st = os.statvfs(root)
-    used_now = int(a.tmp_used_bytes) if a.tmp_used_bytes not in (None, "") else (st.f_blocks - st.f_bfree) * st.f_frsize
-    size = st.f_blocks * st.f_frsize
+    space = {f: fss.space(f) for f in written}
+    if a.tmp_used_bytes not in (None, ""):
+        space[root_fs] = (space[root_fs][0], int(a.tmp_used_bytes))
+    size = space[root_fs][0]
+    used_now = sum(u for _s, u in space.values())
     stage_part = stage_add * new_ratio  # r26.12.2's stage additions to the root; each also tarred into root_backups
     rel_part = (rel_add or 0) * total_ratio  # the train's additions; the release tar is a copy of them
     add = stage_part + rel_part
@@ -777,14 +848,34 @@ def gates_cmd(a):
     retire["credited_b"] = credit
     need = used_now + add + stage_part + rel_part + scratch_proj + inputs_off - credit
     tb = lambda x: round(x / 1e12, 3)  # noqa: E731
-    g["disk"] = gate(tb(need), a.disk_max_tb, not problems and need <= a.disk_max_tb * 1e12,
-                     unit="TB (1e12 B), projected total use of /tmp", problems=problems,
+    # card C-106: the same terms by filesystem, each filesystem against its own limit: /tmp's disk_max_tb, another's
+    # vol_max_frac of its size
+    on_fs = {f: {"used_now": space[f][1]} for f in written}
+    for f, k, v in ((root_fs, "root_additions", add), (tar_fs, "stage_tars", stage_part),
+                    (tar_fs, "release_tar", rel_part), (scratch_fs, "scratch_peak", scratch_proj),
+                    (root_fs, "inputs_not_on_tmp", inputs_off), (root_fs, "retire_frees", credit)):
+        on_fs[f][k] = v
+    filesystems = []
+    for f, t in on_fs.items():
+        use = sum(v for k, v in t.items() if k != "retire_frees") - t.get("retire_frees", 0)
+        lim = a.disk_max_tb * 1e12 if f == root_fs else a.vol_max_frac * space[f][0]
+        filesystems.append({"mount": fss.name(f), "size_tb": tb(space[f][0]), "value_tb": tb(use), "limit_tb": tb(lim),
+                            "limit_from": "GATE_DISK_MAX_TB" if f == root_fs else
+                            f"GATE_VOL_MAX_FRAC {a.vol_max_frac} x its size",
+                            "pass": use <= lim, "terms_tb": {k: tb(v) for k, v in t.items()}})
+    one = len(filesystems) == 1
+    g["disk"] = gate(tb(need) if one else {f["mount"]: f["value_tb"] for f in filesystems},
+                     a.disk_max_tb if one else {f["mount"]: f["limit_tb"] for f in filesystems},
+                     not problems and all(f["pass"] for f in filesystems),
+                     unit="TB (1e12 B), projected total use of " + ("/tmp" if one else "each filesystem (card C-106)"),
+                     problems=problems, filesystems=filesystems,
                      terms_tb={"used_now": tb(used_now), "root_additions": tb(add), "stage_tars": tb(stage_part),
                                "release_tar": tb(rel_part), "scratch_peak": tb(scratch_proj),
                                "inputs_not_on_tmp": tb(inputs_off), "retire_frees": tb(credit)},
                      retire=retire,
                      inputs_already_on_tmp_tb=tb(inputs_on), tmp_size_tb=tb(size),
-                     used_now_source="GATE_TMP_USED_B (given)" if a.tmp_used_bytes not in (None, "") else
+                     used_now_source="GATE_FS_TABLE (a dry run's fake filesystems)" if a.fs_table else
+                     "GATE_TMP_USED_B (given)" if a.tmp_used_bytes not in (None, "") else
                      "statvfs of the root's filesystem (includes the root, the restore's stage_tars/, "
                      "root_backups/ and the inputs already on /tmp)",
                      measured={"r26121_stage_tars_b": stage_add, "r26121_release_tar_b": rel_add,
@@ -1152,7 +1243,8 @@ def main(argv=None):
     g = sub.add_parser("gates")
     for k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev", "prev-stages", "chain",
               "release", "approval", "spend-max-usd", "swap-after", "wave-log", "prev-ownership", "instance-start",
-              "now", "tmp-used-bytes", "chain-ownership", "nr50-split", "retire-prev"):
+              "now", "tmp-used-bytes", "chain-ownership", "nr50-split", "retire-prev", "tar-dir", "train-tmp",
+              "fs-table"):
         g.add_argument(f"--{k}", required=k in ("out", "tree", "root", "p1", "work1", "stages-home", "prev",
                                                  "prev-stages", "chain", "release", "approval",
                                                  "swap-after", "wave-log", "prev-ownership", "instance-start"),
@@ -1162,6 +1254,7 @@ def main(argv=None):
         tw.add_argument(f"--{k}", required=True)
     for k in ("examples-min", "jobs"):
         g.add_argument(f"--{k}", type=int, required=True)
+    g.add_argument("--vol-max-frac", type=float, default=0.85)
     for k in ("nr50-max-gb", "disk-max-tb", "cost-margin", "price-usd-h", "r26121-total-gbp", "r26121-new-gbp",
               "r26122-new-gbp", "credit-usd", "rehearse-min", "before-min"):
         g.add_argument(f"--{k}", type=float, required=True)
@@ -1262,6 +1355,8 @@ if ! is_done gates; then
     --credit-usd "$CREDIT_USD" --instance-start "$INSTANCE_START" --now "$GATE_NOW" --tmp-used-bytes "$GATE_TMP_USED_B" \
     --rehearse-min "$R26121_REHEARSE_MIN" --before-min "$R26121_BEFORE_MIN" --chain-ownership "$chain_own" \
     --nr50-split "$NR50_PREFILTER_SPLIT" --retire-prev "$RETIRE_PREV" \
+    --tar-dir "$BACKUP_DIR" --train-tmp "${TRAIN_TMP:-$WORK/tmp}" --vol-max-frac "$GATE_VOL_MAX_FRAC" \
+    --fs-table "$GATE_FS_TABLE" \
     --jobs "$SUM_JOBS" > "$P/gates.out" 2>&1
   rc=$?
   cat "$P/gates.out" >> "$P/pipeline.log"
@@ -1316,7 +1411,7 @@ stop_check train_rh
 if ! is_done train_rh; then
   mkdir -p "$RHWORK"
   log "train_rh: release_train.sh rehearse in $RHWORK"
-  run train_rh env TREE="$TREE" REAL_ROOT="$ROOT" ROOT="$ROOT" WORK="$RHWORK" PROFILE="$TREE/profiles/oci_bm_opt3.yaml" \
+  run train_rh env ${TRAIN_TMP:+"TRAIN_TMP=${TRAIN_TMP}_rh"} TREE="$TREE" REAL_ROOT="$ROOT" ROOT="$ROOT" WORK="$RHWORK" PROFILE="$TREE/profiles/oci_bm_opt3.yaml" \
     IMAGE="$IMAGE" DIGEST="$DIGEST" bash "$BSP/release_train.sh" rehearse >> "$RHWORK/launch.log" 2>&1
   rc=$?
   [ "$rc" = 0 ] || die train_rh "release_train.sh rehearse exited $rc (read $RHWORK/launch.log and $RHWORK/driver.log)"
@@ -1425,7 +1520,7 @@ stop_check train
 if ! is_done train; then
   mkdir -p "$WORK"
   log "train: release_train.sh run --release $REL"
-  run train env "${TRAIN_ENV[@]}" TREE="$TREE" REAL_ROOT="$ROOT" IMAGE="$IMAGE" DIGEST="$DIGEST" BACKUP_DIR="$BACKUP_DIR" \
+  run train env "${TRAIN_ENV[@]}" ${TRAIN_TMP:+"TRAIN_TMP=$TRAIN_TMP"} TREE="$TREE" REAL_ROOT="$ROOT" IMAGE="$IMAGE" DIGEST="$DIGEST" BACKUP_DIR="$BACKUP_DIR" \
     bash "$BSP/release_train.sh" run --root "$ROOT" --work "$WORK" --profile "$TREE/profiles/oci_bm_opt3.yaml" \
     --release "$REL" >> "$P/train.out" 2>&1
   rc=$?
