@@ -89,6 +89,25 @@ sources:
       assemblies; DSV70_NCBI landed 2,937 of 3,354 assemblies (417 obsolete `.1` GenBank versions superseded on NCBI
       FTP); GTDB_R232_DELTA landed 14,935 of 14,965 assemblies (9,448 of 9,478 in gtdb_r232_priority with 30
       suppressed/replaced versions; 5,487 of 5,487 in post_r232_complete)
+    fetched_oci: >-
+      ASG1_FNA and GTDB_R232_DELTA copied from tower to the OCI instance (/tmp/if2453/incoming/, DEC-120 relay,
+      2026-12-11); card C-82 checked every file there with sha256sum -c against its directory's SHA256SUMS: 111
+      directories, 15,338 of 15,338 files OK, none unlisted (*measured*, OCI, 2026-12-11, unit c82-verify)
+    staged: >-
+      cards C-82 / C-85, 2026-12-11, on the OCI instance (DEC-120) by c82_asg1_gtdb232_inputs.py, exact contig_uid
+      ownership against the OCI root (S1..GBRMGD) and the 19 r26.12.2 stages O4..LR4WWC: ASG1 (319 of the 403 MAGs;
+      84 whose every contig ARC2 and others hold left out; 948,004,122 bp new, annotated); GTDB232A (4,963 genomes,
+      24,945,161,237 bp new) and GTDB232B (5,156 genomes, 24,936,342,913 bp new) from GTDB_R232_DELTA (78 DEC-27
+      repeats, 4,738 assemblies wholly held by earlier stages left out); all kind prokaryote, redistributable: true;
+      in /tmp/if2453/s2/inputs/{ASG1,GTDB232A,GTDB232B}/ and tower:/mnt/user/research-bulk/bio-box/sources/{ASG1,GTDB232B}/
+      (GTDB232A's mirror pending, see the note); planning/measurements/2026-12-11_c82_asg1_gtdb232_inputs.md
+    staged_dsv70_ncbi: >-
+      card C-94, 2026-12-11 (DEC-119, DEC-120): the 2,937 DSV70_NCBI MAGs (copied from tower to the OCI instance,
+      /tmp/if2453/incoming/DSV70_NCBI/assemblies/, 2,937 of 2,937 equal to tower's SHA256SUMS by sha256sum -c,
+      2026-12-11T21:01:29Z) staged whole (DEC-60 (1), untrimmed, DEC-65 (2)) in ULR1A (/tmp/if2453/s2/inputs/ULR1A/,
+      group ulr1a_dsv70_ncbi): 2,432 MAGs, 399,583 contigs / 5,952,078,161 bp new; 505 MAGs (691,805,251 bp) whose
+      every contig ARC2 (486) or DPN1 (19) holds were dropped (*measured*); mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/ULR1A/; planning/measurements/2026-12-11_c94_ulr1_unbinned_rescue.md
     approved: "by the PI, 2026-11-27 15:18 CST: \"return to card c-84 outputs, start preparing everything you can via  aworker\" and \"mostly stick these downloads on tower, but don't hammer it too much\" (DEC-88 (1), (2))"
   # Card R-15 (DEC-81 (5), 2026-11-26): batch 7 of tower, the two CNGBdb sets of _batch7_cngb_urls.tsv (written on
   # tower 2026-11-25 21:37 CST; nothing of it was fetched). This supersedes the comment above the batch-6 entries that
@@ -1967,8 +1986,9 @@ sources:
       - {file: README.md, file_id: 5041227, bytes: 6292, sha256: 6e6178f64aa016a0eccf721977bd1ce2f8e4ef0310165249b66aafde648ab53c}
     checksum: sha-256 digests above published by Dryad API v2 (version 473018, read 2026-11-24)
     records: >-
-      1,351,223 vOTUs in PIGEON 3.0 and 1,088,256 virome-only vOTUs in PEONY 1.3 (>= 10 kb, 95% ANI / 85% coverage;
-      published, Dryad abstract)
+      1,147,011 vOTUs in PIGEON 3.0 and 1,088,256 virome-only vOTUs in PEONY 1.3 (>= 10 kb, 95% ANI / 85% coverage;
+      published, the dataset's README.md; measured the same in the files, wilkcomp02, 2026-12-11, card C-67 part 2).
+      The Dryad abstract's 1,351,223 PIGEON vOTUs is not the file's count
     limits: one connection; at most 2 requests per second; requires ORCID-authenticated Dryad API v2 Bearer Token
     license: CC0-1.0 (https://spdx.org/licenses/CC0-1.0.html, Dryad API v2)
     redistributable: true
@@ -1977,7 +1997,19 @@ sources:
       c7e3def752db46da5cfdd189115c6eacdf45e9da8254d3ae538d81c30c3237e8, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower
       as of 2026-11-28T23:56:18Z; all 4 Dryad SHA-256 digests and gzip -t checks passed)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/PEONY_PIGEON3/
-    approved: "under DEC-50 (entry written by card C-67 on 2026-11-24 before any fetch) and by the PI, 2026-11-28 10:11 & 16:37 CST (DEC-89 (2))"
+    fetched_pod: >-
+      2026-12-11 by scripts/orchestrator/relay_to_pod.sh --streams 1 from tower (no second fetch from Dryad; card C-67
+      part 2): PEONY1.3_Nov26.fa.gz and PIGEON3.0.fa.gz to /stor/scratch/Wilke/if2453/bio-box-staging/V4/dl/, the CSV
+      and README to /tmp/if2453/c67/V4/dl/; 4 of 4 verified against tower's SHA256SUMS, which equal the Dryad
+      digests above (*measured*, wilkcomp02, 2026-12-11)
+    staged: >-
+      card C-67 part 2, 2026-12-11 (DEC-119): stage V4 in /tmp/if2453/s2/inputs/V4/ (v4_peony_pigeon3.fna,
+      29,968,170,548 B, sha256 3b6ac2455ddcfaaa88148f9500b8fd26f5693bc6db8ceb6935d34d42ee774308): 2,235,267 records
+      (PEONY 1,088,256; PIGEON 1,147,011, not the 1,351,223 of the Dryad abstract) -> 1,168,985 distinct vOTUs,
+      29,882,973,724 bp, 100,862 circular after DEC-65 exact DTR trims; 1,148,652 contigs / 29,214,682,855 bp new
+      after 79 stages S1..PHG2 (*measured*); B-82 split set (112 parts) in /tmp/if2453/c67/V4.split/; both mirrored
+      to tower:/mnt/user/research-bulk/bio-box/sources/V4/ and sources/V4.split/;
+      planning/measurements/2026-12-11_v4_inputs.md
   - name: emerge_stordalen_2019_hifi
     what: >-
       EMERGE Stordalen Mire, Sweden (2019) long-read, short-read, and hybrid MAGs (733 MAGs) and metadata table;
@@ -2473,6 +2505,9 @@ sources:
       1 of 1 files by curl on tower, UTC 2026-11-25T22:03:11Z to 2026-11-25T22:03:11Z (_fetch_one.sh, -A curl);
       bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-25 20:12 CST
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/ASG1/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    note: >-
+      Stage ASG1 is not built from this archive: its genomes came by the route tower_r26_11_6_ncbi_fna (card C-85's
+      list 23) and were staged by card C-82 on 2026-12-11 (see that entry's staged field)
     approved: "by the PI, 2026-11-25 15:47 CST: \"stage the nucleotides ... on tower\" (the audit of 2026-11-25)"
   - name: tower_et1
     what: >-
@@ -2487,6 +2522,21 @@ sources:
       2 of 2 files by curl on tower, UTC 2026-11-25T22:04:17Z to 2026-11-25T22:44:48Z (_fetch_one.sh, -A curl);
       bytes and sha256 above measured on tower, copied from SOURCE_URLS.tsv on 2026-11-25 20:12 CST
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/ET1/ (SOURCE_URLS.tsv and SHA256SUMS there)
+    fetched_pod: >-
+      1 of 2 files copied from tower to wilkcomp02 by scripts/orchestrator/relay_to_pod.sh (card C-68), 2026-12-11
+      10:00 CST: mmetsp_dib_trinity_zenodo.fasta.tar.gz (7,154,603,885 bytes, 593 s) to
+      /stor/scratch/Wilke/if2453/bio-box-staging/ET1/dl/, its sha256 equal to tower's SHA256SUMS (the provider was not
+      asked again); the contig-ID name maps (870,310,909 bytes) stay on tower (not needed to stage). The organism
+      names of 551 of the 678 samples were read from tower_c60_eukcen's eukcensus_2025_img_metadata.tsv (relayed to
+      /tmp/if2453/c68/dl/, sha256 equal to tower's SHA256SUMS)
+    staged: >-
+      card C-68, 2026-12-11 (DEC-119, r26.12.2): stage ET1, MMETSP only (1KP is not on tower): 663 sample genomes
+      (codes 1: 653, 6: 7, 10: 2, 29: 1), 3,439,833 distinct transcripts of >= 1,500 nt, 7,952,621,894 bp, none held
+      by the 79 earlier stages; 10 samples whose stop-codon screen contradicts their name's table, 5 with no
+      transcript of >= 1,500 nt and 28,223,733 shorter transcripts in ET1_left_for_later.tsv.gz; object
+      redistributable false (DEC-80: the licence is the stager's statement, no record quoted); in
+      /tmp/if2453/s2/inputs/ET1/ on wilkcomp02, then to tower:/mnt/user/research-bulk/bio-box/sources/ET1/;
+      planning/measurements/2026-12-11_et1_inputs.md
     approved: "by the PI, 2026-11-25 15:47 CST: \"stage the nucleotides ... on tower\" (the audit of 2026-11-25)"
   - name: tower_mge4
     what: >-
@@ -3126,7 +3176,17 @@ sources:
       card C-90, 2026-11-29 (DEC-88 (2)): all 500 Arctic tundra permafrost HiFi/ONT MAGs (1.496 Gbp) staged across LR3A
       (336) and LR3B (164), redistributable: true, mirrored to
       tower:/mnt/user/research-bulk/bio-box/sources/{LR3A,LR3B}/;
-      planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
+      planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md. Card C-94, 2026-12-11 (DEC-119, DEC-120): the two
+      unbinned co-assemblies staged in ULR1A on the OCI instance (/tmp/if2453/s2/inputs/ULR1A/, group ulr1a_lr_arc):
+      contigs >= 10,000 bp, or >= 5,000 bp circular (hifiasm "c" or DEC-65 exact DTR) or with an exact ITR, less every
+      contig an earlier stage holds (29,684 held by LR3A/LR3B, the binned contigs of the 500 MAGs above):
+      hifiasm-meta 421,974 contigs / 10,129,754,487 bp and metaFlye 209,606 / 4,935,217,058 bp new (*measured*);
+      mirrored to tower:/mnt/user/research-bulk/bio-box/sources/ULR1A/;
+      planning/measurements/2026-12-11_c94_ulr1_unbinned_rescue.md
+    fetched_oci: >-
+      metaFlye_assembly.fasta, hifiasm-meta_assembly.fasta and the other 4 files copied from tower to the OCI instance
+      (/tmp/if2453/incoming/LR_ARC/); 6 of 6 equal to tower's SHA256SUMS by sha256sum -c on the instance,
+      2026-12-11T21:01:29Z (*measured*, card C-94)
     approved: "by the PI, 2026-11-25 16:51 CST: \"queubatch 3\" (the audit of 2026-11-25)"
   - name: tower_lr_revio
     what: >-
@@ -3501,6 +3561,16 @@ sources:
       derived), diagnosing mid-stream corruption in the server's .tar.gz object. Do not retry 18_later_rescue.tsv via
       fetch_to_tower.sh (it will unlink again on FAIL_GZIP); fetch the 7,422 MAGs (estimate, job list) by accession from
       NCBI BioProject PRJNA1244896 instead (DSV70_assemblies.tar.gz and both trees are already intact on tower)
+    fetched_oci: >-
+      the 4 files copied from tower to the OCI instance (/tmp/if2453/incoming/DSV70/); 4 of 4 equal to tower's
+      SHA256SUMS by sha256sum -c on the instance, 2026-12-11T21:01:29Z (*measured*, card C-94)
+    staged: >-
+      card C-94, 2026-12-11 (DEC-119, DEC-120): DSV70_assemblies.tar.gz (70 vent metagenome assemblies, 4,678,161
+      records) staged in ULR1A on the OCI instance (/tmp/if2453/s2/inputs/ULR1A/, group ulr1a_dsv70): contigs
+      >= 10,000 bp, or >= 5,000 bp circular (DEC-65 exact DTR, 3,692 trimmed) or with an exact ITR (973), less the
+      188,938 contigs (5,357,522,009 bp) that are contigs of the PRJNA1244896 MAGs staged beside them and 1 held by
+      ARC2: 351,787 contigs / 6,647,972,906 bp new (*measured*); redistributable: true (CC0); mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/ULR1A/; planning/measurements/2026-12-11_c94_ulr1_unbinned_rescue.md
     approved: "by the PI, 2026-11-25 19:47 CST: \"draft a card re renting hardware ... make sure to download everything per the plan above ... launch more workers\" (the audit of 2026-11-25)"
   - name: tower_lr_compost
     what: >-
@@ -3528,6 +3598,18 @@ sources:
       code 25, 1 code 4) staged in lr3a_compost.fna.gz (6,224,904,378 B, redistributable: false under DEC-80 (3)) inside
       stage LR3A, with 3,853 LQ bins recorded in LR3A/left_out.tsv, mirrored 17/17 to
       tower:/mnt/user/research-bulk/bio-box/sources/LR3A/; planning/measurements/2026-11-28_c90_lr3_lr4ww_inputs.md
+    measured_c94: >-
+      card C-94, 2026-12-11: contigs.fasta.gz (copied to the OCI instance, /tmp/if2453/incoming/LR_COMPOST/, 4 of 4
+      equal to tower's SHA256SUMS by sha256sum -c, 2026-12-11T21:01:29Z) kept out of ULR1A, being redistributable:
+      false (DEC-80 (3)): 1,878,075 records, 1,406,263 contigs >= 10,000 bp or >= 5,000 bp circular/ITR
+      (55,994,360,047 bp), of which 60,912 (20,464,996,568 bp) are the LR3A compost MAGs' (*measured*,
+      c94_ulr1_unbinned_rescue.py measure); planning/measurements/2026-12-11_c94_ulr1_unbinned_rescue.md §4
+    staged_ulr1b: >-
+      card C-94, 2026-12-11 (the orchestrating session's answer; DEC-119, DEC-120, DEC-80 (3)): contigs.fasta.gz staged
+      alone as ULR1B on the OCI instance (/tmp/if2453/s2/inputs/ULR1B/, group ulr1b_lr_compost, redistributable:
+      false): 1,345,351 one-contig genomes (13,749 circular), 35,529,363,479 bp, all new after 84 stages (ULR1A's 81,
+      ULR1A, JGIEXTM1, BIOPHGB; the 60,912 LR3A contigs dropped) (*measured*); mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/ULR1B/; planning/measurements/2026-12-11_c94_ulr1_unbinned_rescue.md §9
     note: >-
       R-11 (2026-11-26): ONT-Open-Data is the job list's name for the bucket's terms, not a licence; no provider
       record of a licence was kept
@@ -6561,6 +6643,19 @@ sources:
       PURGED on JGI tape and 120 older OIDs carry 0 JDP assembly files; DEC-89 (2))
     approved: "by the PI, 2026-11-28 10:11 and 10:54 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" / \"open chrome via browser-tools. i will login to portal 1, then u take over\" (DEC-89 (2))"
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_LR532/
+    staged: >-
+      card C-100, 2026-12-11/12 (DEC-106 (3), DEC-119 (3), DEC-120), on the OCI instance from its copy of
+      JGI_LR532/ (172 of 172 zips equal to SHA256SUMS, each FASTA member's md5 equal to its manifest): 172 assemblies,
+      198,391,517 records, 150,658,526,297 bp, of which 2,151,582 records / 52,471,976,300 bp at >= 5 kb; 95 named
+      long-read, 32 hybrid-sample assemblies naming no technology, 45 Illumina assemblies of hybrid samples; none in
+      INSDC by card C-56's crosswalk, 101 with an NCBI BioSample. Two PacBio corrected-read sets (3300005643,
+      3300009501) left out as not assemblies. Staged as one-contig prokaryote genomes (>= 5 kb, gv-meta, codes
+      11/4/15/25 screened, redistributable false): JLR1A (93 long-read assemblies, 1,039,795 contigs, 33,586,241,801 bp,
+      33,314,796,593 bp new; SHA256SUMS sha256 86756bfc2e0dd575e9bf03d7264f522f54c05f53b9c33f9bfae0b7565bf4bcea) and
+      JLR1B (77 others, 1,092,997 contigs, 18,560,584,716 bp, 18,336,724,313 bp new; SHA256SUMS sha256
+      da5ab22895e8a7a2ca7c3b0f9ab0a8c8c2b80c08dae056dfb669aafbe07998c6) in /tmp/if2453/s2/inputs/JLR1A/ and JLR1B/
+      on the instance (B-82 parts of <= 2^28 B), mirrored to tower:/mnt/user/research-bulk/bio-box/sources/JLR1A/ and
+      sources/JLR1B/; planning/measurements/2026-12-11_c100_jgi_lr532_inputs.md
 
   # Card R-26 (DEC-89 (2), DEC-80 (3), 2026-11-28): pre-fetch entries for Portal 2 — Biosino NODE (`www.biosino.org/node`).
   # Listed before the fetch per AGENTS.md §8; `redistributable: false` under DEC-80 (3) until a saved provider record
@@ -6613,6 +6708,17 @@ sources:
       as of 2026-11-28T22:46:23Z; PBGD.tar.gz 5,561,765,896 B exceeds NODE 200 MiB HTTPS limit and requires SFTP
       fms.biosino.org:44398)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_CPR1/
+    fetched_pod: >-
+      PPGD.tar.gz (105,026,821 bytes, sha256 ab643f3ccbadfe0fb3ad886f99d73a3b19ded8a03d79fa9aca8168f5943cef4f, equal to
+      tower's SHA256SUMS, checked there with sha256sum -c first) copied from tower to wilkcomp02
+      /stor/scratch/Wilke/if2453/bio-box-staging/BIOPHGB/dl/BIOSINO_CPR1/ by scripts/orchestrator/relay_to_pod.sh
+      --streams 1 (card C-93), 2026-12-11 10:09 CST; PBGD.tar.gz (prokaryote, BIOCPR1) not relayed
+    staged: >-
+      card C-93, 2026-12-11: PPGD's one member PtP_database.fna (18,876 Patescibacteria phage genomes, 340,956,057 bp)
+      read record by record into stage BIOPHGB as object biophgb_ppgd.fna.gz (16,647 distinct genomes after DEC-27);
+      /stor/scratch/Wilke/if2453/bio-box-staging/BIOPHGB/ and /tmp/if2453/c93/meta/BIOPHGB/ on wilkcomp02, mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/BIOPHGB/; planning/measurements/2026-12-11_c93_biophgb_inputs.md.
+      redistributable: false (DEC-80 (3))
     approved: "by the PI, 2026-11-28 10:11 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" (DEC-89 (2))"
   - name: biosino_node_gdsv2_oep003844
     what: >-
@@ -6633,6 +6739,17 @@ sources:
       874ed0213a9311f19d363696821e4922d854b6eedc95ed799a3dc68c268d2514, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower
       as of 2026-11-28T22:46:23Z; 3 of 159 OED records failed provider MD5/FASTA check and were not kept)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_GDSV2/
+    fetched_pod: >-
+      156 of 156 files (1,182,559,360 bytes, each sha256 equal to tower's SHA256SUMS, checked there with sha256sum -c
+      first) copied from tower to wilkcomp02 by scripts/orchestrator/relay_to_pod.sh --streams 1 (card C-93),
+      2026-12-11 10:09 to 10:13 CST: 26C_77.check.fasta (68,203,147 bytes) to
+      /stor/scratch/Wilke/if2453/bio-box-staging/BIOPHGB/dl/BIOSINO_GDSV2/, the other 155 to
+      /tmp/if2453/c93/dl/BIOSINO_GDSV2/
+    staged: >-
+      card C-93, 2026-12-11: all 588,538 viral contigs of the 156 per-sample sets (1,173,431,636 bp) read record by
+      record into stage BIOPHGB as object biophgb_gdsv2.fna.gz (585,556 distinct genomes after DEC-27);
+      tower:/mnt/user/research-bulk/bio-box/sources/BIOPHGB/; planning/measurements/2026-12-11_c93_biophgb_inputs.md.
+      redistributable: false (DEC-80 (3))
     approved: "by the PI, 2026-11-28 10:11 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" (DEC-89 (2))"
   - name: biosino_node_dsrrna_oep002537
     what: >-
@@ -6680,6 +6797,23 @@ sources:
       SOURCE_URLS.tsv + SHA256SUMS on tower as of 2026-11-29T02:05:18Z, incl. DUNG_BEETLE_MAGS SHA256SUMS sha256
       37176f2222076dd10c09639817f3e0b737adbcf906ee4c21a3cae030a39ec960; DEC-92)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/DRYAD_BONUS/
+    fetched_pod: >-
+      2026-12-11 by scripts/orchestrator/relay_to_pod.sh --streams 1 from tower (no second fetch from Dryad; card
+      C-104): all 73 files of PROPHAGE_DB (5), NM_SOIL_VIROMES (25), KAMCHATKA_THERMAL_MAGS (38) and SHIPWORM_SYMBIONTS
+      (5), 73 of 73 verified against tower's SHA256SUMS (*measured*, wilkcomp02, 2026-12-11 15:23 to 15:27 CST);
+      bacterial_host_prophages.tar.gz and metadata.xlsx to /stor/scratch/Wilke/if2453/bio-box-staging/DRYPHG1/dl/,
+      Supplementary_data_files.zip to /stor/scratch/Wilke/if2453/bio-box-staging/DRYPRO1/dl/, the rest to
+      /tmp/if2453/c104/dl/<record>/. The other six records stay on tower only
+    staged: >-
+      card C-104, 2026-12-11 (DEC-119): PROPHAGE_DB + NM_SOIL_VIROMES as stage DRYPHG1 (kind=virus, gv-meta, DEC-65 by
+      record origin) in /tmp/if2453/s2/inputs/DRYPHG1/: 360,370 records -> 359,150 distinct viral genomes,
+      4,810,398,196 bp, 2,272 circular after exact DTR trims; 285,450 contigs / 3,992,451,747 bp new after 82 stages
+      (*measured*); KAMCHATKA_THERMAL_MAGS + SHIPWORM_SYMBIONTS as the separate prokaryote stage DRYPRO1 in
+      /tmp/if2453/s2/inputs/DRYPRO1/: 118 genomes, 13,318 contigs, 434,296,108 bp; 11,529 contigs / 416,318,324 bp new
+      (*measured*); B-82 split sets in /tmp/if2453/c104/<STAGE>.split/; all four mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/{DRYPHG1,DRYPHG1.split,DRYPRO1,DRYPRO1.split}/; the other six
+      records (WESTERN_ARCTIC_MAGS, LAKEPULSE_MAGS, STM_HG_MAGS, METAHIPMER_98TB, DRINKING_WATER_MAGS, DUNG_BEETLE_MAGS)
+      wait for a later stage; planning/measurements/2026-12-11_c104_dryphg1_inputs.md
     approved: "by the PI, 2026-11-28 16:49 and 17:00 CST: \"anything else useful from biosino node that u can grab? same from dryad while ur there?\" / \"same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: biosino_node_bonus_http_r26_12
     what: >-
@@ -6705,6 +6839,19 @@ sources:
       2026-11-28 (365 files, 2,290,283,183 B across 12 subdirs SHA256SUMS, *measured* SOURCE_URLS.tsv + SHA256SUMS on tower
       as of 2026-11-29T01:08:38Z; 4 of 369 OED records failed provider MD5/FASTA check and were not kept; DEC-92)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BONUS/
+    fetched_pod: >-
+      3 of 365 files, the virus sets of card C-93 (282,082,307 bytes, each sha256 equal to tower's SHA256SUMS, checked
+      there with sha256sum -c first) copied from tower to wilkcomp02
+      /stor/scratch/Wilke/if2453/bio-box-staging/BIOPHGB/dl/BIOSINO_BONUS/ by scripts/orchestrator/relay_to_pod.sh
+      --streams 1, 2026-12-11 10:08 CST: CYANOPHAGE_VOTU/cyanophage_vOTU.fasta (89,198,030),
+      OCEAN_LYSOGENY_VIR/4supfile_merged_combined_auto_curated_20220225.fna.gz (70,808,322),
+      PIRAB_VIBRIO_PHAGE/PirAB+_Vibrio_phage.fna.gz (122,075,955); the 9 MAG and contig sets not relayed
+    staged: >-
+      card C-93, 2026-12-11: the three virus sets read record by record into stage BIOPHGB as objects
+      biophgb_cyanophage_votu.fna.gz (2,297 distinct genomes; 218 GenBank reference cyanophages staged as deposited,
+      DEC-65 (2)), biophgb_ocean_lysogeny_vir.fna.gz (10,633) and biophgb_pirab_vibrio_phage.fna.gz (10,117);
+      tower:/mnt/user/research-bulk/bio-box/sources/BIOPHGB/; planning/measurements/2026-12-11_c93_biophgb_inputs.md.
+      redistributable: false (DEC-80 (3))
     approved: "by the PI, 2026-11-28 16:49 and 17:00 CST: \"anything else useful from biosino node that u can grab? same from dryad while ur there?\" / \"same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: jgi_portal_post2024_bonus_r26_12
     what: >-
@@ -6731,6 +6878,22 @@ sources:
       SHA256SUMS on tower as of 2026-11-30T09:01:26Z; jgi_bonus_portal_files.tsv search scan 100% complete across all 4,859 OIDs
       matching 4,812 OIDs, with non-RESTORED items on JGI tape; DEC-92)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_BONUS_POST2024/
+    fetched_oci: >-
+      153 of 153 zips copied from tower to the OCI instance's /tmp/if2453/incoming/JGI_BONUS_POST2024/ by the DEC-120
+      relay (2026-12-11); sha256sum -c of tower's SHA256SUMS there: 153 OK, 0 failed; every FASTA member's md5 equal to
+      its JGI file manifest's (card C-105)
+    staged: >-
+      card C-105, 2026-12-11 (DEC-92, DEC-119, DEC-120, r26.12.2), on the OCI instance, contigs >= 5 kb, objects at
+      B-82's 2^28-byte target, redistributable false (DEC-80 (3)): stage JGIEXTV1, the 25 soil virome assemblies
+      (3300068083, an earlier version of 3300082997, left out) as 198,344 one-contig kind=virus genomes (1,225 DEC-65
+      DTR trims, 1,183 circular), 2,500,684,257 bp distinct, 195,236 contigs / 2,354,090,345 bp new after the 56 root
+      stages and 23 r26.12.2 stages, 10 objects; stage JGIEXTM1, the 127 bulk metagenome assemblies as 2,034,846
+      one-contig kind=prokaryote genomes (gv-meta, DEC-71 (1)), 20,847,819,286 bp distinct, 2,034,268 contigs /
+      20,831,296,732 bp new after those and JGIEXTV1, 79 objects; the 24 covtest subsample assemblies are staged (no
+      full assembly of their 12 samples is in the set); 189,032,925 records under 5 kb (124.01 Gbp, derived: sum of the two stages' counts) in each stage's
+      left_out.tsv; in /tmp/if2453/s2/inputs/{JGIEXTV1,JGIEXTM1}/ on the instance, mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/{JGIEXTV1,JGIEXTM1}/;
+      planning/measurements/2026-12-11_c105_jgiextv1_inputs.md
     approved: "by the PI, 2026-11-28 17:00 CST: \"also anything esle useful from jgi? same deal as the other two portals. document, log, and stage dls. gently\" (DEC-92)"
   - name: biosino_node_bucket_b_sftp
     what: >-
@@ -6757,4 +6920,20 @@ sources:
       archive/FASTA format checks, and per-directory SHA256SUMS verified; top-level SHA256SUMS sha256
       d8224f7e22987078f2703f7e577b03354a96c966c029c6c1b706b347a3bad647 on tower as of 2026-12-01T20:45:58Z; DEC-93)
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/BIOSINO_BUCKET_B/
+    fetched_pod: >-
+      6 of 11 files, the virus sets of card C-93 (3,237,835,884 bytes, each sha256 equal to tower's SHA256SUMS, checked
+      there with sha256sum -c first) copied from tower to wilkcomp02
+      /stor/scratch/Wilke/if2453/bio-box-staging/BIOPHGB/dl/BIOSINO_BUCKET_B/ by scripts/orchestrator/relay_to_pod.sh
+      --streams 1, 2026-12-11 10:03 to 10:08 CST: VENT_VIR_VOTUS/VentVirGenome.tar.gz,
+      TBPGD_TRANSPOSABLE_PHAGES/TBPGD.fna, AMD_VIROME/vOTU_5000bp.fna.gz,
+      OVPIN_OCEAN_VIR/combined_OVPIN_viral_contigs_20260828_gscore0.95.fna.gz, PRE_PEARL_ESTUARY_VIR/PRE_viral_contigs_95-80.fna,
+      GGV_GUT_VOTUS/GGV_vOTUs_10840.fna; PBGD, VentProkGenome, all_MAGs.fa, De_novo_Vibrio_assemblies (BIOCPR1,
+      BIOVENT1, later) and the unclustered PRE_viral_contigs.fasta not relayed
+    staged: >-
+      card C-93, 2026-12-11: the six virus sets read record by record into stage BIOPHGB (VENTVIR 391,224 distinct
+      genomes, OVPIN 107,135, AMD 72,210, PRE 56,279, TBPGD 14,338 with 53 RefSeq phage genomes staged as deposited,
+      GGV 10,835); stage BIOPHGB in all 1,277,271 viral genomes, 8,293,008,364 bp net new, in
+      /stor/scratch/Wilke/if2453/bio-box-staging/BIOPHGB/ and /tmp/if2453/c93/meta/BIOPHGB/ on wilkcomp02, mirrored to
+      tower:/mnt/user/research-bulk/bio-box/sources/BIOPHGB/; planning/measurements/2026-12-11_c93_biophgb_inputs.md.
+      redistributable: false (DEC-80 (3))
     approved: "by the PI, 2026-11-28 17:25 CST: \"and rmake a card/memory about biosino bucket b. i will grab it later\" (DEC-93)"

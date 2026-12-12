@@ -187,6 +187,7 @@ Every key of [`profiles/oci_bm_opt3.yaml`](profiles/oci_bm_opt3.yaml) (`biobox.p
 | `cpu_min_per_process` | `300` | Per-process shard ceiling (`AGENTS.md` §7.2) |
 | `cluster_cpu_min_max` | `30000` | Single-process MMseqs2 prefilter ceiling (*estimate*, `1.5x` `wilkcomp02`'s `20000` for `500M+` proteins, `DEC-29`) |
 | `cluster_serial_threads` | `36` | Threads of a clustering step that runs alone in clustering in parts (a call run whole or its join, a `DEC-29` one-process call, a `.cut`, a level's finish, the final `cluster`), at most the allowance, never below `--threads`; parts keep `--scan-cpus` (`B-91`, PI `2026-12-10`). `36`: the physical cores (*published*); above them two threads share a core and a step's CPU-minutes would rise (*estimate*) against estimates fitted at `16–32` threads (`DEC-64` stops above `1.50`); `kmermatcher` held at `32` (`KMERMATCHER_THREAD_KNEE`). Unset on `wilkcomp02`. `planning/measurements/2026-12-10_b91_cluster_threads.md` |
+| `cluster_finish_concurrent` | `true` | The NR90 and NR50 finishes run at the same time, each level's steps in their order, their threads together within the allowance (`B-96`, `DEC-117`); files and records are those of the sequential order (tested). Saves about `2.3–2.8 h` of wall per release at `r26.11.4`'s finishes (*derived*); scratch peak `1.18–1.19x` the sequential order's on the `syn100` store (*measured*). Unset on `wilkcomp02` (DEC-77 (4)'s order, for its scratch cap). `planning/measurements/2026-12-11_b96_finish_concurrent.md` |
 | `ingest_batch_above_cpu_min` | `10` | Ingest runs as `B-30`'s batch processes above `10` CPU-min estimated in one process, pass-1 shards cut to about one per thread (`B-82`; *derived*: below it a stage holds about two batches of `2^30` bases and the batched path's serial part, plan + merge `60 s` and one batch `5.2` CPU-min mean, *measured* on `SPX1`, is most of its wall; `planning/measurements/2026-12-08_b82_split_objects.md`) |
 | `small_file_floor_bytes` | `67108864` | `64 MiB` `LY-04` small-file floor (kept identical to `wilkcomp02` so `stage_check` / `tar` rules match) |
 | `require_mem_cap` | `true` | Enforces `MemoryMax=460G` systemd cgroup scope via `scripts/pod_run.sh` (`C-07`) |
@@ -196,6 +197,92 @@ Every key of [`profiles/oci_bm_opt3.yaml`](profiles/oci_bm_opt3.yaml) (`biobox.p
 | `backfill_root` | `/tmp/if2453/bio-box/backfill/root` | Where backfill scans publish, beside the data root, never in it (design §3.2, `B-86c`); the design's default `<tmp>/backfill/root`, set explicitly |
 
 In addition, exporting **`BIOBOX_IO_CLASS=best-effort`** switches `scripts/pod_run.sh`, `scripts/stress/build_stage_pod/stage_driver.sh`, `scripts/stress/build_stage_pod/release_train.sh`, and `examples/_shared/launch.sh` from shared-pod `IOSchedulingClass=idle` / `ionice -c 3` (`A-37` default) to **`IOSchedulingClass=best-effort` + `ionice -c 2 -n 0`** (highest normal best-effort disk dispatch priority).
+
+### 4.4 A Block Volume for `r26.12.3`'s Temporary Files and Tars (card C-106, DEC-122)
+
+**Status `2026-12-12`:** proposed. The PI creates and attaches it; nothing is created yet. It bills from its creation until it is **terminated**, also with the instance gone: create it when `r26.12.3`'s inputs are about to be staged.
+
+**What moves to it.** `TRAIN_TMP` (the train's scratch, its pack build, the saturation's files) and `TAR_DIR` (the stage tars and the release tar), both settings of `scripts/oci/r26122_pipeline.sh`; unset, everything stays on `/tmp`. The data root, the stages' own work directories, the inputs and the published packs (`/tmp/if2453/bio-box/packs`) stay on the NVMe. The disk gate then sums each filesystem apart: `/tmp` against `GATE_DISK_MAX_TB` (`3.0`), the volume against `GATE_VOL_MAX_FRAC` (`0.85`) of its size.
+
+**Size: `4096` GB** (the console's GB are `2^30` B: `4.398` TB; limit at `0.85` `3.738` TB, *derived*). `r26.12.3` is `495.172` Gbp new (*derived*: the `33` stages' `788.611` less `r26.12.2`'s `293.439`; `ARC2`'s `36.677` is in it, and not in card C-106's "about `459`") on `731.677`, so `1,226.849` Gbp in all. Every row scales `r26.12.1`'s *measured* records (`GATES.json`, the instance, 2026-12-12: stage tars `113.704` GB for `151.205` Gbp new, release tar `153.190` GB and scratch peak `558.02` GB for `438.238` Gbp), as the gate does:
+
+| Filesystem | Term | TB (*derived*) | In the gate |
+|---|---|---:|---|
+| Volume | stage tars, `0.752` GB per new Gbp | `0.372` | yes |
+| Volume | release tar, `0.350` GB per Gbp | `0.429` | yes |
+| Volume | train scratch peak, `1.273` GB per Gbp | `1.562` | yes |
+| Volume | **the gate's sum** | **`2.363`** (needs `2.780` TB of volume at `0.85`) | yes |
+| Volume | pack build peak, after the scratch is cleared (in its place, not added to it) | `2.12–2.62` | **no** |
+| Volume | **tars + pack build peak** | **`2.92–3.42`** (needs up to `4.02` TB at `0.85`) | no |
+| NVMe | used at the gate (below) | `2.358` | yes |
+| NVMe | root additions (copies of the two tars) | `0.801` | yes |
+| NVMe | less what retiring `r26.12.2` frees (about its release tar) | `-0.256` | yes |
+| NVMe | **the gate's sum** | **`2.904`** of `3.0` | yes |
+| NVMe | the new pack, copied to `bio-box/packs` (`0.872` GB per Gbp) | `1.070` | **no** |
+
+- **Used at the gate** (*derived*; `r26.12.3`'s root starts from `r26.12.2`'s). From the instance at 15:00–16:00 UTC, 2026-12-12 (`df`, `du`, *measured*): root `0.496` TB, less `0.153` that retiring `r26.12.1` frees, plus `r26.12.2`'s additions `0.476`, so `0.819`; packs `0.382` (`r26.12.1`, *measured*) and `0.638` (`r26.12.2`, at `0.872` GB per Gbp); `added_r26_12_2.tar` `0.256`, which stays until its retire; the `22` stages' inputs `0.182` (*measured*: `0.300` for `33` stages less `0.118` for `11`); everything else `0.081`. It assumes that `r26.12.1`'s tar and `r26.12.2`'s stage tars and inputs are freed first, after `tower`'s checks, as DEC-122 (2) did.
+- **The gate has no term for the pack.** `r26.12.1`'s pack build raised `/tmp` from `1.132` to `2.067` TB (*measured*, `metrics/samples.jsonl`, 19:22–22:24 UTC, 2026-12-11; stages were being staged beside it, DEC-120). Removing its work directory at the end took back about `0.374` and the pack is `0.382`, so the build's peak was between `0.756` and `0.935` TB (*derived*), about twice the pack and above the scratch peak.
+- **The new pack does not fit on the NVMe beside the two older ones**: `2.904 + 1.070 = 3.974` TB of `3.839` (*derived*). Before `r26.12.3`'s train, `r26.12.1`'s pack must leave the NVMe and `r26.12.2`'s release tar (after its retire) and the built stages' inputs be freed: `3.154` TB (*derived*). Which packs stay is the PI's decision (DEC-122 (2) keeps `r26.12.1`'s).
+
+**Performance: Balanced (`10` VPU per GB).** `r26.12.1`'s build read and wrote the NVMe at over `480` MB/s in `40` of `3,646` samples of `30 s`, its pack build in `81` of `363` (mean about `350` MB/s; *measured*, the same file, reads plus writes, whatever the process). `480` MB/s is a Balanced volume's ceiling (*published*, from memory, not fetched: the PI reads it in the console). So the train's scratch is hardly held back and the pack build is at its peaks. The level can be raised on the live volume if a step waits on it.
+
+**Price.** `$0.24/h` for `4` TB Balanced (*published*, `planning/design/A-28_bare_metal_compute.md` §2): **about `$175` a month** (*derived*, `x 730 h`), and about `$50` for `r26.12.3`'s `~210 h` (*derived* from the `33`-stage `GATES.json`: wave `90.8 h` less the `11` stages' `33.9`, train `150.5`, rehearsals `3.1`). Formula: GB x (storage price + VPU per GB x VPU price) per month. **The PI confirms both unit prices in the console's cost estimate before creating it**: `$0.0255` per GB-month and `$0.0017` per VPU per GB-month are an *estimate* (from memory; Oracle's price list is not a URL AGENTS §8 lets an agent fetch), and give `$174` at `10` VPU and `$244` at `20`.
+
+**The PI's steps.**
+
+1. Console, **Storage > Block Volumes > Create Block Volume**: name `biobox-r26-12-3-vol`, compartment `finkelsteinlab (root)`, availability domain **`AD-1`** (the instance's; a volume cannot be attached from another), size **Custom `4096` GB**, performance **Balanced (`10` VPU)**, no backup policy, no replication. Read the cost estimate.
+2. Console, **Compute > Instances > `biobox-bm-opt3-r26-12-1` > Attached block volumes > Attach**: that volume, attachment type **iSCSI** (a bare-metal shape has no paravirtualized attachment: *published*, from memory; take what the console offers), access **Read/write**. Then **iSCSI commands and information** on the attachment shows the three `iscsiadm` lines with its IQN and address.
+3. On the instance, before the `iscsiadm` lines, list the disks; run the three lines; list them again. Exactly one disk is new, of `4398046511104` B. `sda` is the boot disk and `nvme0n1` holds the root: neither is ever `DEV`.
+
+```bash
+lsblk -b -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
+# paste the console's three `sudo iscsiadm ...` lines here, then:
+lsblk -b -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
+ls -l /dev/disk/by-path/
+```
+
+4. Confirm that it is empty. `DEV` is the new disk's `by-path` name (`ip-...-iscsi-...-lun-N`), which does not change over reboots. `lsblk` must show one line of `4398046511104` B with no `FSTYPE` and no `MOUNTPOINT`, and `wipefs -n` (it only reads) and `blkid -p` must print nothing. **If any of them shows something, stop: it is not the new volume, or it holds data.**
+
+```bash
+DEV=/dev/disk/by-path/<the new iSCSI name>
+lsblk -b -o NAME,SIZE,FSTYPE,MOUNTPOINT "$DEV"
+sudo wipefs -n "$DEV"
+sudo blkid -p "$DEV"
+```
+
+5. Make the filesystem, **without `-f`**: `mkfs.xfs` then refuses a disk that holds one. Mount it by UUID, with `_netdev` (Oracle's own note in the instance's `/etc/fstab`) and `nofail`, at `/oci_vol`, and bind it into `/tmp/if2453`, which every unit binds. (`/etc/fstab` cannot name `/tmp/if2453/vol` itself: `/tmp` is bound by hand, §4.2.)
+
+```bash
+sudo mkfs.xfs -L biobox_vol "$DEV"
+sudo mkdir /oci_vol
+echo "UUID=$(sudo blkid -s UUID -o value "$DEV") /oci_vol xfs noatime,_netdev,nofail 0 0" | sudo tee -a /etc/fstab
+sudo findmnt --verify
+sudo systemctl daemon-reload
+sudo mount /oci_vol
+sudo mkdir /oci_vol/if2453
+sudo chown ubuntu:ubuntu /oci_vol/if2453
+sudo mkdir /tmp/if2453/vol
+sudo mount --bind /oci_vol/if2453 /tmp/if2453/vol
+mkdir /tmp/if2453/vol/root_backups
+```
+
+6. Check it, on the host and in the image (the same size in both):
+
+```bash
+df -B1 /tmp /tmp/if2453/vol
+singularity exec --bind /tmp/if2453 /tmp/if2453/runtime/images/bio-box_faec1f4.sif df -B1 /tmp/if2453/vol
+```
+
+`/tmp/if2453/vol` itself stays `root`'s, so with the volume not mounted nothing can be written there, and the chain and the train refuse to start (`TAR_DIR` or the directory of `TRAIN_TMP` is missing). After a reboot, and after §4.2's mounts by hand, `sudo mount --bind /oci_vol/if2453 /tmp/if2453/vol` again.
+
+**The chain's settings** (at launch, in the chain's script for `r26.12.3`): `-E TAR_DIR=/tmp/if2453/vol/root_backups -E TRAIN_TMP=/tmp/if2453/vol/train_r26_12_3`. The train's rehearsal uses `<TRAIN_TMP>_rh`. `added_r26_12_2.tar` stays where `r26.12.2` wrote it; the retire reads its path from the relay list.
+
+**When `r26.12.3` is relayed** (`RELAYED`, every tar in `tower`'s verified sums): unmount, take the `/oci_vol` line out of `/etc/fstab`, run the console's `iscsiadm` disconnect lines, detach the volume, then **terminate** it in the console. Terminating the instance does not terminate it.
+
+```bash
+sudo umount /tmp/if2453/vol
+sudo umount /oci_vol
+```
 
 ---
 
@@ -345,6 +432,7 @@ systemd-run --user --unit=oci-train-r26-12-1 --collect \
   -E MEM=460G \
   -E PACK_PARTS=48 -E PACK_MEM=256G \
   -E EX_MEM=128G \
+  -E SAT_MEM=128G \
   -E START_MIN_GB=250 -E TMP_MIN_GB=100 \
   bash /tmp/if2453/tree/scripts/stress/build_stage_pod/release_train.sh run \
   --root /tmp/if2453/oci_root \
@@ -423,10 +511,10 @@ If the prefilter or scratch scales badly, split `r26.12.2` into two releases of 
 
 Why (PI, `2026-12-09`: "1, 4, 5, then 2"): between `r26.12.1`'s steps the instance billed `$2.712/h` while people decided (the tree swap alone idled `42` min), the train rehearsal ran beside the wave and was refused, `SAG1`'s inputs were found wrong only when the wave reached it, and the relay pulled every tar in one stream after the build. The scripts are now in the repository: `scripts/oci/r26122_pipeline.sh` (the chain, one `systemd --user` unit on the instance), `scripts/oci/tower_relay.sh` (on `tower`) and `scripts/oci/oci_metrics.py` (started by the chain); `scripts/oci/README.md` gives every step, the launch lines and the dry run.
 
-1. **Wait.** The chain may start at any time; it waits for `r26.12.1`'s `RELAYED` and for `tower`'s verified sums of `r26.12.1` on the instance (`tower_relay.sh attest`, run on `tower` after that relay ends), then copies `/tmp/if2453/tree` into its own directory (`/tmp/if2453/c46/pipeline_r26_12_2/tree`): the tree for `r26.12.2` (B-82 Part 2's sidecar of split-set sums, B-85) must be in `/tmp/if2453/tree` by then. In that copy each template's `SUM=` lines are replaced by its split set's, read by stage from `planning/measurements/2026-12-08_b82_split_sums.tsv` (the repository's templates keep the unsplit lines); each split set must sit at its template's `INPUTS` path (`/tmp/if2453/s2/inputs/<STAGE>/`, where its `objects.json` names the parts), copied there from `tower:sources/<STAGE>.split/`.
-2. **Gates** (§8.3, as card A-44 proposes them; thresholds are variables at the top of the script and **not yet approved by the PI**: the chain does not start without `GATES_APPROVED`): `r26.12.1`'s train `DONE`; `train_check` all pass; both worked examples present with `0 FAIL` and `0 missing`; no guard stop in the `24` stages' or the train's `driver.log`; every tar of `r26.12.1`'s `relay.sha256` in `tower`'s `SHA256SUMS.r26_12_1`; the `nr50` prefilter's peak RSS (`r26.12.1`'s run records) x (`438.238 + 683.038`) / `438.238` Gbp `<= 430 GB` (*derived* scale `2.559`; proteins taken as proportional to bases); the projected total use of `/tmp` (used now + the root's additions + their stage tars + the release tar + the train's scratch peak x `2.559` + the split inputs not yet on `/tmp`) `<= 3.0 TB` (card A-44b); (hours per new Gbp of the stages `r26.12.1` built after the tree swap x `683.038` + train hours x `2.559` + one rehearsal and one full before per conf kind) x `$2.712` x `1.3` within the spend cap, which is `GATE_SPEND_MAX_USD` if given and otherwise the credit left (`$299.50` less the instance's cost since `2026-12-08T15:37:58Z`, DEC-111; card A-44b); every `SUM=` file of the `23` templates at its `INPUTS` path. All into `GATES.json`; one failed gate writes `FAILED`.
+1. **Wait.** The chain may start at any time; it waits for `r26.12.1`'s `RELAY_READY` (card A-44d; `RELAYED` and `tower`'s sums are waited for after the train rehearsal, item 4), then copies `/tmp/if2453/tree` into its own directory (`/tmp/if2453/c46/pipeline_r26_12_2/tree`): the tree for `r26.12.2` (B-82 Part 2's sidecar of split-set sums, B-85) must be in `/tmp/if2453/tree` by then. In that copy each template's `SUM=` lines are replaced by its split set's, read by stage from `planning/measurements/2026-12-08_b82_split_sums.tsv` (the repository's templates keep the unsplit lines); each split set must sit at its template's `INPUTS` path (`/tmp/if2453/s2/inputs/<STAGE>/`, where its `objects.json` names the parts), copied there from `tower:sources/<STAGE>.split/`.
+2. **Gates** (§8.3, as card A-44 proposes them; thresholds are variables at the top of the script and **not yet approved by the PI**: the chain does not start without `GATES_APPROVED`): `r26.12.1`'s train `DONE`; `train_check` all pass; both worked examples present with `0 FAIL` and `0 missing`; no guard stop in the `24` stages' or the train's `driver.log`; every tar of `r26.12.1`'s `relay.sha256` in `tower`'s `SHA256SUMS.r26_12_1`; the `nr50` prefilter's peak RSS (`r26.12.1`'s run records) x (`438.238 + 683.038`) / `438.238` Gbp `<= 430 GB` (*derived* scale `2.559`; proteins taken as proportional to bases); the projected total use of `/tmp` (used now + the root's additions + their stage tars + the release tar + the train's scratch peak x `2.559` + the split inputs not yet on `/tmp`) `<= 3.0 TB` (card A-44b), and with `TAR_DIR` or `TRAIN_TMP` on a block volume the same terms by filesystem, each against its own limit (§4.4, card C-106); (hours per new Gbp of the stages `r26.12.1` built after the tree swap x `683.038` + train hours x `2.559` + one rehearsal and one full before per conf kind) x `$2.712` x `1.3` within the spend cap, which is `GATE_SPEND_MAX_USD` if given and otherwise the credit left (`$299.50` less the instance's cost since `2026-12-08T15:37:58Z`, DEC-111; card A-44b); every `SUM=` file of the `23` templates at its `INPUTS` path. All into `GATES.json`; one failed gate writes `FAILED`. Since card A-44d the `tower` gate is checked later, at step `wait_relayed` (item 4), and recorded in the same file.
 3. **Promote** the `23` templates against `r26.12.1`'s root with card A-29's ownership and promote (`a29_r26_11_5_chain.py`: every stage of `r26.12.1`'s manifest an owner, the inputs read at their `INPUTS` paths, so no `/stor` path is needed); any problem, any `EXPECT` discrepancy, or measured new bases more than `20%` from the `683.038 Gbp` the gates projected from writes `FAILED`. The confs and a note with the ownership table go into the chain's tree copy and `promoted/`, to be committed afterwards.
-4. **Inputs, then rehearsals, before the wave:** every promoted conf's `SUM=` files read at `INPUTS` (a failure names the stage); `release_train.sh rehearse` alone on the host; then `stage_wave.sh --rehearse-kinds` rehearses each conf kind before the first stage is built (without B-85 in the tree the chain stops).
+4. **Inputs, then rehearsals, before the wave:** every promoted conf's `SUM=` files read at `INPUTS` (a failure names the stage); `release_train.sh rehearse` alone on the host; then (card A-44d) step `wait_relayed`: `r26.12.1`'s `RELAYED` and `tower`'s verified sums of `r26.12.1` on the instance (`tower_relay.sh attest`, run on `tower` after that relay ends), then the `tower_verified` gate into `GATES.json` (a failure writes `FAILED`), then the optional retire of `r26.12.1`; then `stage_wave.sh --rehearse-kinds` rehearses each conf kind before the first stage is built (without B-85 in the tree the chain stops).
 5. **Wave and train** as for `r26.12.1` (§6), with `CPUS=8 SCAN_JOBS=8` (§8.2 3a); then `added_r26_12_2.tar`, every tar's sha256, `RELAY_READY`.
 6. **Relay:** `tower_relay.sh watch` pulls each stage's tar as the wave writes it at `--bwlimit 12000` (about `0.4` CPU on the instance at `15 MB/s`, *measured* `2026-12-08`; `run-step` rounds our processes to whole CPUs, so under `0.5` the build loses no thread), the rest with `3` streams at `RELAY_READY`, then the records, then `tower`'s sums and `RELAYED` on the instance. Terminate stays a person's step (§7 step 4).
 
@@ -436,5 +524,52 @@ Before launch (card A-44c, 2026-12-09):
 
 1. **Cost by stage.** `r26.12.1`'s `20` post-swap stages cost `0.5–1.3 h` each whatever their size (`INPH2604`, `36 MB`: `0.66 h`; `DPN1`: `0.49 h`; `RMD1`, `13.2 GB`: about `3 h`; *measured*, the instance, 2026-12-09), so A-44b's hours per new Gbp (`~0.195 h/Gbp`) x `683` Gbp gave about `147 h` and `$519` with the margin (*derived*) against about `$180` of credit left (*derived*): the gate would have failed at `RELAYED` on a rate that is mostly per-stage overhead. The gate now fits `wall_h = a + b x new Gbp` by least squares per conf kind (`stage_driver.sh`'s `kind=` facts, read from each stage's conf in the tree), a kind with fewer than `3` stages or a fit with `a < 0` or `b < 0` taking the fit over all post-swap stages, and sums `a + b x new Gbp` over the `23` chain stages (each one's new Gbp: the ownership step's when it has run, else its share of `683.038` Gbp by its template's `SUM=` bytes, *derived*). With no usable fit the per-Gbp projection stands. A stage resumed after a `STOPPED` line is timed from the wave's restart line. No speed-up of `r26.12.2`'s settings is credited. `GATES.json` records each fit, its residuals and each chain stage's term.
 2. **Disk.** The sum already counts `r26.12.2`'s own release tar (`release_tar`: `r26.12.1`'s release tar x the total ratio, one copy beside the root's additions; card A-44b's code); A-44c found the term there and did not add a second one.
-3. **Retire, optional.** `RETIRE_PREV=1` (default `0`; the PI's choice, DEC-98 (1)) adds a step `retire` after `inputs` and before `train_rh`: `bio-box release retire --keep-latest 0` of `r26.12.1` in the image, as the `r26.12.1` pipeline retired `r26.11.4` (§1.2: local `--tar`, `tower`'s `--copy`, sha256 as `tower` verified it, no `--profile`), only when the `tower_verified` gate passed; output in `$P/retire.log`; a non-zero exit or no `archived/release=r26.12.1.json` after writes `FAILED`. Without it `r26.12.1` stays live, every stage's `after` verifies it in full and its release files stay on `/tmp`.
+3. **Retire, optional.** `RETIRE_PREV=1` (default `0`; the PI's choice, DEC-98 (1)) adds a step `retire` (since card A-44d after `train_rh` and `wait_relayed`, before the wave): `bio-box release retire --keep-latest 0` of `r26.12.1` in the image, as the `r26.12.1` pipeline retired `r26.11.4` (§1.2: local `--tar`, `tower`'s `--copy`, sha256 as `tower` verified it, no `--profile`), only when the `tower_verified` gate passed; output in `$P/retire.log`; a non-zero exit or no `archived/release=r26.12.1.json` after writes `FAILED`. Without it `r26.12.1` stays live, every stage's `after` verifies it in full and its release files stay on `/tmp`.
 4. **Launch** with `TREE_SRC=/tmp/if2453/tree_r26122` (and the script from that tree): the `r26.12.1` pipeline still runs from `/tmp/if2453/tree`. Lines in `scripts/oci/README.md`. Not covered by the gates, for the PI: DEC-108 moves new scans to Pfam `39.0` from `r26.12.2`, while the `r26.12.2` templates and `stage_driver.sh` know only `pfam 38.2`.
+
+Start at `RELAY_READY` (card A-44d, 2026-12-10): only the `tower_verified` gate and the retire of `r26.12.1` need its relay finished; the tree copy, split sums, metrics, the other gates, ownership, promotion, the inputs check and the train rehearsal need only its `RELAY_READY` (its train and release tar done). So the order is: `wait` (`RELAY_READY`), `tree`, `split_sums`, `metrics`, `gates` (all but `tower_verified`), `ownership`, `promote`, `inputs`, `train_rh`, `wait_relayed` (`RELAYED`, `tower`'s sums, `tower_verified`), `retire`, `wave`, `train`, `release_tar`, `relay_ready`; that much of the chain runs beside the relay of `r26.12.1`'s release tar (about `1–2 h`, *estimate*). A chain relaunched with a `wait.DONE` of the earlier rule runs `wait_relayed` too. Launch it before `r26.12.1`'s `RELAY_READY`; stop a waiting chain's unit before its script file is replaced (bash reads a script as it runs).
+
+### 8.5 The Pfam `39.0` Backfill on Idle Cores (card B-86f; DEC-109, DEC-120)
+
+Why: the wave leaves most of the host idle (`r26.12.1`: mean busy `4.3%`, *measured*, `samples.jsonl`), and DEC-109 (2) rescans every annotated stage with Pfam `39.0` so that `r26.12.3` is all-`39.0`. `scripts/oci/backfill_run.sh` starts that scan beside the build, into the backfill root (`/tmp/if2453/bio-box/backfill/root`, the profile's `backfill_root`), where no release sees it until a train admits it (B-86d). `r26.12.2` stays on `38.2` (DEC-119 (6)): its train's admission holds `39.0` while any annotated stage of its plan lacks a complete `39.0` scan (DEC-109 (3)).
+
+1. **Two units.** The controller (`src/biobox/backfill_gate.py control`, B-86b and B-86g; the host's `python3 -I`, since it calls `systemctl --user`) in unit `biobox-bf-control` outside the slice: it sets `biobox_backfill.slice` to `CPUWeight=idle`, `MemoryMax=32G` (the profile's `backfill_mem_max`, *estimate*), gives it whole idle cores as `CPUQuota`, and freezes it when a wide step starts, during `mmseqs prefilter`/`linclust`, or when memory runs short. The driver (`bio-box backfill run`, B-86c) in the image, in unit `biobox-bf-1` of the slice, starts only once the controller's unit is active; `run-step` leaves the slice out of the build's count (B-86a), so no build step holds for it.
+2. **Refusals** (nothing is started): `oci_root/STOP` or the backfill root's `STOP`; `oci-r26121-pipeline` or any `c46-train-*` unit active (`r26.12.1`'s train tree counts the slice, DEC-120 (1); `r26.12.2`'s train shares the prefix); any unit not named `biobox-bf-*` in the slice (the DEC-120 staging units run there, and the controller would cap, throttle and freeze them too: start the backfill after them, and no staging unit in the slice while it runs); the HMM file not `refdb.yaml`'s `pfam 39.0` entry (`658389433` bytes, sha256 `277356d1ceeba7ed3fc554bfe0ad58fdd87e52c26c1cf490cc90610dbc098f0e`, `53275` models) or not readable as the driver reads it; the driver already running.
+3. **Order:** the driver's own queue (DEC-109 (2), design §4.2): the stages annotated with `38.2` first, smallest estimate first, then the `called` stages. `--rate-factor 1.574` (`stage.SCAN_RATE_FACTOR`, *measured*, R-28) is passed explicitly until R-30 makes it the default.
+4. **Before Terminate** (design §5): `backfill_run.sh stop` writes the backfill root's `STOP` and waits for both units to end (running shards finish; the controller exits once the slice is empty); then the backfill root, `rate.jsonl` and the logs go to `tower` as one tar with its sha256 (`scripts/oci/README.md`, "The backfill"). Remove the `STOP` by hand before the next start.
+
+```bash
+# On the instance, as the account, from a tree holding B-86b..g and R-29 (its own copy; the chain's trees are untouched)
+bash /tmp/if2453/tree_backfill/scripts/oci/backfill_run.sh check
+bash /tmp/if2453/tree_backfill/scripts/oci/backfill_run.sh start
+bash /tmp/if2453/tree_backfill/scripts/oci/backfill_run.sh status
+# Before Terminate
+bash /tmp/if2453/tree_backfill/scripts/oci/backfill_run.sh stop
+```
+
+The launcher calls `systemctl` only to read (`is-active`, `list-units`) and starts only `biobox-bf-control` and `biobox-bf-1`; it never stops, freezes or changes the chain's (`oci-r26122-*`), `r26.12.1`'s (`oci-r26121-*`), the trains' (`c46-*`) or the stages' units. Logs in `/tmp/if2453/bio-box/backfill/logs/`. The gate's OCI acceptance (B-86b: a judged build step within `5%` beside a saturating backfill) is measured separately.
+---
+
+## 9. Tests on the Instance (`pod_pytest.sh --host oci`, card C-102, DEC-114)
+
+Why: a whole suite takes `1.5–3 h` on the pod (*measured*, 2026-12-09, DEC-114) and should take `10–20` min on the instance's `72` threads (*estimate*, DEC-114), and a run started through a foreground `ssh` dies when the laptop sleeps (twice on 2026-12-09). The rule (DEC-114, AGENTS §5.5): while the instance is up, tests may run there, detached, in the profile's `backfill_slice` (`biobox_backfill.slice`, which `run-step` leaves out of its count, card B-86a), only when no build unit is active or the build is in a one-thread step; a build always has the cores; the pod stays the default host and the instance is never kept up for tests alone.
+
+How it runs (`scripts/pod_pytest.sh` header, `scripts/oci/oci_pytest_guard.sh` header):
+
+1. **Launch** from the laptop: `OCI_HOST=ubuntu@<OCI_IP> sh scripts/pod_pytest.sh <ID> --host oci [--shards N] [pytest args]` mirrors the tree to `/tmp/if2453/ci/<ID>` on the instance (`OCI_HOST` is never written into the repository), then runs `oci_pytest_guard.sh launch` there and returns at once with the unit names. Without test paths the test files are dealt round-robin over `N` shards (default the instance's threads over `2`, at most `32`: `32` on `BM.Optimized3.36`, *derived*); with test paths, one shard.
+2. **Units:** the shards run at once in one unit, `biobox-pytest-<ID>`, a `systemd-run --user --collect` service in `biobox_backfill.slice` with `CPUWeight=idle`, `OOMScoreAdjust=1000`, `IOSchedulingClass=idle`, `MemorySwapMax=0` and `MemoryMax` = the profile's `backfill_mem_max` (`32G`, `BIOBOX_OCI_MEM` overrides it), so all shards together stay within `32G` and the build scope's `460G` + `32G` fit the host (profile, §4.3). The slice itself is left as it is: since DEC-120 other work shares it (on 2026-12-11 `c100-screen` and `c94-stage-b`, `64G` caps each, `33.6 GB` in use, *measured*, the instance, `systemctl --user show`), and the first version's `set-property MemoryMax=32G CPUWeight=idle` on the slice would have capped and slowed them too. Each shard runs `pytest -q` in the test image under `ionice -c 3 nice -n 19` with `OMP_NUM_THREADS=2`, output in `/tmp/if2453/ci-tmp/<ID>-<k>/out.log`, exit status in `.../rc`, base temp `.../bt`.
+3. **Never beside a wide build step:** the launcher refuses (exit `3`, one line naming the unit, step and threads) while a build unit runs a step of more than one thread. Build units are the names `stage_driver.sh` and `release_train.sh` start (their lock lists, `<stage>-<n>` and `<stage>-rh-<n>` of every conf and template; `c46-*` holds the train's `rel`, `pack`, `admit` and worked-example units) and the instance's release pipelines and chains (`oci-*-pipeline`, `oci-*-chain`, `oci-*-train*`: their own steps, such as the chain's ownership readers, run in the unit or in a scope it starts). A step's threads are `BIOBOX_THREADS` in a process's environment (which `run-step` gives every step), or the largest `--threads`, `--cpus`, `--cpu`, `--workers` or `--jobs` in the argv of a process in the unit's tree, except `build-stage`'s own (its `--threads` is the allowance its steps share, each stating its own). The second rule was added on 2026-12-11 after the guard, checked against the instance, took `r26.12.1`'s worked examples (`search hmm --threads 35`, no `run-step`, no `BIOBOX_THREADS`) for "no live step"; the chain's unit was not a build unit then either. A watcher unit, `biobox-pytest-<ID>-guard`, polls every `5` s while shards run: it freezes them (`systemctl --user freeze`) when a wide step starts, or when systemd gives no answer, and thaws them when the step ends; every change is a line in `/tmp/if2453/ci-tmp/<ID>.guard.log`. A frozen test keeps its memory and its work, but its clock runs on, so a test with a timeout may fail after a long freeze.
+4. **Results:** `sh scripts/pod_pytest.sh --host oci --wait <ID>` polls every `30` s (at most `4` h; it runs the guard's poll too) and prints every shard's summary line when all ended (exit `0`, or `1` if one failed); `--status <ID>` prints them now (exit `75` while one runs). A laptop that sleeps loses nothing: `--wait` again.
+5. **The image:** `/tmp/if2453/runtime/images/bio-box-test_faec1f4.sif` (`BIOBOX_OCI_IMAGE`), the pod's default test image (card C-32), sha256 `70263973ed38dd782bc2d4e59dd3bc934f8f2769facd3c20c361b694cfc2ddf4` (*measured*, wilkcomp02, `sha256sum`, 2026-11-13; `tests/r0/test_runbook.py`); the launcher refuses (exit `4`) unless the file on the instance has that sha256 (`BIOBOX_OCI_IMAGE_SHA256` for another image). How it reached the instance (card C-102, 2026-12-11 22:41–22:42 UTC): from the pod's `/stor/home/if2453/bio-box/images/bio-box-test_faec1f4.sif` (`888,758,272` B, sha256 `70263973ed38dd782bc2d4e59dd3bc934f8f2769facd3c20c361b694cfc2ddf4`, *measured*, wilkcomp02, `sha256sum`, 2026-12-11) through the laptop, one `rsync -a --partial` each way, to `/tmp/if2453/runtime/images/bio-box-test_faec1f4.sif` on the NVMe (`888,758,272` B, sha256 `70263973ed38dd782bc2d4e59dd3bc934f8f2769facd3c20c361b694cfc2ddf4`, *measured*, the instance, `sha256sum`, 2026-12-11); its line was appended to `/tmp/if2453/runtime/images/SHA256SUMS` beside the build image's, and `sha256sum -c` passes for both. (The boot disk's copy of §1.2 is still at `/stor/home/if2453/bio-box/images/` on the instance and was left as it is.)
+
+**Running a suite** (the card's acceptance run, and any worker's or integration branch's): the whole suite while no build runs on the instance, or while the build is in one-thread steps (the guard decides only between steps of a build that is running; it does not ask whether one is about to start). From the laptop, in the branch's worktree:
+
+```bash
+export OCI_HOST=ubuntu@<OCI_IP>
+ssh "$OCI_HOST" sh /tmp/if2453/ci/C-102/scripts/oci/oci_pytest_guard.sh check
+env BIOBOX_TREE=/tmp/biobox-wt/C-102 sh scripts/pod_pytest.sh C-102 --host oci
+sh scripts/pod_pytest.sh --host oci --wait C-102
+ssh "$OCI_HOST" stat -c '%y %n' /tmp/if2453/ci-tmp/C-102.units /tmp/if2453/ci-tmp/C-102-0/rc /tmp/if2453/ci-tmp/C-102-31/rc
+```
+
+(The `check` line works once a first launch has mirrored the tree; before that, the launch runs the same check.) Record every shard's summary line and the wall time (*measured*: from the units file, written just before the unit starts, to the last `rc`; `ls -l --time-style=full-iso /tmp/if2453/ci-tmp/C-102-*/rc` gives every end), compared with the pod's `1.5–3 h`. Expected from §1.2's single-process run on this image (`4 failed, 5377 passed`, `1:43:36`): `test_b78b_syn100_..._parts_match_their_estimates[1,3,8]` fail their CPU-minute band on this host's faster cores (host facts, not wrong outputs); `test_a37_live_pod_pytest_container_inherits_idle_ioprio` should now pass (the shards run under `ionice -c 3`). With `32` shards in `32G` the shards average `1 GiB` each (*derived*); if the unit's cap kills a shard's pytest (exit `137` in its `rc`, or an out-of-memory line in `journalctl --user -u biobox-pytest-C-102`), run again with fewer shards (`--shards 16`), or with `BIOBOX_OCI_MEM=64G` only when no build will run during the suite. Afterwards remove `/tmp/if2453/ci/C-102` and `/tmp/if2453/ci-tmp/C-102*` on the instance.

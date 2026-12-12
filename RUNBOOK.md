@@ -1321,6 +1321,22 @@ the script's predecessor (`scp -3`, then a read-back on `tower`; its log: `plann
 the script itself, hashing on arrival, has not yet been run on the real hosts (its tests run in section 8's image with
 stub `ssh`: `tests/r1/test_relay_to_tower.py`), so record its first rate in that note.
 
+## Idle-capacity backfill on OCI
+
+On the OCI instance only (DEC-109 (5): never on the pod), `scripts/oci/backfill_run.sh` scans built stages with Pfam
+`39.0` into the backfill root on the cores the build leaves idle: it checks the host and the HMM, starts the gate's
+controller, then the driver in the backfill slice (card B-86f). What it checks, its units, `stop` before Terminate and
+the relay of the backfill root: `oracle-compute.md` §8.5 and `scripts/oci/README.md` ("The backfill"). The driver it
+starts, and the read-only view of its queue (run in the image, as section 0 sets it up):
+
+```bash
+bio-box backfill run --profile "$PROFILE" --root "$ROOT" --side "$SIDE" --library pfam 39.0 "$HMM" gathering --rate-factor 1.574 --cpus 4 --jobs 8
+bio-box backfill status --profile "$PROFILE" --root "$ROOT" --side "$SIDE" --library pfam 39.0 --rate-factor 1.574
+```
+
+Do not run the driver by hand: outside a unit of the profile's `backfill_slice` it refuses, and without the controller
+nothing keeps it off the build's cores. Start it with `bash scripts/oci/backfill_run.sh start` (after `check`).
+
 ## 7. Search
 
 The search path writes nothing under the data root (card W-03): a user who can read a release may

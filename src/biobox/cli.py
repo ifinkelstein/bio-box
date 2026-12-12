@@ -40,11 +40,12 @@
                 [--tmp D] [--threads N] [--producers P,Q] [--libraries L,M] [--tape-version T] [--out DIR]
                 [--without-clusters]   (tokens only: a release with no clustering; card B-51)
     bio-box release cluster plan --root R --release R1 [--stages S0,S1] --tmp D (--parts N | --part-cpu-min M)
-        [--one-process-cpu-min-max C]
+        [--one-process-cpu-min-max C] [--nr50-prefilter-split]
     bio-box release cluster step|redo --root R --release R1 --name STEP --tmp D --threads N
     bio-box release cluster finish --root R --release R1 --tmp D --threads N
     bio-box release cluster reuse --root R --release R2 [--stages S0,S1] [--from R1] --tmp D (--parts N | --part-cpu-min M)
-        [--one-process-cpu-min-max C]   (card B-49: an earlier release's clustering of the same proteins, copied)
+        [--one-process-cpu-min-max C] [--nr50-prefilter-split]   (card B-49: an earlier release's clustering of the
+        same proteins, copied)
     bio-box release verify --root R --release R2 [--previous R1]
     bio-box stage inputs --root R --stage S --genomes genomes.json [--out DIR]
     bio-box stage ingest --root R --stage S --objects objects.json [--shard-bases N] [--line-width N] [--min-contig-len L] [--tmp D]
@@ -64,7 +65,7 @@
     bio-box stage domains shard --root R --stage S --library L --library-version V --hmm F --shard K --cpus N --tmp D
     bio-box stage domains merge --root R --stage S --library L --library-version V --tmp D
                 (plan, shard and merge take [--side B]: the backfill root, card B-86c)
-    bio-box backfill run --profile P --root R [--side B] --library NAME VERSION HMM CUTOFF --rate-factor F
+    bio-box backfill run --profile P --root R [--side B] --library NAME VERSION HMM CUTOFF [--rate-factor F]
                 [--stages S1,S2] [--first S3] [--jobs J] [--cpus C] [--shard-residues N]   (card B-86c)
     bio-box backfill status --profile P --root R [--side B] --library NAME VERSION [--rate-factor F]
     bio-box backfill admit --profile P --root R [--side B] --stages S1,S2 [--refdb F] [--tsv T --release REL]
@@ -83,7 +84,7 @@
     bio-box build-stage --profile P --root R --stage S --release R1 [--stages S0,S1] --genomes genomes.json
                 --objects objects.json [--min-contig-len L] [--library NAME VERSION HMM CUTOFF ...] [--tmp D] [--threads N]
                 [--scan-jobs J] [--scan-cpus C] [--cluster-parts N] [--ncrna-cm Rfam.cm.gz [--ncrna-set prok-2]]
-                [--crispr]
+                [--crispr] [--nr50-prefilter-split]
 
 `build-stage` (card C-04, `biobox.stage`) runs every `stage` step and then every `release` step of
 one stage and its release, each as a `run-step`; a second call skips what is done.
@@ -361,7 +362,8 @@ def _pack(a) -> int:
                 raise ValueError("--parts needs the host profile (--profile or $BIOBOX_PROFILE): its "
                                  "cpu_min_per_process, memory cap, nice and tmp are those of every part")
             budget = prof.cpu_min_per_process if prof is not None else pack.DEFAULT_CPU_MIN_PER_PROCESS
-            counts = pack.release_counts(Path(a.root), a.release, a.gene_call_version, libraries=len(paths))
+            counts = pack.release_counts(Path(a.root), a.release, a.gene_call_version, libraries=len(paths),
+                                         models=tuple(paths))  # each library at its own rate (card R-30)
             pack._log(pack.estimate_line(a.release, counts, budget))
             if a.parts is None:
                 why = pack.one_process_refusal(counts, budget)
@@ -2428,11 +2430,11 @@ def _release_step(a, root: Path, stages: list[str], out: Path) -> dict:
                 raise ValueError("release cluster plan needs --tmp (the scratch directory of the work)")
             return cluster.plan(root, a.release, a.gene_call_version, stages, tmp, parts=a.parts,
                                 part_cpu_min=a.part_cpu_min, one_process_cpu_min_max=a.one_process_cpu_min_max,
-                                out=out, mode=a.cluster_method)
+                                out=out, mode=a.cluster_method, nr50_prefilter_split=a.nr50_prefilter_split)
         if a.action == "reuse":  # an earlier release's clustering of the same proteins (card B-49)
             return cluster.reuse(root, a.release, a.gene_call_version, stages, tmp, source=a.source, parts=a.parts,
                                  part_cpu_min=a.part_cpu_min, one_process_cpu_min_max=a.one_process_cpu_min_max,
-                                 out=out, mode=a.cluster_method)
+                                 out=out, mode=a.cluster_method, nr50_prefilter_split=a.nr50_prefilter_split)
         return cluster.run(root, a.release, a.gene_call_version, stages, threads=a.threads, tmp=tmp, out=out,
                            mode=a.cluster_method)
     if a.step == "tokens":
@@ -2972,15 +2974,14 @@ def _backfill(a) -> int:
         print(f"refused: backfill {a.action} --library takes {'NAME VERSION HMM CUTOFF' if want == 4 else 'NAME VERSION'}",
               file=sys.stderr)
         return 2
-    if a.action == "run" and a.rate_factor is None:
-        print("refused: backfill run needs --rate-factor (the library's measured cost against Pfam 38.2's rate, card "
-              "R-28)", file=sys.stderr)
-        return 2
     name, ver = a.library[:2]
+    # card R-30: the library's measured factor (stage.scan_rate_factor, card R-28), unless one is given; the backfill
+    # estimates at stage.scan_cpu_min's 38.2 rate times this factor and never passes the library, so it counts once
+    rate = a.rate_factor if a.rate_factor is not None else stage.scan_rate_factor(name, ver)
     hmm, cutoff = (Path(a.library[2]), a.library[3]) if want == 4 else (Path(os.devnull), "gathering")
     s = backfill.Scan(root=Path(a.root), side=Path(a.side) if a.side else backfill.side_root(prof),
                       library=stage.Library(name, ver, hmm, cutoff),
-                      rate_factor=a.rate_factor if a.rate_factor is not None else 1.0,
+                      rate_factor=rate,
                       gene_call_version=a.gene_call_version,
                       stages=None if a.stages is None else tuple(_csv(a.stages)),
                       first=tuple(_csv(a.first) or ()), jobs=a.jobs, cpus=a.cpus, shard_residues=a.shard_residues)
@@ -3031,7 +3032,7 @@ def _build_stage(a) -> int:
                     cluster_parts=a.cluster_parts, ncrna_cm=Path(a.ncrna_cm) if a.ncrna_cm else None,
                     ncrna_set=a.ncrna_set, crispr=a.crispr, reuse=not a.no_reuse, depth=a.depth,
                     min_contig_len=a.min_contig_len, genecall_mode=a.genecall_mode,
-                    cluster_method=a.cluster_method)
+                    cluster_method=a.cluster_method, nr50_prefilter_split=a.nr50_prefilter_split)
     return stage.build_stage(profile.load(a.profile), b)
 
 
@@ -3389,6 +3390,10 @@ def _main(argv: list[str] | None = None) -> int:
                     help="cluster plan: the cap under which a call that no number of parts fits runs as one process "
                          "(DEC-29, card B-45; build-stage gives the profile's cluster_cpu_min_max); without it such a "
                          "call is refused")
+    rl.add_argument("--nr50-prefilter-split", action="store_true",
+                    help="cluster plan|reuse: NR50 step 0, run as one process (DEC-29), takes a fixed target split "
+                         "(--split N --split-mode 0) its cut sets from its target residues; recorded in the plan "
+                         "(card B-97, DEC-116)")
     rl.add_argument("--cluster-method", choices=CLUSTERING_MODES, default=DEFAULT_CLUSTERING_MODE,
                     help="cluster, cluster plan|reuse: clustering workflow (default: cascade; hybrid-a: linclust NR90 "
                          "+ 3-step NR50; hybrid-b1: linclust NR90 + 2-step -s 1,2 NR50; linclust: both levels, "
@@ -3522,8 +3527,9 @@ def _main(argv: list[str] | None = None) -> int:
                     help="run: NAME VERSION HMM CUTOFF; status: NAME VERSION (required by both)")
     bf.add_argument("--rate-factor", type=float, help="the library's cost per residue against the Pfam 38.2 rate "
                                                       "(stage.SCAN_CPU_MIN_PER_M), measured (card R-28): cuts the "
-                                                      "shards and sets the rate guard's estimate; run: required; "
-                                                      "status: default 1")
+                                                      "shards and sets the rate guard's estimate; default: "
+                                                      "the library's measured factor (stage.scan_rate_factor, 1 "
+                                                      "without one; card R-30)")
     bf.add_argument("--stages", help="S1,S2: only these stages of the data root (admit: required, the train's plan)")
     bf.add_argument("--refdb", help="admit: the refdb.yaml whose sha256 each plan's HMM must have (default: the "
                                     "tree's)")
@@ -3571,6 +3577,9 @@ def _main(argv: list[str] | None = None) -> int:
     bs.add_argument("--cluster-method", choices=CLUSTERING_MODES, default=DEFAULT_CLUSTERING_MODE,
                     help="clustering workflow (default: cascade; hybrid-a: linclust NR90 + 3-step NR50; "
                          "hybrid-b1: linclust NR90 + 2-step -s 1,2 NR50; linclust: both levels, card B-71, DEC-77)")
+    bs.add_argument("--nr50-prefilter-split", action="store_true",
+                    help="the release's clustering plan records it: NR50 step 0, run as one process (DEC-29), takes a "
+                         "fixed target split set by its cut from its target residues (card B-97, DEC-116)")
     bs.add_argument("--no-reuse", action="store_true", help="cluster the release even when an earlier release of the "
                                                              "root has a finished clustering of the same proteins (by "
                                                              "default the cluster step takes it, card B-49)")

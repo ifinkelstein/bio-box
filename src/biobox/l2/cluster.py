@@ -321,9 +321,19 @@ def _tsv_to_parquet(src: Path, dst: Path, columns: dict[str, pa.DataType], line_
 
 
 def _sorted(con, sql: str, path: Path) -> Path:
-    """The result of `sql` (which ends in its ORDER BY) as a flat Parquet file in that order: one sort at
-    a time, so a sort never shares the memory limit with another one being read."""
-    con.execute(f"COPY ({sql}) TO {_sql_path(path)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE {SCRATCH_ROWS})")
+    """The result of `sql` (which ends in its ORDER BY) as a flat Parquet file in that order, in row groups of at
+    most `SCRATCH_ROWS` rows: one sort at a time, so a sort never shares the memory limit with another one being read.
+    The rows are fetched through DuckDB's Arrow reader and written by pyarrow, never by `COPY ... TO`: DuckDB 2.0.0's
+    `COPY` did not keep the ORDER BY of a 187 M-row sort, nor of a 20 M-row one in a test (card B-98,
+    planning/measurements/2026-12-11_b98_duckdb_copy_order.md)."""
+    reader = con.sql(sql).to_arrow_reader(SCRATCH_ROWS)
+    try:
+        with pq.ParquetWriter(path, reader.schema, compression="zstd", compression_level=1) as w:
+            for b in reader:
+                if b.num_rows:
+                    w.write_batch(b, row_group_size=SCRATCH_ROWS)
+    finally:
+        reader.close()
     return path
 
 
@@ -701,6 +711,8 @@ def _write_tables(mm: MMseqs, w: Path, f: Path, out: Path, release: str, n_prot:
 # lost otherwise (measured in the design). The target is never split, and a prefilter process whose log does
 # not say `Process prefiltering step 1 of 1` is refused (`check_prefilter_log`): MMseqs2's own target split
 # changes results. With these, every database of the pipeline and the published tables equal `run`'s at any N.
+# (Card B-97, DEC-116 (2): a plan with `nr50_prefilter_split` gives NR50 step 0, run as one process, a fixed target
+# split set by its cut; its log must then say exactly `step 1 of N` to `step N of N`; section below `_one_process_doc`.)
 #
 # Steps, each its own process (build-stage runs each as a `run-step`; `run_split` runs them in this process):
 #
@@ -1385,15 +1397,24 @@ def join_dbs(parts: Sequence[Path], out: Path) -> None:
         index.unlink(missing_ok=True)
 
 
-def check_prefilter_log(text: str, where: str) -> None:
+def check_prefilter_log(text: str, where: str, splits: int = 1) -> None:
     """ValueError unless the prefilter log `text` says `Process prefiltering step 1 of 1` and no other step: with
     `--split 0` MMseqs2 picks its own split from the memory it sees, and a target split changes results (B-37
-    design §3: 3,081 of 78,316 entries)."""
+    design §3: 3,081 of 78,316 entries). With `splits` N > 1 (the plan's fixed target split of NR50 step 0, card
+    B-97, DEC-116): exactly `step 1 of N` to `step N of N`, each once and in order; any other split is refused."""
     steps = re.findall(r"Process prefiltering step (\d+) of (\d+)", text)
-    if steps != [("1", "1")]:
-        raise ValueError(f"{where}: its prefilter log must say `{PREFILTER_ONE_STEP}` once, but says "
-                         f"{['step %s of %s' % s for s in steps] or 'no step'}: MMseqs2 split the search by its own "
-                         "memory estimate, which changes results when it splits the target; refused")
+    said = ['step %s of %s' % s for s in steps] or 'no step'
+    if splits == 1:
+        if steps != [("1", "1")]:
+            raise ValueError(f"{where}: its prefilter log must say `{PREFILTER_ONE_STEP}` once, but says {said}: "
+                             "MMseqs2 split the search by its own memory estimate, which changes results when it "
+                             "splits the target; refused")
+        return
+    if steps != [(str(k), str(splits)) for k in range(1, splits + 1)]:
+        raise ValueError(f"{where}: its prefilter log must say `Process prefiltering step 1 of {splits}` to "
+                         f"`step {splits} of {splits}`, each once and in order (the plan's fixed target split, "
+                         f"--split {splits} --split-mode 0, card B-97, DEC-116), but says {said}: another split "
+                         "changes results; refused")
 
 
 # --- the cut ------------------------------------------------------------------------------------------------
@@ -1569,9 +1590,13 @@ def _make_db(root: Path, w: Path, plan_: dict) -> tuple[int, dict[str, str]]:
 
 
 def _plan_cut(parts: int | None, part_cpu_min: float | None, one_process_cpu_min_max: float | None,
-              rebuild_cpu_min: float | None, finish_buckets: int | None = None) -> dict:
+              rebuild_cpu_min: float | None, finish_buckets: int | None = None,
+              nr50_prefilter_split: bool = False) -> dict:
     """The plan's `cut` (`plan`): ValueError for a bad value. The optional keys are written only when given, so a
-    plan without them is the plan of before card B-45 (and B-78b's `finish_buckets`), byte for byte."""
+    plan without them is the plan of before card B-45 (and B-78b's `finish_buckets`, B-97's `nr50_prefilter_split`),
+    byte for byte."""
+    if not isinstance(nr50_prefilter_split, bool):
+        raise ValueError(f"nr50_prefilter_split {nr50_prefilter_split!r}: must be true or false")
     if (parts is None) == (part_cpu_min is None):
         raise ValueError("give exactly one of parts (a forced count) and part_cpu_min (the budget of a part)")
     if parts is not None and (isinstance(parts, bool) or not isinstance(parts, int) or parts < 1):
@@ -1590,6 +1615,8 @@ def _plan_cut(parts: int | None, part_cpu_min: float | None, one_process_cpu_min
                 1 <= finish_buckets <= FINISH_MAX_BUCKETS:
             raise ValueError(f"finish_buckets {finish_buckets!r}: must be an integer from 1 to {FINISH_MAX_BUCKETS}")
         doc["finish_buckets"] = finish_buckets
+    if nr50_prefilter_split:  # card B-97 (DEC-116 (2)): written only when given; N is set at NR50 step 0's cut
+        doc[NR50_SPLIT_KEY] = True
     return doc
 
 
@@ -1611,7 +1638,7 @@ def plan_inputs(root: Path, release: str, gene_call_version: str, stages: list[s
 def plan(root: Path, release: str, gene_call_version: str, stages: list[str], tmp: Path, *,
          parts: int | None = None, part_cpu_min: float | None = None, one_process_cpu_min_max: float | None = None,
          rebuild_cpu_min: float | None = None, out: Path | None = None, mode: str = DEFAULT_CLUSTERING_MODE,
-         finish_buckets: int | None = None) -> dict:
+         finish_buckets: int | None = None, nr50_prefilter_split: bool = False) -> dict:
     """Step `cluster.plan`: the release's proteins (the `protein_seq` files of `stages`, card B-25) into the MMseqs2
     database of a fresh work directory, and the plan record under `out` (default `root`): the files, the MMseqs2
     version, the cut (`parts`, a forced count, or `part_cpu_min`, the CPU-minutes a part may be estimated at), the
@@ -1623,14 +1650,17 @@ def plan(root: Path, release: str, gene_call_version: str, stages: list[str], tm
     (build-stage gives the profile's `cluster_cpu_min_max`; without it such a call is refused); `rebuild_cpu_min`
     (tests and trials) forces the estimate of a prefilter part's own k-mer table to that many CPU-minutes. The result
     shows which calls may run as one process and why (`one_process_outlook`). `finish_buckets` (card B-78b; tests and
-    trials, recorded in the `cut` when given): the bucket count of each level's finish, else `finish_buckets`'s rule."""
+    trials, recorded in the `cut` when given): the bucket count of each level's finish, else `finish_buckets`'s rule.
+    `nr50_prefilter_split` (card B-97, DEC-116 (2); recorded in the `cut` when true): NR50 step 0, when it runs as one
+    process (DEC-29), takes the fixed target split its cut sets from its target residues (`prefilter_split`)."""
     _check_mode(mode)
     root = Path(root)
     out_root = root if out is None else Path(out)
     if tmp is None:
         raise ValueError("clustering in parts needs a scratch directory (--tmp)")
     ledger.check_scratch(tmp, root, out_root)
-    cut_ = _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min, finish_buckets)
+    cut_ = _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min, finish_buckets,
+                     nr50_prefilter_split)
     stages = catalog.check_stages(stages)
     catalog.verify_release_def(root, release, stages)
     ledger.refuse_written(root, out_root, _table_dirs(release), f"clustering of release {release}")
@@ -1763,7 +1793,12 @@ def _cut_doc(ctx: _Ctx, c: Call) -> dict:
     budget = plan_cut.get("part_cpu_min")
     units = "residues" if seq else "entry_bytes"
     if seq and not shared and budget is not None and overhead >= budget:
-        return _one_process_doc(c, plan_cut, rows, src, units, est, overhead, targets, budget)
+        doc = _one_process_doc(c, plan_cut, rows, src, units, est, overhead, targets, budget)
+        if plan_cut.get(NR50_SPLIT_KEY) and c.name == NR50_STEP0:  # card B-97: its query is its target
+            if src != c.positional[1]:
+                raise ValueError(f"{c.name}: its query {src} is not its target {c.positional[1]}")
+            doc["prefilter_split"] = prefilter_split_doc(total_units)
+        return doc
     got = cut(rows, est, overhead_cpu_min=overhead, **kw)
     if shared and len(got) == 1:
         # no shared index is made for one part (below): it builds its own table, and is one part only if that fits
@@ -1923,6 +1958,103 @@ def _one_process_doc(c: Call, plan_cut: dict, rows: Callable[[], Iterable[tuple[
             "one_process": {"decision": DEC29, "cpu_min": round(one, 6), "cpu_min_max": cap, "why": why}}
 
 
+# --- NR50 step 0's fixed target split (card B-97, DEC-116 (2); planning/design/B-92_nr50_prefilter_memory.md) ------
+#
+# With the plan's `nr50_prefilter_split` (build-stage `--nr50-prefilter-split`), NR50 step 0 (`NR50_STEP0`, `-s 1
+# --diag-score 0`), when its cut runs it as one process (DEC-29), runs `--split N --split-mode 0` instead of today's
+# `--split 0 --split-mode 2` (`--split-memory-limit 0` kept, as B-92's probe ran it). N is set at that cut from the
+# call's target residues alone (`prefilter_split`), never from the host, the threads or the profile, and recorded in
+# the cut record (`prefilter_split`); the call (and a resume, and a redo) runs the recorded N (`call_argv`), and its log
+# must say exactly `step 1 of N` to `step N of N` (`check_prefilter_log`). A fixed N gives byte-identical files at any
+# thread count (B-92 §2.1, measured; tests/r2/test_b97_prefilter_split_mmseqs.py). N is never in `params_hash`, so a
+# cluster whose member set does not move keeps its uid; NR50 membership moves against the unsplit search by B-92 §2.2's
+# amounts. Without the plan's key every record and argv is as before the card.
+#
+# The ladder: N is the smallest power of two from 2 whose projected peak at 18 threads (the train's `--threads`, which
+# this call keeps, card B-91b), `U x (q + (1 - q) / N)`, is at most `PREFILTER_SPLIT_PEAK_GB_MAX`:
+# - `U = PREFILTER_SPLIT_BYTES_PER_RESIDUE x residues`, the unsplit peak, in proportion to the target's residues. The
+#   release records in hand with both the peak and the residues of this call (card B-97b; the rule: the larger rate,
+#   on the safe side, since a larger rate chooses a larger N, never a smaller one):
+#   - r26.11.2: 39.57 GB (rates.json, peak RSS, 18 threads, wilkcomp02, measured) over 4,633,835,937 residues and
+#     16,085,986 targets (its cut record, planning/measurements/2026-11-21_b64_cluster_factors.md, measured):
+#     8.539 B per residue (*derived*). The larger: the anchor.
+#   - r26.12.1: 212.5 GB (its run record, peak RSS, 18 threads, OCI BM.Optimized3.36, 2026-12-10, measured; DEC-115)
+#     over 31,809,611,959 residues (its cut record, measured): 6.680 B per residue (*derived*), recorded beside it.
+#   The rate falls as releases grow (DEC-115: the peak as G^0.797), as the two points show; the chain's `nr50_peak`
+#   gate (scripts/oci/r26122_pipeline.sh) writes both points' figures.
+# - `q = 0.37`, the share of the call's variable memory a target split does not cut (B-92 §2.3, *derived*: a least-
+#   squares fit `q + s/N` of the 1,000,000-protein runs at N = 2, 4, 8, within 4.4% of every point).
+# - `PREFILTER_SPLIT_PEAK_GB_MAX = 380` GB (1e9 B): the note's headroom under the `460G` scope of BM.Optimized3.36
+#   (DEC-116; the card's proposal, *estimate* of a safe margin for the rest of the process tree).
+# - At most `PREFILTER_SPLIT_MAX = 8`, the largest N B-92's probe measured; above it no N is chosen and the cut is
+#   refused: the call then needs query parts as well (B-92 §3(a), §6.3), a later card.
+# Thresholds (*derived*, `380e9 / (8.539 x (0.37 + 0.63/N))`): N = 2 up to 64.96 G target residues, 4 up to 84.36 G,
+# 8 up to 99.16 G; refused above (planning/measurements/2026-12-11_b97_prefilter_split.md).
+
+NR50_STEP0 = "cluster.nr50.11.prefilter"
+NR50_SPLIT_KEY = "nr50_prefilter_split"  # the plan's `cut` key (build-stage `--nr50-prefilter-split`)
+DEC116 = "DEC-116"
+PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26112 = 39.57e9 / 4_633_835_937  # r26.11.2's call, 18 threads: 8.539 (above)
+PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26121 = 212.5e9 / 31_809_611_959  # r26.12.1's call, 18 threads: 6.680 (above)
+PREFILTER_SPLIT_BYTES_PER_RESIDUE = max(PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26112,
+                                        PREFILTER_SPLIT_BYTES_PER_RESIDUE_R26121)  # card B-97b: the larger
+PREFILTER_SPLIT_THREADS = 18
+PREFILTER_SPLIT_Q = 0.37
+PREFILTER_SPLIT_PEAK_GB_MAX = 380.0
+PREFILTER_SPLIT_MAX = 8
+
+
+def prefilter_split_peak_gb(residues: int, n: int) -> float:
+    """The projected peak, GB, of NR50 step 0 over `residues` target residues at `PREFILTER_SPLIT_THREADS` threads with
+    a target split of `n` (the note's fit, above)."""
+    u = PREFILTER_SPLIT_BYTES_PER_RESIDUE * residues
+    return u * (PREFILTER_SPLIT_Q + (1 - PREFILTER_SPLIT_Q) / n) / 1e9
+
+
+def prefilter_split(residues: int) -> int:
+    """N of NR50 step 0's fixed target split at `residues` target residues: the smallest power of two from 2 whose
+    projected peak (`prefilter_split_peak_gb`) is at most `PREFILTER_SPLIT_PEAK_GB_MAX`; ValueError above
+    `PREFILTER_SPLIT_MAX`. A pure function of the residues."""
+    if isinstance(residues, bool) or not isinstance(residues, int) or residues < 0:
+        raise ValueError(f"residues {residues!r}: must be a whole number, at least 0")
+    n = 2
+    while n <= PREFILTER_SPLIT_MAX:
+        if prefilter_split_peak_gb(residues, n) <= PREFILTER_SPLIT_PEAK_GB_MAX:
+            return n
+        n *= 2
+    raise ValueError(f"{NR50_STEP0}: at {residues:,} target residues no split up to {PREFILTER_SPLIT_MAX} keeps its "
+                     f"projected peak at {PREFILTER_SPLIT_THREADS} threads within {PREFILTER_SPLIT_PEAK_GB_MAX:g} GB "
+                     f"({prefilter_split_peak_gb(residues, PREFILTER_SPLIT_MAX):,.1f} GB at {PREFILTER_SPLIT_MAX}; "
+                     f"card B-97, {DEC116}): the call needs query parts as well "
+                     "(planning/design/B-92_nr50_prefilter_memory.md §3(a), §6.3), a later card; refused")
+
+
+def prefilter_split_doc(residues: int) -> dict:
+    """The cut record's `prefilter_split` of NR50 step 0 over `residues` target residues (`prefilter_split`)."""
+    n = prefilter_split(residues)
+    return {"decision": DEC116, "n": n, "target_residues": residues, "threads": PREFILTER_SPLIT_THREADS,
+            "peak_gb": round(prefilter_split_peak_gb(residues, n), 3), "peak_gb_max": PREFILTER_SPLIT_PEAK_GB_MAX}
+
+
+def prefilter_splits(cut_doc: dict | None) -> int:
+    """N of the fixed target split a call's cut record sets (card B-97); 1 without one."""
+    return 1 if not cut_doc or "prefilter_split" not in cut_doc else int(cut_doc["prefilter_split"]["n"])
+
+
+def call_argv(c: Call, cut_doc: dict | None = None) -> tuple[str, ...]:
+    """The argv call `c` runs whole: its own (`c.argv`), or with the fixed target split of its cut record `cut_doc`,
+    `--split N --split-mode 0` (card B-97); nothing else changes."""
+    n = prefilter_splits(cut_doc)
+    if n == 1:
+        return c.argv
+    if c.module != "prefilter":
+        raise ValueError(f"{c.name}: a target split is a prefilter's")
+    a = list(c.argv)
+    a[a.index("--split") + 1] = str(n)
+    a[a.index("--split-mode") + 1] = "0"
+    return tuple(a)
+
+
 def one_process_outlook(proteins: int, plan_cut: dict, *, mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
     """What `release cluster plan` shows of DEC-29 for a plan's `cut` over `proteins` proteins: the calls whose parts
     rebuild their table (the prefilters that cannot share an index), for each the targets from which a part's table
@@ -2000,12 +2132,15 @@ def index_doc(c: Call, target_digest: str) -> dict:
     return {**doc, "id": hashlib.sha256(_json_bytes(doc)).hexdigest()}
 
 
-def _run_call(ctx: _Ctx, c: Call, log: Path, name: str) -> tuple[list[str], dict[str, str]]:
-    """Call `c` whole, as the workflow made it; its outputs' digests."""
+def _run_call(ctx: _Ctx, c: Call, log: Path, name: str,
+              cut_doc: dict | None = None) -> tuple[list[str], dict[str, str]]:
+    """Call `c` whole, as the workflow made it (with the fixed target split of its cut record `cut_doc`, card B-97:
+    `call_argv`); its argv and its outputs' digests."""
+    argv = call_argv(c, cut_doc)
     _clear(ctx.w, c.output)
-    _mm(ctx.w, log, c.argv, None if c.module in UNTHREADED else ctx.threads)
+    _mm(ctx.w, log, argv, None if c.module in UNTHREADED else ctx.threads)
     if c.module == "prefilter":
-        check_prefilter_log(log.read_text(), name)
+        check_prefilter_log(log.read_text(), name, prefilter_splits(cut_doc))
     paths = [c.output] + ([f"{c.output}_h"] if Path(ctx.w / f"{c.output}_h.dbtype").is_file() else [])
     if c.order_file:  # linclust.sh: awk '{ print $1 }' pre_clust.index > order_redundancy
         order = ctx.w / c.order_file
@@ -2015,7 +2150,7 @@ def _run_call(ctx: _Ctx, c: Call, log: Path, name: str) -> tuple[list[str], dict
                 dst.write(line.split(None, 1)[0] + "\n" if line.strip() else "\n")
         os.replace(tmp, order)
         paths.append(c.order_file)
-    return list(c.argv), _outputs(ctx.w, paths)
+    return list(argv), _outputs(ctx.w, paths)
 
 
 def _part_argv(c: Call, k: int, cut_doc: dict, self_matches: bool = True) -> tuple[list[str], str, str]:
@@ -2810,7 +2945,7 @@ def _execute(ctx: _Ctx, name: str, self_matches: bool = True) -> dict:
             inputs[pout] = have
         join_dbs([ctx.w / f"{rel}/out-{j:05d}" for j in range(n)], ctx.w / c.output)
         return {**doc, "parts": n, "inputs": inputs, "outputs": _outputs(ctx.w, [c.output])}
-    argv, outputs = _run_call(ctx, c, log, name)
+    argv, outputs = _run_call(ctx, c, log, name, cut_doc)  # card B-97: the cut record's split, never a new one
     return {**doc, "argv": argv, "inputs": _input_digests(ctx, c.inputs), "outputs": outputs}
 
 
@@ -2832,7 +2967,8 @@ def step(root: Path, release: str, name: str, tmp: Path, threads: int, *, out: P
     _keep_digests(ctx.w, name, doc.get("outputs", {}))  # card B-80
     return {"step": name, "outputs": sorted(doc.get("outputs", {})),
             **({"parts": len(doc["parts"])} if name.endswith(".cut") else {}),
-            **({"one_process": doc["one_process"]} if "one_process" in doc else {})}
+            **({"one_process": doc["one_process"]} if "one_process" in doc else {}),
+            **({"prefilter_split": doc["prefilter_split"]} if "prefilter_split" in doc else {})}
 
 
 def sequence(root: Path, release: str, out: Path | None = None) -> list[str]:
@@ -3212,14 +3348,15 @@ def run_split(root: Path, release: str, gene_call_version: str, stages: list[str
               out: Path | None = None, until: str | None = None, max_file_bytes: int = layout.MAX_FILE_BYTES,
               memory_limit: str | None = None, mode: str = DEFAULT_CLUSTERING_MODE,
               prune: bool = False, split_finish: bool = False, finish_buckets: int | None = None,
-              _self_matches: bool = True, _shared_index: bool = True) -> dict | None:
+              nr50_prefilter_split: bool = False, _self_matches: bool = True,
+              _shared_index: bool = True) -> dict | None:
     """Clustering in parts in this process: the plan, every step without a record in order (each join's parts
     removed once it is recorded), optional `clean_consumed` pruning (`prune`), optional level-split finish steps
     (`split_finish`; each level in buckets when it has more than one, card B-78b), `finish`, then the work directory
     removed. A step with a record is passed over, so a call resumes; `until` stops before that step (`FINAL_STEP`:
-    before `finish`). The files are `run`'s. `one_process_cpu_min_max`, `rebuild_cpu_min`, `finish_buckets`: as
-    `plan` (cards B-45, B-78b). `mode`: `CLUSTERING_MODES` (card B-71). `_self_matches`, `_shared_index`: as `step`
-    (tests only)."""
+    before `finish`). The files are `run`'s. `one_process_cpu_min_max`, `rebuild_cpu_min`, `finish_buckets`,
+    `nr50_prefilter_split`: as `plan` (cards B-45, B-78b, B-97; with the split, NR50 membership is the split search's,
+    not `run`'s). `mode`: `CLUSTERING_MODES` (card B-71). `_self_matches`, `_shared_index`: as `step` (tests only)."""
     _check_mode(mode)
     root, tmp = Path(root), Path(tmp)
     tmp.mkdir(parents=True, exist_ok=True)
@@ -3228,7 +3365,7 @@ def run_split(root: Path, release: str, gene_call_version: str, stages: list[str
             return None
         plan(root, release, gene_call_version, stages, tmp, parts=parts, part_cpu_min=part_cpu_min,
              one_process_cpu_min_max=one_process_cpu_min_max, rebuild_cpu_min=rebuild_cpu_min, out=out, mode=mode,
-             finish_buckets=finish_buckets)
+             finish_buckets=finish_buckets, nr50_prefilter_split=nr50_prefilter_split)
     active_mode = plan_method(read_record(root, release, PLAN_STEP, out))
     if prune:  # on a resume, first finish what a killed call left of a recorded prune, as build-stage does (R-02)
         for name in [c.name for c in calls(active_mode)] + list(FINISH_LEVEL_STEPS):
@@ -3272,9 +3409,11 @@ _LEDGER_TOOLS = ("mmseqs2", "pyarrow")  # what `_write_tables` records
 
 
 def cut_of(parts: int | None = None, part_cpu_min: float | None = None, one_process_cpu_min_max: float | None = None,
-           rebuild_cpu_min: float | None = None, finish_buckets: int | None = None) -> dict:
+           rebuild_cpu_min: float | None = None, finish_buckets: int | None = None,
+           nr50_prefilter_split: bool = False) -> dict:
     """The plan's `cut` for these options, as `plan` records it (`release cluster plan --parts | --part-cpu-min`)."""
-    return _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min, finish_buckets)
+    return _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min, finish_buckets,
+                     nr50_prefilter_split)
 
 
 def inputs_sha256(plan_doc: dict) -> str:
@@ -3369,10 +3508,18 @@ def _source_problem(root: Path, release: str, source: str, want: dict) -> str | 
             ):
                 return (f"its record of {name} was made by another model of the call's cost or index (this code "
                         f"estimates {est}): a clustering of this release would write other records")
+            if "prefilter_split" in doc:  # card B-97: the split this code's ladder sets at that call's residues
+                try:
+                    same = doc["prefilter_split"] == prefilter_split_doc(int(doc["prefilter_split"]["target_residues"]))
+                except (KeyError, TypeError, ValueError):
+                    same = False
+                if not same:
+                    return f"its record of {name} sets another target split than this code's ladder"
         elif kind == "part":
             if doc.get("argv") != _part_argv(c, k, cuts[c.name])[0]:
                 return f"its record of {name} ran other MMseqs2 arguments than this code's"
-        elif "argv" in doc and doc["argv"] != list(c.argv):  # a call run whole (a join records its parts instead)
+        # a call run whole (a join records its parts instead), with its cut's target split (card B-97)
+        elif "argv" in doc and doc["argv"] != list(call_argv(c, cuts.get(c.name))):
             return f"its record of {name} ran other MMseqs2 arguments than this code's"
     for fs in finish_names(root, source):  # a level's finish in buckets has more steps (card B-78b)
         r = _record_raw(root, source, fs)
@@ -3499,7 +3646,7 @@ def _copy_to(src: Path, dst: Path, sha256: str, size: int) -> Path:
 def reuse(root: Path, release: str, gene_call_version: str, stages: list[str], tmp: Path, *, source: str | None = None,
           parts: int | None = None, part_cpu_min: float | None = None, one_process_cpu_min_max: float | None = None,
           rebuild_cpu_min: float | None = None, out: Path | None = None,
-          mode: str = DEFAULT_CLUSTERING_MODE) -> dict:
+          mode: str = DEFAULT_CLUSTERING_MODE, nr50_prefilter_split: bool = False) -> dict:
     """`release cluster reuse`: the clustering of `source` (default: the first that qualifies, `reuse_sources`) as
     `release`'s, under `out` (default `root`), with no clustering call (module docstring, "Reuse"): copies of its
     table files, its plan records rewritten for `release`, `release_def`, the clustering ledger and the record
@@ -3513,7 +3660,8 @@ def reuse(root: Path, release: str, gene_call_version: str, stages: list[str], t
     if tmp is None:
         raise ValueError("release cluster reuse needs a scratch directory (--tmp)")
     ledger.check_scratch(tmp, root, out_root)
-    cut_ = _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min)
+    cut_ = _plan_cut(parts, part_cpu_min, one_process_cpu_min_max, rebuild_cpu_min,
+                     nr50_prefilter_split=nr50_prefilter_split)
     stages = catalog.check_stages(stages)
     catalog.verify_release_def(root, release, stages)
     held = _own_files(root, out_root, release)

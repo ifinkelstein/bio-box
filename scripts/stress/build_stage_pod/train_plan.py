@@ -9,7 +9,19 @@ clustering or detects `B-49` reuse, and prints the thread plan by the hour (`bio
 Read-only on the data root; writes nothing.
 
     python train_plan.py --root ROOT --profile PROFILE [--date YYYY-MM-DD] [--release R]
-                         [--parts K] [--same-stages] [--json] [--no-live-cpu]
+                         [--parts K] [--same-stages] [--json] [--no-live-cpu] [--nr50-prefilter-split]
+
+`--nr50-prefilter-split` (card B-97b): the forecast's cut carries build-stage's `--nr50-prefilter-split` (card B-97,
+DEC-116), as the train's plan will, so B-49 reuse is forecast against the plan the train makes.
+
+Card B-86h (DEC-109; planning/design/B-86_idle_backfill.md §3.3, §4.4). A library whose records name no `--hmm` (a
+scan admitted from the backfill: `python -m biobox.backfill admit ... --library L --library-version V`) takes its HMM
+path from `refdb.yaml` by library and version, `<refdb dir>/<name>/<version>/<file>` (the `l0/refdb` layout; in a plan
+the profile's `bulk`/l0/refdb), and the entry's cutoff; a library refdb.yaml does not list once keeps none, and a plan
+whose last stage has such a library is refused. A stage that owes the near-Cas CRISPR step of an admitted Pfam scan
+(`biobox.backfill.near_cas_owed`) is complete at the depth it was built (the owed step is not counted against it); the
+plan names the owed steps of its stages (`near_cas_owed`) and is refused when its last stage owes one, since
+build-stage would run it after the train's before listing.
 """
 
 from __future__ import annotations
@@ -21,7 +33,7 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from biobox import catalog, profile as bprofile, runstep, stage as bs
+from biobox import backfill, catalog, profile as bprofile, provenance, runstep, stage as bs
 from biobox.l1 import ncrna
 from biobox.l1.genecall import GENE_CALL_VERSION as GCV
 from biobox.l2 import cluster as l2
@@ -132,8 +144,20 @@ def _is_release_run_dir(root: Path, name: str, rel_names: set[str]) -> bool:
     return False
 
 
-def infer_stage_spec(root: Path, stage: str) -> dict:
-    """Infer a stage's built depth and build-stage options from its run records under `runs/stage=<stage>/`."""
+def refdb_library(name: str, version: str, refdb_dir: Path) -> tuple[str, str | None] | None:
+    """Card B-86h: (HMM path, cutoff) of library `name` at `version` from the tree's `refdb.yaml`:
+    `<refdb_dir>/<name>/<version>/<file>` and the entry's `cutoff` (None when it gives none); None when refdb.yaml does
+    not list the library at that version once with a file."""
+    hits = [db for db in provenance.refdb_libraries() if str(db.get("name")) == name and db["version"] == version]
+    if len(hits) != 1 or not hits[0].get("file"):
+        return None
+    return str(Path(refdb_dir) / name / version / str(hits[0]["file"])), hits[0].get("cutoff")
+
+
+def infer_stage_spec(root: Path, stage: str, *, refdb_dir: Path | None = None) -> dict:
+    """Infer a stage's built depth and build-stage options from its run records under `runs/stage=<stage>/`. A library
+    no record names an `--hmm` for (an admitted scan) takes its HMM path from refdb.yaml under `refdb_dir` (default
+    `<root>/l0/refdb`; card B-86h)."""
     rdir = Path(root) / "runs" / f"stage={stage}"
     files = sorted(p for p in rdir.iterdir() if p.is_file() and p.name.endswith(".json")) if rdir.is_dir() else []
     names = [p.name for p in files]
@@ -167,6 +191,12 @@ def infer_stage_spec(root: Path, stage: str) -> dict:
         prev = lib_map.get(key)
         if prev is None or (prev.get("hmm") is None and hmm is not None):
             lib_map[key] = {"name": lname, "version": lver, "hmm": hmm, "cutoff": cutoff}
+    for spec in lib_map.values():  # card B-86h: an admitted scan's record names no --hmm
+        if spec["hmm"] is None:
+            ref = refdb_library(spec["name"], spec["version"],
+                                Path(root) / "l0" / "refdb" if refdb_dir is None else Path(refdb_dir))
+            if ref is not None:
+                spec["hmm"], spec["cutoff"] = ref[0], ref[1] or spec["cutoff"]
 
     crispr_enabled = any(n.startswith("crispr-") for n in names)
 
@@ -201,6 +231,7 @@ def infer_stage_spec(root: Path, stage: str) -> dict:
         "libraries": libraries,
         "library_specs": [lib_map[k] for k in libraries],
         "crispr": crispr_enabled,
+        "near_cas_owed": [step for _, step in backfill.near_cas_owed(root, stage)],  # card B-86h
         "ncrna_cm": ncrna_cm,
         "ncrna_set": ncrna_set,
         "gene_call_version": gcv,
@@ -211,8 +242,9 @@ def infer_stage_spec(root: Path, stage: str) -> dict:
     }
 
 
-def select_stages(root: Path) -> dict:
-    """DEC-52 (2) + DEC-54 (2): preserve latest release's stage order, append newly complete stages."""
+def select_stages(root: Path, *, refdb_dir: Path | None = None) -> dict:
+    """DEC-52 (2) + DEC-54 (2): preserve latest release's stage order, append newly complete stages. `refdb_dir`:
+    `infer_stage_spec`'s (card B-86h)."""
     root = Path(root)
     defs = defined_releases(root)
     latest = defs[-1] if defs else None
@@ -233,7 +265,7 @@ def select_stages(root: Path) -> dict:
     for s in stage_dirs:
         if s in prior_set or _is_release_run_dir(root, s, rel_names):
             continue
-        spec = infer_stage_spec(root, s)
+        spec = infer_stage_spec(root, s, refdb_dir=refdb_dir)
         if spec["depth"] == "stored":
             problems = bs.stage_incomplete(root, s, "stored", gene_call_version=spec["gene_call_version"])
             reason = "stored only (depth=stored; DEC-54 requires depth >= called)"
@@ -251,6 +283,8 @@ def select_stages(root: Path) -> dict:
             ncrna_set=spec["ncrna_set"],
             gene_call_version=spec["gene_call_version"],
         )
+        # card B-86h: a near-Cas step owed after an admission is not counted against the stage
+        problems = [p for p in problems if not any(p.startswith(f"{o}: no run record") for o in spec["near_cas_owed"])]
         if problems:
             excluded.append({
                 "stage": s,
@@ -264,7 +298,7 @@ def select_stages(root: Path) -> dict:
     candidates.sort(key=lambda item: (item[0], item[1]))
     new_stages = [c[1] for c in candidates]
     stages = prior_stages + new_stages
-    last_stage = infer_stage_spec(root, stages[-1]) if stages else None
+    last_stage = infer_stage_spec(root, stages[-1], refdb_dir=refdb_dir) if stages else None
     return {
         "latest_release": latest,
         "prior_stages": prior_stages,
@@ -279,8 +313,10 @@ def select_stages(root: Path) -> dict:
 
 def estimate_and_reuse(root: Path, release: str, stages: list[str], prof: bprofile.Profile,
                        parts: int | None = None, *,
-                       cluster_method: str = l2.DEFAULT_CLUSTERING_MODE) -> dict:
-    """Clustering estimate from protein count and B-49 reuse detection (read-only)."""
+                       cluster_method: str = l2.DEFAULT_CLUSTERING_MODE,
+                       nr50_prefilter_split: bool = False) -> dict:
+    """Clustering estimate from protein count and B-49 reuse detection (read-only); the cut with build-stage's
+    `--nr50-prefilter-split` when `nr50_prefilter_split` (card B-97b)."""
     l2._check_mode(cluster_method)
     if not stages:
         return {
@@ -298,6 +334,7 @@ def estimate_and_reuse(root: Path, release: str, stages: list[str], prof: bprofi
         parts,
         None if parts is not None else float(repr(bs.SHARD_MARGIN * prof.cpu_min_per_process)),
         None if prof.cluster_cpu_min_max is None else float(prof.cluster_cpu_min_max),
+        nr50_prefilter_split=nr50_prefilter_split,
     )
     reuse_source: str | None = None
     reuse_reasons: dict[str, str] = {}
@@ -371,11 +408,26 @@ def thread_plan(prof: bprofile.Profile, *, check_live: bool = True) -> dict:
 def build_plan(root: Path, prof: bprofile.Profile, *, on_date: date | None = None,
                explicit_release: str | None = None, parts: int | None = None,
                same_stages: bool = False, check_live: bool = True,
-               cluster_method: str = l2.DEFAULT_CLUSTERING_MODE) -> dict:
+               cluster_method: str = l2.DEFAULT_CLUSTERING_MODE, nr50_prefilter_split: bool = False) -> dict:
     """Full dry-run plan for the release train."""
     rel = resolve_release_name(root, on_date, explicit=explicit_release)
-    sel = select_stages(root)
-    est = estimate_and_reuse(root, rel, sel["stages"], prof, parts=parts, cluster_method=cluster_method)
+    sel = select_stages(root, refdb_dir=Path(prof.bulk) / "l0" / "refdb")
+    ls = sel["last_stage"]
+    if ls is not None and ls["depth"] == "annotated":  # card B-86h: build-stage would get `None` for its HMM
+        bad = [f"{x['name']}-{x['version']}" for x in ls["library_specs"] if x["hmm"] is None]
+        if bad:
+            raise ReleaseTrainError(
+                f"refused: the last stage {ls['stage']} holds {', '.join(bad)}, whose records name no --hmm and which "
+                f"refdb.yaml does not list once with a file (card B-86h): build-stage would be given no HMM path")
+    if ls is not None and ls["near_cas_owed"]:  # card B-86h: build-stage would run it after the before listing
+        raise ReleaseTrainError(
+            f"refused: the last stage {ls['stage']} owes {', '.join(ls['near_cas_owed'])} (the near-Cas CRISPR step "
+            f"of a Pfam scan admitted from the backfill, card B-86h): build-stage would run it mid-train, after the "
+            f"before listing, and the train check would count its files as stray; run it before the train")
+    owed = {s: steps for s in sel["stages"]
+            if (steps := [step for _, step in backfill.near_cas_owed(root, s)])}
+    est = estimate_and_reuse(root, rel, sel["stages"], prof, parts=parts, cluster_method=cluster_method,
+                             nr50_prefilter_split=nr50_prefilter_split)
     tplan = thread_plan(prof, check_live=check_live)
     return {
         "release": rel,
@@ -388,6 +440,7 @@ def build_plan(root: Path, prof: bprofile.Profile, *, on_date: date | None = Non
             else ("cut" if sel["stages"] else "noop (no complete stages in root)")
         ),
         **sel,
+        "near_cas_owed": owed,  # card B-86h: stage -> the near-Cas steps it owes after an admission
         "clustering": est,
         "threads": tplan,
     }
@@ -408,6 +461,11 @@ def format_plan(doc: dict) -> str:
             lines.append(f"  - {ex['stage']} ({ex['depth']}): {ex['reason']}")
     else:
         lines.append("Excluded stages: none")
+    owed = doc.get("near_cas_owed") or {}
+    if owed:  # card B-86h
+        lines.append(f"Near-Cas CRISPR steps owed after admission ({len(owed)} stages; not run by this train):")
+        for s, steps in owed.items():
+            lines.append(f"  - {s}: {', '.join(steps)}")
 
     c = doc["clustering"]
     if c.get("reuse_source"):
@@ -450,6 +508,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--same-stages", action="store_true", help="allow cutting a release with 0 new stages (DEC-52)")
     ap.add_argument("--json", action="store_true", dest="as_json", help="emit JSON instead of text")
     ap.add_argument("--no-live-cpu", action="store_true", help="skip live /proc CPU measurement")
+    ap.add_argument("--nr50-prefilter-split", action="store_true",
+                    help="the forecast's cut with build-stage's --nr50-prefilter-split (cards B-97, B-97b)")
     a = ap.parse_args(argv)
 
     on_date = date.fromisoformat(a.date) if a.date else None
@@ -464,6 +524,7 @@ def main(argv: list[str] | None = None) -> int:
             same_stages=a.same_stages,
             check_live=not a.no_live_cpu,
             cluster_method=a.cluster_method,
+            nr50_prefilter_split=a.nr50_prefilter_split,
         )
     except ReleaseTrainError as exc:
         print(str(exc), file=sys.stderr)

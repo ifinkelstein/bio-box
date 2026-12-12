@@ -801,6 +801,19 @@ def _sha(path: Path) -> str:
     return h.hexdigest()
 
 
+def pfam_release_of(sha256: str, libraries: list[dict] | None = None) -> str:
+    """The version of the Pfam file with this sha256: the `pfam` entry of `refdb.yaml` that holds it (card R-30,
+    DEC-108); a file no entry lists is refused, so a label never names a version the file is not."""
+    if libraries is None:
+        from biobox import provenance
+
+        libraries = provenance.refdb_libraries()
+    for db in libraries:
+        if db["name"] == "pfam" and str(db.get("sha256")) == sha256:
+            return str(db["version"])
+    raise ValueError(f"the Pfam file (sha256 {sha256}) is not a pfam file of refdb.yaml: its release cannot be named")
+
+
 @dataclass
 class SeqWorld:
     seed: int
@@ -822,6 +835,10 @@ def build(world, *, pfam_hmm=None) -> SeqWorld:
         raise ValueError(f"{world}: backbone format {bb['format']!r}, expected {backbone.FORMAT!r}")
     cfg, seed = bb["preset"]["sequences"], int(bb["seed"])
     check_config(cfg)
+    pfam_src = None  # (file name, sha256, release) of the Pfam file: the release is its refdb.yaml entry's (card R-30)
+    if cfg["profiles"]["source"] == "pfam" and pfam_hmm is not None:
+        pfam_sha = _sha(Path(pfam_hmm))
+        pfam_src = (Path(pfam_hmm).name, pfam_sha, pfam_release_of(pfam_sha))
     out = world / "sequences"
     if out.exists():
         raise FileExistsError(f"{out} exists; sequences are written once")
@@ -890,8 +907,7 @@ def build(world, *, pfam_hmm=None) -> SeqWorld:
     if cfg["profiles"]["source"] == "pfam":
         import pyhmmer
         versions["pyhmmer"] = pyhmmer.__version__
-        src.update(file=Path(pfam_hmm).name, sha256=_sha(Path(pfam_hmm)),
-                   release=str(cfg["profiles"]["pfam_release"]))
+        src.update(file=pfam_src[0], sha256=pfam_src[1], release=pfam_src[2])
     doc = {"format": FORMAT, "seed": seed, "sequences_preset": cfg,
            "params_digest": backbone.params_digest(cfg), "backbone_digest": bb["digest"], "panel": src,
            "versions": versions, "stream_paths": ["S3/panel", "S3/panel/<NAME>", "S3/family/<family_id>",
