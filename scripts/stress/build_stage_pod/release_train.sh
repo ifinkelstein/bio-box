@@ -212,16 +212,16 @@ bb_ro() {
 
 profile_copy_text() {  # $REALPROF with this train's tmp, and the backfill root under it (card B-86c): a train never
   # reads or writes the profile's backfill root through its copy (admission, card B-86d, names it from $REALPROF)
-  sed -e "s#^tmp:.*#tmp: $TRAIN_TMP#" -e "s#^backfill_root:.*#backfill_root: $TRAIN_TMP/backfill/root#" "$REALPROF"
+  sed -e "s#^tmp:.*#tmp: ${TRAIN_TMP:-$WORK/tmp}#" -e "s#^backfill_root:.*#backfill_root: ${TRAIN_TMP:-$WORK/tmp}/backfill/root#" "$REALPROF"
 }
 
 profile_copy_same() {  # whether $PROF_COPY is the copy made now, or one made before card B-86c (tmp: only)
   profile_copy_text | cmp -s - "$PROF_COPY" && return 0
-  sed "s#^tmp:.*#tmp: $TRAIN_TMP#" "$REALPROF" | cmp -s - "$PROF_COPY"
+  sed "s#^tmp:.*#tmp: ${TRAIN_TMP:-$WORK/tmp}#" "$REALPROF" | cmp -s - "$PROF_COPY"
 }
 
 make_profile() {
-  mkdir -p "$TRAIN_TMP" "$LOGS"
+  mkdir -p "${TRAIN_TMP:-$WORK/tmp}" "$LOGS"
   profile_copy_text > "$PROF_COPY"
 }
 
