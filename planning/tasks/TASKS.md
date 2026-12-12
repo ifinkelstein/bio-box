@@ -3223,6 +3223,13 @@ Do, test first:
 4. The note: the failure, the query before and after, peak memory on the fixture before and after (*measured*), and what bounds it now.
 Accept: the new test fails first with DuckDB's out-of-memory error and passes; every existing ingest test (`tests/*/test_*ingest*`, `test_b82*`, `test_b30*`, the l0seq tests) passes unchanged; the change is one commit that applies to `f2ba9e1` (the instance's tree; `store.py` is identical there) as well as to `plan/task-cards`.
 
+### B-102 Saturation's memory cap as a train setting (the `r26.12.1` train's saturation was OOM-killed at `16G`)
+**L** · Pod: no · Depends: B-101 (merged) · AGENTS §4.1 · written by the orchestrating session, 2026-12-12 09:50 UTC. Urgent: on the `r26.12.1` train tree (`1049be1`) for its resume, and on `plan/task-cards` for `r26.12.2`'s train.
+Files: `scripts/stress/build_stage_pod/release_train.sh` (`bb_ro`'s `MemoryMax` from a variable, default `16G` as today; the saturation call passes `SAT_MEM`), `scripts/oci/r26122_pipeline.sh` (`TRAIN_ENV` gains `SAT_MEM`), new `tests/r1/test_b102_saturation_memory.py`.
+Why (*measured*, OCI, 2026-12-12): `release_saturation.py` on `r26.12.1` (`398,196,658` proteins, `threads=4`) ran `1 h 56 min` (`4 h 24 min` CPU) and was killed by the OOM killer in `bb_ro`'s scope (`MemoryMax=16G`, `release_train.sh` line `172`; `journalctl`). `r26.12.2` is about `2.8x` the proteins (*estimate*).
+Do, test first: `bb_ro` takes `BB_RO_MEM` (default `16G`: every other call byte for byte today's); the saturation call sets it from `SAT_MEM` (default `16G`); `r26122_pipeline.sh`'s `TRAIN_ENV` passes `SAT_MEM=128G` (`oracle-compute.md` row); a value not of systemd's size syntax is refused before any step. Tests: the scope's argv carries `MemoryMax=<SAT_MEM>` for saturation and `16G` for the other calls; the default is unchanged; a bad value refused.
+Accept: new tests fail first and pass; release_train and A-44 tests unchanged; one commit applying to `1049be1` and to `plan/task-cards`.
+
 ### B-101 The saturation script reads a table's files in sort-key order, not manifest path order (the `r26.12.1` train stopped in `release_saturation.py`)
 **L** · Pod: no · Depends: none · AGENTS §3.7, §3.9 · PI 2026-12-12 (`"yes run the diagnosis, then fix and resume"`) · written by the orchestrating session, 2026-12-12 01:35 UTC. Urgent: on the `r26.12.1` train tree (`13a8d14`) before the resume, and on `plan/task-cards`.
 Files: `scripts/stress/build_stage_pod/release_saturation.py` (the file lists of `_manifest_files` used as sorted streams), new `tests/r1/test_b101_saturation_file_order.py`.
