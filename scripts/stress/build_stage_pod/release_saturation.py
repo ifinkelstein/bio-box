@@ -38,6 +38,7 @@ import math
 import multiprocessing as mp
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -1034,6 +1035,63 @@ def _manifest_files(root: Path, files: list[dict], tbl_name: str, **parts: str) 
     return matched
 
 
+def _key_value(v: object) -> object:
+    return v.encode("utf-8") if isinstance(v, str) else bytes(v) if isinstance(v, (bytes, bytearray)) else v
+
+
+def _rg_key_bounds(pf: pq.ParquetFile, rg_i: int, key_cols: tuple[str, ...]) -> tuple[tuple, tuple] | None:
+    """`(first key, last key)` of a row group sorted by `key_cols`, or None when it has no rows. From the footer's
+    min/max when every column but the last is constant in the row group (then they are exact); else the row
+    group's key columns are read."""
+    rg = pf.metadata.row_group(rg_i)
+    if rg.num_rows == 0:
+        return None
+    leaf = {pf.schema.column(i).path: i for i in range(len(pf.schema))}
+    stats = [rg.column(leaf[c]).statistics for c in key_cols]
+    if all(st is not None and st.has_min_max and getattr(st, "is_min_value_exact", True)
+           and getattr(st, "is_max_value_exact", True) for st in stats):
+        mins = tuple(_key_value(st.min) for st in stats)
+        maxs = tuple(_key_value(st.max) for st in stats)
+        if mins[:-1] == maxs[:-1]:
+            return mins, maxs
+    tbl = pf.read_row_group(rg_i, columns=list(key_cols))
+    n = tbl.num_rows
+    return (tuple(_key_value(tbl.column(c)[0].as_py()) for c in key_cols),
+            tuple(_key_value(tbl.column(c)[n - 1].as_py()) for c in key_cols))
+
+
+def _part_index(p: Path) -> int:
+    m = re.search(r"part-(\d+)\.parquet$", p.name)
+    return int(m.group(1)) if m else -1
+
+
+def _in_key_order(paths: list[Path], label: str, key_cols: tuple[str, ...]) -> list[Path]:
+    """`paths` (files each sorted by `key_cols`) in the order of their keys, so that read one after another they are
+    one sorted stream (card B-101: the manifest lists a table's parts in path-string order, `part-10` before
+    `part-2`). Ordered by each file's first key (footer statistics), then the numeric part index; a file without
+    rows goes by its part index. Refuses files whose key ranges overlap (a key equal at the end of one file and the
+    start of the next is allowed: `protein_occurrence`'s key repeats)."""
+    ranged: list[tuple[tuple, tuple, int, str, Path]] = []
+    empty: list[tuple[int, str, Path]] = []
+    for p in paths:
+        pf = pq.ParquetFile(p)
+        n_rg = pf.metadata.num_row_groups
+        first = next((b[0] for b in (_rg_key_bounds(pf, i, key_cols) for i in range(n_rg)) if b), None)
+        if first is None:
+            empty.append((_part_index(p), str(p), p))
+            continue
+        last = next(b[1] for b in (_rg_key_bounds(pf, i, key_cols) for i in reversed(range(n_rg))) if b)
+        ranged.append((first, last, _part_index(p), str(p), p))
+    ranged.sort(key=lambda t: (t[0], t[1], t[2], t[3]))
+    for a, b in zip(ranged, ranged[1:]):
+        if a[1] > b[0]:
+            raise ValueError(
+                f"{label}: files {a[4]} and {b[4]} overlap in their {'/'.join(key_cols)} ranges; "
+                f"they cannot be read as one sorted stream"
+            )
+    return [t[-1] for t in ranged] + [t[-1] for t in sorted(empty, key=lambda t: (t[0], t[1]))]
+
+
 def _resolve_tape_and_gcv(root: Path, rel: str, files: list[dict]) -> tuple[str, str]:
     tvs = sorted({
         f["partitions"]["tape_version"]
@@ -1255,9 +1313,13 @@ def measure_release(
             earlier_prefix_len = len(estages)
 
     tv, gcv = _resolve_tape_and_gcv(root, release, files)
-    mc_files = _manifest_files(root, files, "member_cluster", release=release)
-    cdim_files = _manifest_files(root, files, "contig_dim", release=release)
-    tt_files = _manifest_files(root, files, "tape_tokens", release=release, tape_version=tv)
+    # Card B-101: every file list below is read as one sorted stream, so each is put in its sort key's order
+    mc_files = _in_key_order(_manifest_files(root, files, "member_cluster", release=release),
+                             "member_cluster", ("level", "member_uid"))
+    cdim_files = _in_key_order(_manifest_files(root, files, "contig_dim", release=release),
+                               "contig_dim", ("contig_uid",))
+    tt_files = _in_key_order(_manifest_files(root, files, "tape_tokens", release=release, tape_version=tv),
+                             "tape_tokens", ("contig_uid",))
     if not mc_files or not cdim_files or not tt_files:
         raise FileNotFoundError(
             f"release {release} manifest lacks required release tables "
@@ -1266,10 +1328,15 @@ def measure_release(
 
     ci_by_stage = {s: _manifest_files(root, files, "contig_index", stage=s) for s in stages}
     po_by_stage = {
-        s: (_manifest_files(root, files, "protein_occurrence", stage=s, gene_call_version=gcv) if gcv else [])
+        s: (_in_key_order(_manifest_files(root, files, "protein_occurrence", stage=s, gene_call_version=gcv),
+                          f"protein_occurrence[stage={s}]", ("protein_uid",)) if gcv else [])
         for s in stages
     }
-    ct_by_stage = {s: _manifest_files(root, files, "contig_tapes", stage=s, tape_version=tv) for s in stages}
+    ct_by_stage = {
+        s: _in_key_order(_manifest_files(root, files, "contig_tapes", stage=s, tape_version=tv),
+                         f"contig_tapes[stage={s}]", ("contig_uid",))
+        for s in stages
+    }
 
     total_occ_rows = sum(
         int(f.get("rows", 0))
