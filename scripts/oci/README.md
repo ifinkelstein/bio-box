@@ -12,6 +12,7 @@ and what went wrong).
 | `tower_relay.sh` | `tower`, detached | `watch`: pulls each stage's tar as it is written (`--bwlimit`), the rest with `3` streams at `RELAY_READY`, checks every sha256, writes `RELAYED`; `attest`: pushes `tower`'s verified sums of an earlier release to the chain |
 | `oci_metrics.py` | the instance, started by the chain | a sample of CPU, memory, disk, network and units every `30 s`, and the stages' small records, under the pipeline's directory |
 | `backfill_run.sh` | the instance, as the account (card B-86f) | the idle-capacity Pfam `39.0` backfill: checks, then the host controller (`biobox-bf-control`) and the driver in the backfill slice (`biobox-bf-1`); `stop` before Terminate (section "The backfill" below) |
+| `oci_pytest_guard.sh` | the instance, from the tree `pod_pytest.sh --host oci` mirrors there | card C-102 (DEC-114): `launch` the test shards as detached units in the backfill slice; `check` refuses (exit `3`) while a build unit runs a step of more than one thread; `poll`/`watch` freeze the shards while one runs and thaw them after; `status` prints each shard's summary line |
 
 ## The chain, step by step
 
@@ -202,6 +203,20 @@ the data root's `STOP`).
 
 Tests: `tests/r1/test_b86f_backfill_runbook.py` (stubbed `systemctl`, `systemd-run` and `singularity`, a fake cgroup
 tree).
+## Tests on the instance (card C-102)
+
+While the instance is up, `OCI_HOST=ubuntu@<OCI_IP> sh scripts/pod_pytest.sh <ID> --host oci` runs the suite there
+instead of on the pod (DEC-114): the tree goes to `/tmp/if2453/ci/<ID>`, `oci_pytest_guard.sh launch` starts the shards
+in one unit (`biobox-pytest-<ID>`, in `biobox_backfill.slice`, `CPUWeight=idle`, `MemoryMax` the profile's
+`backfill_mem_max` for all shards together; the slice, which other work shares, is left as it is) and a watcher unit (`biobox-pytest-<ID>-guard`) that freezes them while a build step of more than
+one thread runs; `pod_pytest.sh --host oci --wait <ID>` (or `--status <ID>`) prints each shard's summary line from
+`/tmp/if2453/ci-tmp/<ID>-<k>/out.log`. It refuses (exit `3`) beside a wide build step and (exit `4`) unless the test
+image's sha256 is the recorded one. Build units: the stage and train units (`<stage>-<n>`, `<stage>-rh-<n>`, `c46-*`)
+and this directory's pipelines and chains (`oci-*-pipeline`, `oci-*-chain`, `oci-*-train*`); a step's width is
+`BIOBOX_THREADS`, or `--threads`/`--cpus`/`--cpu`/`--workers`/`--jobs` in an argv other than `build-stage`'s. The
+image (on the instance since 2026-12-11), its sha256 and how to run a suite: `oracle-compute.md` §9.
+`tests/r1/test_c102_pytest_hosts.py` tests both sides against stub `ssh`, `systemctl`, `systemd-run` and a fake
+`/proc`.
 
 ## Dry run and tests
 
