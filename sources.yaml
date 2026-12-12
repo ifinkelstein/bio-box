@@ -6643,6 +6643,19 @@ sources:
       PURGED on JGI tape and 120 older OIDs carry 0 JDP assembly files; DEC-89 (2))
     approved: "by the PI, 2026-11-28 10:11 and 10:54 CST: \"i can authenticate jgi and other logins now so we have a larger catalogo fothings to dl\" / \"open chrome via browser-tools. i will login to portal 1, then u take over\" (DEC-89 (2))"
     stored: tower:/mnt/user/research-bulk/bio-box/sources_incoming/JGI_LR532/
+    staged: >-
+      card C-100, 2026-12-11/12 (DEC-106 (3), DEC-119 (3), DEC-120), on the OCI instance from its copy of
+      JGI_LR532/ (172 of 172 zips equal to SHA256SUMS, each FASTA member's md5 equal to its manifest): 172 assemblies,
+      198,391,517 records, 150,658,526,297 bp, of which 2,151,582 records / 52,471,976,300 bp at >= 5 kb; 95 named
+      long-read, 32 hybrid-sample assemblies naming no technology, 45 Illumina assemblies of hybrid samples; none in
+      INSDC by card C-56's crosswalk, 101 with an NCBI BioSample. Two PacBio corrected-read sets (3300005643,
+      3300009501) left out as not assemblies. Staged as one-contig prokaryote genomes (>= 5 kb, gv-meta, codes
+      11/4/15/25 screened, redistributable false): JLR1A (93 long-read assemblies, 1,039,795 contigs, 33,586,241,801 bp,
+      33,314,796,593 bp new; SHA256SUMS sha256 86756bfc2e0dd575e9bf03d7264f522f54c05f53b9c33f9bfae0b7565bf4bcea) and
+      JLR1B (77 others, 1,092,997 contigs, 18,560,584,716 bp, 18,336,724,313 bp new; SHA256SUMS sha256
+      da5ab22895e8a7a2ca7c3b0f9ab0a8c8c2b80c08dae056dfb669aafbe07998c6) in /tmp/if2453/s2/inputs/JLR1A/ and JLR1B/
+      on the instance (B-82 parts of <= 2^28 B), mirrored to tower:/mnt/user/research-bulk/bio-box/sources/JLR1A/ and
+      sources/JLR1B/; planning/measurements/2026-12-11_c100_jgi_lr532_inputs.md
 
   # Card R-26 (DEC-89 (2), DEC-80 (3), 2026-11-28): pre-fetch entries for Portal 2 — Biosino NODE (`www.biosino.org/node`).
   # Listed before the fetch per AGENTS.md §8; `redistributable: false` under DEC-80 (3) until a saved provider record
