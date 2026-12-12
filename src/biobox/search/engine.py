@@ -10,6 +10,13 @@ The target is never held whole (card W-19): a search reads it from the pack's sh
 one is read by a thread of its own (card W-21: two blocks in memory, never more), and keeps only the hits (and, for a round that builds a next profile, its hits' sequences). At the fixed Z a
 target's scores and E-values do not depend on what it is searched with, so this is one search of the target.
 
+A pass over a target read from a pack's shards (card B-100) runs its shards in several processes when the target is
+large (`PARALLEL_MIN_BYTES`) and the search has the cpus (`pass_layout`): each process reads one shard at a time with
+its own reader thread and searches its blocks with a few threads, and the caller takes their hits shard by shard in
+pack order, so the hits, their order and the kept sequences are those of one process reading every shard. One reader
+thread per process held a search to about one CPU of reading whatever its threads (`20–24 M` residues/s at `17` or
+`35` threads, *measured*, OCI, 2026-12-11; `planning/measurements/2026-12-11_b100_example_search_threads.md`).
+
 The negative control (MR-09: a composition-preserving shuffle of the seed, `control_profile`) is built from the seed
 alone, so round 1 searches it beside its own profile in the same pass (card W-53: `search_together`, one
 `pyhmmer.hmmsearch([hmm, control], block)` per block): each profile's hits are those of a search of its own, and the
@@ -40,12 +47,17 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import math
+import os
 import queue
 import random
 import re
 import threading
+import time
+import traceback
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable, Iterator
 
 import pyhmmer
@@ -61,6 +73,32 @@ BLOCK_RESIDUES = 2**25
 BUILDER_SEED = 42
 FALLBACK_FAMILY_BITS = 25.0  # family calls on the seed for models without GA cutoffs
 
+# Card B-100: how a pass over a pack's shards is split over processes. "t1": cpus // 2 processes of one search thread
+# (each with its reader: two threads a process); "t2": cpus // 3 processes of two. Fewer than two processes is the
+# one-process pass with every thread. The default is the faster of the two in the card's note.
+PASS_LAYOUTS = ("t1", "t2")
+PASS_LAYOUT = "t1"
+# Below this many bytes of shards a pass stays in one process: starting the processes (about a second each, *estimate*)
+# would cost more than they save. Real packs' shards are about 1.2 GB each (*measured*, `r26.12.1`, the note).
+PARALLEL_MIN_BYTES = 64 << 20
+PARALLEL_MIN_BYTES_VAR = "BIOBOX_SEARCH_PARALLEL_MIN_BYTES"  # test hook: overrides PARALLEL_MIN_BYTES in a worker
+PASS_LOG_VAR = "BIOBOX_SEARCH_PASS_LOG"  # test hook: each pass's layout appended as a JSON line to this file
+EXIT_ORPHAN = 87  # a search process whose caller died (as worker.EXIT_ORPHAN)
+
+
+def pass_layout(n_shards: int, cpus: int, layout: str | None = None) -> tuple[int, int]:
+    """(processes, search threads in each) for a pass over `n_shards` shards with `cpus` threads, by rule `layout`
+    (default `PASS_LAYOUT`). At most one process a shard; fewer than two processes is (1, cpus): today's pass."""
+    layout = layout or PASS_LAYOUT
+    cpus, n = max(1, int(cpus)), max(0, int(n_shards))
+    if layout == "t1":
+        k, t = min(n, cpus // 2), 1
+    elif layout == "t2":
+        k, t = min(n, cpus // 3), 2
+    else:
+        raise ValueError(f"unknown pass layout {layout!r} (one of {', '.join(PASS_LAYOUTS)})")
+    return (k, t) if k >= 2 else (1, cpus)
+
 
 @dataclass
 class Target:
@@ -74,6 +112,12 @@ class Target:
     seqs: dict[bytes, str] = field(default_factory=dict)
     blocks_read: int = 0
     passes: int = 0
+    # a target read from a pack's shards (`stream_target`): the shards and the block size, for a pass over them in
+    # several processes (card B-100); None for a target held in memory
+    paths: list | None = None
+    block_residues: int | None = None
+    # each pass's layout: {"processes", "threads", "pids"} and, over several processes, "shard_pids" (B-100's tests)
+    pass_log: list = field(default_factory=list)
 
     def blocks(self) -> Iterator[pyhmmer.easel.DigitalSequenceBlock]:
         """One pass over the target. The next block is read in a background thread while the caller searches the
@@ -184,7 +228,7 @@ def stream_target(kind: str, paths: list, size: int, block_residues: int | None 
         for p in paths:
             yield from fastz.blocks(p, AMINO, n)
 
-    return Target(kind, size, blocks)
+    return Target(kind, size, blocks, paths=list(paths), block_residues=n)
 
 
 def text(x) -> str:
@@ -340,13 +384,21 @@ def search(hmm, target: Target, inclusion_bits: float, domain_bits: float, threa
 
 
 def search_together(hmms: list, target: Target, inclusion_bits: float, domain_bits: float, threads: int, *,
-                    keep_sequences: bool = False) -> list[dict[bytes, dict]]:
+                    keep_sequences: bool = False, layout: str | None = None) -> list[dict[bytes, dict]]:
     """`search` of several profiles in one pass over the target (card W-53): each block is searched with all of them
     in one `pyhmmer.hmmsearch` call, and the i-th dict holds the hits of `hmms[i]`, as `search(hmms[i], ...)` gives
     them (at the fixed Z a sequence's scores do not depend on what else is searched; each profile runs in a pipeline
     of its own, cleared between queries, and is split over the threads alike). `keep_sequences` keeps the sequences
-    of the first profile's hits only."""
+    of the first profile's hits only.
+
+    A large target read from shards is searched in several processes (card B-100, `_search_shards`) when
+    `pass_layout(shards, threads, layout)` gives more than one; the result is the same."""
     outs: list[dict[bytes, dict]] = [{} for _ in hmms]
+    k, t = pass_layout(len(target.paths), threads, layout) if _parallel_target(target) else (1, threads)
+    if k > 1:
+        _search_shards(hmms, target, outs, inclusion_bits, domain_bits, k, t, keep_sequences)
+        return outs
+    _log_pass(target, {"processes": 1, "threads": threads, "pids": [os.getpid()]})
     with contextlib.closing(target.blocks()) as blocks:  # closing it stops the reader of a failed search
         for block in blocks:
             _search_block(hmms, block, target, outs, inclusion_bits, domain_bits, threads, keep_sequences)
@@ -394,6 +446,198 @@ def _keep(block, names: set[str], seqs: dict[bytes, str]) -> None:
         n = text(s.name)
         if n in names:
             seqs[bytes.fromhex(n)] = s.textize().sequence
+
+
+# --- card B-100: a pass over a pack's shards in several processes -------------------------------------------------
+
+def _parallel_target(target: Target) -> bool:
+    """Whether a pass over `target` may run in several processes: it is read from shards, and they hold at least
+    `PARALLEL_MIN_BYTES` (the test hook `PARALLEL_MIN_BYTES_VAR` overrides it)."""
+    if not target.paths or len(target.paths) < 2:
+        return False
+    floor = int(os.environ.get(PARALLEL_MIN_BYTES_VAR, PARALLEL_MIN_BYTES))
+    return floor <= 0 or sum(Path(p).stat().st_size for p in target.paths) >= floor
+
+
+def _log_pass(target: Target, rec: dict) -> None:
+    target.pass_log.append(rec)
+    path = os.environ.get(PASS_LOG_VAR)
+    if path:
+        with open(path, "a") as fh:
+            fh.write(json.dumps(rec, sort_keys=True) + "\n")
+
+
+@contextlib.contextmanager
+def _thread_env(threads: int):
+    """The thread variables (`worker.THREAD_VARS`) at `threads` while the search processes start, so that each
+    process's pools are sized by its own threads, not by the caller's (a spawned process copies the environment)."""
+    from biobox.search.worker import THREAD_VARS
+
+    old = {v: os.environ.get(v) for v in THREAD_VARS}
+    os.environ.update({v: str(threads) for v in THREAD_VARS})
+    try:
+        yield
+    finally:
+        for v, x in old.items():
+            if x is None:
+                os.environ.pop(v, None)
+            else:
+                os.environ[v] = x
+
+
+def _search_shards(hmms: list, target: Target, outs: list[dict], inclusion_bits: float, domain_bits: float, k: int,
+                   threads: int, keep_sequences: bool) -> None:
+    """One pass over `target`'s shards in `k` processes of `threads` search threads each (card B-100).
+
+    Each process (`_shard_process`, started by `spawn`: the caller has threads) is given one shard at a time and
+    answers with that shard's hits, kept sequences and block count; the next shard goes to whichever process is free.
+    Answers are taken into `outs`, `target.seqs` and `target.blocks_read` in shard order, as one process reading the
+    shards in order would have them: a block never spans two shards, and at the fixed Z a hit does not depend on
+    what else is searched. Memory: two blocks in each process, as in one (`Target.blocks`).
+
+    An error in a process (an unreadable shard, a MemoryError) is raised here as itself, with a note naming the shard
+    and its traceback; a process that ends without answering raises RuntimeError. Either way, and on any exception
+    here, every process is ended before this returns; a process also ends when its caller dies."""
+    import multiprocessing as mp
+    from multiprocessing.connection import wait
+
+    ctx = mp.get_context("spawn")
+    paths = [str(p) for p in target.paths]
+    br = int(target.block_residues or BLOCK_RESIDUES)
+    target.passes += 1
+    target.blocks_read = 0
+    rec = {"processes": k, "threads": threads, "pids": [], "shard_pids": [None] * len(paths)}
+    procs, conns = [], []
+    try:
+        with _thread_env(threads):
+            for i in range(k):
+                here, there = ctx.Pipe()
+                p = ctx.Process(target=_shard_process, name=f"biobox-search-{i}", daemon=True,
+                                args=(there, list(hmms), inclusion_bits, domain_bits, threads, br, keep_sequences,
+                                      os.getpid()))
+                p.start()
+                there.close()
+                procs.append(p)
+                conns.append(here)
+        rec["pids"] = [p.pid for p in procs]
+        target.pass_log.append(rec)  # filled in as the shards are answered; the file's line is written at the end
+        owner = {c: p for c, p in zip(conns, procs)}
+        busy: dict = {}  # connection -> shard index
+        done: dict[int, tuple] = {}
+        todo = iter(range(len(paths)))
+        nxt = 0
+
+        def give(c) -> None:
+            i = next(todo, None)
+            if i is not None:
+                c.send((i, paths[i]))
+                busy[c] = i
+
+        for c in conns:
+            give(c)
+        while busy:
+            sentinels = {owner[c].sentinel: c for c in busy}
+            for r in wait(list(busy) + list(sentinels)):
+                c = sentinels.get(r, r)
+                if c not in busy:
+                    continue
+                if not c.poll():
+                    if owner[c].is_alive():
+                        continue
+                    raise RuntimeError(f"search process {owner[c].pid} ended (exit code {owner[c].exitcode}) "
+                                       f"while searching {paths[busy[c]]}")
+                try:
+                    status, i, payload = c.recv()
+                except EOFError:
+                    raise RuntimeError(f"search process {owner[c].pid} ended (exit code {owner[c].exitcode}) "
+                                       f"while searching {paths[busy[c]]}") from None
+                del busy[c]
+                if status != "ok":
+                    raise payload
+                done[i] = payload
+                rec["shard_pids"][i] = owner[c].pid
+                give(c)
+                while nxt in done:
+                    _merge_shard(done.pop(nxt), outs, target)
+                    nxt += 1
+        assert nxt == len(paths), (nxt, len(paths))
+        for c in conns:
+            c.send(None)
+        for p in procs:
+            p.join(timeout=60)
+    finally:
+        for p in procs:
+            if p.is_alive():
+                p.terminate()
+        for p in procs:
+            p.join()
+        for c in conns:
+            c.close()
+        if os.environ.get(PASS_LOG_VAR):
+            with open(os.environ[PASS_LOG_VAR], "a") as fh:
+                fh.write(json.dumps(rec, sort_keys=True) + "\n")
+
+
+def _merge_shard(payload: tuple, outs: list[dict], target: Target) -> None:
+    """One shard's answer into the pass's results, as `_search_block` would have put it there, block by block."""
+    shard_outs, seqs, blocks = payload
+    for out, got in zip(outs, shard_outs):
+        out.update(got)
+    for u, s in seqs.items():
+        if u not in target.seqs:
+            target.seqs[u] = s
+    target.blocks_read += blocks
+
+
+def _shard_process(conn, hmms: list, inclusion_bits: float, domain_bits: float, threads: int, block_residues: int,
+                   keep_sequences: bool, caller: int) -> None:
+    """A search process of `_search_shards`: answers each (index, shard) it is sent with ("ok", index, (hits per
+    profile, kept sequences, blocks)) or ("error", index, exception) and then stops; stops at None, when its caller
+    closes the connection, or (`EXIT_ORPHAN`) when its caller dies."""
+    import pyarrow as pa
+
+    def watch() -> None:
+        while True:
+            time.sleep(0.5)
+            if os.getppid() != caller:
+                os._exit(EXIT_ORPHAN)
+
+    threading.Thread(target=watch, name="biobox-search-watch", daemon=True).start()
+    pa.set_cpu_count(threads)
+    pa.set_io_thread_count(threads)
+    while True:
+        try:
+            job = conn.recv()
+        except (EOFError, OSError):
+            return
+        if job is None:
+            return
+        i, path = job
+        try:
+            conn.send(("ok", i, _search_shard(hmms, path, inclusion_bits, domain_bits, threads, block_residues,
+                                              keep_sequences)))
+        except BaseException as e:  # noqa: BLE001 - every error goes to the caller, as itself
+            note = f"in search process {os.getpid()}, shard {path}:\n{traceback.format_exc()}"
+            try:
+                e.add_note(note)
+                conn.send(("error", i, e))
+            except BaseException:  # noqa: BLE001 - an exception that does not pickle
+                conn.send(("error", i, RuntimeError(f"{type(e).__name__}: {e}\n{note}")))
+            return
+
+
+def _search_shard(hmms: list, path: str, inclusion_bits: float, domain_bits: float, threads: int,
+                  block_residues: int, keep_sequences: bool) -> tuple[list[dict], dict[bytes, str], int]:
+    """One shard searched as `search_together` searches a target: its blocks read ahead by a thread of their own."""
+    from biobox.search import fastz
+
+    shard = Target("shard", 0, lambda: fastz.blocks(Path(path), AMINO, block_residues))
+    outs: list[dict[bytes, dict]] = [{} for _ in hmms]
+    with contextlib.closing(shard.blocks()) as blocks:
+        for block in blocks:
+            _search_block(hmms, block, shard, outs, inclusion_bits, domain_bits, threads, keep_sequences)
+            del block
+    return outs, shard.seqs, shard.blocks_read
 
 
 def tail_expectation(hmm, bits: float, size: int) -> float:

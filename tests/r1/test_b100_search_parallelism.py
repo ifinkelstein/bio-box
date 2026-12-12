@@ -54,8 +54,10 @@ def shards(tmp_path_factory):
     seed = "".join(rng.choice(AA) for _ in range(180))
     recs = {f"{rng.getrandbits(128):032x}": "".join(rng.choice(AA) for _ in range(rng.randint(60, 300)))
             for _ in range(1_200)}
-    for i in range(40):
-        recs[f"{rng.getrandbits(128):032x}"] = _mutate(rng, seed, 0.05 + i * 0.012)
+    v = seed
+    for _ in range(40):  # a chain drifting away from the seed: the far end is found only by later rounds
+        v = _mutate(rng, v, 0.12)
+        recs[f"{rng.getrandbits(128):032x}"] = v
     recs[f"{rng.getrandbits(128):032x}"] = engine.shuffled(seed, NEG_SEED)
     records = sorted(recs.items())
     d = tmp_path_factory.mktemp("b100") / "unique"
@@ -115,8 +117,7 @@ def test_b100_a_small_target_stays_in_one_process(shards):
     assert t.pass_log == [{"processes": 1, "threads": 6, "pids": [os.getpid()]}]
 
 
-@pytest.mark.parametrize("layout", ["t1", "t2"])
-@pytest.mark.parametrize("cpus", [4, 6, 9])
+@pytest.mark.parametrize("cpus,layout", [(4, "t1"), (6, "t1"), (9, "t1"), (6, "t2"), (9, "t2")])
 def test_b100_shards_in_processes_equal_the_one_process_pass(shards, parallel, layout, cpus):
     seed = shards[2]
     ref_t = _target(shards)
