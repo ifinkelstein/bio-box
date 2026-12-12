@@ -198,6 +198,92 @@ Every key of [`profiles/oci_bm_opt3.yaml`](profiles/oci_bm_opt3.yaml) (`biobox.p
 
 In addition, exporting **`BIOBOX_IO_CLASS=best-effort`** switches `scripts/pod_run.sh`, `scripts/stress/build_stage_pod/stage_driver.sh`, `scripts/stress/build_stage_pod/release_train.sh`, and `examples/_shared/launch.sh` from shared-pod `IOSchedulingClass=idle` / `ionice -c 3` (`A-37` default) to **`IOSchedulingClass=best-effort` + `ionice -c 2 -n 0`** (highest normal best-effort disk dispatch priority).
 
+### 4.4 A Block Volume for `r26.12.3`'s Temporary Files and Tars (card C-106, DEC-122)
+
+**Status `2026-12-12`:** proposed. The PI creates and attaches it; nothing is created yet. It bills from its creation until it is **terminated**, also with the instance gone: create it when `r26.12.3`'s inputs are about to be staged.
+
+**What moves to it.** `TRAIN_TMP` (the train's scratch, its pack build, the saturation's files) and `TAR_DIR` (the stage tars and the release tar), both settings of `scripts/oci/r26122_pipeline.sh`; unset, everything stays on `/tmp`. The data root, the stages' own work directories, the inputs and the published packs (`/tmp/if2453/bio-box/packs`) stay on the NVMe. The disk gate then sums each filesystem apart: `/tmp` against `GATE_DISK_MAX_TB` (`3.0`), the volume against `GATE_VOL_MAX_FRAC` (`0.85`) of its size.
+
+**Size: `4096` GB** (the console's GB are `2^30` B: `4.398` TB; limit at `0.85` `3.738` TB, *derived*). `r26.12.3` is `495.172` Gbp new (*derived*: the `33` stages' `788.611` less `r26.12.2`'s `293.439`; `ARC2`'s `36.677` is in it, and not in card C-106's "about `459`") on `731.677`, so `1,226.849` Gbp in all. Every row scales `r26.12.1`'s *measured* records (`GATES.json`, the instance, 2026-12-12: stage tars `113.704` GB for `151.205` Gbp new, release tar `153.190` GB and scratch peak `558.02` GB for `438.238` Gbp), as the gate does:
+
+| Filesystem | Term | TB (*derived*) | In the gate |
+|---|---|---:|---|
+| Volume | stage tars, `0.752` GB per new Gbp | `0.372` | yes |
+| Volume | release tar, `0.350` GB per Gbp | `0.429` | yes |
+| Volume | train scratch peak, `1.273` GB per Gbp | `1.562` | yes |
+| Volume | **the gate's sum** | **`2.363`** (needs `2.780` TB of volume at `0.85`) | yes |
+| Volume | pack build peak, after the scratch is cleared (in its place, not added to it) | `2.12–2.62` | **no** |
+| Volume | **tars + pack build peak** | **`2.92–3.42`** (needs up to `4.02` TB at `0.85`) | no |
+| NVMe | used at the gate (below) | `2.358` | yes |
+| NVMe | root additions (copies of the two tars) | `0.801` | yes |
+| NVMe | less what retiring `r26.12.2` frees (about its release tar) | `-0.256` | yes |
+| NVMe | **the gate's sum** | **`2.904`** of `3.0` | yes |
+| NVMe | the new pack, copied to `bio-box/packs` (`0.872` GB per Gbp) | `1.070` | **no** |
+
+- **Used at the gate** (*derived*; `r26.12.3`'s root starts from `r26.12.2`'s). From the instance at 15:00–16:00 UTC, 2026-12-12 (`df`, `du`, *measured*): root `0.496` TB, less `0.153` that retiring `r26.12.1` frees, plus `r26.12.2`'s additions `0.476`, so `0.819`; packs `0.382` (`r26.12.1`, *measured*) and `0.638` (`r26.12.2`, at `0.872` GB per Gbp); `added_r26_12_2.tar` `0.256`, which stays until its retire; the `22` stages' inputs `0.182` (*measured*: `0.300` for `33` stages less `0.118` for `11`); everything else `0.081`. It assumes that `r26.12.1`'s tar and `r26.12.2`'s stage tars and inputs are freed first, after `tower`'s checks, as DEC-122 (2) did.
+- **The gate has no term for the pack.** `r26.12.1`'s pack build raised `/tmp` from `1.132` to `2.067` TB (*measured*, `metrics/samples.jsonl`, 19:22–22:24 UTC, 2026-12-11; stages were being staged beside it, DEC-120). Removing its work directory at the end took back about `0.374` and the pack is `0.382`, so the build's peak was between `0.756` and `0.935` TB (*derived*), about twice the pack and above the scratch peak.
+- **The new pack does not fit on the NVMe beside the two older ones**: `2.904 + 1.070 = 3.974` TB of `3.839` (*derived*). Before `r26.12.3`'s train, `r26.12.1`'s pack must leave the NVMe and `r26.12.2`'s release tar (after its retire) and the built stages' inputs be freed: `3.154` TB (*derived*). Which packs stay is the PI's decision (DEC-122 (2) keeps `r26.12.1`'s).
+
+**Performance: Balanced (`10` VPU per GB).** `r26.12.1`'s build read and wrote the NVMe at over `480` MB/s in `40` of `3,646` samples of `30 s`, its pack build in `81` of `363` (mean about `350` MB/s; *measured*, the same file, reads plus writes, whatever the process). `480` MB/s is a Balanced volume's ceiling (*published*, from memory, not fetched: the PI reads it in the console). So the train's scratch is hardly held back and the pack build is at its peaks. The level can be raised on the live volume if a step waits on it.
+
+**Price.** `$0.24/h` for `4` TB Balanced (*published*, `planning/design/A-28_bare_metal_compute.md` §2): **about `$175` a month** (*derived*, `x 730 h`), and about `$50` for `r26.12.3`'s `~210 h` (*derived* from the `33`-stage `GATES.json`: wave `90.8 h` less the `11` stages' `33.9`, train `150.5`, rehearsals `3.1`). Formula: GB x (storage price + VPU per GB x VPU price) per month. **The PI confirms both unit prices in the console's cost estimate before creating it**: `$0.0255` per GB-month and `$0.0017` per VPU per GB-month are an *estimate* (from memory; Oracle's price list is not a URL AGENTS §8 lets an agent fetch), and give `$174` at `10` VPU and `$244` at `20`.
+
+**The PI's steps.**
+
+1. Console, **Storage > Block Volumes > Create Block Volume**: name `biobox-r26-12-3-vol`, compartment `finkelsteinlab (root)`, availability domain **`AD-1`** (the instance's; a volume cannot be attached from another), size **Custom `4096` GB**, performance **Balanced (`10` VPU)**, no backup policy, no replication. Read the cost estimate.
+2. Console, **Compute > Instances > `biobox-bm-opt3-r26-12-1` > Attached block volumes > Attach**: that volume, attachment type **iSCSI** (a bare-metal shape has no paravirtualized attachment: *published*, from memory; take what the console offers), access **Read/write**. Then **iSCSI commands and information** on the attachment shows the three `iscsiadm` lines with its IQN and address.
+3. On the instance, before the `iscsiadm` lines, list the disks; run the three lines; list them again. Exactly one disk is new, of `4398046511104` B. `sda` is the boot disk and `nvme0n1` holds the root: neither is ever `DEV`.
+
+```bash
+lsblk -b -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
+# paste the console's three `sudo iscsiadm ...` lines here, then:
+lsblk -b -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
+ls -l /dev/disk/by-path/
+```
+
+4. Confirm that it is empty. `DEV` is the new disk's `by-path` name (`ip-...-iscsi-...-lun-N`), which does not change over reboots. `lsblk` must show one line of `4398046511104` B with no `FSTYPE` and no `MOUNTPOINT`, and `wipefs -n` (it only reads) and `blkid -p` must print nothing. **If any of them shows something, stop: it is not the new volume, or it holds data.**
+
+```bash
+DEV=/dev/disk/by-path/<the new iSCSI name>
+lsblk -b -o NAME,SIZE,FSTYPE,MOUNTPOINT "$DEV"
+sudo wipefs -n "$DEV"
+sudo blkid -p "$DEV"
+```
+
+5. Make the filesystem, **without `-f`**: `mkfs.xfs` then refuses a disk that holds one. Mount it by UUID, with `_netdev` (Oracle's own note in the instance's `/etc/fstab`) and `nofail`, at `/oci_vol`, and bind it into `/tmp/if2453`, which every unit binds. (`/etc/fstab` cannot name `/tmp/if2453/vol` itself: `/tmp` is bound by hand, §4.2.)
+
+```bash
+sudo mkfs.xfs -L biobox_vol "$DEV"
+sudo mkdir /oci_vol
+echo "UUID=$(sudo blkid -s UUID -o value "$DEV") /oci_vol xfs noatime,_netdev,nofail 0 0" | sudo tee -a /etc/fstab
+sudo findmnt --verify
+sudo systemctl daemon-reload
+sudo mount /oci_vol
+sudo mkdir /oci_vol/if2453
+sudo chown ubuntu:ubuntu /oci_vol/if2453
+sudo mkdir /tmp/if2453/vol
+sudo mount --bind /oci_vol/if2453 /tmp/if2453/vol
+mkdir /tmp/if2453/vol/root_backups
+```
+
+6. Check it, on the host and in the image (the same size in both):
+
+```bash
+df -B1 /tmp /tmp/if2453/vol
+singularity exec --bind /tmp/if2453 /tmp/if2453/runtime/images/bio-box_faec1f4.sif df -B1 /tmp/if2453/vol
+```
+
+`/tmp/if2453/vol` itself stays `root`'s, so with the volume not mounted nothing can be written there, and the chain and the train refuse to start (`TAR_DIR` or the directory of `TRAIN_TMP` is missing). After a reboot, and after §4.2's mounts by hand, `sudo mount --bind /oci_vol/if2453 /tmp/if2453/vol` again.
+
+**The chain's settings** (at launch, in the chain's script for `r26.12.3`): `-E TAR_DIR=/tmp/if2453/vol/root_backups -E TRAIN_TMP=/tmp/if2453/vol/train_r26_12_3`. The train's rehearsal uses `<TRAIN_TMP>_rh`. `added_r26_12_2.tar` stays where `r26.12.2` wrote it; the retire reads its path from the relay list.
+
+**When `r26.12.3` is relayed** (`RELAYED`, every tar in `tower`'s verified sums): unmount, take the `/oci_vol` line out of `/etc/fstab`, run the console's `iscsiadm` disconnect lines, detach the volume, then **terminate** it in the console. Terminating the instance does not terminate it.
+
+```bash
+sudo umount /tmp/if2453/vol
+sudo umount /oci_vol
+```
+
 ---
 
 ## 5. Staging From `tower` & Mandatory Cross-Host `S0` Gate
@@ -426,7 +512,7 @@ If the prefilter or scratch scales badly, split `r26.12.2` into two releases of 
 Why (PI, `2026-12-09`: "1, 4, 5, then 2"): between `r26.12.1`'s steps the instance billed `$2.712/h` while people decided (the tree swap alone idled `42` min), the train rehearsal ran beside the wave and was refused, `SAG1`'s inputs were found wrong only when the wave reached it, and the relay pulled every tar in one stream after the build. The scripts are now in the repository: `scripts/oci/r26122_pipeline.sh` (the chain, one `systemd --user` unit on the instance), `scripts/oci/tower_relay.sh` (on `tower`) and `scripts/oci/oci_metrics.py` (started by the chain); `scripts/oci/README.md` gives every step, the launch lines and the dry run.
 
 1. **Wait.** The chain may start at any time; it waits for `r26.12.1`'s `RELAY_READY` (card A-44d; `RELAYED` and `tower`'s sums are waited for after the train rehearsal, item 4), then copies `/tmp/if2453/tree` into its own directory (`/tmp/if2453/c46/pipeline_r26_12_2/tree`): the tree for `r26.12.2` (B-82 Part 2's sidecar of split-set sums, B-85) must be in `/tmp/if2453/tree` by then. In that copy each template's `SUM=` lines are replaced by its split set's, read by stage from `planning/measurements/2026-12-08_b82_split_sums.tsv` (the repository's templates keep the unsplit lines); each split set must sit at its template's `INPUTS` path (`/tmp/if2453/s2/inputs/<STAGE>/`, where its `objects.json` names the parts), copied there from `tower:sources/<STAGE>.split/`.
-2. **Gates** (§8.3, as card A-44 proposes them; thresholds are variables at the top of the script and **not yet approved by the PI**: the chain does not start without `GATES_APPROVED`): `r26.12.1`'s train `DONE`; `train_check` all pass; both worked examples present with `0 FAIL` and `0 missing`; no guard stop in the `24` stages' or the train's `driver.log`; every tar of `r26.12.1`'s `relay.sha256` in `tower`'s `SHA256SUMS.r26_12_1`; the `nr50` prefilter's peak RSS (`r26.12.1`'s run records) x (`438.238 + 683.038`) / `438.238` Gbp `<= 430 GB` (*derived* scale `2.559`; proteins taken as proportional to bases); the projected total use of `/tmp` (used now + the root's additions + their stage tars + the release tar + the train's scratch peak x `2.559` + the split inputs not yet on `/tmp`) `<= 3.0 TB` (card A-44b); (hours per new Gbp of the stages `r26.12.1` built after the tree swap x `683.038` + train hours x `2.559` + one rehearsal and one full before per conf kind) x `$2.712` x `1.3` within the spend cap, which is `GATE_SPEND_MAX_USD` if given and otherwise the credit left (`$299.50` less the instance's cost since `2026-12-08T15:37:58Z`, DEC-111; card A-44b); every `SUM=` file of the `23` templates at its `INPUTS` path. All into `GATES.json`; one failed gate writes `FAILED`. Since card A-44d the `tower` gate is checked later, at step `wait_relayed` (item 4), and recorded in the same file.
+2. **Gates** (§8.3, as card A-44 proposes them; thresholds are variables at the top of the script and **not yet approved by the PI**: the chain does not start without `GATES_APPROVED`): `r26.12.1`'s train `DONE`; `train_check` all pass; both worked examples present with `0 FAIL` and `0 missing`; no guard stop in the `24` stages' or the train's `driver.log`; every tar of `r26.12.1`'s `relay.sha256` in `tower`'s `SHA256SUMS.r26_12_1`; the `nr50` prefilter's peak RSS (`r26.12.1`'s run records) x (`438.238 + 683.038`) / `438.238` Gbp `<= 430 GB` (*derived* scale `2.559`; proteins taken as proportional to bases); the projected total use of `/tmp` (used now + the root's additions + their stage tars + the release tar + the train's scratch peak x `2.559` + the split inputs not yet on `/tmp`) `<= 3.0 TB` (card A-44b), and with `TAR_DIR` or `TRAIN_TMP` on a block volume the same terms by filesystem, each against its own limit (§4.4, card C-106); (hours per new Gbp of the stages `r26.12.1` built after the tree swap x `683.038` + train hours x `2.559` + one rehearsal and one full before per conf kind) x `$2.712` x `1.3` within the spend cap, which is `GATE_SPEND_MAX_USD` if given and otherwise the credit left (`$299.50` less the instance's cost since `2026-12-08T15:37:58Z`, DEC-111; card A-44b); every `SUM=` file of the `23` templates at its `INPUTS` path. All into `GATES.json`; one failed gate writes `FAILED`. Since card A-44d the `tower` gate is checked later, at step `wait_relayed` (item 4), and recorded in the same file.
 3. **Promote** the `23` templates against `r26.12.1`'s root with card A-29's ownership and promote (`a29_r26_11_5_chain.py`: every stage of `r26.12.1`'s manifest an owner, the inputs read at their `INPUTS` paths, so no `/stor` path is needed); any problem, any `EXPECT` discrepancy, or measured new bases more than `20%` from the `683.038 Gbp` the gates projected from writes `FAILED`. The confs and a note with the ownership table go into the chain's tree copy and `promoted/`, to be committed afterwards.
 4. **Inputs, then rehearsals, before the wave:** every promoted conf's `SUM=` files read at `INPUTS` (a failure names the stage); `release_train.sh rehearse` alone on the host; then (card A-44d) step `wait_relayed`: `r26.12.1`'s `RELAYED` and `tower`'s verified sums of `r26.12.1` on the instance (`tower_relay.sh attest`, run on `tower` after that relay ends), then the `tower_verified` gate into `GATES.json` (a failure writes `FAILED`), then the optional retire of `r26.12.1`; then `stage_wave.sh --rehearse-kinds` rehearses each conf kind before the first stage is built (without B-85 in the tree the chain stops).
 5. **Wave and train** as for `r26.12.1` (§6), with `CPUS=8 SCAN_JOBS=8` (§8.2 3a); then `added_r26_12_2.tar`, every tar's sha256, `RELAY_READY`.
