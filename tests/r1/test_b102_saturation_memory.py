@@ -39,9 +39,11 @@ def _load(name: str, path: Path):
 C46 = _load("c46_for_b102", Path(__file__).with_name("test_c46_release_train.py"))
 A44 = _load("a44_for_b102", Path(__file__).with_name("test_a44_oci_pipeline_scripts.py"))
 
-# Records every argument in brackets, then runs the command as card A-25's stub does.
+# Records every argument in brackets, the line in one append (the release verifies run at once, so a line written
+# piecewise would interleave with another's), then runs the command as card A-25's stub does.
 RECORDING_SYSTEMD_RUN = (
-    '#!/bin/sh\n{ printf "systemd-run"; for a in "$@"; do printf " [%s]" "$a"; done; printf "\\n"; } >> "$CAPTURE_LOG"\n'
+    '#!/bin/sh\nline="systemd-run"\nfor a in "$@"; do line="$line [$a]"; done\n'
+    'printf "%s\\n" "$line" >> "$CAPTURE_LOG"\n'
     'while [ $# -gt 0 ]; do\n'
     '  case "$1" in --user|--scope|--quiet|--collect|--unit=*) shift ;; -p) shift 2 ;; *) break ;; esac\n'
     'done\nexec "$@"\n'
