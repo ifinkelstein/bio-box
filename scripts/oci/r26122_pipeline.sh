@@ -129,8 +129,10 @@ WAVE_ENV=(T=72 CPUS=8 SCAN_JOBS=8 Q=72 MEM=460G SCRATCH_MAX_GB=1500)
 # --nr50-prefilter-split to build-stage); a setting of this chain, not read from the launch's environment. The gates
 # step projects the nr50_peak gate with it.
 NR50_PREFILTER_SPLIT=1
+# Card B-102: the saturation step's scope (release_train.sh's SAT_MEM; bb_ro's 16G OOM-killed r26.12.1's at 398 M
+# proteins, measured, OCI, 2026-12-12); 128G as the examples' units (EX_MEM), within the 460G build scope's host
 TRAIN_ENV=(CAP=72 MEM=460G PACK_PARTS=48 PACK_MEM=256G EX_MEM=128G START_MIN_GB=250 TMP_MIN_GB=100
-           NR50_PREFILTER_SPLIT=$NR50_PREFILTER_SPLIT)
+           NR50_PREFILTER_SPLIT=$NR50_PREFILTER_SPLIT SAT_MEM=128G)
 REQUIRE_REHEARSE_KINDS=${REQUIRE_REHEARSE_KINDS:-1}  # 0: the PI lets each conf kind rehearse at its first stage, in the wave
 RETIRE_PREV=${RETIRE_PREV:-0}  # card A-44c: 1 retires r26.12.1 (--keep-latest 0) after inputs, before train_rh; the PI's choice (DEC-98 (1))
 TOWER_BACKUPS=tower:/mnt/user/research-bulk/bio-box/root_backups  # the --copy location the r26.12.1 pipeline's retire step gave (oracle-compute.md §1.2)
